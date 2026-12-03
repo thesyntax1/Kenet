@@ -1,0 +1,226 @@
+import { describe, expect, it } from 'vitest';
+import { addDays, dayKey, daysBetween, weekStartKey } from '../lib/date';
+import { completionReward, rewardsBetween, healthScore, streakMultiplier } from './progression';
+import { applyCompletion, refillMonthlyFreezes } from './streak';
+import { levelFromXp, thresholdForLevel } from '../data/levels';
+import { TASKS } from '../data/tasks';
+import { isTaskEligible, recommendTask } from './recommend';
+import { countByCategory, completionRate, weeklyReport } from './stats';
+import { seededRandom, weightedPick } from './rng';
+import type { Completion, Profile, StreakState } from '../types';
+
+const baseStreak: StreakState = {
+  current: 4,
+  longest: 6,
+  lastCompleted: '2026-03-02',
+  freezes: 1,
+  freezeMonth: '2026-03',
+  skipUsedWeek: null,
+};
+
+const task = TASKS[0];
+
+describe('tarih yardımcıları', () => {
+  it('gün ekler ve farkı doğru hesaplar', () => {
+    expect(addDays('2026-02-28', 1)).toBe('2026-03-01');
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+    expect(daysBetween('2026-03-01', '2026-03-04')).toBe(3);
+  });
+
+  it('hafta başını pazartesiye çeker', () => {
+    expect(weekStartKey('2026-03-04')).toBe('2026-03-02'); // Çarşamba → Pazartesi
+    expect(weekStartKey('2026-03-02')).toBe('2026-03-02');
+    expect(weekStartKey('2026-03-08')).toBe('2026-03-02'); // Pazar
+  });
+});
+
+describe('seri (streak) kuralları', () => {
+  it('ilk tamamlamada seriyi başlatır', () => {
+    const result = applyCompletion(
+      { ...baseStreak, current: 0, longest: 0, lastCompleted: null },
+      '2026-03-10',
+      { flexible: false, premium: false },
+    );
+    expect(result.streak.current).toBe(1);
+    expect(result.reset).toBe(false);
+  });
+
+  it('aynı gün ikinci tamamlama seriyi büyütmez', () => {
+    const result = applyCompletion(baseStreak, '2026-03-02', { flexible: false, premium: false });
+    expect(result.streak.current).toBe(4);
+    expect(result.usedFreeze).toBe(false);
+  });
+
+  it('ardışık günde seriyi büyütür', () => {
+    const result = applyCompletion(baseStreak, '2026-03-03', { flexible: false, premium: false });
+    expect(result.streak.current).toBe(5);
+    expect(result.streak.longest).toBe(6);
+  });
+
+  it('kaçırılan günde dondurma varsa seriyi korur', () => {
+    const result = applyCompletion(baseStreak, '2026-03-04', { flexible: false, premium: false });
+    expect(result.usedFreeze).toBe(true);
+    expect(result.streak.current).toBe(5);
+    expect(result.streak.freezes).toBe(0);
+    expect(result.reset).toBe(false);
+  });
+
+  it('esnek modda haftada bir günü affeder', () => {
+    const result = applyCompletion({ ...baseStreak, freezes: 0 }, '2026-03-04', { flexible: true, premium: false });
+    expect(result.skipped).toBe(true);
+    expect(result.streak.current).toBe(5);
+    expect(result.streak.skipUsedWeek).toBe('2026-03-02');
+  });
+
+  it('dondurma ve esnek mod yoksa seri 1’den başlar, ceza uygulanmaz', () => {
+    const result = applyCompletion({ ...baseStreak, freezes: 0, current: 9, longest: 9 }, '2026-03-09', {
+      flexible: false,
+      premium: false,
+    });
+    expect(result.reset).toBe(true);
+    expect(result.streak.current).toBe(1);
+    expect(result.streak.longest).toBe(9);
+  });
+
+  it('aylık dondurma hakkını ayda bir yeniler', () => {
+    const refilled = refillMonthlyFreezes({ ...baseStreak, freezes: 0 }, '2026-04-01', false);
+    expect(refilled.freezes).toBe(1);
+    expect(refilled.freezeMonth).toBe('2026-04');
+    const premium = refillMonthlyFreezes({ ...baseStreak, freezes: 0 }, '2026-05-03', true);
+    expect(premium.freezes).toBe(3);
+  });
+});
+
+describe('ödül ekonomisi', () => {
+  it('temel ödül zorluk ve nadirliğe göre artar', () => {
+    const yaygin = completionReward({ task, rarity: 'yaygin', streak: 0 });
+    const efsane = completionReward({ task, rarity: 'efsane', streak: 12 });
+    expect(yaygin.sparks).toBe(8 + task.difficulty * 3);
+    expect(efsane.sparks).toBeGreaterThan(yaygin.sparks);
+    expect(efsane.xp).toBeGreaterThan(yaygin.xp);
+  });
+
+  it('kısmi tamamlama kıvılcımı %40’a indirir', () => {
+    const full = completionReward({ task, rarity: 'nadir', streak: 6 });
+    const partial = completionReward({ task, rarity: 'nadir', streak: 6, partial: true });
+    expect(partial.sparks).toBe(Math.round(full.sparks * 0.4));
+  });
+
+  it('seri bonusu 12 kıvılcımda tavan yapar', () => {
+    expect(completionReward({ task, rarity: 'yaygin', streak: 300 }).streakBonus).toBe(12);
+    expect(completionReward({ task, rarity: 'yaygin', streak: 2 }).streakBonus).toBe(0);
+  });
+
+  it('seviye eşikleri ve ödülleri tutarlıdır', () => {
+    for (let level = 1; level <= 50; level += 1) {
+      expect(thresholdForLevel(level)).toBeGreaterThanOrEqual(0);
+      if (level > 1) expect(thresholdForLevel(level)).toBeGreaterThan(thresholdForLevel(level - 1));
+    }
+    expect(levelFromXp(thresholdForLevel(7))).toBe(7);
+    expect(rewardsBetween(0, 4000).levels.length).toBeGreaterThan(1);
+  });
+
+  it('sağlık puanı 0–100 aralığında kalır', () => {
+    expect(healthScore({ completionRate: 0, streak: 0, variety: 0 })).toBe(0);
+    expect(healthScore({ completionRate: 1, streak: 60, variety: 1 })).toBe(100);
+    expect(streakMultiplier(100)).toBeCloseTo(1.5);
+  });
+});
+
+describe('görev önerisi', () => {
+  const profile: Profile = {
+    name: 'Deniz',
+    pronoun: 'sen',
+    categories: ['sosyal', 'zihin'],
+    difficulty: 2,
+    dailyMinutes: 5,
+    notifyHour: 20,
+    socialEnabled: true,
+    ageBucket: '18-24',
+    onboardingDone: true,
+    flexibleStreak: false,
+    quietHours: true,
+    joinedAt: '2026-02-01T10:00:00.000Z',
+  };
+
+  it('havuzdaki her görev taranabilir ve skorlanabilir', () => {
+    const recommendation = recommendTask({
+      now: new Date('2026-03-03T09:00:00'),
+      profile,
+      history: [],
+      lastSeen: {},
+      boxType: 'gunluk',
+      streak: 4,
+    });
+    expect(recommendation.task).toBeTruthy();
+    expect(recommendation.reasons.length).toBeGreaterThan(0);
+    expect(recommendation.task.id).not.toBe('');
+  });
+
+  it('yakın geçmişte görülen görev bekleme süresi dolmadan elenir', () => {
+    const input = {
+      now: new Date('2026-03-03T09:00:00'),
+      profile: { ...profile, categories: [] as Profile['categories'] },
+      history: [],
+      lastSeen: { [TASKS[0].id]: '2026-03-02' },
+      boxType: 'gunluk' as const,
+      streak: 4,
+    };
+    expect(TASKS[0].cooldown).toBeGreaterThan(0);
+    expect(isTaskEligible(TASKS[0], input)).toBe(false);
+    expect(isTaskEligible(TASKS[0], { ...input, lastSeen: {} })).toBe(true);
+  });
+
+  it('deterministik rastgelelik aynı tohumda aynı sonucu verir', () => {
+    const a = seededRandom('kutucuk-2026-03-03');
+    const b = seededRandom('kutucuk-2026-03-03');
+    expect([a(), a(), a()]).toEqual([b(), b(), b()]);
+  });
+
+  it('ağırlıklı seçim sıfır ağırlıkları atlar', () => {
+    const picked = weightedPick([{ id: 'a', w: 0 }, { id: 'b', w: 5 }], (item) => item.w, () => 0.5);
+    expect(picked?.id).toBe('b');
+  });
+});
+
+describe('istatistikler', () => {
+  const make = (day: string, category: Completion['category'], partial = false): Completion => ({
+    id: `c-${day}-${category}`,
+    taskId: task.id,
+    text: task.text,
+    category,
+    sub: task.sub,
+    rarity: 'yaygin',
+    at: `${day}T12:00:00.000Z`,
+    day,
+    hasPhoto: false,
+    hasAudio: false,
+    partial,
+    sparks: 10,
+    xp: 20,
+    shared: false,
+  });
+
+  it('kategori dağılımını sayar', () => {
+    const counts = countByCategory([make('2026-03-02', 'beden'), make('2026-03-02', 'beden'), make('2026-03-03', 'zihin')]);
+    expect(counts.beden).toBe(2);
+    expect(counts.zihin).toBe(1);
+    expect(counts.sosyal).toBe(0);
+  });
+
+  it('haftalık rapor son 7 günü kapsar', () => {
+    const report = weeklyReport(
+      [make(dayKey(new Date(Date.now() - 86400000)), 'sosyal'), make(dayKey(new Date()), 'beden')],
+      new Date(),
+    );
+    expect(report.days.length).toBe(7);
+    expect(report.total).toBe(2);
+    expect(report.byCategory.beden).toBe(1);
+  });
+
+  it('tamamlama oranı 0 ile 1 arasındadır', () => {
+    const rate = completionRate([make(dayKey(new Date()), 'zihin')], 14);
+    expect(rate).toBeGreaterThan(0);
+    expect(rate).toBeLessThanOrEqual(1);
+  });
+});

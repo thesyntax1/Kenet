@@ -346,10 +346,20 @@ export function SettingsScreen() {
               onChange={(e) => {
                 const hour = Number(e.target.value);
                 state.setProfile({ notifyHour: hour });
-                if (isNative()) scheduleDailyReminder(hour, true, false).catch(() => undefined);
+                if (isNative()) scheduleDailyReminder(hour, state.preferences.notifications !== false, false).catch(() => undefined);
               }}
               style={{ width: '100%', accentColor: 'var(--accent)', marginTop: 8 }}
               aria-label="Bildirim saati"
+            />
+            <Toggle
+              checked={state.preferences.notifications !== false}
+              onChange={(v) => {
+                state.setPrefs({ notifications: v });
+                if (isNative()) scheduleDailyReminder(state.profile.notifyHour, v, v).catch(() => undefined);
+                state.notify(v ? 'Günlük hatırlatma açık.' : 'Günlük hatırlatma kapalı. Hiç bildirim gelmeyecek.', 'soft');
+              }}
+              label="Günlük hatırlatma"
+              hint="Kapatırsan Kutucuk seni hiç aramaz. Açıkken günde en fazla bir kez."
             />
             <Toggle
               checked={state.profile.quietHours}
@@ -361,8 +371,9 @@ export function SettingsScreen() {
               <Bell size={15} /> {notifyState === 'granted' ? 'Bildirim izni verildi' : 'Bildirim izni ver'}
             </Button>
             <p className="tiny" style={{ marginTop: 8 }}>
-              Tarayıcı kısıtı nedeniyle hatırlatma yalnızca uygulama açıkken planlanır. Mağaza sürümünde yerel bildirim
-              desteği tam olarak eklenir.
+              {isNative()
+                ? 'Telefonda yerel bildirim kullanılır: uygulama kapalıyken de günde en fazla bir hatırlatma gelir.'
+                : 'Tarayıcı kısıtı nedeniyle hatırlatma yalnızca uygulama açıkken planlanır. Android uygulamasında gerçek yerel bildirim çalışır.'}
             </p>
           </Card>
         </section>

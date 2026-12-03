@@ -105,6 +105,21 @@ export async function onAndroidBack(handler: () => void): Promise<() => void> {
   };
 }
 
+/** Uygulama ön plana döndüğünde (gece yarısını geçen oturumlar) günü tazelemek için. */
+export async function onAppResume(handler: () => void): Promise<() => void> {
+  if (!isNative()) return () => {};
+  try {
+    const listener = await CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+      if (isActive) handler();
+    });
+    return () => {
+      listener.remove();
+    };
+  } catch {
+    return () => {};
+  }
+}
+
 export async function minimizeApp(): Promise<void> {
   if (!isNative()) return;
   try {

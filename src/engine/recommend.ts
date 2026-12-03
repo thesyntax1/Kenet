@@ -48,7 +48,7 @@ export function isTaskEligible(task: Task, input: RecommendationInput): boolean 
   if (!allowedHours.includes(task.hours) && task.hours !== 'her') return false;
   const seen = input.lastSeen[task.id];
   if (seen) {
-    const gap = (parseDayTime(seen) - startOfDay(now)) / 86400000;
+    const gap = (startOfDay(now) - parseDayTime(seen)) / 86400000;
     if (gap >= 0 && gap < task.cooldown) return false;
   }
   if (task.flags.some((f) => ['riskli', 'alkol', 'su', 'yukseklik', 'arac'].includes(f))) return false;

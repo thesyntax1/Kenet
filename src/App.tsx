@@ -4,7 +4,7 @@ import { TabBar } from './components/TabBar';
 import { ToastHost } from './components/ui';
 import { THEMES, THEME_BY_ID } from './data/boxes';
 import { dayKey } from './lib/date';
-import { initNativeChrome, isNative, minimizeApp, onAndroidBack, scheduleDailyReminder } from './lib/native';
+import { initNativeChrome, isNative, minimizeApp, onAndroidBack, onAppResume, scheduleDailyReminder } from './lib/native';
 import { clearFriendPayload, readFriendPayload } from './lib/share';
 import { useGame } from './store/useGame';
 import { HomeScreen } from './screens/Home';
@@ -32,20 +32,39 @@ function RouteFallback() {
 const TAB_PATHS = new Set(['/', '/koleksiyon', '/sosyal', '/profil']);
 const NOTIFIED_KEY = 'kutucuk-last-notified';
 
-function useNotificationScheduler() {
+/** Gün dönümü ve uygulamaya dönüş: gece yarısını geçen oturumlarda da doğru kutu açılır. */
+function useDayRefresh() {
   const ensureToday = useGame((s) => s.ensureToday);
-  const notifyHour = useGame((s) => s.profile.notifyHour);
   useEffect(() => {
     ensureToday();
+    let remove: (() => void) | undefined;
+    onAppResume(() => ensureToday()).then((fn) => {
+      remove = fn;
+    });
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') ensureToday();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = window.setInterval(ensureToday, 60000);
+    return () => {
+      remove?.();
+      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(timer);
+    };
   }, [ensureToday]);
+}
 
+function useNotificationScheduler() {
+  const notifyHour = useGame((s) => s.profile.notifyHour);
+  const notificationsOn = useGame((s) => s.preferences.notifications !== false);
   useEffect(() => {
     if (isNative()) {
-      scheduleDailyReminder(notifyHour, true, false).catch(() => undefined);
+      scheduleDailyReminder(notifyHour, notificationsOn, false).catch(() => undefined);
       return;
     }
     const check = () => {
       const state = useGame.getState();
+      if (state.preferences.notifications === false) return;
       if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
       const now = new Date();
       const hour = now.getHours();
@@ -68,7 +87,7 @@ function useNotificationScheduler() {
     check();
     const timer = setInterval(check, 60000);
     return () => clearInterval(timer);
-  }, [notifyHour]);
+  }, [notifyHour, notificationsOn]);
 }
 
 function useFriendInvite() {
@@ -93,6 +112,7 @@ function Shell() {
   const theme = THEME_BY_ID[themeId] ?? THEMES[0];
   const showTabs = TAB_PATHS.has(location.pathname);
 
+  useDayRefresh();
   useNotificationScheduler();
   useFriendInvite();
 
@@ -103,7 +123,8 @@ function Shell() {
   useEffect(() => {
     let remove: (() => void) | undefined;
     onAndroidBack(() => {
-      if (location.pathname !== '/') navigate(-1);
+      // Her ekrandan tek dokunuşla ana kutuya dön; ana ekranda uygulamayı küçült.
+      if (location.pathname !== '/') navigate('/');
       else minimizeApp();
     }).then((fn) => {
       remove = fn;

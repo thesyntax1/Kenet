@@ -1,1 +1,156 @@
-# Kutucuk
+# Kutucuk 🎁
+
+**Her gün küçük bir kutu. İçinde bir görev değil, bir davet var.**
+
+Kutucuk, günde tek bir küçük ve gerçek eylemle nazik alışkanlıklar kurmayı amaçlayan, mobil öncelikli bir uygulamadır.
+Çocuklar ve yetişkinler aynı deneyimi oynar: yaş ayrımı yok, ceza yok, baskı yok. Sadece küçük bir kutu, içinde bugün
+yapılabilir bir şey ve ardından gelen sessiz bir iyi his.
+
+Bu depo, **kutucuk.app** web uygulamasını ve aynı kod tabanından üretilen **Android (Capacitor) uygulamasını** içerir.
+Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; cihaza indirilip kurulabilir.
+
+---
+
+## Neden Kutucuk?
+
+- **Alışkanlık motoru, oyun değil.** Seri, seviye ve koleksiyon var; ama hiçbiri kaçırılan bir gün yüzünden seni cezalandırmaz.
+- **Günde tek kutu.** Sonsuz görev listesi yok. Bir kutu, bir davet, bir karar.
+- **Nazik ekonomi.** Kıvılcım (ücretsiz) ve Yıldız Tozu (premium) var; ama görevler, seri ve koleksiyon paralı değil.
+- **Şeffaf öneri.** Her görevin altında “neden bu görev?” sorusunun dürüst cevabı yazar.
+- **Gizlilik varsayılan.** Sosyal katman isteğe bağlı, anonim; yorum yok, sadece tepki var.
+- **Tek elle kullanım.** Tüm ana akış başparmakla, kaydırmadan tamamlanır.
+
+## Özellikler
+
+| Alan | Ne var? |
+| --- | --- |
+| Günlük döngü | 7 kutu türü (Günlük, Nadir, Efsane, Gizli, Arkadaş, Hediye, Geri Dönüş), nadirlik ve kıvılcım ödülü |
+| Görev havuzu | 320 Türkçe görev, 6 kategori, 22 alt kategori, süre/yer/risk etiketleri, güvenlik filtresi |
+| İlerleme | 50 seviye, 36 rozet, 12 tema, çerçeve ve avatarlar, günlük meta hedefler |
+| Seri | Dondurma hakkı, esnek mod, geri dönüş kutusu; kaçırılan gün cezası yok |
+| Koleksiyon | Tamamlanan görevler, kartpostallar, aylık ve yıllık özet, paylaşılabilir 1080×1350 kart |
+| Sosyal | Anonim akış, tepkiler, arkadaş kutusu, haftalık topluluk hedefi, liderlik tablosu; yorum yok |
+| Bulut | Supabase (Postgres + RLS) ile isteğe bağlı e-posta yedeği; cihaz kimliğiyle çalışan çevrimdışı-öncelikli yerel durum |
+| Erişilebilirlik | Yazı ölçeği, yüksek kontrast, hareket azaltma, 44 px dokunma hedefleri, ekran okuyucu etiketleri |
+| Yerelleştirme | Türkçe arayüz; görev metinleri Türkçe, tarih/sayı biçimleri `tr-TR` |
+
+### Android'e özel
+
+- Dokunsal geri bildirim (kutu açılışı, tamamlama, hata)
+- Günde **en fazla bir** yerel bildirim; uygulama kapalıyken de çalışır, sessiz saatler korunur
+- Yerel paylaşım sayfası (kartpostal ve özet kartı için)
+- Koyu durum çubuğu, tam ekran açılış, özel splash ve uygulama ikonu
+- Donanım geri tuşu: her ekrandan ana kutuya döner, ana ekranda uygulamayı küçültür
+
+## Hızlı başlangıç (web)
+
+```bash
+npm ci
+npm run dev        # http://localhost:5173
+npm run build      # dist/ üretir
+npm run preview    # üretimi yerelde servis eder
+npm test           # motor testleri (vitest)
+npm run typecheck  # TypeScript kontrolü
+```
+
+`.env` içinde Supabase bağlantısı bulunur. Anahtar **publishable/anon** anahtardır; tarayıcıda çalışmak üzere
+tasarlanmıştır ve tüm tablolar Row Level Security ile korunur. Gizli anahtar (service role) asla istemciye konmaz.
+Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik kırılmaz.
+
+## Android APK
+
+APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
+
+1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
+2. Telefonda `kutucuk-0.9.0-debug.apk` dosyasını aç.
+3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
+4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
+
+Etiketli sürümler (`android-v0.9.0`) otomatik olarak GitHub Release'e APK ekler.
+
+### Yerelde derleme
+
+Gereksinimler: JDK 21, Android SDK (compileSdk 35), Node 22.
+
+```bash
+npm ci
+npm run cap:sync          # web derle + Android'e kopyala
+cd android && ./gradlew assembleDebug
+# çıktı: android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+`npm run apk:debug` ve `npm run apk:release` kısayolları da mevcuttur.
+İmzalı sürüm için `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`,
+`ANDROID_KEY_PASSWORD` ortam değişkenleri kullanılır.
+
+### İkonlar ve açılış ekranı
+
+Tüm görseller `resources/logo-source.png` dosyasından üretilir:
+
+```bash
+./scripts/build-android-assets.sh
+```
+
+Betik; adaptive/legacy başlatıcı ikonlarını (48–192 px), 108 dp güvenli alan ön planını, 11 yoğunluk için
+splash görselini, monokrom bildirim ikonunu (`ic_stat_kutucuk`), PWA ikonlarını ve `og.png` sosyal kartını üretir.
+
+## Mimari
+
+```
+src/
+  types.ts            # tüm alan modelleri (tek kaynak)
+  data/               # görev havuzu, seviyeler, rozetler, kutular, temalar, meta hedefler
+  engine/             # saf fonksiyonlar: öneri, ilerleme, seri, istatistik, rastgelelik
+  store/useGame.ts    # zustand + persist; tüm yan etkiler burada
+  lib/                # tarih, medya, paylaşım, ses/haptik, Supabase, sosyal, native köprüler
+  components/         # tasarım sistemi ve yeniden kullanılabilir parçalar
+  screens/            # 11 ekran (rota tablosu App.tsx içinde)
+  styles/global.css   # tasarım dili: koyu, sıcak, serif başlıklar
+android/              # Capacitor 7 Android projesi (minSdk 23, targetSdk 35)
+scripts/              # görsel üretimi
+.github/workflows/    # APK derleme ve sürüm yayınlama
+```
+
+**Katman kuralı:** `engine/` ve `data/` hiçbir zaman DOM, ağ veya depolama bilmez. Yan etkiler `store/` ve `lib/`
+içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kalır (`src/engine/engine.test.ts`).
+
+### Ekonomi ve ilerleme
+
+- Kıvılcım: `8 + zorluk×3 + nadirlik bonusu + seri bonusu + medya bonusu` (kısmi tamamlamada ×0,4)
+- XP: `18 + zorluk×12 + nadirlik×2`; seviye eşiği `round(48 × (l−1)^1,55)`
+- Nadirlik bonusu: yaygın 0, nadir 8, gizli 14, efsane 20
+- Seri bonusu: `min(12, floor(seri/3)×2)`
+- Dondurma: ayda 1 (premium 3), esnek modda haftada 1 gün izin
+
+## Gizlilik ve güvenlik
+
+- Varsayılan olarak hiçbir kişisel veri gönderilmez; durum cihazda `localStorage`'da tutulur.
+- Bulut yedeği isteğe bağlıdır ve e-posta ile giriş gerektirir.
+- Sosyal paylaşım anonim takma adla yapılır; yorum, mesaj ve profil fotoğrafı yoktur.
+- Görev havuzu; alkol, su, yükseklik, araç ve riskli etiketli içerikleri öneri motorunda eler.
+- 13 yaş altı için hesap açılmaz; uygulama terapi değildir ve bunu açıkça söyler.
+- Android'de `usesCleartextTraffic=false`; tüm trafik HTTPS.
+
+## Testler
+
+```bash
+npm test
+```
+
+21 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
+görev uygunluğu/bekleme süresi, deterministik rastgelelik ve haftalık raporu kapsar.
+
+## Yol haritası
+
+- [x] Günlük kutu döngüsü, 320 görev, 50 seviye, 36 rozet
+- [x] Koleksiyon, özet, paylaşım kartı, sosyal katman
+- [x] Supabase şeması ve RLS, isteğe bağlı bulut yedeği
+- [x] Android (Capacitor) sarmalayıcı, ikonlar, bildirimler, CI ile APK
+- [ ] Mağaza imzası ve Play Console yayını
+- [ ] Gerçek uygulama içi satın alma (RevenueCat)
+- [ ] Bildirim saatine göre akıllı hatırlatma metinleri
+- [ ] İngilizce arayüz ve görev havuzu
+
+## Lisans
+
+Özel proje. Tüm hakları saklıdır.

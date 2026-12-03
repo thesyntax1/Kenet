@@ -51,7 +51,7 @@ function defaultState(): AppState {
   return {
     version: 1,
     profile: defaultProfile(),
-    preferences: { fontScale: 1, highContrast: false, reduceMotion: false, haptics: true, sound: true },
+    preferences: { fontScale: 1, highContrast: false, reduceMotion: false, haptics: true, sound: true, notifications: true },
     economy: { sparks: 0, stardust: 0, xp: 0, lifetimeSparks: 0 },
     streak: { current: 0, longest: 0, lastCompleted: null, freezes: 1, freezeMonth: '', skipUsedWeek: null },
     completions: [],

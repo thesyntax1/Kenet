@@ -56,6 +56,7 @@ export interface Preferences {
   reduceMotion: boolean;
   haptics: boolean;
   sound: boolean;
+  notifications: boolean;
 }
 
 export interface Economy {
