@@ -31,13 +31,31 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
+      - name: APK'yı yeniden adlandır
+        run: |
+          mkdir -p artifacts
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.9.0-debug.apk
+          sha256sum artifacts/kutucuk-0.9.0-debug.apk | tee artifacts/SHA256SUMS.txt
       - name: Sürüme ekle
         uses: softprops/action-gh-release@v2
         with:
-          files: android/app/build/outputs/apk/debug/app-debug.apk
+          files: |
+            artifacts/kutucuk-0.9.0-debug.apk
+            artifacts/SHA256SUMS.txt
           name: Kutucuk ${{ github.ref_name }}
           body: |
-            Kutucuk Android APK (debug imzalı, doğrudan kurulabilir).
-            - Kurulum: APK'yı indir → "Bilinmeyen kaynaklardan yüklemeye izin ver" → kur.
-            - Sürüm: 0.9.0
+            **Kutucuk 0.9.0 — Android APK**
+
+            Her gün küçük bir kutu. İçinde bir görev değil, bir davet var.
+
+            ### Kurulum
+            1. `kutucuk-0.9.0-debug.apk` dosyasını indir.
+            2. Telefonda dosyayı aç; Android "bilinmeyen kaynaklardan yüklemeye izin ver" derse onayla.
+            3. Kur → aç. İlk açılışta bildirim izni isteğe bağlıdır.
+
+            ### Notlar
+            - Bu bir **debug imzalı** APK'dır; doğrudan kurulur, Play Store gerektirmez. Mağaza dağıtımı için ayrı imzalı AAB üretilecek.
+            - Uygulama çevrimiçi çalışır (Supabase) ama internet yokken de açılır; durum cihazda saklanır.
+            - Android 6.0 (API 23) ve üzeri.
+            - SHA-256: `SHA256SUMS.txt` içinde.
           generate_release_notes: false
