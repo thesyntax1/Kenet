@@ -129,6 +129,20 @@ describe('günlük kutu akışı', () => {
     expect(useGame.getState().journal).toHaveLength(0);
   });
 
+  it('tamamlamada gelen rozet bildirim kutusuna düşer ve okundu işaretlenir', () => {
+    useGame.getState().ensureToday();
+    useGame.getState().openBox('gunluk');
+    useGame.getState().completeTask({ hasPhoto: false, hasAudio: false, partial: false, shareToFeed: false });
+    const inbox = useGame.getState().inbox;
+    expect(inbox.length).toBeGreaterThan(0);
+    expect(inbox.some((item) => item.kind === 'rozet' || item.kind === 'seviye')).toBe(true);
+    expect(inbox.some((item) => !item.read)).toBe(true);
+    useGame.getState().markInboxRead();
+    expect(useGame.getState().inbox.every((item) => item.read)).toBe(true);
+    useGame.getState().clearInbox();
+    expect(useGame.getState().inbox).toHaveLength(0);
+  });
+
   it('favoriler açılıp kapanır ve kalıcı durumda tutulur', () => {
     const first = useGame.getState().toggleFavorite('sosyal-01');
     expect(first).toBe(true);

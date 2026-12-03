@@ -11,6 +11,7 @@ import type { Completion, Profile, StreakState } from '../types';
 import { useGame } from '../store/useGame';
 import { monthCalendar, monthKey, parseMonthKey, shiftMonth } from './calendar';
 import { promptForDay } from '../data/journal';
+import { moderateLocally, nameColor } from '../lib/chat';
 import { TASK_STATS } from '../data/tasks';
 
 const baseStreak: StreakState = {
@@ -373,5 +374,30 @@ describe('günlük soruları ve içerik havuzu', () => {
     for (const count of Object.values(TASK_STATS.byCategory)) {
       expect(count).toBeGreaterThanOrEqual(55);
     }
+  });
+});
+
+
+describe('meydan mesaj güvenliği', () => {
+  it('boş, uzun ve bağlantı içeren mesajları reddeder', () => {
+    expect(moderateLocally('   ').ok).toBe(false);
+    expect(moderateLocally('a'.repeat(241)).ok).toBe(false);
+    expect(moderateLocally('bak https://ornek.com').ok).toBe(false);
+    expect(moderateLocally('www.ornek.com').ok).toBe(false);
+  });
+
+  it('hakaret ve spam tekrarını yakalar', () => {
+    expect(moderateLocally('salak bir şey').ok).toBe(false);
+    expect(moderateLocally('aaaaaaaaaaaa').ok).toBe(false);
+  });
+
+  it('normal ve nazik mesajlara izin verir', () => {
+    expect(moderateLocally('Bugün küçük bir cesaret gösterdim.').ok).toBe(true);
+    expect(moderateLocally('Bugün zordu ama yine de denedim.').ok).toBe(true);
+  });
+
+  it('aynı isim her zaman aynı rengi alır', () => {
+    expect(nameColor('Meraklı Kutu')).toBe(nameColor('Meraklı Kutu'));
+    expect(nameColor('A')).not.toBe(nameColor('B'));
   });
 });

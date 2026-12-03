@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowUp, Check, Flame, Plus, Send, ShieldCheck, Sparkles, Trophy, Users } from 'lucide-react';
+import { ArrowUp, Check, ChevronRight, Flame, MessageCircle, Plus, Send, ShieldCheck, Sparkles, Trophy, Users } from 'lucide-react';
 import { Button, Card, Chip, EmptyState, Progress, SectionTitle, Segmented, Stat } from '../components/ui';
 import { AVATARS } from '../data/boxes';
 import { CATEGORIES, CATEGORY_ORDER, getTask } from '../data/tasks';
@@ -173,13 +173,26 @@ export function SocialScreen() {
         </span>
       </header>
 
+      <Card tight onClick={() => navigate('/meydan')} style={{ marginTop: 12, cursor: 'pointer' }}>
+        <div className="row" style={{ gap: 10 }}>
+          <span className="list-row__icon" style={{ background: 'color-mix(in srgb, var(--accent) 14%, transparent)' }}>
+            <MessageCircle size={17} color="var(--accent)" />
+          </span>
+          <div className="grow">
+            <div style={{ fontWeight: 650, fontSize: '0.9rem' }}>Meydan · canlı sohbet</div>
+            <div className="tiny">Anlık mesajlar, günün sorusu ve nazik kurallar.</div>
+          </div>
+          <ChevronRight size={16} className="list-row__chev" />
+        </div>
+      </Card>
+
       <Segmented
         label="Sosyal sekmeler"
         value={tab}
         onChange={(v) => setTab(v)}
         items={[
           { id: 'akis', label: 'Akış' },
-          { id: 'meydan', label: 'Meydan' },
+          { id: 'meydan', label: 'Haftanın' },
           { id: 'liderlik', label: 'Sıralama' },
           { id: 'oneriler', label: 'Öneriler' },
         ]}

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
+  Bell,
   BookOpen,
   ChevronRight,
   Clock,
@@ -11,9 +12,10 @@ import {
   Share2,
   Sparkles,
   Timer,
+  Trash2,
 } from 'lucide-react';
 import { BoxVisual } from '../components/BoxVisual';
-import { Button, Card, Chip, Progress, SectionTitle, Stat } from '../components/ui';
+import { Button, Card, Chip, Progress, SectionTitle, Sheet, Stat } from '../components/ui';
 import { AVATARS, BOXES, FRAMES, THEMES, THEME_BY_ID } from '../data/boxes';
 import { DAILY_MISSIONS, weeklyChallengeFor } from '../data/meta';
 import { CATEGORIES, difficultyLabel, durationLabel, getTask } from '../data/tasks';
@@ -74,9 +76,11 @@ export function HomeScreen() {
   const avatar = AVATARS.find((a) => a.id === inventory.equipped.avatar) ?? AVATARS[0];
   const countdown = useMidnightCountdown();
   const [community, setCommunity] = useState<CommunityStats | null>(null);
+  const [inboxOpen, setInboxOpen] = useState(false);
   const missions = missionState(state);
   const challenge = weeklyChallengeState(state);
   const level = levelInfo(economy.xp);
+  const unread = state.inbox.filter((item) => !item.read).length;
 
   useEffect(() => {
     ensureToday();
@@ -176,6 +180,15 @@ export function HomeScreen() {
           <span className="pill pill--accent" title="Kıvılcım">
             <Sparkles size={15} /> {economy.sparks}
           </span>
+          <button
+            type="button"
+            className="btn btn--icon btn--ghost notif-btn"
+            onClick={() => setInboxOpen(true)}
+            aria-label={unread ? `Bildirimler, ${unread} okunmamış` : 'Bildirimler'}
+          >
+            <Bell size={18} />
+            {unread > 0 && <span className="notif-dot">{unread > 9 ? '9+' : unread}</span>}
+          </button>
           <button type="button" className="avatar avatar--sm" onClick={() => navigate('/profil')} aria-label="Profil">
             {avatar.emoji}
           </button>
@@ -368,6 +381,53 @@ export function HomeScreen() {
       <span className="tiny center-text" style={{ opacity: 0.5 }}>
         {FRAMES.length} çerçeve · {weeklyChallengeFor(new Date()).reward} kıvılcım ödül · {preferences.reduceMotion ? 'sakin mod açık' : 'animasyonlar açık'}
       </span>
+
+      <Sheet
+        open={inboxOpen}
+        onClose={() => {
+          setInboxOpen(false);
+          state.markInboxRead();
+        }}
+        title="Bildirimler"
+        eyebrow={unread ? `${unread} yeni` : 'hepsi okundu'}
+      >
+        {state.inbox.length === 0 ? (
+          <div className="center" style={{ padding: '18px 0', flexDirection: 'column', gap: 8 }}>
+            <span style={{ fontSize: 28 }}>🔔</span>
+            <div className="small">Şimdilik sessiz.</div>
+            <p className="tiny" style={{ margin: 0 }}>Yeni rozetler, seviyeler ve topluluk hedefleri burada görünecek.</p>
+          </div>
+        ) : (
+          <div className="stack gap-10">
+            {state.inbox.map((item) => (
+              <div key={item.id} className={`inbox-item ${item.read ? '' : 'inbox-item--unread'}`}>
+                <span className="inbox-item__icon" aria-hidden>
+                  {item.kind === 'rozet' ? '🏅' : item.kind === 'seviye' ? '⬆️' : item.kind === 'meydan' ? '🔥' : item.kind === 'seri' ? '🕯️' : '🔔'}
+                </span>
+                <div className="grow">
+                  <div className="inbox-item__title">{item.title}</div>
+                  <div className="tiny">{item.body}</div>
+                  <div className="tiny" style={{ opacity: 0.65, marginTop: 2 }}>{relativeTimeTR(item.at)}</div>
+                </div>
+                {!item.read && <span className="inbox-item__dot" aria-label="okunmadı" />}
+              </div>
+            ))}
+            <div className="row" style={{ gap: 8 }}>
+              <Button variant="soft" block onClick={() => state.markInboxRead()}>Tümünü okundu işaretle</Button>
+              <Button
+                variant="quiet"
+                block
+                onClick={() => {
+                  state.clearInbox();
+                  state.notify('Bildirimler temizlendi.', 'soft');
+                }}
+              >
+                <Trash2 size={14} /> Temizle
+              </Button>
+            </div>
+          </div>
+        )}
+      </Sheet>
     </div>
   );
 }

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
-import { BADGES, evaluateBadges } from '../data/badges';
+import { BADGE_BY_ID, BADGES, evaluateBadges } from '../data/badges';
 import { BOXES } from '../data/boxes';
 import { DAILY_MISSIONS, weeklyChallengeFor } from '../data/meta';
 import { AVATARS, FRAMES, THEMES, THEME_BY_ID } from '../data/boxes';
@@ -18,6 +18,7 @@ import type {
   Completion,
   CompletionResult,
   DayState,
+  InboxItem,
   JournalEntry,
   MoodId,
   Preferences,
@@ -78,6 +79,7 @@ function defaultState(): AppState {
     lastOpen: new Date().toISOString(),
     favorites: [],
     journal: [],
+    inbox: [],
     failures: [],
     lastResult: null,
     toast: null,
@@ -126,6 +128,8 @@ interface GameActions {
   toggleFavorite: (taskId: string) => boolean;
   saveJournal: (input: { text: string; promptId: string; mood?: MoodId }) => JournalEntry | null;
   deleteJournal: (id: string) => void;
+  markInboxRead: (id?: string) => void;
+  clearInbox: () => void;
   setCompletionMood: (completionId: string, mood: MoodId | null) => void;
   importState: (data: unknown) => { ok: boolean; message: string };
   exportState: () => string;
@@ -388,6 +392,22 @@ export const useGame = create<AppState & GameActions>()(
         const badges = { ...state.badges };
         const now = new Date().toISOString();
         for (const id of newBadgeIds) badges[id] = now;
+        const inboxItems: InboxItem[] = newBadgeIds.flatMap((id) => {
+          const badge = BADGE_BY_ID[id];
+          return badge
+            ? [{ id: randomId('in'), at: now, title: `Yeni rozet: ${badge.name}`, body: badge.desc, kind: 'rozet' as const, read: false }]
+            : [];
+        });
+        if (levelInfo.levels.length > 0) {
+          inboxItems.push({
+            id: randomId('in'),
+            at: now,
+            title: `Seviye ${levelInfo.level}`,
+            body: levelInfo.rewards.map((reward) => reward.label).join(' · ') || 'Yeni bir seviye açıldı.',
+            kind: 'seviye',
+            read: false,
+          });
+        }
         const withBadges = { ...nextState, badges };
         const result: CompletionResult = {
           completion,
@@ -412,6 +432,7 @@ export const useGame = create<AppState & GameActions>()(
           inventory: withBadges.inventory,
           challenges: withBadges.challenges,
           badges,
+          inbox: [...inboxItems, ...state.inbox].slice(0, 100),
           lastResult: result,
         });
         return result;
@@ -486,6 +507,17 @@ export const useGame = create<AppState & GameActions>()(
         set({
           challenges: { ...state.challenges, [challenge.key]: { ...entry, claimed: true } },
           economy: { ...state.economy, sparks: state.economy.sparks + challenge.reward },
+          inbox: [
+            {
+              id: randomId('in'),
+              at: new Date().toISOString(),
+              title: 'Haftanın meydan okuması tamam',
+              body: `+${challenge.reward} kıvılcım hesabına eklendi.`,
+              kind: 'meydan' as const,
+              read: false,
+            },
+            ...state.inbox,
+          ].slice(0, 100),
           toast: { id: randomId('toast'), text: `Meydan okuma tamam! +${challenge.reward} kıvılcım`, tone: 'success' },
         });
         return { ok: true, reward: challenge.reward };
@@ -633,6 +665,13 @@ export const useGame = create<AppState & GameActions>()(
 
       deleteJournal: (id) => set((s) => ({ journal: s.journal.filter((entry) => entry.id !== id) })),
 
+      markInboxRead: (id) =>
+        set((s) => ({
+          inbox: s.inbox.map((item) => (id ? (item.id === id ? { ...item, read: true } : item) : { ...item, read: true })),
+        })),
+
+      clearInbox: () => set({ inbox: [] }),
+
       setCompletionMood: (completionId, mood) =>
         set((s) => ({
           completions: s.completions.map((c) =>
@@ -688,6 +727,7 @@ export const useGame = create<AppState & GameActions>()(
           streak: { ...current.streak, ...p.streak },
           favorites: Array.isArray(p.favorites) ? p.favorites : current.favorites,
           journal: Array.isArray(p.journal) ? p.journal : current.journal,
+          inbox: Array.isArray(p.inbox) ? p.inbox : current.inbox,
           toast: null,
           lastResult: null,
         };

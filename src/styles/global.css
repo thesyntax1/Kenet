@@ -1572,3 +1572,141 @@ img {
   height: 4px;
   border-radius: 99px;
 }
+
+/* ------------------------------------------------------------------ *
+ * Meydan — canlı sohbet
+ * ------------------------------------------------------------------ */
+
+.meydan { padding-bottom: 0; }
+.meydan__status { margin-bottom: 6px; }
+.meydan__status .btn { padding: 6px 10px; font-size: 0.68rem; }
+.meydan__list {
+  flex: 1;
+  min-height: 220px;
+  max-height: 50dvh;
+  overflow-y: auto;
+  padding: 8px 2px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overscroll-behavior: contain;
+}
+.meydan__group { display: flex; flex-direction: column; gap: 8px; }
+.meydan__day {
+  align-self: center;
+  font-size: 0.62rem;
+  color: var(--muted-2);
+  background: rgba(255, 255, 255, 0.05);
+  padding: 3px 10px;
+  border-radius: 99px;
+}
+.bubble {
+  max-width: 86%;
+  align-self: flex-start;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 16px 16px 16px 6px;
+  padding: 9px 12px;
+  animation: bubbleIn 0.2s ease both;
+}
+.bubble--own {
+  align-self: flex-end;
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 28%, transparent);
+  border-radius: 16px 16px 6px 16px;
+}
+@keyframes bubbleIn {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.bubble__author { font-size: 0.68rem; font-weight: 650; margin-bottom: 2px; }
+.bubble__body { font-size: 0.88rem; line-height: 1.45; white-space: pre-wrap; word-break: break-word; }
+.bubble__meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.6rem;
+  color: var(--muted-2);
+  margin-top: 4px;
+}
+.bubble__flag {
+  border: none;
+  background: none;
+  color: var(--muted-2);
+  font-size: 0.6rem;
+  display: inline-flex;
+  gap: 3px;
+  align-items: center;
+  cursor: pointer;
+  padding: 0;
+}
+.bubble__flag:hover { color: var(--bad); }
+.meydan__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  padding: 34px 20px;
+  color: var(--muted);
+}
+.meydan__composer {
+  position: sticky;
+  bottom: 0;
+  padding: 8px 0 calc(8px + var(--safe-bottom));
+  background: linear-gradient(180deg, rgba(7, 6, 11, 0) 0%, #07060b 24%);
+}
+.meydan__input {
+  min-height: 46px;
+  max-height: 120px;
+  resize: none;
+  padding: 12px 14px;
+  line-height: 1.4;
+}
+
+/* ------------------------------------------------------------------ *
+ * Bildirim merkezi
+ * ------------------------------------------------------------------ */
+
+.notif-btn { position: relative; width: 38px; height: 38px; }
+.notif-dot {
+  position: absolute;
+  top: 2px;
+  right: 0;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 99px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.6rem;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  line-height: 1;
+}
+.inbox-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.inbox-item--unread {
+  border-color: color-mix(in srgb, var(--accent) 30%, transparent);
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+.inbox-item__icon { font-size: 1.15rem; line-height: 1.3; }
+.inbox-item__title { font-size: 0.85rem; font-weight: 650; }
+.inbox-item__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--accent);
+  margin-top: 5px;
+  flex: none;
+}

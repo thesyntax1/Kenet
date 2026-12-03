@@ -26,6 +26,7 @@ const PremiumScreen = lazy(() => import('./screens/Premium').then((m) => ({ defa
 const WrapScreen = lazy(() => import('./screens/Wrap').then((m) => ({ default: m.WrapScreen })));
 const CalendarScreen = lazy(() => import('./screens/Calendar').then((m) => ({ default: m.CalendarScreen })));
 const JournalScreen = lazy(() => import('./screens/Journal').then((m) => ({ default: m.JournalScreen })));
+const MeydanScreen = lazy(() => import('./screens/Meydan').then((m) => ({ default: m.MeydanScreen })));
 
 function RouteFallback() {
   return (
@@ -231,6 +232,7 @@ function Shell() {
           <Route path="/yil" element={<WrapScreen />} />
           <Route path="/takvim" element={<CalendarScreen />} />
           <Route path="/gunluk" element={<JournalScreen />} />
+          <Route path="/meydan" element={<MeydanScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>

@@ -157,9 +157,21 @@ export interface AppState {
   lastOpen: string;
   favorites: string[];
   journal: JournalEntry[];
+  inbox: InboxItem[];
   failures: { at: string; category: CategoryId; day: string }[];
   lastResult: CompletionResult | null;
   toast: { id: string; text: string; tone?: 'default' | 'success' | 'soft' } | null;
+}
+
+export type InboxKind = 'rozet' | 'seviye' | 'meydan' | 'sistem' | 'seri';
+
+export interface InboxItem {
+  id: string;
+  at: string;
+  title: string;
+  body: string;
+  kind: InboxKind;
+  read: boolean;
 }
 
 export interface JournalEntry {
