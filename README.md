@@ -63,16 +63,16 @@ Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.9.1-debug.apk` (~6,5 MB, SHA-256 dosyası yanında).
+`kutucuk-0.9.2-debug.apk` (~6,5 MB, SHA-256 dosyası yanında).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.9.1-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.9.2-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.9.1`) otomatik olarak GitHub Release'e APK ekler.
+Etiketli sürümler (`android-v0.9.2`) otomatik olarak GitHub Release'e APK ekler.
 
 ### Yerelde derleme
 

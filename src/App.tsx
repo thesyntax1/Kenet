@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
 import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { TabBar } from './components/TabBar';
 import { ToastHost } from './components/ui';
@@ -9,6 +9,7 @@ import { clearFriendPayload, readFriendPayload } from './lib/share';
 import { collectDiagnostics, copyText, diagnosticsText, logError } from './lib/diagnostics';
 import { useGame } from './store/useGame';
 import { useOnline } from './lib/online';
+import { CLOUD_ENABLED, saveCloudSnapshot } from './lib/supabase';
 import { HomeScreen } from './screens/Home';
 import { OnboardingScreen } from './screens/Onboarding';
 import { TaskScreen } from './screens/TaskScreen';
@@ -106,6 +107,22 @@ function useFriendInvite() {
   }, [receiveFriendTask, onboardingDone]);
 }
 
+/** Oturum açıksa, tamamlamalardan sonra sessiz bulut yedeği (5 dakikada en fazla bir kez). */
+function useAutoBackup() {
+  const completed = useGame((s) => s.completions.length);
+  const lastBackup = useRef(0);
+  useEffect(() => {
+    if (!CLOUD_ENABLED || completed === 0) return;
+    const now = Date.now();
+    if (now - lastBackup.current < 5 * 60 * 1000) return;
+    lastBackup.current = now;
+    const { toast, lastResult, ...rest } = useGame.getState();
+    void toast;
+    void lastResult;
+    saveCloudSnapshot(rest).catch(() => undefined);
+  }, [completed]);
+}
+
 function useErrorTelemetry() {
   useEffect(() => {
     const onError = (event: ErrorEvent) => logError('window', event.error ?? event.message);
@@ -130,6 +147,7 @@ function Shell() {
   const online = useOnline();
 
   useErrorTelemetry();
+  useAutoBackup();
   useDayRefresh();
   useNotificationScheduler();
   useFriendInvite();

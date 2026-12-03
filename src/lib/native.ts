@@ -57,6 +57,26 @@ export async function initNativeChrome(): Promise<void> {
   }
 }
 
+/** Bildirim metinleri döner: her gün aynı cümleyi görmek insanı yorar. */
+const REMINDER_LINES = [
+  'Bugünün kutusu hazır. Küçük bir şey yeter.',
+  'Kutun seni bekliyor. Bir dakikan var mı?',
+  'Bugün için seçilmiş küçük bir davet var.',
+  'Küçük bir cesaret, günün geri kalanını değiştirebilir.',
+  'Kutuda ne var diye merak etmiyor musun?',
+  'Bugün zorunlu değil; sadece bir davet.',
+  'Küçük bir şey yapmak, hiçbir şey yapmamaktan iyidir.',
+  'Bugünün kutusu senin ritmini bekliyor.',
+  'Bir nefes, bir adım, bir kutu.',
+  'Hazır olduğunda kutu burada.',
+];
+
+export function dailyReminderBody(date: Date = new Date()): string {
+  const start = new Date(date.getFullYear(), 0, 0);
+  const dayOfYear = Math.floor((date.getTime() - start.getTime()) / 86400000);
+  return REMINDER_LINES[dayOfYear % REMINDER_LINES.length];
+}
+
 /** Günde tek yerel bildirim — telefonda uygulama kapalıyken de çalışır. */
 export async function scheduleDailyReminder(hour: number, enabled: boolean, requestPermission = true): Promise<{ ok: boolean; message: string }> {
   if (!isNative()) return { ok: false, message: 'Yerel bildirim yalnızca mobil uygulamada kullanılabilir.' };
@@ -74,7 +94,7 @@ export async function scheduleDailyReminder(hour: number, enabled: boolean, requ
         {
           id: 1001,
           title: 'Kutucuk',
-          body: 'Bugünün kutusu hazır. Küçük bir şey yeter.',
+          body: dailyReminderBody(),
           schedule: { on: { hour, minute: 0 }, repeats: true, allowWhileIdle: true },
           smallIcon: 'ic_stat_kutucuk',
           iconColor: '#F5B942',

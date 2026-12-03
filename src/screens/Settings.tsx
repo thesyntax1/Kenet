@@ -480,6 +480,7 @@ export function SettingsScreen() {
               <div className="checklist__item"><ShieldCheck size={14} /><span>Toplulukta yalnızca görev metni ve takma ad görünür.</span></div>
               <div className="checklist__item"><ShieldCheck size={14} /><span>Yorum yok, konum yok, reklam takibi yok.</span></div>
               <div className="checklist__item"><ShieldCheck size={14} /><span>KVKK: veri indirme, düzeltme ve silme hakkın var.</span></div>
+              <div className="checklist__item"><Cloud size={14} /><span>Oturum açıksa tamamlamalar sessizce yedeklenir (en fazla 5 dakikada bir).</span></div>
             </div>
             <div className="divider" />
             <div className="stack gap-8">
