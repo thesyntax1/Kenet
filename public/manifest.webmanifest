@@ -1,0 +1,26 @@
+{
+  "name": "Kutucuk — Bugünün küçük cesareti",
+  "short_name": "Kutucuk",
+  "description": "Her gün küçük bir kutu, içinde bir davet. Küçük eylemlerle nazik alışkanlıklar.",
+  "lang": "tr",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "portrait",
+  "background_color": "#08060c",
+  "theme_color": "#0b0a10",
+  "categories": ["lifestyle", "health", "productivity"],
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Bugünün kutusu", "short_name": "Kutu", "url": "/", "description": "Kutunu aç" },
+    { "name": "Koleksiyon", "short_name": "Koleksiyon", "url": "/koleksiyon" },
+    { "name": "Haftalık özet", "short_name": "Özet", "url": "/ozet" }
+  ]
+}

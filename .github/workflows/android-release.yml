@@ -1,0 +1,43 @@
+name: Android Release (tag)
+
+on:
+  push:
+    tags:
+      - 'android-v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run build
+      - run: npx cap sync android
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: APK derle
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+      - name: Sürüme ekle
+        uses: softprops/action-gh-release@v2
+        with:
+          files: android/app/build/outputs/apk/debug/app-debug.apk
+          name: Kutucuk ${{ github.ref_name }}
+          body: |
+            Kutucuk Android APK (debug imzalı, doğrudan kurulabilir).
+            - Kurulum: APK'yı indir → "Bilinmeyen kaynaklardan yüklemeye izin ver" → kur.
+            - Sürüm: 0.9.0
+          generate_release_notes: false

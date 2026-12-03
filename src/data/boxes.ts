@@ -1,0 +1,190 @@
+import type { BoxType, Rarity } from '../types';
+
+export interface BoxDef {
+  type: BoxType;
+  name: string;
+  rarity: Rarity;
+  sparks: number;
+  blurb: string;
+  condition: string;
+  gradient: string;
+  ribbon: string;
+  glow: string;
+  emoji: string;
+  durationBias: 'kisa' | 'orta' | 'uzun' | 'karisik';
+}
+
+export const BOXES: Record<BoxType, BoxDef> = {
+  gunluk: {
+    type: 'gunluk',
+    name: 'Günlük Kutu',
+    rarity: 'yaygin',
+    sparks: 10,
+    blurb: 'Her gün senin için hazırlanan küçük bir davet.',
+    condition: 'Her gün 1 ücretsiz',
+    gradient: 'linear-gradient(155deg,#F5B942 0%,#E9824B 55%,#C4552F 100%)',
+    ribbon: '#7C2D12',
+    glow: 'rgba(245,185,66,.45)',
+    emoji: '🎁',
+    durationBias: 'kisa',
+  },
+  nadir: {
+    type: 'nadir',
+    name: 'Nadir Kutu',
+    rarity: 'nadir',
+    sparks: 25,
+    blurb: 'Biraz daha derin bir görev, biraz daha fazla kıvılcım.',
+    condition: '3 günlük seri',
+    gradient: 'linear-gradient(155deg,#8B7CF6 0%,#5B4BD6 55%,#312A78 100%)',
+    ribbon: '#1E1B4B',
+    glow: 'rgba(139,124,246,.5)',
+    emoji: '💜',
+    durationBias: 'orta',
+  },
+  efsane: {
+    type: 'efsane',
+    name: 'Efsane Kutu',
+    rarity: 'efsane',
+    sparks: 60,
+    blurb: 'Yarım gününü değiştirebilecek bir görev. Hazırsan.',
+    condition: '7 günlük seri',
+    gradient: 'linear-gradient(155deg,#FFD9A0 0%,#D9A441 45%,#8A5A17 100%)',
+    ribbon: '#4A2E08',
+    glow: 'rgba(255,217,160,.55)',
+    emoji: '👑',
+    durationBias: 'uzun',
+  },
+  gizli: {
+    type: 'gizli',
+    name: 'Gizli Kutu',
+    rarity: 'gizli',
+    sparks: 40,
+    blurb: 'Nereden çıktığı belli değil. Açmadan bilemezsin.',
+    condition: '%5 sürpriz şans',
+    gradient: 'linear-gradient(155deg,#3DDC97 0%,#0F9B73 50%,#0B4F46 100%)',
+    ribbon: '#052E2B',
+    glow: 'rgba(61,220,151,.45)',
+    emoji: '🔮',
+    durationBias: 'karisik',
+  },
+  arkadas: {
+    type: 'arkadas',
+    name: 'Arkadaş Kutusu',
+    rarity: 'gizli',
+    sparks: 30,
+    blurb: 'Bir arkadaşın senin için seçti. İkinize de kıvılcım.',
+    condition: 'Haftada 1',
+    gradient: 'linear-gradient(155deg,#FF9EC4 0%,#E0507F 55%,#8A1F45 100%)',
+    ribbon: '#4C0B22',
+    glow: 'rgba(255,158,196,.45)',
+    emoji: '💌',
+    durationBias: 'karisik',
+  },
+  hediye: {
+    type: 'hediye',
+    name: 'Hediye Kutusu',
+    rarity: 'efsane',
+    sparks: 50,
+    blurb: 'Beklemediğin anda gelen küçük bir hediye.',
+    condition: 'Etkinlik / ödül',
+    gradient: 'linear-gradient(155deg,#7FE7F5 0%,#3AA8C9 55%,#145A72 100%)',
+    ribbon: '#062C37',
+    glow: 'rgba(127,231,245,.45)',
+    emoji: '🎊',
+    durationBias: 'kisa',
+  },
+  donus: {
+    type: 'donus',
+    name: 'Geri Dönüş Kutusu',
+    rarity: 'nadir',
+    sparks: 15,
+    blurb: 'Aradan zaman geçti. Bu kutu seni suçlamıyor.',
+    condition: '7+ gün giriş yoksa',
+    gradient: 'linear-gradient(155deg,#B7C4CF 0%,#7D8FA3 55%,#43505E 100%)',
+    ribbon: '#232D36',
+    glow: 'rgba(183,196,207,.4)',
+    emoji: '🕊️',
+    durationBias: 'kisa',
+  },
+};
+
+export const RARITY_META: Record<Rarity, { name: string; color: string; soft: string; label: string }> = {
+  yaygin: { name: 'Yaygın', color: '#F5B942', soft: 'rgba(245,185,66,.14)', label: 'Günlük' },
+  nadir: { name: 'Nadir', color: '#A78BFA', soft: 'rgba(167,139,250,.16)', label: 'Nadir' },
+  efsane: { name: 'Efsane', color: '#FFD9A0', soft: 'rgba(255,217,160,.16)', label: 'Efsane' },
+  gizli: { name: 'Gizli', color: '#3DDC97', soft: 'rgba(61,220,151,.15)', label: 'Gizli' },
+};
+
+export interface ThemeDef {
+  id: string;
+  name: string;
+  desc: string;
+  price: number;
+  accent: string;
+  paper: string;
+  boxGradient: string;
+  ribbon: string;
+  glow: string;
+  free?: boolean;
+  premium?: boolean;
+  unlockLevel?: number;
+}
+
+export const THEMES: ThemeDef[] = [
+  { id: 'gece', name: 'Gece Yarısı', desc: 'Varsayılan. Sıcak bir lamba, karanlık bir oda.', price: 0, accent: '#F5B942', paper: '#171422', boxGradient: 'linear-gradient(155deg,#F5B942,#E9824B 55%,#B34A28)', ribbon: '#7C2D12', glow: 'rgba(245,185,66,.35)', free: true },
+  { id: 'seftali', name: 'Şeftali Şafağı', desc: 'Yumuşak pembe, sabahın ilk ışığı.', price: 0, accent: '#FFB08A', paper: '#241A1C', boxGradient: 'linear-gradient(155deg,#FFC9A8,#F08A6C 55%,#B4523D)', ribbon: '#7A2E22', glow: 'rgba(255,176,138,.35)', free: true },
+  { id: 'orman', name: 'Orman', desc: 'Yosun, çam ve derin yeşil.', price: 0, accent: '#8FE3B0', paper: '#141F1A', boxGradient: 'linear-gradient(155deg,#B7F0C8,#4FAF7C 55%,#22664A)', ribbon: '#0E3B29', glow: 'rgba(143,227,176,.32)', free: true },
+  { id: 'okyanus', name: 'Okyanus', desc: 'Serin bir mavi, uzun bir nefes.', price: 180, accent: '#7FD4F0', paper: '#101C26', boxGradient: 'linear-gradient(155deg,#A8E6F7,#3E9CC4 55%,#185571)', ribbon: '#083243', glow: 'rgba(127,212,240,.32)' },
+  { id: 'altin', name: 'Altın Toz', desc: 'Küçük bir kutlama gibi parlayan kutu.', price: 240, accent: '#FFD98A', paper: '#211C12', boxGradient: 'linear-gradient(155deg,#FFE7B0,#D9A441 55%,#8A5A17)', ribbon: '#4A2E08', glow: 'rgba(255,217,138,.4)' },
+  { id: 'polaroid', name: 'Polaroid', desc: 'Krem kâğıt, nostaljik bir kutu.', price: 200, accent: '#EADFC8', paper: '#1E1B18', boxGradient: 'linear-gradient(155deg,#F7EEDC,#D9C7A3 55%,#8F7B57)', ribbon: '#4A3E28', glow: 'rgba(234,223,200,.3)' },
+  { id: 'neon', name: 'Neon Kutu', desc: 'Geceye bir çizgi çek.', price: 280, accent: '#7CFFCB', paper: '#101A1C', boxGradient: 'linear-gradient(155deg,#8AFFF0,#2AD4B4 50%,#0B6F6A)', ribbon: '#043B39', glow: 'rgba(124,255,203,.4)' },
+  { id: 'sakura', name: 'Sakura', desc: 'Narin, pembe ve biraz rüzgârlı.', price: 260, accent: '#FFC2D6', paper: '#241A20', boxGradient: 'linear-gradient(155deg,#FFD9E5,#F09BB7 55%,#AC5578)', ribbon: '#5A2137', glow: 'rgba(255,194,214,.35)' },
+  { id: 'kozmos', name: 'Kozmos', desc: 'Yıldız tozu ve mor bir gökyüzü.', price: 320, accent: '#C4B5FD', paper: '#151326', boxGradient: 'linear-gradient(155deg,#D8CCFF,#7C6BE0 55%,#3B2E8A)', ribbon: '#20174F', glow: 'rgba(196,181,253,.38)' },
+  { id: 'kadife', name: 'Kadife', desc: 'Derin bordo, yumuşak bir doku.', price: 300, accent: '#E8A0B4', paper: '#211419', boxGradient: 'linear-gradient(155deg,#F2B8C6,#B14A6A 55%,#5D1B32)', ribbon: '#320B18', glow: 'rgba(232,160,180,.32)' },
+  { id: 'kar', name: 'Kar', desc: 'Sessiz, beyaz, dingin.', price: 220, accent: '#E6F0FF', paper: '#161B23', boxGradient: 'linear-gradient(155deg,#FFFFFF,#C9D8EA 55%,#8798B0)', ribbon: '#4A5768', glow: 'rgba(230,240,255,.3)' },
+  { id: 'bakir', name: 'Bakır', desc: 'Sıcak metal, eski bir kutu.', price: 240, accent: '#F0B27A', paper: '#211812', boxGradient: 'linear-gradient(155deg,#FFCFA0,#B96F3C 55%,#6A3717)', ribbon: '#3A1B09', glow: 'rgba(240,178,122,.32)' },
+];
+
+export const THEME_BY_ID: Record<string, ThemeDef> = Object.fromEntries(THEMES.map((t) => [t.id, t]));
+
+export interface FrameDef {
+  id: string;
+  name: string;
+  desc: string;
+  price: number;
+  style: string;
+}
+
+export const FRAMES: FrameDef[] = [
+  { id: 'sade', name: 'Sade', desc: 'Kartpostalın kendi hali', price: 0, style: '1px solid rgba(255,255,255,.12)' },
+  { id: 'altin-cerceve', name: 'Altın Çerçeve', desc: 'Işıltılı ince bir kenar', price: 120, style: '1px solid rgba(245,185,66,.5)' },
+  { id: 'kagit', name: 'Kâğıt', desc: 'Eskitilmiş bir kenar', price: 90, style: '1px dashed rgba(234,223,200,.4)' },
+  { id: 'isik', name: 'Işık Halkası', desc: 'İçten dışa parlayan yumuşak halka', price: 200, style: '1px solid rgba(124,255,203,.45)' },
+  { id: 'efsane', name: 'Efsane', desc: 'Efsane kutusu açanlara', price: 0, style: '1px solid rgba(255,217,160,.6)' },
+];
+
+export interface AvatarDef {
+  id: string;
+  emoji: string;
+  name: string;
+  price: number;
+}
+
+export const AVATARS: AvatarDef[] = [
+  { id: 'kutu', emoji: '🎁', name: 'Kutu', price: 0 },
+  { id: 'kedi', emoji: '🐈', name: 'Kedi', price: 0 },
+  { id: 'tilki', emoji: '🦊', name: 'Tilki', price: 60 },
+  { id: 'balik', emoji: '🐠', name: 'Balık', price: 60 },
+  { id: 'kurbaga', emoji: '🐸', name: 'Kurbağa', price: 60 },
+  { id: 'baykus', emoji: '🦉', name: 'Baykuş', price: 80 },
+  { id: 'yildiz', emoji: '🌟', name: 'Yıldız', price: 100 },
+  { id: 'ay', emoji: '🌙', name: 'Ay', price: 100 },
+  { id: 'kaktus', emoji: '🌵', name: 'Kaktüs', price: 80 },
+  { id: 'mantar', emoji: '🍄', name: 'Mantar', price: 80 },
+  { id: 'uzay', emoji: '🚀', name: 'Roket', price: 140 },
+  { id: 'kalp', emoji: '💫', name: 'Işık', price: 140 },
+];
+
+export function boxSparkReward(type: BoxType): number {
+  return BOXES[type].sparks;
+}

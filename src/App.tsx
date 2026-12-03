@@ -1,0 +1,200 @@
+import { Component, lazy, Suspense, useEffect, type ReactNode } from 'react';
+import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { TabBar } from './components/TabBar';
+import { ToastHost } from './components/ui';
+import { THEMES, THEME_BY_ID } from './data/boxes';
+import { dayKey } from './lib/date';
+import { initNativeChrome, isNative, minimizeApp, onAndroidBack, scheduleDailyReminder } from './lib/native';
+import { clearFriendPayload, readFriendPayload } from './lib/share';
+import { useGame } from './store/useGame';
+import { HomeScreen } from './screens/Home';
+import { OnboardingScreen } from './screens/Onboarding';
+import { TaskScreen } from './screens/TaskScreen';
+
+// Ağır ekranlar tembel yüklenir: ilk açılış daha hızlı, mobil veri daha az.
+const CollectionScreen = lazy(() => import('./screens/Collection').then((m) => ({ default: m.CollectionScreen })));
+const SocialScreen = lazy(() => import('./screens/Social').then((m) => ({ default: m.SocialScreen })));
+const ProfileScreen = lazy(() => import('./screens/Profile').then((m) => ({ default: m.ProfileScreen })));
+const SettingsScreen = lazy(() => import('./screens/Settings').then((m) => ({ default: m.SettingsScreen })));
+const BadgesScreen = lazy(() => import('./screens/Badges').then((m) => ({ default: m.BadgesScreen })));
+const ShopScreen = lazy(() => import('./screens/Shop').then((m) => ({ default: m.ShopScreen })));
+const SummaryScreen = lazy(() => import('./screens/Summary').then((m) => ({ default: m.SummaryScreen })));
+const PremiumScreen = lazy(() => import('./screens/Premium').then((m) => ({ default: m.PremiumScreen })));
+
+function RouteFallback() {
+  return (
+    <div className="screen" style={{ minHeight: '60dvh', justifyContent: 'center', alignItems: 'center' }}>
+      <div className="eyebrow" style={{ animation: 'pulse 1.6s infinite' }}>yükleniyor…</div>
+    </div>
+  );
+}
+
+const TAB_PATHS = new Set(['/', '/koleksiyon', '/sosyal', '/profil']);
+const NOTIFIED_KEY = 'kutucuk-last-notified';
+
+function useNotificationScheduler() {
+  const ensureToday = useGame((s) => s.ensureToday);
+  const notifyHour = useGame((s) => s.profile.notifyHour);
+  useEffect(() => {
+    ensureToday();
+  }, [ensureToday]);
+
+  useEffect(() => {
+    if (isNative()) {
+      scheduleDailyReminder(notifyHour, true, false).catch(() => undefined);
+      return;
+    }
+    const check = () => {
+      const state = useGame.getState();
+      if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return;
+      const now = new Date();
+      const hour = now.getHours();
+      if (state.profile.quietHours && (hour >= 23 || hour < 8)) return;
+      if (hour < state.profile.notifyHour) return;
+      if (localStorage.getItem(NOTIFIED_KEY) === dayKey()) return;
+      const today = state.days[dayKey()];
+      if (today && (today.status === 'tamamlandi' || today.status === 'kismen')) return;
+      try {
+        new Notification('Kutucuk', {
+          body: 'Bugünün kutusu hazır. Küçük bir şey yeter.',
+          icon: '/icon-192.png',
+          tag: 'kutucuk-daily',
+        });
+        localStorage.setItem(NOTIFIED_KEY, dayKey());
+      } catch {
+        /* yoksay */
+      }
+    };
+    check();
+    const timer = setInterval(check, 60000);
+    return () => clearInterval(timer);
+  }, [notifyHour]);
+}
+
+function useFriendInvite() {
+  const receiveFriendTask = useGame((s) => s.receiveFriendTask);
+  const onboardingDone = useGame((s) => s.profile.onboardingDone);
+  useEffect(() => {
+    const payload = readFriendPayload();
+    if (!payload) return;
+    if (onboardingDone) {
+      receiveFriendTask(payload);
+      clearFriendPayload();
+    }
+  }, [receiveFriendTask, onboardingDone]);
+}
+
+function Shell() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const onboardingDone = useGame((s) => s.profile.onboardingDone);
+  const themeId = useGame((s) => s.inventory.equipped.theme);
+  const preferences = useGame((s) => s.preferences);
+  const theme = THEME_BY_ID[themeId] ?? THEMES[0];
+  const showTabs = TAB_PATHS.has(location.pathname);
+
+  useNotificationScheduler();
+  useFriendInvite();
+
+  useEffect(() => {
+    initNativeChrome();
+  }, []);
+
+  useEffect(() => {
+    let remove: (() => void) | undefined;
+    onAndroidBack(() => {
+      if (location.pathname !== '/') navigate(-1);
+      else minimizeApp();
+    }).then((fn) => {
+      remove = fn;
+    });
+    return () => remove?.();
+  }, [location.pathname, navigate]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+  }, [location.pathname]);
+
+  useEffect(() => {
+    document.documentElement.style.setProperty('--scale', String(preferences.fontScale));
+  }, [preferences.fontScale]);
+
+  if (!onboardingDone && location.pathname !== '/onboarding') {
+    return <Navigate to="/onboarding" replace />;
+  }
+  if (onboardingDone && location.pathname === '/onboarding') {
+    return <Navigate to="/" replace />;
+  }
+
+  return (
+    <div
+      className={`app ${preferences.highContrast ? 'app--contrast' : ''} ${preferences.reduceMotion ? 'app--calm' : ''}`}
+      style={{
+        ['--accent' as string]: theme.accent,
+        ['--accent-ink' as string]: '#221607',
+        ['--glow' as string]: theme.glow,
+        ['--paper' as string]: theme.paper,
+      }}
+    >
+      <div className="app-frame">
+        <Suspense fallback={<RouteFallback />}>
+        <Routes>
+          <Route path="/" element={<HomeScreen />} />
+          <Route path="/onboarding" element={<OnboardingScreen />} />
+          <Route path="/gorev" element={<TaskScreen />} />
+          <Route path="/koleksiyon" element={<CollectionScreen />} />
+          <Route path="/sosyal" element={<SocialScreen />} />
+          <Route path="/profil" element={<ProfileScreen />} />
+          <Route path="/ayarlar" element={<SettingsScreen />} />
+          <Route path="/rozetler" element={<BadgesScreen />} />
+          <Route path="/magaza" element={<ShopScreen />} />
+          <Route path="/ozet" element={<SummaryScreen />} />
+          <Route path="/premium" element={<PremiumScreen />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+        </Suspense>
+        {showTabs && <TabBar />}
+      </div>
+      <ToastHost />
+    </div>
+  );
+}
+
+class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | null }> {
+  state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  render() {
+    if (this.state.error) {
+      return (
+        <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 24, background: '#0b0a10', color: '#f4f1ea' }}>
+          <div style={{ maxWidth: 380, textAlign: 'center' }}>
+            <div style={{ fontSize: 44 }}>🫣</div>
+            <h1 style={{ fontFamily: 'Georgia, serif', fontSize: '1.6rem', margin: '14px 0 8px' }}>Küçük bir aksaklık oldu.</h1>
+            <p style={{ color: '#a9a3b8', fontSize: '.9rem' }}>Kutucuk toparlanmaya çalışıyor. Sayfayı yenilemek genelde işe yarar.</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              style={{ marginTop: 16, padding: '13px 20px', borderRadius: 14, background: '#f5b942', color: '#221607', fontWeight: 700, border: 'none' }}
+            >
+              Yenile
+            </button>
+          </div>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+export default function App() {
+  const Router = isNative() ? HashRouter : BrowserRouter;
+  return (
+    <ErrorBoundary>
+      <Router>
+        <Shell />
+      </Router>
+    </ErrorBoundary>
+  );
+}

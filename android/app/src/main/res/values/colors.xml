@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="colorPrimary">#F5B942</color>
+    <color name="colorPrimaryDark">#08060C</color>
+    <color name="colorAccent">#F5B942</color>
+    <color name="kutucukBackground">#08060C</color>
+    <color name="kutucukAmber">#F5B942</color>
+</resources>

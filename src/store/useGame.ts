@@ -1,0 +1,693 @@
+import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
+import { BADGES, evaluateBadges } from '../data/badges';
+import { BOXES } from '../data/boxes';
+import { DAILY_MISSIONS, weeklyChallengeFor } from '../data/meta';
+import { AVATARS, FRAMES, THEMES, THEME_BY_ID } from '../data/boxes';
+import { TASK_BY_ID, getTask } from '../data/tasks';
+import { applyCompletion, refillMonthlyFreezes } from '../engine/streak';
+import { badgeStats } from '../engine/stats';
+import { completionReward, rewardsBetween } from '../engine/progression';
+import { recommendTask, chooseBoxType } from '../engine/recommend';
+import { randomId } from '../engine/rng';
+import { addDays, dayKey, daysBetween, weekStartKey } from '../lib/date';
+import type {
+  AppState,
+  BoxType,
+  CategoryId,
+  Completion,
+  CompletionResult,
+  DayState,
+  Preferences,
+  Profile,
+  Rarity,
+} from '../types';
+
+const STORAGE_KEY = 'kutucuk-state-v1';
+const TOTAL_FREE_REROLLS = 1;
+const PREMIUM_REROLLS = 3;
+const REROLL_COST = 20;
+
+const NAMES = ['Meraklı Kutu', 'Gece Yolcusu', 'Küçük Kâşif', 'Sessiz Kıvılcım', 'Kutu Meraklısı', 'Yıldız Toplayıcı'];
+
+export function defaultProfile(): Profile {
+  return {
+    name: '',
+    pronoun: 'sen',
+    categories: ['sosyal', 'beden', 'zihin', 'yaraticilik', 'iliski', 'gizem'],
+    difficulty: 2,
+    dailyMinutes: 5,
+    notifyHour: 20,
+    socialEnabled: true,
+    ageBucket: 'gizli',
+    onboardingDone: false,
+    flexibleStreak: true,
+    quietHours: true,
+    joinedAt: new Date().toISOString(),
+  };
+}
+
+function defaultState(): AppState {
+  return {
+    version: 1,
+    profile: defaultProfile(),
+    preferences: { fontScale: 1, highContrast: false, reduceMotion: false, haptics: true, sound: true },
+    economy: { sparks: 0, stardust: 0, xp: 0, lifetimeSparks: 0 },
+    streak: { current: 0, longest: 0, lastCompleted: null, freezes: 1, freezeMonth: '', skipUsedWeek: null },
+    completions: [],
+    days: {},
+    meta: null,
+    inventory: {
+      owned: ['gece', 'seftali', 'orman', 'sade', 'kutu', 'kedi', 'altin-cerceve'],
+      equipped: { theme: 'gece', frame: 'sade', avatar: 'kutu' },
+    },
+    badges: {},
+    social: {
+      deviceId: randomId('cihaz'),
+      displayName: NAMES[Math.floor(Math.random() * NAMES.length)],
+      shareAnonymously: false,
+      reacted: {},
+      hidden: false,
+    },
+    challenges: {},
+    seen: {},
+    premium: false,
+    tutorialStep: 0,
+    lastOpen: new Date().toISOString(),
+    failures: [],
+    lastResult: null,
+    toast: null,
+  };
+}
+
+export type ItemKind = 'theme' | 'frame' | 'avatar';
+
+export interface CompleteInput {
+  note?: string;
+  hasPhoto: boolean;
+  hasAudio: boolean;
+  partial: boolean;
+  shareToFeed: boolean;
+}
+
+interface GameActions {
+  ensureToday: () => void;
+  finishOnboarding: (profile: Partial<Profile>) => void;
+  openBox: (boxType?: BoxType) => void;
+  openPremiumBox: () => boolean;
+  rerollTask: () => { ok: boolean; message: string };
+  completeTask: (input: CompleteInput) => CompletionResult | null;
+  failTask: () => void;
+  postponeTask: () => void;
+  resumeTask: () => void;
+  claimMission: (id: string) => void;
+  claimBonus: () => void;
+  claimChallenge: () => { ok: boolean; reward: number };
+  startChallenge: () => { ok: boolean; message: string };
+  markChallengeShared: () => void;
+  buy: (kind: ItemKind, id: string, price: number) => { ok: boolean; message: string };
+  equip: (kind: ItemKind, id: string) => void;
+  setPrefs: (prefs: Partial<Preferences>) => void;
+  setProfile: (profile: Partial<Profile>) => void;
+  setPremium: (value: boolean) => void;
+  setDisplayName: (name: string) => void;
+  setAnonymous: (value: boolean) => void;
+  notify: (text: string, tone?: 'default' | 'success' | 'soft') => void;
+  clearToast: () => void;
+  clearResult: () => void;
+  receiveFriendTask: (payload: { taskId: string; from: string; note?: string }) => void;
+  markSeen: (key: string) => void;
+  markCompletionShared: (id: string) => void;
+  importState: (data: unknown) => { ok: boolean; message: string };
+  exportState: () => string;
+  resetAll: () => void;
+  setTutorialStep: (step: number) => void;
+}
+
+export function rarityForBox(box: BoxType): Rarity {
+  if (box === 'efsane' || box === 'hediye') return 'efsane';
+  if (box === 'nadir' || box === 'donus') return 'nadir';
+  if (box === 'gizli' || box === 'arkadas') return 'gizli';
+  return 'yaygin';
+}
+
+function missionProgress(state: AppState): string[] {
+  const today = dayKey();
+  const day = state.days[today];
+  const items = state.completions.filter((c) => c.day === today);
+  const progress: string[] = [];
+  if (day?.openedAt) progress.push('kutunu-ac');
+  if (items.length > 0) progress.push('bir-gorev');
+  if (items.some((c) => c.hasPhoto || c.hasAudio || Boolean(c.note?.trim()))) progress.push('iz-birak');
+  return progress;
+}
+
+function buildDay(state: AppState, boxType: BoxType, exclude: string[], attempt = 0): DayState {
+  const today = dayKey();
+  const lastSeen = state.seen;
+  const recentFailures = state.failures
+    .filter((f) => daysBetween(f.day, today) <= 7)
+    .map((f) => f.category);
+  const { task, reasons } = recommendTask({
+    now: new Date(),
+    profile: state.profile,
+    history: state.completions,
+    lastSeen,
+    recentFailures,
+    exclude,
+    boxType,
+    streak: state.streak.current,
+    seedKey: `${today}:${boxType}:${attempt}`,
+  });
+  return {
+    date: today,
+    taskId: task.id,
+    boxType,
+    status: 'yeni',
+    openedAt: undefined,
+    rerolls: 0,
+    assignedAt: new Date().toISOString(),
+    rerolledIds: exclude,
+    reasons,
+    rarity: rarityForBox(boxType),
+  };
+}
+
+export const useGame = create<AppState & GameActions>()(
+  persist(
+    (set, get) => ({
+      ...defaultState(),
+
+      ensureToday: () => {
+        const state = get();
+        const today = dayKey();
+        const streak = refillMonthlyFreezes(state.streak, today, state.premium);
+        if (state.days[today]) {
+          if (streak !== state.streak) set({ streak });
+          if (!state.meta || state.meta.date !== today) {
+            set({
+              meta: {
+                date: today,
+                ids: DAILY_MISSIONS.map((m) => m.id),
+                claimed: [],
+                bonusClaimed: false,
+              },
+            });
+          }
+          return;
+        }
+        const last = state.streak.lastCompleted;
+        const daysSinceLast = last ? daysBetween(last, today) : 0;
+        const boxType = chooseBoxType({ streak: state.streak.current, daysSinceLast, premium: state.premium });
+        // Profil tamamlanmadıysa kutuyu henüz oluşturma.
+        if (!state.profile.onboardingDone) {
+          set({ streak, lastOpen: new Date().toISOString() });
+          return;
+        }
+        const day = buildDay({ ...state, streak }, boxType, []);
+        const seen = { ...state.seen, [day.taskId as string]: today };
+        const keptDays: Record<string, DayState> = {};
+        const cutoff = addDays(today, -180);
+        for (const [key, value] of Object.entries(state.days)) {
+          if (key >= cutoff) keptDays[key] = value;
+        }
+        set({
+          streak,
+          seen,
+          days: { ...keptDays, [today]: day },
+          meta: { date: today, ids: DAILY_MISSIONS.map((m) => m.id), claimed: [], bonusClaimed: false },
+          lastOpen: new Date().toISOString(),
+        });
+      },
+
+      finishOnboarding: (profile) => {
+        const state = get();
+        const nextProfile: Profile = { ...state.profile, ...profile, onboardingDone: true, joinedAt: state.profile.joinedAt };
+        const today = dayKey();
+        const nextState = { ...state, profile: nextProfile };
+        const day = buildDay(nextState, 'hediye', []);
+        day.isWelcome = true;
+        set({
+          profile: nextProfile,
+          days: { ...state.days, [today]: day },
+          seen: { ...state.seen, [day.taskId as string]: today },
+          economy: { ...state.economy, sparks: state.economy.sparks + 20 },
+          meta: { date: today, ids: DAILY_MISSIONS.map((m) => m.id), claimed: [], bonusClaimed: false },
+          toast: { id: randomId('toast'), text: 'İlk kutun hediye. Açmaya hazır!', tone: 'success' },
+        });
+      },
+
+      openBox: (boxType) => {
+        const state = get();
+        const today = dayKey();
+        const day = state.days[today];
+        if (!day) return;
+        const nextType = boxType ?? day.boxType;
+        set({
+          days: {
+            ...state.days,
+            [today]: {
+              ...day,
+              boxType: nextType,
+              rarity: rarityForBox(nextType),
+              status: day.status === 'yeni' ? 'acildi' : day.status,
+              openedAt: day.openedAt ?? new Date().toISOString(),
+            },
+          },
+        });
+      },
+
+      openPremiumBox: () => {
+        const state = get();
+        if (!state.premium) {
+          set({ toast: { id: randomId('toast'), text: 'İkinci kutu Premium’a özel.', tone: 'soft' } });
+          return false;
+        }
+        const today = dayKey();
+        const day = state.days[today];
+        if (!day) return false;
+        if (day.rerolledIds.length > 0) return false;
+        const next = buildDay(state, 'nadir', [day.taskId as string], 1);
+        next.isWelcome = day.isWelcome;
+        set({
+          days: { ...state.days, [today]: next },
+          seen: { ...state.seen, [next.taskId as string]: today },
+          toast: { id: randomId('toast'), text: 'İkinci kutun açıldı. İkisinden birini seç.', tone: 'success' },
+        });
+        return true;
+      },
+
+      rerollTask: () => {
+        const state = get();
+        const today = dayKey();
+        const day = state.days[today];
+        if (!day?.taskId) return { ok: false, message: 'Bugün için kutu yok.' };
+        const limit = state.premium ? PREMIUM_REROLLS : TOTAL_FREE_REROLLS;
+        const free = day.rerolls < limit;
+        if (!free && state.economy.sparks < REROLL_COST) {
+          return { ok: false, message: `Değiştirme hakkın bitti. ${REROLL_COST} kıvılcım gerekiyor.` };
+        }
+        const exclude = [...day.rerolledIds, day.taskId];
+        const next = buildDay(state, day.boxType, exclude, day.rerolls + 1);
+        next.isWelcome = day.isWelcome;
+        next.rerolls = day.rerolls + 1;
+        next.openedAt = day.openedAt;
+        next.status = day.openedAt ? 'acildi' : 'yeni';
+        set({
+          days: { ...state.days, [today]: next },
+          seen: { ...state.seen, [next.taskId as string]: today },
+          economy: free ? state.economy : { ...state.economy, sparks: state.economy.sparks - REROLL_COST },
+          toast: {
+            id: randomId('toast'),
+            text: free ? 'Yeni bir görev seçildi.' : `${REROLL_COST} kıvılcım harcandı, yeni görev hazır.`,
+            tone: 'soft',
+          },
+        });
+        return { ok: true, message: 'Yeni görev hazır.' };
+      },
+
+      completeTask: (input) => {
+        const state = get();
+        const today = dayKey();
+        const day = state.days[today];
+        const task = getTask(day?.taskId);
+        if (!day || !task) return null;
+        if (day.status === 'tamamlandi' || day.status === 'kismen') return null;
+        const rarity = day.rarity ?? rarityForBox(day.boxType);
+        const streakUpdate = applyCompletion(state.streak, today, {
+          flexible: state.profile.flexibleStreak,
+          premium: state.premium,
+        });
+        const reward = completionReward({
+          task,
+          rarity,
+          streak: streakUpdate.streak.current,
+          hasPhoto: input.hasPhoto,
+          hasAudio: input.hasAudio,
+          partial: input.partial,
+        });
+        const completion: Completion = {
+          id: randomId('k'),
+          taskId: task.id,
+          text: task.text,
+          category: task.category,
+          sub: task.sub,
+          rarity,
+          at: new Date().toISOString(),
+          day: today,
+          note: input.note?.slice(0, 280),
+          hasPhoto: input.hasPhoto,
+          hasAudio: input.hasAudio,
+          partial: input.partial,
+          sparks: reward.sparks,
+          xp: reward.xp,
+          shared: false,
+        };
+        const oldXp = state.economy.xp;
+        const newXp = oldXp + reward.xp;
+        const levelInfo = rewardsBetween(oldXp, newXp);
+        const levelSparks = levelInfo.rewards.reduce((sum, r) => sum + r.sparks, 0);
+        const levelFreezes = levelInfo.rewards.reduce((sum, r) => sum + r.freeze, 0);
+        const unlockedThemes = levelInfo.rewards.map((r) => r.theme).filter((t): t is string => Boolean(t));
+        const owned = Array.from(new Set([...state.inventory.owned, ...unlockedThemes]));
+        const challenge = weeklyChallengeFor(new Date());
+        const challenges =
+          task.id === challenge.taskId
+            ? { ...state.challenges, [challenge.key]: { ...(state.challenges[challenge.key] ?? { shared: false }), done: true, at: new Date().toISOString() } }
+            : state.challenges;
+        const finalStreak = { ...streakUpdate.streak, freezes: streakUpdate.streak.freezes + levelFreezes };
+        const nextState: AppState = {
+          ...state,
+          completions: [completion, ...state.completions].slice(0, 2000),
+          days: {
+            ...state.days,
+            [today]: { ...day, status: input.partial ? 'kismen' : 'tamamlandi', openedAt: day.openedAt ?? new Date().toISOString() },
+          },
+          streak: finalStreak,
+          economy: {
+            ...state.economy,
+            sparks: state.economy.sparks + reward.sparks + levelSparks,
+            lifetimeSparks: state.economy.lifetimeSparks + reward.sparks,
+            xp: newXp,
+          },
+          inventory: { ...state.inventory, owned },
+          challenges,
+        };
+        const stats = badgeStats(nextState);
+        const newBadgeIds = evaluateBadges(stats, state.badges);
+        const badges = { ...state.badges };
+        const now = new Date().toISOString();
+        for (const id of newBadgeIds) badges[id] = now;
+        const withBadges = { ...nextState, badges };
+        const result: CompletionResult = {
+          completion,
+          task,
+          newBadges: newBadgeIds,
+          levelUp: levelInfo.levels.length
+            ? { from: levelInfo.levels[0] - 1, to: levelInfo.level, rewards: levelInfo.rewards }
+            : null,
+          streak: {
+            usedFreeze: streakUpdate.usedFreeze,
+            reset: streakUpdate.reset,
+            skipped: streakUpdate.skipped,
+            comeback: streakUpdate.comeback,
+          },
+          missionProgress: missionProgress(withBadges),
+        };
+        set({
+          completions: withBadges.completions,
+          days: withBadges.days,
+          streak: withBadges.streak,
+          economy: withBadges.economy,
+          inventory: withBadges.inventory,
+          challenges: withBadges.challenges,
+          badges,
+          lastResult: result,
+        });
+        return result;
+      },
+
+      failTask: () => {
+        const state = get();
+        const today = dayKey();
+        const day = state.days[today];
+        const task = getTask(day?.taskId);
+        if (!day || !task) return;
+        if (day.status === 'tamamlandi' || day.status === 'kismen') return;
+        set({
+          days: { ...state.days, [today]: { ...day, status: 'yapilmadi' } },
+          failures: [...state.failures, { at: new Date().toISOString(), category: task.category, day: today }].slice(-40),
+          toast: { id: randomId('toast'), text: 'Sorun değil. Yarın yeni bir kutu var.', tone: 'soft' },
+        });
+      },
+
+      postponeTask: () => {
+        const state = get();
+        const today = dayKey();
+        const day = state.days[today];
+        if (!day) return;
+        set({
+          days: { ...state.days, [today]: { ...day, status: 'ertelendi' } },
+          toast: { id: randomId('toast'), text: 'Not aldım. Kutu burada, hazır olduğunda aç.', tone: 'soft' },
+        });
+      },
+
+      resumeTask: () => {
+        const state = get();
+        const today = dayKey();
+        const day = state.days[today];
+        if (!day) return;
+        set({ days: { ...state.days, [today]: { ...day, status: day.openedAt ? 'acildi' : 'yeni' } } });
+      },
+
+      claimMission: (id) => {
+        const state = get();
+        const today = dayKey();
+        if (!state.meta || state.meta.date !== today) return;
+        if (state.meta.claimed.includes(id)) return;
+        if (!missionProgress(state).includes(id)) return;
+        const mission = DAILY_MISSIONS.find((m) => m.id === id);
+        if (!mission) return;
+        set({
+          meta: { ...state.meta, claimed: [...state.meta.claimed, id] },
+          economy: { ...state.economy, sparks: state.economy.sparks + mission.reward },
+          toast: { id: randomId('toast'), text: `+${mission.reward} kıvılcım`, tone: 'success' },
+        });
+      },
+
+      claimBonus: () => {
+        const state = get();
+        const today = dayKey();
+        if (!state.meta || state.meta.date !== today || state.meta.bonusClaimed) return;
+        if (missionProgress(state).length < 3) return;
+        set({
+          meta: { ...state.meta, bonusClaimed: true },
+          economy: { ...state.economy, sparks: state.economy.sparks + 25 },
+          toast: { id: randomId('toast'), text: 'Günlük üçlü tamam! +25 kıvılcım', tone: 'success' },
+        });
+      },
+
+      claimChallenge: () => {
+        const challenge = weeklyChallengeFor(new Date());
+        const state = get();
+        const entry = state.challenges[challenge.key];
+        if (!entry?.done) return { ok: false, reward: 0 };
+        if (entry.claimed) return { ok: false, reward: 0 };
+        set({
+          challenges: { ...state.challenges, [challenge.key]: { ...entry, claimed: true } },
+          economy: { ...state.economy, sparks: state.economy.sparks + challenge.reward },
+          toast: { id: randomId('toast'), text: `Meydan okuma tamam! +${challenge.reward} kıvılcım`, tone: 'success' },
+        });
+        return { ok: true, reward: challenge.reward };
+      },
+
+      startChallenge: () => {
+        const state = get();
+        const challenge = weeklyChallengeFor(new Date());
+        const today = dayKey();
+        const day = state.days[today];
+        if (day && (day.status === 'tamamlandi' || day.status === 'kismen')) {
+          return { ok: false, message: 'Bugün zaten bir görev tamamladın. Bu hafta içinde istediğin gün katılabilirsin.' };
+        }
+        const task = getTask(challenge.taskId);
+        if (!task) return { ok: false, message: 'Meydan okuma bulunamadı.' };
+        set({
+          days: {
+            ...state.days,
+            [today]: {
+              date: today,
+              taskId: task.id,
+              boxType: 'nadir',
+              status: 'acildi',
+              openedAt: new Date().toISOString(),
+              rerolls: day?.rerolls ?? 0,
+              assignedAt: new Date().toISOString(),
+              rerolledIds: [],
+              rarity: 'nadir',
+              reasons: ['Haftanın meydan okumasına katıldın'],
+            },
+          },
+          seen: { ...state.seen, [task.id]: today },
+        });
+        return { ok: true, message: 'Meydan okuma kutun açıldı.' };
+      },
+
+      markChallengeShared: () => {
+        const challenge = weeklyChallengeFor(new Date());
+        const state = get();
+        const entry = state.challenges[challenge.key];
+        if (!entry) return;
+        set({ challenges: { ...state.challenges, [challenge.key]: { ...entry, shared: true } } });
+      },
+
+      buy: (kind, id, price) => {
+        const state = get();
+        if (state.inventory.owned.includes(id)) return { ok: false, message: 'Zaten envanterinde.' };
+        if (state.economy.sparks < price) return { ok: false, message: `${price - state.economy.sparks} kıvılcım daha gerekiyor.` };
+        set({
+          economy: { ...state.economy, sparks: state.economy.sparks - price },
+          inventory: {
+            ...state.inventory,
+            owned: [...state.inventory.owned, id],
+            equipped: {
+              ...state.inventory.equipped,
+              ...(kind === 'theme' ? { theme: id } : kind === 'frame' ? { frame: id } : { avatar: id }),
+            },
+          },
+          toast: { id: randomId('toast'), text: 'Envanterine eklendi!', tone: 'success' },
+        });
+        return { ok: true, message: 'Satın alındı.' };
+      },
+
+      equip: (kind, id) => {
+        const state = get();
+        if (!state.inventory.owned.includes(id)) return;
+        set({
+          inventory: {
+            ...state.inventory,
+            equipped: {
+              ...state.inventory.equipped,
+              ...(kind === 'theme' ? { theme: id } : kind === 'frame' ? { frame: id } : { avatar: id }),
+            },
+          },
+        });
+      },
+
+      setPrefs: (prefs) => set((s) => ({ preferences: { ...s.preferences, ...prefs } })),
+      setProfile: (profile) => set((s) => ({ profile: { ...s.profile, ...profile } })),
+      setPremium: (value) => set({ premium: value }),
+      setDisplayName: (name) => set((s) => ({ social: { ...s.social, displayName: name.slice(0, 24) } })),
+      setAnonymous: (value) => set((s) => ({ social: { ...s.social, shareAnonymously: value } })),
+
+      notify: (text, tone = 'default') => set({ toast: { id: randomId('toast'), text, tone } }),
+      clearToast: () => set({ toast: null }),
+      clearResult: () => set({ lastResult: null }),
+
+      receiveFriendTask: (payload) => {
+        const state = get();
+        const today = dayKey();
+        const task = getTask(payload.taskId);
+        if (!task) return;
+        const day = state.days[today];
+        const newDay: DayState = {
+          date: today,
+          taskId: task.id,
+          boxType: 'arkadas',
+          status: 'acildi',
+          openedAt: new Date().toISOString(),
+          rerolls: day?.rerolls ?? 0,
+          assignedAt: new Date().toISOString(),
+          rerolledIds: [],
+          fromName: payload.from,
+          friendNote: payload.note,
+          rarity: 'gizli',
+          reasons: [`${payload.from} senin için seçti`],
+        };
+        set({
+          days: { ...state.days, [today]: newDay },
+          seen: { ...state.seen, [task.id]: today },
+          toast: { id: randomId('toast'), text: `${payload.from} sana bir kutu gönderdi!`, tone: 'success' },
+        });
+      },
+
+      markSeen: (key) => set((s) => ({ seen: { ...s.seen, [key]: dayKey() } })),
+
+      markCompletionShared: (id) =>
+        set((s) => ({
+          completions: s.completions.map((c) => (c.id === id ? { ...c, shared: true } : c)),
+        })),
+
+      setTutorialStep: (step) => set({ tutorialStep: step }),
+
+      exportState: () => JSON.stringify(get(), null, 2),
+
+      importState: (data) => {
+        try {
+          const parsed = typeof data === 'string' ? JSON.parse(data) : data;
+          if (!parsed || typeof parsed !== 'object') return { ok: false, message: 'Dosya okunamadı.' };
+          const incoming = (parsed.state ?? parsed) as Partial<AppState>;
+          if (!incoming.profile || !incoming.economy) return { ok: false, message: 'Bu bir Kutucuk yedeği değil.' };
+          set({
+            ...get(),
+            ...incoming,
+            toast: { id: randomId('toast'), text: 'Yedek geri yüklendi.', tone: 'success' },
+          });
+          return { ok: true, message: 'Yedek geri yüklendi.' };
+        } catch {
+          return { ok: false, message: 'Yedek dosyası bozuk.' };
+        }
+      },
+
+      resetAll: () => {
+        const fresh = defaultState();
+        const keepDevice = get().social.deviceId;
+        set({ ...fresh, social: { ...fresh.social, deviceId: keepDevice } });
+      },
+    }),
+    {
+      name: STORAGE_KEY,
+      storage: createJSONStorage(() => localStorage),
+      version: 1,
+      partialize: (state) => {
+        const { toast, lastResult, ...rest } = state;
+        return rest;
+      },
+      merge: (persisted, current) => {
+        const p = (persisted ?? {}) as Partial<AppState>;
+        return {
+          ...current,
+          ...p,
+          preferences: { ...current.preferences, ...p.preferences },
+          profile: { ...current.profile, ...p.profile },
+          inventory: { ...current.inventory, ...p.inventory, equipped: { ...current.inventory.equipped, ...p.inventory?.equipped } },
+          social: { ...current.social, ...p.social },
+          economy: { ...current.economy, ...p.economy },
+          streak: { ...current.streak, ...p.streak },
+          toast: null,
+          lastResult: null,
+        };
+      },
+    },
+  ),
+);
+
+/** UI yardımcıları */
+export function useToday() {
+  return useGame((s) => s.days[dayKey()]);
+}
+
+export function useTodayResult() {
+  return useGame((s) => s.lastResult);
+}
+
+export function useTaskById(id: string | null | undefined) {
+  return getTask(id);
+}
+
+export function missionState(state: AppState) {
+  const progress = missionProgress(state);
+  const claimed = state.meta?.date === dayKey() ? state.meta.claimed : [];
+  return DAILY_MISSIONS.map((m) => ({
+    ...m,
+    done: progress.includes(m.id),
+    claimed: claimed.includes(m.id),
+  }));
+}
+
+export function weeklyChallengeState(state: AppState) {
+  const challenge = weeklyChallengeFor(new Date());
+  const entry = state.challenges[challenge.key];
+  return {
+    ...challenge,
+    done: Boolean(entry?.done),
+    claimed: Boolean((entry as { claimed?: boolean } | undefined)?.claimed),
+    shared: Boolean(entry?.shared),
+  };
+}
+
+export function weeklySparks(state: AppState): number {
+  const start = weekStartKey(dayKey());
+  return state.completions.filter((c) => c.day >= start).reduce((sum, c) => sum + c.sparks, 0);
+}
+
+export { THEMES, FRAMES, AVATARS, THEME_BY_ID, BOXES, BADGES, TASK_BY_ID, weekStartKey, dayKey, getTask };

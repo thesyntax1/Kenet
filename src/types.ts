@@ -1,0 +1,184 @@
+export type CategoryId = 'sosyal' | 'beden' | 'zihin' | 'yaraticilik' | 'iliski' | 'gizem';
+export type DurationBucket = 'kisa' | 'orta' | 'uzun';
+export type Place = 'ev' | 'disari' | 'her';
+export type SocialLevel = 0 | 1 | 2 | 3;
+export type Difficulty = 1 | 2 | 3 | 4 | 5;
+export type Rarity = 'yaygin' | 'nadir' | 'efsane' | 'gizli';
+export type BoxType = 'gunluk' | 'nadir' | 'efsane' | 'gizli' | 'arkadas' | 'hediye' | 'donus';
+export type Hours = 'sabah' | 'gunduz' | 'aksam' | 'gece' | 'her';
+export type TaskStatus =
+  | 'yeni'
+  | 'acildi'
+  | 'tamamlandi'
+  | 'kismen'
+  | 'yapilmadi'
+  | 'ertelendi'
+  | 'degistirildi';
+
+export interface Task {
+  id: string;
+  text: string;
+  category: CategoryId;
+  sub: string;
+  duration: DurationBucket;
+  difficulty: Difficulty;
+  social: SocialLevel;
+  money: boolean;
+  place: Place;
+  photo: boolean;
+  hours: Hours;
+  cooldown: number;
+  flags: string[];
+  minAge: number;
+}
+
+export type Pronoun = 'sen' | 'siz';
+export type AgeBucket = '13-17' | '18-24' | '25-34' | '35-44' | '45-54' | '55+' | 'gizli';
+
+export interface Profile {
+  name: string;
+  pronoun: Pronoun;
+  categories: CategoryId[];
+  difficulty: 1 | 2 | 3;
+  dailyMinutes: 2 | 5 | 15;
+  notifyHour: number;
+  socialEnabled: boolean;
+  ageBucket: AgeBucket;
+  onboardingDone: boolean;
+  flexibleStreak: boolean;
+  quietHours: boolean;
+  joinedAt: string;
+}
+
+export interface Preferences {
+  fontScale: number;
+  highContrast: boolean;
+  reduceMotion: boolean;
+  haptics: boolean;
+  sound: boolean;
+}
+
+export interface Economy {
+  sparks: number;
+  stardust: number;
+  xp: number;
+  lifetimeSparks: number;
+}
+
+export interface StreakState {
+  current: number;
+  longest: number;
+  lastCompleted: string | null;
+  freezes: number;
+  freezeMonth: string;
+  skipUsedWeek: string | null;
+}
+
+export interface Completion {
+  id: string;
+  taskId: string;
+  text: string;
+  category: CategoryId;
+  sub: string;
+  rarity: Rarity;
+  at: string;
+  day: string;
+  note?: string;
+  hasPhoto: boolean;
+  hasAudio: boolean;
+  partial: boolean;
+  sparks: number;
+  xp: number;
+  shared: boolean;
+}
+
+export interface DayState {
+  date: string;
+  taskId: string | null;
+  boxType: BoxType;
+  status: TaskStatus;
+  openedAt?: string;
+  rerolls: number;
+  assignedAt: string;
+  friendNote?: string;
+  fromName?: string;
+  isWelcome?: boolean;
+  rerolledIds: string[];
+  reasons?: string[];
+  rarity?: Rarity;
+}
+
+export interface DailyMetaState {
+  date: string;
+  ids: string[];
+  claimed: string[];
+  bonusClaimed: boolean;
+}
+
+export interface Inventory {
+  owned: string[];
+  equipped: { theme: string; frame: string; avatar: string };
+}
+
+export interface SocialIdentity {
+  deviceId: string;
+  displayName: string;
+  shareAnonymously: boolean;
+  reacted: Record<string, string>;
+  hidden: boolean;
+}
+
+export interface ChallengeState {
+  done: boolean;
+  at?: string;
+  shared: boolean;
+  claimed?: boolean;
+}
+
+export interface AppState {
+  version: number;
+  profile: Profile;
+  preferences: Preferences;
+  economy: Economy;
+  streak: StreakState;
+  completions: Completion[];
+  days: Record<string, DayState>;
+  meta: DailyMetaState | null;
+  inventory: Inventory;
+  badges: Record<string, string>;
+  social: SocialIdentity;
+  challenges: Record<string, ChallengeState>;
+  seen: Record<string, string>;
+  premium: boolean;
+  tutorialStep: number;
+  lastOpen: string;
+  failures: { at: string; category: CategoryId; day: string }[];
+  lastResult: CompletionResult | null;
+  toast: { id: string; text: string; tone?: 'default' | 'success' | 'soft' } | null;
+}
+
+export interface CompletionResult {
+  completion: Completion;
+  task: Task;
+  newBadges: string[];
+  levelUp: { from: number; to: number; rewards: LevelUpRewardInfo[] } | null;
+  streak: { usedFreeze: boolean; reset: boolean; skipped: boolean; comeback: boolean };
+  missionProgress: string[];
+}
+
+export interface LevelUpRewardInfo {
+  level: number;
+  label: string;
+  sparks: number;
+  freeze: number;
+  theme?: string;
+}
+
+export interface TaskScoreContext {
+  now: Date;
+  profile: Profile;
+  history: Completion[];
+  seenTaskIds: Record<string, string>;
+  interests: Record<string, number>;
+  socialEnabled: boolean;
+}

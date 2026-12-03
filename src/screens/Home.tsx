@@ -1,0 +1,361 @@
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  BookOpen,
+  ChevronRight,
+  Clock,
+  Flame,
+  Gift,
+  RefreshCw,
+  Share2,
+  Sparkles,
+  Timer,
+} from 'lucide-react';
+import { BoxVisual } from '../components/BoxVisual';
+import { Button, Card, Chip, Progress, SectionTitle, Stat } from '../components/ui';
+import { AVATARS, BOXES, FRAMES, THEMES, THEME_BY_ID } from '../data/boxes';
+import { DAILY_MISSIONS, weeklyChallengeFor } from '../data/meta';
+import { CATEGORIES, difficultyLabel, durationLabel, getTask } from '../data/tasks';
+import { levelInfo } from '../data/levels';
+import { greetingFor, dayKey, formatDateTR, relativeTimeTR } from '../lib/date';
+import { fetchCommunityStats, type CommunityStats } from '../lib/social';
+import { formatNumber } from '../engine/progression';
+import { streakAtRisk } from '../engine/streak';
+import { missionState, useGame, weeklyChallengeState } from '../store/useGame';
+import { vibrate } from '../lib/feedback';
+
+function useMidnightCountdown() {
+  const [left, setLeft] = useState('');
+  useEffect(() => {
+    const tick = () => {
+      const now = new Date();
+      const next = new Date(now);
+      next.setHours(24, 0, 0, 0);
+      const diff = Math.max(0, next.getTime() - now.getTime());
+      const h = Math.floor(diff / 3600000);
+      const m = Math.floor((diff % 3600000) / 60000);
+      const s = Math.floor((diff % 60000) / 1000);
+      setLeft(`${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`);
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, []);
+  return left;
+}
+
+export function HomeScreen() {
+  const navigate = useNavigate();
+  const state = useGame();
+  const {
+    profile,
+    streak,
+    economy,
+    preferences,
+    inventory,
+    days,
+    completions,
+    badges,
+    premium,
+    ensureToday,
+    openBox,
+    openPremiumBox,
+    claimMission,
+    claimBonus,
+    rerollTask,
+    notify,
+  } = state;
+  const today = dayKey();
+  const day = days[today];
+  const task = getTask(day?.taskId);
+  const theme = THEME_BY_ID[inventory.equipped.theme] ?? THEMES[0];
+  const avatar = AVATARS.find((a) => a.id === inventory.equipped.avatar) ?? AVATARS[0];
+  const countdown = useMidnightCountdown();
+  const [community, setCommunity] = useState<CommunityStats | null>(null);
+  const missions = missionState(state);
+  const challenge = weeklyChallengeState(state);
+  const level = levelInfo(economy.xp);
+
+  useEffect(() => {
+    ensureToday();
+  }, [ensureToday]);
+
+  useEffect(() => {
+    let active = true;
+    fetchCommunityStats().then((stats) => {
+      if (active) setCommunity(stats);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const weekCompletions = useMemo(() => {
+    const start = new Date();
+    start.setDate(start.getDate() - 6);
+    const from = start.toISOString().slice(0, 10);
+    return completions.filter((c) => c.day >= from).length;
+  }, [completions]);
+
+  const risk = streakAtRisk(streak);
+  const isDone = day?.status === 'tamamlandi' || day?.status === 'kismen';
+  const opened = Boolean(day?.openedAt);
+  const minutes = task ? durationLabel(task.duration) : '';
+  const cat = task ? CATEGORIES[task.category] : null;
+
+  const open = () => {
+    vibrate(preferences.haptics, [10, 40, 14]);
+    openBox();
+    navigate('/gorev?yeni=1');
+  };
+
+  const primary = (() => {
+    if (!day || !task) {
+      return (
+        <Button variant="primary" size="lg" block onClick={ensureToday}>
+          Kutumu hazırla <ArrowRight size={18} />
+        </Button>
+      );
+    }
+    if (day.status === 'yeni') {
+      return (
+        <Button variant="primary" size="lg" block onClick={open}>
+          Kutuyu aç <Gift size={18} />
+        </Button>
+      );
+    }
+    if (isDone) {
+      return (
+        <div className="stack gap-8" style={{ width: '100%' }}>
+          <div className="center" style={{ gap: 8, color: 'var(--good)', fontWeight: 700, fontSize: '0.9rem' }}>
+            Bugünün görevi tamamlandı · +{completions.find((c) => c.day === today)?.sparks ?? 0} kıvılcım
+          </div>
+          <Button variant="soft" block onClick={() => navigate('/koleksiyon')}>
+            Kartpostalını gör <BookOpen size={17} />
+          </Button>
+        </div>
+      );
+    }
+    if (day.status === 'yapilmadi') {
+      return (
+        <Button variant="soft" size="lg" block onClick={() => state.resumeTask()}>
+          Yine de bakmak istiyorum
+        </Button>
+      );
+    }
+    return (
+      <Button variant="primary" size="lg" block onClick={() => navigate('/gorev')}>
+        Görevi gör <ArrowRight size={18} />
+      </Button>
+    );
+  })();
+
+  return (
+    <div className="screen">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark">◈</span> Kutucuk
+        </div>
+        <div className="row" style={{ gap: 8 }}>
+          <span className="pill pill--warm" title={`${streak.current} günlük seri`}>
+            <Flame size={15} /> {streak.current}
+          </span>
+          <span className="pill pill--accent" title="Kıvılcım">
+            <Sparkles size={15} /> {economy.sparks}
+          </span>
+          <button type="button" className="avatar avatar--sm" onClick={() => navigate('/profil')} aria-label="Profil">
+            {avatar.emoji}
+          </button>
+        </div>
+      </header>
+
+      <div className="row row--between" style={{ alignItems: 'flex-end', marginTop: 4 }}>
+        <div>
+          <div className="eyebrow">{formatDateTR(today, { weekday: true })}</div>
+          <h1 className="h1" style={{ marginTop: 6 }}>
+            {greetingFor()}
+            {profile.name ? `, ${profile.name}` : ''}.
+          </h1>
+        </div>
+        <div className="ring" style={{ ['--p' as string]: Math.round(level.progress * 100) }} title={`Seviye ${level.level}`}>
+          <span className="ring__label">{level.level}</span>
+        </div>
+      </div>
+      <p className="small muted" style={{ margin: '8px 0 16px' }}>
+        Bugün küçük bir şey yeter. Kutu seni bekliyor.
+      </p>
+
+      <div className="card card--glow" style={{ padding: '18px 18px 16px', textAlign: 'center' }}>
+        <div className="row row--between" style={{ marginBottom: 2 }}>
+          <span className="rarity" style={{ color: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 12%, transparent)' }}>
+            {day ? BOXES[day.boxType].name : 'Hediye Kutusu'}
+          </span>
+          <span className="tiny row" style={{ gap: 5 }}>
+            <Clock size={12} /> {isDone ? 'Yarın yeni kutu' : opened ? 'Açıldı' : 'Hazır'}
+          </span>
+        </div>
+        <BoxVisual
+          theme={theme}
+          boxType={day?.boxType ?? 'hediye'}
+          opened={opened}
+          onClick={day?.status === 'yeni' ? open : undefined}
+          animated={!preferences.reduceMotion}
+        />
+        {task && cat ? (
+          <div style={{ marginTop: 4 }}>
+            <div className="row center" style={{ gap: 6, marginBottom: 8 }}>
+              <span className="dot" style={{ background: cat.color }} />
+              <span className="tiny">{cat.name}</span>
+              <span className="tiny">·</span>
+              <span className="tiny">{minutes}</span>
+              <span className="tiny">·</span>
+              <span className="tiny">{difficultyLabel(task.difficulty)}</span>
+            </div>
+            <div className="h3" style={{ lineHeight: 1.35, marginBottom: 14, fontFamily: 'var(--font-display)', fontSize: '1.22rem' }}>
+              {opened || isDone ? `“${task.text}”` : 'Bugünün görevi kutunun içinde.'}
+            </div>
+          </div>
+        ) : (
+          <div className="h3" style={{ margin: '4px 0 14px', color: 'var(--muted)' }}>
+            Kutu hazırlanıyor…
+          </div>
+        )}
+        {primary}
+        <div className="row center" style={{ gap: 10, marginTop: 12 }}>
+          {opened && !isDone && day?.status !== 'yeni' && (
+            <button type="button" className="btn btn--quiet" onClick={() => {
+              const result = rerollTask();
+              notify(result.message, result.ok ? 'soft' : 'default');
+            }}>
+              <RefreshCw size={14} /> Değiştir
+            </button>
+          )}
+          {premium && !isDone && opened && (
+            <button type="button" className="btn btn--quiet" onClick={() => openPremiumBox()}>
+              <Gift size={14} /> İkinci kutu
+            </button>
+          )}
+          {isDone && (
+            <span className="tiny mono">Yeni kutuya {countdown}</span>
+          )}
+        </div>
+      </div>
+
+      {risk && !isDone && (
+        <Card tight className="card--glow" style={{ marginTop: 12, borderColor: 'rgba(252,211,77,.28)' }}>
+          <div className="row" style={{ gap: 10 }}>
+            <Timer size={18} color="var(--warn)" />
+            <div className="grow">
+              <div style={{ fontSize: '0.86rem', fontWeight: 650 }}>Serin bugün henüz güvende değil.</div>
+              <div className="tiny">Küçük bir görev yeter. Dondurma hakkın varsa o da işe yarar.</div>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      <div className="stats-row" style={{ marginTop: 14 }}>
+        <Stat value={`${streak.current}`} label="günlük seri" />
+        <Stat value={`${weekCompletions}`} label="bu hafta görev" />
+        <Stat value={`${Object.keys(badges).length}`} label="rozet" />
+      </div>
+
+      <section style={{ marginTop: 22 }}>
+        <SectionTitle title="Bugünün üç küçük adımı" action={<span className="tiny">{missions.filter((m) => m.claimed).length}/3</span>} />
+        <Card tight>
+          {DAILY_MISSIONS.map((mission) => {
+            const m = missions.find((x) => x.id === mission.id)!;
+            return (
+              <button
+                key={mission.id}
+                type="button"
+                className={`mission ${m.done ? 'mission--done' : ''} ${m.claimed ? 'mission--claimed' : ''}`}
+                onClick={() => {
+                  if (m.done && !m.claimed) claimMission(mission.id);
+                  else if (!m.done) notify(mission.hint, 'soft');
+                }}
+              >
+                <span className="mission__icon">{m.claimed ? '✓' : mission.icon}</span>
+                <span className="grow">
+                  <span style={{ display: 'block', fontSize: '0.88rem', fontWeight: 650 }}>{mission.label}</span>
+                  <span className="tiny">{m.claimed ? 'Alındı' : m.done ? 'Ödülü al' : mission.hint}</span>
+                </span>
+                <span className="mission__reward">+{mission.reward}</span>
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className="btn btn--soft btn--block"
+            style={{ marginTop: 10 }}
+            disabled={missions.filter((m) => m.done).length < 3 || Boolean(state.meta?.bonusClaimed)}
+            onClick={claimBonus}
+          >
+            {state.meta?.bonusClaimed ? 'Günlük bonus alındı' : '3/3 tamamla, bonus kutu kazan (+25)'}
+          </button>
+        </Card>
+      </section>
+
+      <section style={{ marginTop: 22 }}>
+        <SectionTitle
+          title="Haftanın meydan okuması"
+          action={
+            <button type="button" className="btn btn--quiet" onClick={() => navigate('/sosyal?sekme=meydan')}>
+              Katıl <ChevronRight size={14} />
+            </button>
+          }
+        />
+        <Card tight glow>
+          <div className="row row--between" style={{ marginBottom: 8 }}>
+            <Chip tone="accent">{challenge.done ? 'Tamamlandı' : 'Bu hafta'}</Chip>
+            <span className="tiny row" style={{ gap: 5 }}>
+              <span className="dot dot--pulse" style={{ background: 'var(--good)' }} />
+              {formatNumber(challenge.participants)} kişi
+            </span>
+          </div>
+          <div className="h3" style={{ fontFamily: 'var(--font-display)', fontSize: '1.12rem' }}>{challenge.title}</div>
+          <p className="tiny" style={{ margin: '4px 0 10px' }}>{challenge.description}</p>
+          <Progress value={challenge.participants / challenge.target} />
+        </Card>
+      </section>
+
+      <section style={{ marginTop: 22 }}>
+        <Card tight>
+          <div className="row" style={{ gap: 10 }}>
+            <div className="mission__icon" style={{ background: 'color-mix(in srgb, var(--accent) 14%, transparent)' }}>
+              <Sparkles size={16} color="var(--accent)" />
+            </div>
+            <div className="grow">
+              <div style={{ fontSize: '0.86rem', fontWeight: 650 }}>
+                Bugün {formatNumber(community?.total ?? 1248)} küçük cesaret
+              </div>
+              <div className="tiny">Toplulukta şu an devam eden görevler · {community?.live ? 'canlı' : 'örnek veri'}</div>
+            </div>
+            <button type="button" className="btn btn--icon btn--ghost" onClick={() => navigate('/sosyal')} aria-label="Topluluk">
+              <ArrowRight size={16} />
+            </button>
+          </div>
+        </Card>
+      </section>
+
+      <div className="hr-glow" />
+      <p className="tiny center-text" style={{ paddingBottom: 6 }}>
+        En son {completions[0] ? relativeTimeTR(completions[0].at) : 'henüz'} bir görev tamamladın.
+        <br />
+        Fotoğrafların cihazında kalır; paylaşmak tamamen senin seçimin.
+      </p>
+      <div className="row center" style={{ gap: 8 }}>
+        <button type="button" className="btn btn--quiet" onClick={() => navigate('/ozet')}>
+          <Share2 size={14} /> Haftalık özet
+        </button>
+        <span className="tiny">·</span>
+        <button type="button" className="btn btn--quiet" onClick={() => navigate('/magaza')}>
+          <Sparkles size={14} /> {THEMES.find((t) => t.id === inventory.equipped.theme)?.name}
+        </button>
+      </div>
+      <span className="tiny center-text" style={{ opacity: 0.5 }}>
+        {FRAMES.length} çerçeve · {weeklyChallengeFor(new Date()).reward} kıvılcım ödül · {preferences.reduceMotion ? 'sakin mod açık' : 'animasyonlar açık'}
+      </span>
+    </div>
+  );
+}

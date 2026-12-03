@@ -1,0 +1,426 @@
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  Camera,
+  ChevronDown,
+  Clock,
+  Info,
+  Mic,
+  Pause,
+  Play,
+  RefreshCw,
+  ShieldCheck,
+  Sparkles,
+  Square,
+  Timer,
+} from 'lucide-react';
+import { BoxVisual } from '../components/BoxVisual';
+import { Celebration } from '../components/Celebration';
+import { Button, Card, Chip, Progress, ScreenHeader, Sheet } from '../components/ui';
+import { BOXES, RARITY_META, THEMES, THEME_BY_ID } from '../data/boxes';
+import { CATEGORIES, difficultyLabel, durationLabel, getTask, SUBCATEGORY_LABELS } from '../data/tasks';
+import { dayKey } from '../lib/date';
+import { sounds, vibrate } from '../lib/feedback';
+import { compressImage, audioKey, photoKey, saveMedia } from '../lib/media';
+import { useGame } from '../store/useGame';
+
+const TIMER_SECONDS = { kisa: 120, orta: 600, uzun: 1800 } as const;
+
+export function TaskScreen() {
+  const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const state = useGame();
+  const { days, preferences, lastResult, inventory } = state;
+  const today = dayKey();
+  const day = days[today];
+  const task = getTask(day?.taskId);
+  const theme = THEME_BY_ID[inventory.equipped.theme] ?? THEMES[0];
+  const isNew = params.get('yeni') === '1';
+
+  const [revealing, setRevealing] = useState(isNew || day?.status === 'yeni');
+  const [whyOpen, setWhyOpen] = useState(false);
+  const [note, setNote] = useState('');
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [audio, setAudio] = useState<Blob | null>(null);
+  const [audioUrl, setAudioUrl] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
+  const [timerRunning, setTimerRunning] = useState(false);
+  const [failOpen, setFailOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const chunksRef = useRef<Blob[]>([]);
+
+  useEffect(() => {
+    if (!day) navigate('/', { replace: true });
+  }, [day, navigate]);
+
+  useEffect(() => {
+    if (!revealing) return;
+    const t = setTimeout(() => {
+      state.openBox();
+      sounds.open(preferences.sound);
+      vibrate(preferences.haptics, [8, 30, 12]);
+      setRevealing(false);
+    }, 1100);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!timerRunning || secondsLeft === null) return;
+    const timer = setInterval(() => {
+      setSecondsLeft((s) => {
+        if (s === null) return null;
+        if (s <= 1) {
+          setTimerRunning(false);
+          sounds.sparkle(preferences.sound);
+          vibrate(preferences.haptics, [30, 60, 30]);
+          state.notify('Süre doldu. Hazırsan işaretle.', 'success');
+          return 0;
+        }
+        return s - 1;
+      });
+    }, 1000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [timerRunning, secondsLeft === null, preferences.sound]);
+
+  useEffect(() => {
+    return () => {
+      if (photoPreview) URL.revokeObjectURL(photoPreview);
+      if (audioUrl) URL.revokeObjectURL(audioUrl);
+    };
+  }, [photoPreview, audioUrl]);
+
+  if (lastResult && lastResult.completion.day === today) {
+    return <Celebration result={lastResult} />;
+  }
+
+  if (!day || !task) return null;
+  const cat = CATEGORIES[task.category];
+  const box = BOXES[day.boxType];
+  const rarity = RARITY_META[day.rarity ?? 'yaygin'];
+  const opened = Boolean(day.openedAt) && !revealing;
+  const isDone = day.status === 'tamamlandi' || day.status === 'kismen';
+
+  if (revealing) {
+    return (
+      <div className="screen screen--no-tabs" style={{ justifyContent: 'center', alignItems: 'center', textAlign: 'center' }}>
+        <div className="eyebrow" style={{ marginBottom: 20 }}>{box.name}</div>
+        <BoxVisual theme={theme} boxType={day.boxType} opened={!revealing} size="lg" />
+        <h1 className="h2" style={{ marginTop: 18 }}>Kutun açılıyor…</h1>
+        <p className="tiny" style={{ marginTop: 6 }}>Bugün için seçilen küçük davet</p>
+      </div>
+    );
+  }
+
+  const onPhoto = async (file: File | undefined) => {
+    if (!file) return;
+    const compressed = await compressImage(file);
+    if (photoPreview) URL.revokeObjectURL(photoPreview);
+    setPhoto(compressed);
+    setPhotoPreview(URL.createObjectURL(compressed));
+    vibrate(preferences.haptics, 10);
+  };
+
+  const startRecording = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      chunksRef.current = [];
+      recorder.ondataavailable = (e) => {
+        if (e.data.size > 0) chunksRef.current.push(e.data);
+      };
+      recorder.onstop = () => {
+        const blob = new Blob(chunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        if (audioUrl) URL.revokeObjectURL(audioUrl);
+        setAudio(blob);
+        setAudioUrl(URL.createObjectURL(blob));
+        stream.getTracks().forEach((track) => track.stop());
+      };
+      recorder.start();
+      recorderRef.current = recorder;
+      setRecording(true);
+      vibrate(preferences.haptics, 12);
+    } catch {
+      state.notify('Mikrofon izni verilmedi. Sorun değil, not da yeter.', 'soft');
+    }
+  };
+
+  const stopRecording = () => {
+    recorderRef.current?.stop();
+    recorderRef.current = null;
+    setRecording(false);
+  };
+
+  const finish = (partial: boolean) => {
+    setBusy(true);
+    if (photo) saveMedia(photoKey(task.id, today), photo);
+    if (audio) saveMedia(audioKey(task.id, today), audio);
+    const result = state.completeTask({
+      note: note.trim() || undefined,
+      hasPhoto: Boolean(photo),
+      hasAudio: Boolean(audio),
+      partial,
+      shareToFeed: false,
+    });
+    setBusy(false);
+    if (result) {
+      sounds.complete(preferences.sound);
+      vibrate(preferences.haptics, [12, 40, 12, 40, 24]);
+    }
+  };
+
+  const startTimer = () => {
+    const base = TIMER_SECONDS[task.duration];
+    setSecondsLeft((s) => (s === null || s === 0 ? base : s));
+    setTimerRunning(true);
+    vibrate(preferences.haptics, 10);
+  };
+
+  const reroll = () => {
+    const result = state.rerollTask();
+    state.notify(result.message, result.ok ? 'soft' : 'default');
+    if (result.ok) {
+      setNote('');
+      setPhoto(null);
+      setPhotoPreview(null);
+      setAudio(null);
+      setAudioUrl(null);
+      navigate('/gorev', { replace: true });
+    }
+  };
+
+  const mmss = (total: number) => `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
+
+  return (
+    <div className="screen screen--no-tabs" style={{ ['--cat' as string]: cat.color, ['--cat-soft' as string]: cat.soft }}>
+      <ScreenHeader
+        title={box.name}
+        subtitle={`${cat.name} · ${rarity.name}`}
+        back={() => navigate('/')}
+        right={
+          <button type="button" className="btn btn--icon btn--ghost" onClick={() => setWhyOpen(true)} aria-label="Neden bu görev">
+            <Info size={17} />
+          </button>
+        }
+      />
+
+      {isDone ? (
+        <Card className="center" style={{ padding: 28, flexDirection: 'column', gap: 12, textAlign: 'center' }}>
+          <div style={{ fontSize: 40 }}>✅</div>
+          <div className="h2">Bu görev tamamlandı</div>
+          <p className="tiny">Kartpostalın koleksiyonunda. Yarın yeni bir kutu seni bekliyor.</p>
+          <Button variant="primary" block onClick={() => navigate('/koleksiyon')}>Koleksiyona git</Button>
+          <Button variant="ghost" block onClick={() => navigate('/')}>Ana ekran</Button>
+        </Card>
+      ) : (
+        <>
+          <div className="task-hero">
+            <div className="row row--between" style={{ position: 'relative', zIndex: 1 }}>
+              <span className="rarity" style={{ color: rarity.color, background: rarity.soft }}>
+                <span className="dot" style={{ background: rarity.color }} /> {rarity.label}
+              </span>
+              <span className="tiny row" style={{ gap: 5 }}>
+                <ShieldCheck size={13} /> güvenli görev
+              </span>
+            </div>
+            <p className="task-text">{task.text}</p>
+            <div className="task-meta">
+              <Chip><Clock size={12} /> {durationLabel(task.duration)}</Chip>
+              <Chip>{difficultyLabel(task.difficulty)}</Chip>
+              <Chip>{SUBCATEGORY_LABELS[task.sub] ?? cat.short}</Chip>
+              {task.photo && <Chip tone="accent"><Camera size={12} /> fotoğraf önerilir</Chip>}
+            </div>
+          </div>
+
+          <div className="row" style={{ gap: 8, marginTop: 12 }}>
+            <Button variant="soft" size="lg" block onClick={startTimer} disabled={timerRunning}>
+              <Timer size={17} /> {secondsLeft === null ? 'Süre tut' : 'Devam et'}
+            </Button>
+            <Button variant="ghost" size="lg" block onClick={reroll}>
+              <RefreshCw size={16} /> Değiştir
+            </Button>
+          </div>
+
+          {secondsLeft !== null && (
+            <Card tight style={{ marginTop: 10, textAlign: 'center' }}>
+              <div className="timer">{mmss(secondsLeft)}</div>
+              <div className="row center" style={{ gap: 8 }}>
+                <Button variant="ghost" onClick={() => setTimerRunning((r) => !r)}>
+                  {timerRunning ? <Pause size={15} /> : <Play size={15} />}
+                  {timerRunning ? 'Duraklat' : 'Başlat'}
+                </Button>
+                <Button variant="quiet" onClick={() => { setSecondsLeft(null); setTimerRunning(false); }}>
+                  Sıfırla
+                </Button>
+              </div>
+              <Progress value={1 - secondsLeft / TIMER_SECONDS[task.duration]} />
+              <div className="tiny" style={{ marginTop: 6 }}>Sayaç sadece senin için. Süre bitince görev zorunlu bitmiş sayılmaz.</div>
+            </Card>
+          )}
+
+          <Card tight style={{ marginTop: 12 }}>
+            <div className="row row--between" style={{ marginBottom: 8 }}>
+              <span className="label">Küçük bir iz bırak (isteğe bağlı)</span>
+              <span className="tiny">{note.length}/280</span>
+            </div>
+            <textarea
+              className="textarea"
+              placeholder="Nasıl gitti? Bir cümle yeter…"
+              value={note}
+              maxLength={280}
+              onChange={(e) => setNote(e.target.value)}
+            />
+            <div className="row" style={{ gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                hidden
+                onChange={(e) => onPhoto(e.target.files?.[0])}
+              />
+              <Button variant="ghost" onClick={() => fileRef.current?.click()}>
+                <Camera size={16} /> {photo ? 'Fotoğrafı değiştir' : 'Fotoğraf ekle'}
+              </Button>
+              {recording ? (
+                <Button variant="danger" onClick={stopRecording}>
+                  <Square size={14} /> Kaydı bitir
+                </Button>
+              ) : (
+                <Button variant="ghost" onClick={startRecording}>
+                  <Mic size={16} /> {audio ? 'Yeniden kaydet' : 'Ses kaydı'}
+                </Button>
+              )}
+            </div>
+            {photoPreview && (
+              <div className="row" style={{ gap: 10, marginTop: 12 }}>
+                <img src={photoPreview} alt="Eklediğin fotoğraf" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 12 }} />
+                <div className="tiny grow">Fotoğraf yalnızca bu cihazda saklanır. Sunucuya yüklenmez.</div>
+                <Button variant="quiet" onClick={() => { setPhoto(null); setPhotoPreview(null); }}>Kaldır</Button>
+              </div>
+            )}
+            {recording && (
+              <div className="tiny" style={{ marginTop: 8, color: 'var(--bad)' }}>
+                <span className="dot dot--pulse" style={{ background: 'var(--bad)', marginRight: 6 }} />
+                Kayıt devam ediyor…
+              </div>
+            )}
+            {audioUrl && !recording && (
+              <div style={{ marginTop: 10 }}>
+                <audio controls src={audioUrl} style={{ width: '100%', height: 40 }} />
+              </div>
+            )}
+          </Card>
+
+          <div className="sticky-cta stack gap-8" style={{ marginTop: 14 }}>
+            <Button variant="primary" size="lg" block disabled={busy} onClick={() => finish(false)}>
+              <Sparkles size={18} /> Yaptım
+            </Button>
+            <div className="row" style={{ gap: 8 }}>
+              <Button variant="ghost" block onClick={() => setFailOpen(true)}>Yapamadım</Button>
+              <Button
+                variant="ghost"
+                block
+                onClick={() => {
+                  state.postponeTask();
+                  navigate('/');
+                }}
+              >
+                Sonra
+              </Button>
+            </div>
+            {!photo && !audio && !note && (
+              <button type="button" className="btn btn--quiet" onClick={() => finish(true)}>
+                Sadece bir kısmını yaptım
+              </button>
+            )}
+          </div>
+
+          <p className="tiny center-text" style={{ marginTop: 14, opacity: 0.75 }}>
+            {task.social >= 2
+              ? 'Kimse seni izlemiyor. Yapmak istemezsen değiştirebilirsin.'
+              : 'Küçük bir şey bile bugünü değiştirir.'}
+          </p>
+        </>
+      )}
+
+      <Sheet open={whyOpen} onClose={() => setWhyOpen(false)} title="Neden bu görev?" eyebrow="Şeffaflık">
+        <div className="stack gap-10">
+          <p className="small muted" style={{ margin: 0 }}>
+            Bu görev; seçtiğin ilgi alanları, geçmişte hoşlandığın görevler ve bugünkü serin gibi sinyallere göre sıralandı.
+          </p>
+          <div className="checklist">
+            {(day.reasons ?? ['Sana uygun bir sürpriz olarak seçildi']).map((reason) => (
+              <div key={reason} className="checklist__item">
+                <Sparkles size={14} />
+                <span>{reason}</span>
+              </div>
+            ))}
+          </div>
+          <div className="divider" />
+          <div className="row row--between">
+            <span className="tiny">Kategori</span>
+            <span className="small">{cat.name}</span>
+          </div>
+          <div className="row row--between">
+            <span className="tiny">Zorluk</span>
+            <span className="small">{difficultyLabel(task.difficulty)}</span>
+          </div>
+          <div className="row row--between">
+            <span className="tiny">Tekrar aralığı</span>
+            <span className="small">en az {task.cooldown} gün</span>
+          </div>
+          <div className="row row--between">
+            <span className="tiny">Öneri motoru</span>
+            <span className="small">kural tabanlı + kişiselleştirme</span>
+          </div>
+          <p className="legal" style={{ margin: 0 }}>
+            Kutucuk bir terapi ya da tedavi aracı değildir. Görevler öneridir; zorunluluk yoktur. Verilerini profilinden
+            indirebilir, silebilirsin.
+          </p>
+        </div>
+      </Sheet>
+
+      <Sheet open={failOpen} onClose={() => setFailOpen(false)} title="Bugün olmadı." eyebrow="Sorun değil">
+        <div className="stack gap-16">
+          <p className="small muted" style={{ margin: 0 }}>
+            Bu kutu sana küsmedi. Ceza yok, seri baskısı yok. Yarın yeni bir kutu var; istersen dondurma hakkın da
+            serini koruyabilir.
+          </p>
+          <div className="card card--inset card--tight">
+            <div className="tiny">
+              Bugünkü serin: <strong>{state.streak.current} gün</strong> · Dondurma hakkın: {state.streak.freezes}
+            </div>
+          </div>
+          <Button
+            variant="primary"
+            block
+            onClick={() => {
+              state.failTask();
+              setFailOpen(false);
+              navigate('/');
+            }}
+          >
+            Anladım, yarın görüşürüz
+          </Button>
+          <Button variant="quiet" block onClick={() => setFailOpen(false)}>Kutuya geri dön</Button>
+        </div>
+      </Sheet>
+
+      <div style={{ display: 'none' }}>{task.id}{day.boxType}{day.status}{formatShortDate()}</div>
+    </div>
+  );
+}
+
+function formatShortDate() {
+  try {
+    return new Date().toISOString().slice(0, 10);
+  } catch {
+    return '';
+  }
+}
