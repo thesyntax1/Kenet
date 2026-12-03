@@ -19,6 +19,8 @@ import { Celebration } from '../components/Celebration';
 import { Button, Card, Chip, Progress, ScreenHeader, Sheet } from '../components/ui';
 import { BOXES, RARITY_META, THEMES, THEME_BY_ID } from '../data/boxes';
 import { CATEGORIES, difficultyLabel, durationLabel, getTask, SUBCATEGORY_LABELS } from '../data/tasks';
+import { MOODS } from '../data/moods';
+import type { MoodId } from '../types';
 import { dayKey } from '../lib/date';
 import { sounds, vibrate } from '../lib/feedback';
 import { compressImage, audioKey, photoKey, saveMedia } from '../lib/media';
@@ -40,6 +42,7 @@ export function TaskScreen() {
   const [revealing, setRevealing] = useState(isNew || day?.status === 'yeni');
   const [whyOpen, setWhyOpen] = useState(false);
   const [note, setNote] = useState('');
+  const [mood, setMood] = useState<MoodId | null>(null);
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [audio, setAudio] = useState<Blob | null>(null);
@@ -162,6 +165,7 @@ export function TaskScreen() {
     if (audio) saveMedia(audioKey(task.id, today), audio);
     const result = state.completeTask({
       note: note.trim() || undefined,
+      mood: mood ?? undefined,
       hasPhoto: Boolean(photo),
       hasAudio: Boolean(audio),
       partial,
@@ -186,6 +190,7 @@ export function TaskScreen() {
     state.notify(result.message, result.ok ? 'soft' : 'default');
     if (result.ok) {
       setNote('');
+      setMood(null);
       setPhoto(null);
       setPhotoPreview(null);
       setAudio(null);
@@ -315,6 +320,37 @@ export function TaskScreen() {
                 <audio controls src={audioUrl} style={{ width: '100%', height: 40 }} />
               </div>
             )}
+          </Card>
+
+          <Card tight style={{ marginTop: 12 }}>
+            <div className="row row--between" style={{ marginBottom: 8 }}>
+              <span className="label">Nasıl hissettin?</span>
+              <span className="tiny">isteğe bağlı · önerileri iyileştirir</span>
+            </div>
+            <div className="mood-grid" role="group" aria-label="Görev sonrası duygu">
+              {MOODS.map((item) => {
+                const selected = mood === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={`mood-chip ${selected ? 'mood-chip--on' : ''}`}
+                    aria-pressed={selected}
+                    onClick={() => {
+                      setMood(selected ? null : item.id);
+                      vibrate(preferences.haptics, 6);
+                    }}
+                    style={selected ? { borderColor: item.color, background: item.soft } : undefined}
+                  >
+                    <span className="mood-chip__emoji">{item.emoji}</span>
+                    <span className="mood-chip__label">{item.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p className="tiny" style={{ margin: '8px 0 0' }}>
+              Zorlanmak da bir sonuç. “Zor” işaretlersen Kutucuk yakında daha yumuşak bir kutu seçer.
+            </p>
           </Card>
 
           <div className="sticky-cta stack gap-8" style={{ marginTop: 14 }}>

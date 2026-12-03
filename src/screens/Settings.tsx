@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Activity,
   Bell,
   Cloud,
   CloudDownload,
@@ -23,6 +24,8 @@ import { Button, Card, Chip, SectionTitle, Segmented, Sheet, Toggle, ScreenHeade
 import { THEMES } from '../data/boxes';
 import { CATEGORIES, CATEGORY_ORDER } from '../data/tasks';
 import { dayKey } from '../lib/date';
+import { APP_VERSION } from '../lib/appInfo';
+import { clearErrors, collectDiagnostics, copyText, diagnosticsText, readErrors } from '../lib/diagnostics';
 import { clearMedia } from '../lib/media';
 import { isNative, scheduleDailyReminder } from '../lib/native';
 import {
@@ -47,6 +50,9 @@ function snapshotOf(): Partial<AppState> {
 export function SettingsScreen() {
   const navigate = useNavigate();
   const state = useGame();
+  const diagnostics = collectDiagnostics(state);
+  const errorCount = readErrors().length;
+  const [, setDiagTick] = useState(0);
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sessionEmail, setSessionEmail] = useState<string | null>(null);
@@ -491,6 +497,55 @@ export function SettingsScreen() {
           </Card>
         </section>
 
+        <section id="tanilama">
+          <SectionTitle title="Tanılama" />
+          <Card tight>
+            <div className="row" style={{ gap: 10 }}>
+              <span className="list-row__icon"><Activity size={17} /></span>
+              <div className="grow">
+                <div style={{ fontWeight: 650, fontSize: '0.9rem' }}>Cihaz raporu</div>
+                <div className="tiny">Kişisel içerik yok: yalnızca sürüm, platform ve sayaçlar.</div>
+              </div>
+              <Chip tone={errorCount ? 'accent' : 'live'}>{errorCount ? `${errorCount} hata` : 'temiz'}</Chip>
+            </div>
+            <div className="row" style={{ gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+              <Chip>v{diagnostics.version}</Chip>
+              <Chip>{diagnostics.platform}{diagnostics.native ? ' · yerel' : ' · web'}</Chip>
+              <Chip>{diagnostics.storageKB} KB</Chip>
+              <Chip>{diagnostics.cloud ? 'bulut açık' : 'bulut kapalı'}</Chip>
+            </div>
+            <div className="stack gap-8" style={{ marginTop: 12 }}>
+              <Button
+                variant="ghost"
+                block
+                onClick={async () => {
+                  const ok = await copyText(diagnosticsText(diagnostics));
+                  state.notify(ok ? 'Tanılama raporu kopyalandı.' : 'Kopyalanamadı; metni seçip kopyalayabilirsin.', ok ? 'success' : 'soft');
+                }}
+              >
+                Raporu kopyala
+              </Button>
+              {errorCount > 0 && (
+                <Button
+                  variant="quiet"
+                  block
+                  onClick={() => {
+                    clearErrors();
+                    setDiagTick((tick) => tick + 1);
+                    state.notify('Hata kayıtları temizlendi.', 'soft');
+                  }}
+                >
+                  Hata kayıtlarını temizle
+                </Button>
+              )}
+            </div>
+            <p className="legal" style={{ marginTop: 10 }}>
+              Bir sorun yaşarsan bu raporu destek ekibine iletebilirsin. Rapor cihazından çıkmaz; sen kopyalamadıkça
+              hiçbir yere gönderilmez.
+            </p>
+          </Card>
+        </section>
+
         <section id="premium">
           <SectionTitle title="Kutucuk+" />
           <Card tight>
@@ -520,7 +575,7 @@ export function SettingsScreen() {
           <Card tight>
             <div className="row row--between">
               <span className="small">Sürüm</span>
-              <span className="tiny">0.9.0 · MVP+</span>
+              <span className="tiny">{APP_VERSION} · MVP+</span>
             </div>
             <div className="row row--between" style={{ marginTop: 8 }}>
               <span className="small">Görev havuzu</span>

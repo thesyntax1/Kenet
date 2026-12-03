@@ -5,6 +5,7 @@ import { BADGE_BY_ID } from '../data/badges';
 import { CATEGORIES } from '../data/tasks';
 import { levelInfo } from '../data/levels';
 import { CELEBRATIONS, PARTIAL_MESSAGES } from '../data/meta';
+import { moodById } from '../data/moods';
 import { formatDateTR } from '../lib/date';
 import { vibrate } from '../lib/feedback';
 import { shareOrCopy, shareTextForTask } from '../lib/share';
@@ -94,6 +95,20 @@ export function Celebration({ result }: { result: CompletionResult }) {
             <p className="task-text center-text" style={{ fontSize: '1.42rem', margin: '10px 0 16px' }}>
               “{task.text}”
             </p>
+            {moodById(completion.mood) && (
+              <div className="center" style={{ marginBottom: 14 }}>
+                <span
+                  className="mood-pill"
+                  style={{
+                    color: moodById(completion.mood)?.color,
+                    background: moodById(completion.mood)?.soft,
+                    borderColor: 'color-mix(in srgb, currentColor 35%, transparent)',
+                  }}
+                >
+                  {moodById(completion.mood)?.emoji} {moodById(completion.mood)?.label}
+                </span>
+              </div>
+            )}
             <div className="stats-row">
               <div className="stat">
                 <div className="stat__num accent mono">+{sparks}</div>

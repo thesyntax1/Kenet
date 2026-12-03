@@ -1,8 +1,9 @@
 import type { BadgeStats } from '../data/badges';
 import { BADGES } from '../data/badges';
-import { CATEGORY_ORDER } from '../data/tasks';
-import { dayKey, daysBetween, weekStartKey } from '../lib/date';
-import type { AppState, CategoryId, Completion } from '../types';
+import { CATEGORIES, CATEGORY_ORDER } from '../data/tasks';
+import { MOOD_BY_ID } from '../data/moods';
+import { addDays, dayKey, daysBetween, monthLabel, weekStartKey } from '../lib/date';
+import type { AppState, CategoryId, Completion, MoodId } from '../types';
 
 export function emptyCategoryCounts(): Record<CategoryId, number> {
   return CATEGORY_ORDER.reduce((acc, c) => ({ ...acc, [c]: 0 }), {} as Record<CategoryId, number>);
@@ -125,4 +126,149 @@ export function distinctWeeksActive(completions: Completion[]): number {
 
 export function totalBadges(): number {
   return BADGES.length;
+}
+
+/* ------------------------------------------------------------------ *
+ * Duygu, ısı haritası ve yıllık özet
+ * ------------------------------------------------------------------ */
+
+export function moodCounts(completions: Completion[]): Partial<Record<MoodId, number>> {
+  const counts: Partial<Record<MoodId, number>> = {};
+  for (const c of completions) {
+    if (!c.mood) continue;
+    counts[c.mood] = (counts[c.mood] ?? 0) + 1;
+  }
+  return counts;
+}
+
+export function moodAverage(completions: Completion[]): number | null {
+  const scored = completions.filter((c) => c.mood);
+  if (!scored.length) return null;
+  const total = scored.reduce((sum, c) => sum + (MOOD_BY_ID[c.mood as MoodId]?.score ?? 3), 0);
+  return Math.round((total / scored.length) * 10) / 10;
+}
+
+export interface HeatDay {
+  key: string;
+  count: number;
+  level: 0 | 1 | 2 | 3 | 4;
+}
+
+/**
+ * Son N haftanın ısı haritası. Sütunlar haftalar (en yenisi sonda),
+ * satırlar pazartesi→pazar. Seviye 0–4 arasıdır; 4+ görev aynı gün.
+ */
+export function heatmap(completions: Completion[], weeks = 12, reference: Date = new Date()): HeatDay[][] {
+  const byDay = new Map<string, number>();
+  for (const c of completions) byDay.set(c.day, (byDay.get(c.day) ?? 0) + 1);
+  const currentWeekStart = weekStartKey(dayKey(reference));
+  const columns: HeatDay[][] = [];
+  for (let w = weeks - 1; w >= 0; w -= 1) {
+    const start = addDays(currentWeekStart, -7 * w);
+    const column: HeatDay[] = [];
+    for (let d = 0; d < 7; d += 1) {
+      const key = addDays(start, d);
+      const count = byDay.get(key) ?? 0;
+      const level: HeatDay['level'] = count === 0 ? 0 : count === 1 ? 1 : count === 2 ? 2 : count === 3 ? 3 : 4;
+      column.push({ key, count, level });
+    }
+    columns.push(column);
+  }
+  return columns;
+}
+
+export interface YearlyWrap {
+  year: number;
+  total: number;
+  activeDays: number;
+  sparks: number;
+  xp: number;
+  photos: number;
+  notes: number;
+  distinctTasks: number;
+  byCategory: Record<CategoryId, number>;
+  topCategory: CategoryId | null;
+  months: { month: number; label: string; count: number }[];
+  bestMonth: { month: number; label: string; count: number } | null;
+  longestStreak: number;
+  badges: number;
+  challenges: number;
+  favoritesCount: number;
+  moods: Partial<Record<MoodId, number>>;
+  moodAverage: number | null;
+  topMood: MoodId | null;
+  favoriteTask: string | null;
+  firstDay: string | null;
+  lastDay: string | null;
+  activeWeeks: number;
+  oneLine: string;
+}
+
+export function yearlyWrap(state: AppState, year = new Date().getFullYear()): YearlyWrap {
+  const prefix = String(year);
+  const items = state.completions.filter((c) => c.day.startsWith(prefix)).slice().sort((a, b) => (a.at < b.at ? -1 : 1));
+  const byCategory = countByCategory(items);
+  const sortedCats = (Object.entries(byCategory) as [CategoryId, number][]).sort((a, b) => b[1] - a[1]);
+  const topCategory = sortedCats[0] && sortedCats[0][1] > 0 ? sortedCats[0][0] : null;
+  const months = Array.from({ length: 12 }, (_, month) => ({
+    month,
+    label: monthLabel(month),
+    count: items.filter((c) => Number(c.day.slice(5, 7)) === month + 1).length,
+  }));
+  const best = months.reduce<{ month: number; label: string; count: number } | null>(
+    (acc, m) => (m.count > (acc?.count ?? 0) ? m : acc),
+    null,
+  );
+  const moods = moodCounts(items);
+  const topMood = (Object.entries(moods) as [MoodId, number][]).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+  const taskCounter = new Map<string, { text: string; count: number }>();
+  for (const c of items) {
+    const entry = taskCounter.get(c.taskId) ?? { text: c.text, count: 0 };
+    entry.count += 1;
+    taskCounter.set(c.taskId, entry);
+  }
+  const favorite = [...taskCounter.values()].sort((a, b) => b.count - a.count)[0] ?? null;
+  const weeksActive = new Set(items.map((c) => weekStartKey(c.day))).size;
+  const activeDays = new Set(items.map((c) => c.day)).size;
+  const badges = Object.values(state.badges).filter((iso) => iso.startsWith(prefix)).length;
+  const challenges = Object.values(state.challenges).filter((c) => c.done && (c.at ?? '').startsWith(prefix)).length;
+  const topCategoryName = topCategory ? CATEGORIES[topCategory].name : null;
+
+  let oneLine: string;
+  if (!items.length) {
+    oneLine = 'Bu yıl henüz bir kartpostal yok. İlk küçük adım için hâlâ zaman var.';
+  } else if (items.length < 5) {
+    oneLine = `${items.length} küçük cesaret. Az ama gerçek; başlangıçlar böyle görünür.`;
+  } else if (topCategoryName) {
+    oneLine = `Bu yıl en çok “${topCategoryName.toLowerCase()}” tarafında cesaret topladın: ${items.length} kartpostal, ${activeDays} gün.`;
+  } else {
+    oneLine = `${items.length} kartpostal, ${activeDays} gün. Küçük şeyler birikti.`;
+  }
+
+  return {
+    year,
+    total: items.length,
+    activeDays,
+    sparks: items.reduce((sum, c) => sum + c.sparks, 0),
+    xp: items.reduce((sum, c) => sum + c.xp, 0),
+    photos: items.filter((c) => c.hasPhoto).length,
+    notes: items.filter((c) => Boolean(c.note?.trim())).length,
+    distinctTasks: new Set(items.map((c) => c.taskId)).size,
+    byCategory,
+    topCategory,
+    months,
+    bestMonth: best && best.count > 0 ? best : null,
+    longestStreak: Math.max(state.streak.longest, state.streak.current),
+    badges,
+    challenges,
+    favoritesCount: state.favorites.length,
+    moods,
+    moodAverage: moodAverage(items),
+    topMood,
+    favoriteTask: favorite?.text ?? null,
+    firstDay: items[0]?.day ?? null,
+    lastDay: items[items.length - 1]?.day ?? null,
+    activeWeeks: weeksActive,
+    oneLine,
+  };
 }

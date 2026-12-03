@@ -29,6 +29,16 @@ describe('uygulama açılışı', () => {
     expect((await screen.findAllByText(/Bugünün görevi kutunun içinde|Bugün küçük bir şey yeter/)).length).toBeGreaterThan(0);
   });
 
+  it('yıllık özet ekranı açılır', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/yil');
+    render(<App />);
+    expect((await screen.findAllByText(/Yıllık hikâye/)).length).toBeGreaterThan(0);
+    expect(await screen.findByText('kartpostal')).toBeTruthy();
+  });
+
   it('bozuk yerel veri uygulamayı kilitlemez', async () => {
     localStorage.setItem('kutucuk-state-v1', '{"state": bozuk');
     expect(() => render(<App />)).not.toThrow();
@@ -69,6 +79,33 @@ describe('günlük kutu akışı', () => {
     const second = useGame.getState().completeTask({ hasPhoto: false, hasAudio: false, partial: false, shareToFeed: false });
     expect(second).toBeNull();
     expect(useGame.getState().completions.length).toBe(1);
+  });
+
+  it('duygu etiketi tamamlamaya yazılır ve sonradan değiştirilebilir', () => {
+    useGame.getState().ensureToday();
+    useGame.getState().openBox('gunluk');
+    const result = useGame.getState().completeTask({
+      hasPhoto: false,
+      hasAudio: false,
+      partial: false,
+      shareToFeed: false,
+      mood: 'iyi',
+    });
+    expect(result?.completion.mood).toBe('iyi');
+    const id = result!.completion.id;
+    useGame.getState().setCompletionMood(id, 'zor');
+    expect(useGame.getState().completions.find((c) => c.id === id)?.mood).toBe('zor');
+    useGame.getState().setCompletionMood(id, null);
+    expect(useGame.getState().completions.find((c) => c.id === id)?.mood).toBeUndefined();
+  });
+
+  it('favoriler açılıp kapanır ve kalıcı durumda tutulur', () => {
+    const first = useGame.getState().toggleFavorite('sosyal-01');
+    expect(first).toBe(true);
+    expect(useGame.getState().favorites).toContain('sosyal-01');
+    const second = useGame.getState().toggleFavorite('sosyal-01');
+    expect(second).toBe(false);
+    expect(useGame.getState().favorites).not.toContain('sosyal-01');
   });
 
   it('yeniden çevirme yeni bir görev verir ve ücretsiz hakkı tüketir', () => {

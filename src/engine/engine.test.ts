@@ -5,9 +5,10 @@ import { applyCompletion, refillMonthlyFreezes } from './streak';
 import { levelFromXp, thresholdForLevel } from '../data/levels';
 import { TASKS } from '../data/tasks';
 import { isTaskEligible, recommendTask } from './recommend';
-import { countByCategory, completionRate, weeklyReport } from './stats';
+import { countByCategory, completionRate, heatmap, moodAverage, moodCounts, weeklyReport, yearlyWrap } from './stats';
 import { seededRandom, weightedPick } from './rng';
 import type { Completion, Profile, StreakState } from '../types';
+import { useGame } from '../store/useGame';
 
 const baseStreak: StreakState = {
   current: 4,
@@ -222,5 +223,108 @@ describe('istatistikler', () => {
     const rate = completionRate([make(dayKey(new Date()), 'zihin')], 14);
     expect(rate).toBeGreaterThan(0);
     expect(rate).toBeLessThanOrEqual(1);
+  });
+});
+
+
+describe('ısı haritası', () => {
+  const make = (day: string, n = 1): Completion[] =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `h-${day}-${i}`,
+      taskId: task.id,
+      text: task.text,
+      category: task.category,
+      sub: task.sub,
+      rarity: 'yaygin',
+      at: `${day}T12:00:00.000Z`,
+      day,
+      hasPhoto: false,
+      hasAudio: false,
+      partial: false,
+      sparks: 10,
+      xp: 20,
+      shared: false,
+    }));
+
+  it('12 hafta × 7 gün döndürür ve sayıları yerleştirir', () => {
+    const today = dayKey(new Date());
+    const columns = heatmap(make(today, 3), 12, new Date());
+    expect(columns).toHaveLength(12);
+    expect(columns.every((column) => column.length === 7)).toBe(true);
+    const all = columns.flat();
+    const todayCell = all.find((day) => day.key === today);
+    expect(todayCell?.count).toBe(3);
+    expect(todayCell?.level).toBe(3);
+    expect(all.filter((day) => day.level === 0).length).toBeGreaterThan(70);
+  });
+
+  it('4+ görev en yüksek seviyeye çıkar', () => {
+    const today = dayKey(new Date());
+    const all = heatmap(make(today, 6), 4, new Date()).flat();
+    expect(all.find((day) => day.key === today)?.level).toBe(4);
+  });
+});
+
+describe('duygu ve yıllık özet', () => {
+  const make = (day: string, mood?: Completion['mood']): Completion => ({
+    id: `y-${day}-${mood ?? 'yok'}`,
+    taskId: task.id,
+    text: task.text,
+    category: 'sosyal',
+    sub: task.sub,
+    rarity: 'yaygin',
+    at: `${day}T12:00:00.000Z`,
+    day,
+    mood,
+    note: 'deneme',
+    hasPhoto: false,
+    hasAudio: false,
+    partial: false,
+    sparks: 10,
+    xp: 20,
+    shared: false,
+  });
+
+  const base = () => {
+    const initial = useGame.getInitialState();
+    return {
+      ...initial,
+      completions: [make('2026-01-05', 'iyi'), make('2026-02-11', 'zor'), make('2026-02-12', 'gururlu'), make('2026-03-03')],
+      badges: { 'ilk-adim': '2026-01-05T10:00:00.000Z' },
+      favorites: ['sosyal-01'],
+      streak: { ...initial.streak, longest: 11, current: 4 },
+    };
+  };
+
+  it('duygu sayımı ve ortalaması doğru', () => {
+    const items = [make('2026-01-05', 'iyi'), make('2026-01-06', 'zor'), make('2026-01-07')];
+    const counts = moodCounts(items);
+    expect(counts.iyi).toBe(1);
+    expect(counts.zor).toBe(1);
+    expect(moodAverage(items)).toBe(4);
+    expect(moodAverage([make('2026-01-07')])).toBeNull();
+  });
+
+  it('yıllık özet yalnızca o yılı sayar', () => {
+    const wrap = yearlyWrap(base(), 2026);
+    expect(wrap.total).toBe(4);
+    expect(wrap.activeDays).toBe(4);
+    expect(wrap.notes).toBe(4);
+    expect(wrap.months[1].count).toBe(2);
+    expect(wrap.bestMonth?.month).toBe(1);
+    expect(wrap.topCategory).toBe('sosyal');
+    expect(wrap.moods.iyi).toBe(1);
+    expect(wrap.topMood).toBe('iyi');
+    expect(wrap.badges).toBe(1);
+    expect(wrap.longestStreak).toBe(11);
+    expect(wrap.oneLine.length).toBeGreaterThan(10);
+  });
+
+  it('boş yıl için utanç verici olmayan bir cümle üretir', () => {
+    const initial = useGame.getInitialState();
+    const wrap = yearlyWrap({ ...initial, completions: [] }, 2019);
+    expect(wrap.total).toBe(0);
+    expect(wrap.bestMonth).toBeNull();
+    expect(wrap.oneLine).toContain('zaman var');
   });
 });

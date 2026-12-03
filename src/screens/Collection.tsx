@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Camera, ChevronRight, Download, Lock, Share2, Sparkles } from 'lucide-react';
+import { Camera, ChevronRight, Download, Heart, Search, Share2, Sparkles } from 'lucide-react';
 import { Postcard, frameLabel } from '../components/Postcard';
 import { Button, Card, Chip, EmptyState, Progress, SectionTitle, Sheet, Stat } from '../components/ui';
 import { CATEGORIES, CATEGORY_ORDER } from '../data/tasks';
+import { MOODS, moodById } from '../data/moods';
 import { formatDateTR, formatTime, monthLabel, parseDay } from '../lib/date';
 import { audioKey, mediaUrl } from '../lib/media';
 import { shareOrCopy } from '../lib/share';
@@ -16,6 +17,8 @@ export function CollectionScreen() {
   const state = useGame();
   const [filter, setFilter] = useState<'tumu' | CategoryId>('tumu');
   const [onlyPhoto, setOnlyPhoto] = useState(false);
+  const [onlyFav, setOnlyFav] = useState(false);
+  const [query, setQuery] = useState('');
   const [active, setActive] = useState<Completion | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const completions = state.completions;
@@ -35,15 +38,21 @@ export function CollectionScreen() {
     };
   }, [active]);
 
-  const filtered = useMemo(
-    () =>
-      completions.filter((c) => {
-        if (filter !== 'tumu' && c.category !== filter) return false;
-        if (onlyPhoto && !c.hasPhoto) return false;
-        return true;
-      }),
-    [completions, filter, onlyPhoto],
-  );
+  const favorites = state.favorites;
+
+  const filtered = useMemo(() => {
+    const needle = query.trim().toLocaleLowerCase('tr-TR');
+    return completions.filter((c) => {
+      if (filter !== 'tumu' && c.category !== filter) return false;
+      if (onlyPhoto && !c.hasPhoto) return false;
+      if (onlyFav && !favorites.includes(c.taskId)) return false;
+      if (needle) {
+        const haystack = `${c.text} ${c.note ?? ''} ${CATEGORIES[c.category].name} ${c.day}`.toLocaleLowerCase('tr-TR');
+        if (!haystack.includes(needle)) return false;
+      }
+      return true;
+    });
+  }, [completions, filter, onlyPhoto, onlyFav, favorites, query]);
 
   const grouped = useMemo(() => {
     const map = new Map<string, Completion[]>();
@@ -94,6 +103,22 @@ export function CollectionScreen() {
         <Stat value={monthsActive} label="ay" />
       </div>
 
+      <label className="search-field" style={{ marginBottom: 10 }}>
+        <Search size={16} />
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="Kartpostallarında ara: metin, not, ay…"
+          aria-label="Koleksiyonda ara"
+          inputMode="search"
+        />
+        {query && (
+          <button type="button" className="search-field__clear" onClick={() => setQuery('')} aria-label="Aramayı temizle">
+            ×
+          </button>
+        )}
+      </label>
+
       <div className="scroll-x" style={{ paddingTop: 2 }}>
         <button type="button" className={`chip ${filter === 'tumu' ? 'chip--accent' : ''}`} style={{ minHeight: 34 }} onClick={() => setFilter('tumu')}>
           Tümü
@@ -118,6 +143,14 @@ export function CollectionScreen() {
         >
           <Camera size={12} /> fotoğraflı
         </button>
+        <button
+          type="button"
+          className={`chip ${onlyFav ? 'chip--accent' : ''}`}
+          style={{ minHeight: 34 }}
+          onClick={() => setOnlyFav((v) => !v)}
+        >
+          <Heart size={12} /> favoriler {favorites.length ? `· ${favorites.length}` : ''}
+        </button>
       </div>
 
       <div className="stack gap-24" style={{ marginTop: 6 }}>
@@ -138,9 +171,27 @@ export function CollectionScreen() {
               <span className="tiny">{items.length} kartpostal</span>
             </div>
             <div className="grid-2">
-              {items.map((c) => (
-                <Postcard key={c.id} completion={c} frame={frame} onClick={() => setActive(c)} />
-              ))}
+              {items.map((c) => {
+                const fav = favorites.includes(c.taskId);
+                return (
+                  <div className="postcard-wrap" key={c.id}>
+                    <Postcard completion={c} frame={frame} onClick={() => setActive(c)} />
+                    <button
+                      type="button"
+                      className={`postcard-fav ${fav ? 'postcard-fav--on' : ''}`}
+                      aria-label={fav ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                      aria-pressed={fav}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        const added = state.toggleFavorite(c.taskId);
+                        state.notify(added ? 'Favorilere eklendi.' : 'Favorilerden çıkarıldı.', 'soft');
+                      }}
+                    >
+                      <Heart size={14} fill={fav ? 'currentColor' : 'none'} />
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </section>
         ))}
@@ -150,15 +201,28 @@ export function CollectionScreen() {
         <Card tight className="card--glow" style={{ marginTop: 20 }}>
           <div className="row" style={{ gap: 10 }}>
             <div className="mission__icon" style={{ background: 'color-mix(in srgb, var(--accent) 14%, transparent)' }}>
-              <Lock size={16} color="var(--accent)" />
+              <Sparkles size={16} color="var(--accent)" />
             </div>
             <div className="grow">
               <div style={{ fontSize: '0.88rem', fontWeight: 650 }}>{year} Kutu Raporu</div>
-              <div className="tiny">Yıl sonunda {yearCount} kartpostalınla hazırlanacak.</div>
+              <div className="tiny">
+                {yearCount > 0
+                  ? `Bu yıl ${yearCount} kartpostal biriktirdin. Yıllık hikâyen hazır.`
+                  : `Yıl sonunda ${nextYearGoal} kartpostal hedefine doğru ilerleyeceksin.`}
+              </div>
               <Progress value={yearCount / nextYearGoal} />
             </div>
             <span className="tiny">{Math.round(Math.min(100, (yearCount / nextYearGoal) * 100))}%</span>
           </div>
+          <Button
+            variant={yearCount > 0 ? 'primary' : 'soft'}
+            block
+            style={{ marginTop: 10 }}
+            onClick={() => navigate(`/yil?yil=${year}`)}
+          >
+            {yearCount > 0 ? 'Yıllık hikâyemi aç' : 'Yıl özetini gör'}
+            <ChevronRight size={16} />
+          </Button>
         </Card>
       )}
 
@@ -182,6 +246,34 @@ export function CollectionScreen() {
                 <audio controls src={audioUrl} style={{ width: '100%' }} />
               </div>
             )}
+            <div>
+              <div className="row row--between" style={{ marginBottom: 6 }}>
+                <span className="label">O gün nasıl hissetmiştin?</span>
+                {active.mood && <span className="tiny">dokunarak değiştir</span>}
+              </div>
+              <div className="mood-row">
+                {MOODS.map((item) => {
+                  const selected = active.mood === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={`mood-pill ${selected ? 'mood-pill--on' : ''}`}
+                      aria-pressed={selected}
+                      style={selected ? { color: item.color, background: item.soft, borderColor: item.color } : undefined}
+                      onClick={() => {
+                        const next = selected ? null : item.id;
+                        state.setCompletionMood(active.id, next);
+                        setActive({ ...active, mood: next ?? undefined });
+                        state.notify(next ? `İşaretlendi: ${item.label}.` : 'Duygu etiketi kaldırıldı.', 'soft');
+                      }}
+                    >
+                      <span aria-hidden>{item.emoji}</span> {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
             <div className="row" style={{ gap: 8 }}>
               <Chip><Sparkles size={12} /> +{active.sparks} kıvılcım</Chip>
               <Chip>+{active.xp} XP</Chip>

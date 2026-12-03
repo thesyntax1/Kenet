@@ -17,6 +17,7 @@ import { Button, Card, Chip, Progress, SectionTitle, Stat } from '../components/
 import { AVATARS, BOXES, FRAMES, THEMES, THEME_BY_ID } from '../data/boxes';
 import { DAILY_MISSIONS, weeklyChallengeFor } from '../data/meta';
 import { CATEGORIES, difficultyLabel, durationLabel, getTask } from '../data/tasks';
+import { moodById } from '../data/moods';
 import { levelInfo } from '../data/levels';
 import { greetingFor, dayKey, formatDateTR, relativeTimeTR } from '../lib/date';
 import { fetchCommunityStats, type CommunityStats } from '../lib/social';
@@ -131,6 +132,17 @@ export function HomeScreen() {
           <div className="center" style={{ gap: 8, color: 'var(--good)', fontWeight: 700, fontSize: '0.9rem' }}>
             Bugünün görevi tamamlandı · +{completions.find((c) => c.day === today)?.sparks ?? 0} kıvılcım
           </div>
+          {(() => {
+            const todayCompletion = completions.find((c) => c.day === today);
+            const mood = moodById(todayCompletion?.mood);
+            return mood ? (
+              <div className="center">
+                <span className="mood-pill mood-pill--on" style={{ color: mood.color, background: mood.soft, borderColor: mood.color }}>
+                  {mood.emoji} {mood.label}
+                </span>
+              </div>
+            ) : null;
+          })()}
           <Button variant="soft" block onClick={() => navigate('/koleksiyon')}>
             Kartpostalını gör <BookOpen size={17} />
           </Button>

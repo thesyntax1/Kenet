@@ -4,6 +4,7 @@ export type Place = 'ev' | 'disari' | 'her';
 export type SocialLevel = 0 | 1 | 2 | 3;
 export type Difficulty = 1 | 2 | 3 | 4 | 5;
 export type Rarity = 'yaygin' | 'nadir' | 'efsane' | 'gizli';
+export type MoodId = 'iyi' | 'sakin' | 'gururlu' | 'zor' | 'degisik';
 export type BoxType = 'gunluk' | 'nadir' | 'efsane' | 'gizli' | 'arkadas' | 'hediye' | 'donus';
 export type Hours = 'sabah' | 'gunduz' | 'aksam' | 'gece' | 'her';
 export type TaskStatus =
@@ -85,6 +86,7 @@ export interface Completion {
   at: string;
   day: string;
   note?: string;
+  mood?: MoodId;
   hasPhoto: boolean;
   hasAudio: boolean;
   partial: boolean;
@@ -153,6 +155,7 @@ export interface AppState {
   premium: boolean;
   tutorialStep: number;
   lastOpen: string;
+  favorites: string[];
   failures: { at: string; category: CategoryId; day: string }[];
   lastResult: CompletionResult | null;
   toast: { id: string; text: string; tone?: 'default' | 'success' | 'soft' } | null;

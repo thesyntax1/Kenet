@@ -28,10 +28,13 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | Görev havuzu | 320 Türkçe görev, 6 kategori, 22 alt kategori, süre/yer/risk etiketleri, güvenlik filtresi |
 | İlerleme | 50 seviye, 36 rozet, 12 tema, çerçeve ve avatarlar, günlük meta hedefler |
 | Seri | Dondurma hakkı, esnek mod, geri dönüş kutusu; kaçırılan gün cezası yok |
-| Koleksiyon | Tamamlanan görevler, kartpostallar, aylık ve yıllık özet, paylaşılabilir 1080×1350 kart |
+| Koleksiyon | Arama, kategori/favori filtreleri, kartpostallar, duygu etiketleri, aylık ve yıllık özet |
+| Duygu & ritim | Görev sonrası “nasıl hissettin?” etiketi, 12 haftalık ısı haritası, öneri motoruna duygu sinyali |
+| Yıllık hikâye | 5 sahnelik wrap ekranı (kategori, aylar, duygular, anılar), 1080×1350 paylaşım kartı |
 | Sosyal | Anonim akış, tepkiler, arkadaş kutusu, haftalık topluluk hedefi, liderlik tablosu; yorum yok |
 | Bulut | Supabase (Postgres + RLS) ile isteğe bağlı e-posta yedeği; cihaz kimliğiyle çalışan çevrimdışı-öncelikli yerel durum |
-| Erişilebilirlik | Yazı ölçeği, yüksek kontrast, hareket azaltma, 44 px dokunma hedefleri, ekran okuyucu etiketleri |
+| Erişilebilirlik | Yazı ölçeği, yüksek kontrast, hareket azaltma, 44 px dokunma hedefleri, `aria-live` bildirimler, odak halkaları |
+| Tanılama | Cihazda kalan hata günlüğü, kopyalanabilir tanılama raporu, çevrimdışı şeridi |
 | Yerelleştirme | Türkçe arayüz; görev metinleri Türkçe, tarih/sayı biçimleri `tr-TR` |
 
 ### Android'e özel
@@ -60,16 +63,16 @@ Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.9.0-debug.apk` (~6,5 MB, SHA-256 dosyası yanında).
+`kutucuk-0.9.1-debug.apk` (~6,5 MB, SHA-256 dosyası yanında).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.9.0-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.9.1-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.9.0`) otomatik olarak GitHub Release'e APK ekler.
+Etiketli sürümler (`android-v0.9.1`) otomatik olarak GitHub Release'e APK ekler.
 
 ### Yerelde derleme
 
@@ -140,9 +143,10 @@ içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kal�
 npm test
 ```
 
-27 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
-görev uygunluğu/bekleme süresi, deterministik rastgelelik, haftalık rapor ve **uygulamanın gerçekten açılışı**
-(jsdom + Testing Library: onboarding, ana ekran, kutu açma, tamamlama ve yeniden çevirme) kapsanır.
+35 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
+görev uygunluğu/bekleme süresi, duygu sinyali, ısı haritası, yıllık özet matematiği, deterministik rastgelelik,
+haftalık rapor ve **uygulamanın gerçekten açılışı** (jsdom + Testing Library: onboarding, ana ekran, kutu açma,
+tamamlama, favoriler, duygu etiketi ve yıllık özet ekranı) kapsanır.
 
 ## Yol haritası
 
@@ -150,6 +154,7 @@ görev uygunluğu/bekleme süresi, deterministik rastgelelik, haftalık rapor ve
 - [x] Koleksiyon, özet, paylaşım kartı, sosyal katman
 - [x] Supabase şeması ve RLS, isteğe bağlı bulut yedeği
 - [x] Android (Capacitor) sarmalayıcı, ikonlar, bildirimler, CI ile APK
+- [x] Duygu etiketleri, ısı haritası, yıllık wrap, favoriler, tanılama
 - [ ] Mağaza imzası ve Play Console yayını
 - [ ] Gerçek uygulama içi satın alma (RevenueCat)
 - [ ] Bildirim saatine göre akıllı hatırlatma metinleri

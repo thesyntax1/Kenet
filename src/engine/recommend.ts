@@ -138,6 +138,16 @@ export function scoreTask(task: Task, input: RecommendationInput): { score: numb
   const sameSubRecently = history.slice(-5).some((c) => c.sub === task.sub);
   if (sameSubRecently) score -= 0.7;
 
+  // 9) Duygu sinyali — görev sonrası işaretlenen hisler gerçek bir geri bildirim.
+  const moodHistory = history.filter((c) => c.mood && daysAgo(c.at, now) <= 14);
+  const hardHere = moodHistory.filter((c) => c.category === task.category && c.mood === 'zor').length;
+  const goodHere = moodHistory.filter(
+    (c) => c.category === task.category && (c.mood === 'iyi' || c.mood === 'gururlu'),
+  ).length;
+  if (hardHere > 0) score -= Math.min(1.2, hardHere * 0.5);
+  if (goodHere > 0) score += Math.min(0.9, goodHere * 0.35);
+  if (goodHere >= 2) reasons.unshift('Bu tür görevler sana daha önce iyi gelmiş');
+
   // Zaman uyumu ödülü
   const bucket = hoursBucket(now);
   if (task.hours === bucket) {

@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { Download, Share2, Sparkles, TrendingUp } from 'lucide-react';
 import { Button, Card, Chip, Progress, ScreenHeader, Segmented, Stat } from '../components/ui';
 import { CATEGORIES, CATEGORY_ORDER } from '../data/tasks';
+import { MOODS, moodSentence } from '../data/moods';
+import { Heatmap } from '../components/Heatmap';
 import { dayKey, formatDateTR, monthLabel, weekdayTR, weekStartKey } from '../lib/date';
 import { shareOrCopy } from '../lib/share';
-import { countByCategory, weeklyReport } from '../engine/stats';
+import { countByCategory, moodAverage, moodCounts, weeklyReport } from '../engine/stats';
 import { useGame } from '../store/useGame';
 
 type Mode = 'hafta' | 'ay';
@@ -56,6 +58,19 @@ export function SummaryScreen() {
   }, [report]);
 
   const maxCount = Math.max(1, ...report.days.map((d) => d.count));
+
+  const periodItems = useMemo(() => {
+    if (mode === 'hafta') {
+      const week = weeklyReport(state.completions);
+      const keys = new Set(week.days.map((d) => d.key));
+      return state.completions.filter((c) => keys.has(c.day));
+    }
+    const monthKey = dayKey().slice(0, 7);
+    return state.completions.filter((c) => c.day.startsWith(monthKey));
+  }, [mode, state.completions]);
+  const moods = useMemo(() => moodCounts(periodItems), [periodItems]);
+  const moodedTotal = Object.values(moods).reduce((sum, value) => sum + (value ?? 0), 0);
+  const averageMood = moodAverage(periodItems);
 
   const insights = useMemo(() => {
     const list: string[] = [];
@@ -267,6 +282,54 @@ export function SummaryScreen() {
             </div>
           );
         })}
+      </Card>
+
+      <Card tight style={{ marginTop: 12 }}>
+        <div className="row row--between" style={{ marginBottom: 10 }}>
+          <span className="label">Duygular</span>
+          <span className="tiny">{moodedTotal ? `ortalama ${averageMood}/5` : 'henüz işaret yok'}</span>
+        </div>
+        {moodedTotal === 0 ? (
+          <p className="tiny" style={{ margin: 0 }}>
+            Görev sonrası “nasıl hissettin?” sorusunu yanıtladıkça burada gerçek bir duygu haritan oluşur.
+          </p>
+        ) : (
+          <>
+            <div className="stack gap-8">
+              {MOODS.map((mood) => {
+                const count = moods[mood.id] ?? 0;
+                if (!count) return null;
+                return (
+                  <div key={mood.id} className="row" style={{ gap: 8 }}>
+                    <span className="tiny" style={{ width: 128 }}>{mood.emoji} {mood.label}</span>
+                    <div className="grow">
+                      <div className="wrap__bar">
+                        <span className="wrap__bar-fill" style={{ width: `${Math.max(5, (count / moodedTotal) * 100)}%`, background: mood.color }} />
+                      </div>
+                    </div>
+                    <span className="tiny mono" style={{ width: 20, textAlign: 'right' }}>{count}</span>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="small muted" style={{ margin: '10px 0 0', lineHeight: 1.45 }}>
+              {moodSentence(moods, moodedTotal)}
+            </p>
+          </>
+        )}
+      </Card>
+
+      <Card tight style={{ marginTop: 12 }}>
+        <div className="row row--between" style={{ marginBottom: 10 }}>
+          <div>
+            <div className="eyebrow">Ritim</div>
+            <div className="h3">Son 12 hafta</div>
+          </div>
+          <button type="button" className="pill" onClick={() => navigate('/yil')}>
+            Yıl özeti
+          </button>
+        </div>
+        <Heatmap completions={state.completions} />
       </Card>
 
       <Card tight style={{ marginTop: 12 }}>

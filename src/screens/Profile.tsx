@@ -20,6 +20,7 @@ import { levelInfo } from '../data/levels';
 import { CATEGORIES, CATEGORY_ORDER } from '../data/tasks';
 import { formatDateTR } from '../lib/date';
 import { badgeStats } from '../engine/stats';
+import { Heatmap } from '../components/Heatmap';
 import { useGame } from '../store/useGame';
 
 export function ProfileScreen() {
@@ -79,6 +80,22 @@ export function ProfileScreen() {
         <Stat value={state.streak.longest} label="en uzun seri" />
         <Stat value={stats.distinct} label="farklı görev" />
       </div>
+
+      <Card tight style={{ marginTop: 12 }}>
+        <div className="row row--between" style={{ marginBottom: 10 }}>
+          <div>
+            <div className="eyebrow">Ritim</div>
+            <div className="h3">Sürekliliğin</div>
+          </div>
+          <button type="button" className="pill" onClick={() => navigate('/yil')}>
+            {new Date().getFullYear()} özeti <ChevronRight size={13} />
+          </button>
+        </div>
+        <Heatmap completions={state.completions} />
+        <p className="tiny" style={{ margin: '8px 0 0' }}>
+          Her hücre bir gün. Boş günler eksiklik değil; ritmin doğal bir parçası.
+        </p>
+      </Card>
 
       <section style={{ marginTop: 22 }}>
         <SectionTitle

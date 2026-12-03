@@ -6,7 +6,9 @@ import { THEMES, THEME_BY_ID } from './data/boxes';
 import { dayKey } from './lib/date';
 import { initNativeChrome, isNative, minimizeApp, onAndroidBack, onAppResume, scheduleDailyReminder } from './lib/native';
 import { clearFriendPayload, readFriendPayload } from './lib/share';
+import { collectDiagnostics, copyText, diagnosticsText, logError } from './lib/diagnostics';
 import { useGame } from './store/useGame';
+import { useOnline } from './lib/online';
 import { HomeScreen } from './screens/Home';
 import { OnboardingScreen } from './screens/Onboarding';
 import { TaskScreen } from './screens/TaskScreen';
@@ -20,6 +22,7 @@ const BadgesScreen = lazy(() => import('./screens/Badges').then((m) => ({ defaul
 const ShopScreen = lazy(() => import('./screens/Shop').then((m) => ({ default: m.ShopScreen })));
 const SummaryScreen = lazy(() => import('./screens/Summary').then((m) => ({ default: m.SummaryScreen })));
 const PremiumScreen = lazy(() => import('./screens/Premium').then((m) => ({ default: m.PremiumScreen })));
+const WrapScreen = lazy(() => import('./screens/Wrap').then((m) => ({ default: m.WrapScreen })));
 
 function RouteFallback() {
   return (
@@ -103,6 +106,19 @@ function useFriendInvite() {
   }, [receiveFriendTask, onboardingDone]);
 }
 
+function useErrorTelemetry() {
+  useEffect(() => {
+    const onError = (event: ErrorEvent) => logError('window', event.error ?? event.message);
+    const onRejection = (event: PromiseRejectionEvent) => logError('promise', event.reason ?? 'unhandled rejection');
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => {
+      window.removeEventListener('error', onError);
+      window.removeEventListener('unhandledrejection', onRejection);
+    };
+  }, []);
+}
+
 function Shell() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -111,7 +127,9 @@ function Shell() {
   const preferences = useGame((s) => s.preferences);
   const theme = THEME_BY_ID[themeId] ?? THEMES[0];
   const showTabs = TAB_PATHS.has(location.pathname);
+  const online = useOnline();
 
+  useErrorTelemetry();
   useDayRefresh();
   useNotificationScheduler();
   useFriendInvite();
@@ -157,6 +175,12 @@ function Shell() {
         ['--paper' as string]: theme.paper,
       }}
     >
+      {!online && (
+        <div className="offline-banner" role="status" aria-live="polite">
+          <span className="dot dot--pulse" style={{ background: 'var(--warn)' }} />
+          Çevrimdışısın · Kutucuk yerel çalışmaya devam ediyor
+        </div>
+      )}
       <div className="app-frame">
         <Suspense fallback={<RouteFallback />}>
         <Routes>
@@ -171,6 +195,7 @@ function Shell() {
           <Route path="/magaza" element={<ShopScreen />} />
           <Route path="/ozet" element={<SummaryScreen />} />
           <Route path="/premium" element={<PremiumScreen />} />
+          <Route path="/yil" element={<WrapScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>
@@ -186,6 +211,9 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
   static getDerivedStateFromError(error: Error) {
     return { error };
   }
+  componentDidCatch(error: Error) {
+    logError('render', error);
+  }
   render() {
     if (this.state.error) {
       return (
@@ -194,13 +222,27 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
             <div style={{ fontSize: 44 }}>🫣</div>
             <h1 style={{ fontFamily: 'Georgia, serif', fontSize: '1.6rem', margin: '14px 0 8px' }}>Küçük bir aksaklık oldu.</h1>
             <p style={{ color: '#a9a3b8', fontSize: '.9rem' }}>Kutucuk toparlanmaya çalışıyor. Sayfayı yenilemek genelde işe yarar.</p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              style={{ marginTop: 16, padding: '13px 20px', borderRadius: 14, background: '#f5b942', color: '#221607', fontWeight: 700, border: 'none' }}
-            >
-              Yenile
-            </button>
+            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 16, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                style={{ padding: '13px 20px', borderRadius: 14, background: '#f5b942', color: '#221607', fontWeight: 700, border: 'none' }}
+              >
+                Yenile
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const report = collectDiagnostics(useGame.getState());
+                  copyText(diagnosticsText(report)).then((ok) => {
+                    if (ok) window.alert('Tanılama raporu kopyalandı. Destek ekibine iletebilirsin.');
+                  });
+                }}
+                style={{ padding: '13px 20px', borderRadius: 14, background: 'rgba(255,255,255,0.08)', color: '#f4f1ea', fontWeight: 600, border: '1px solid rgba(255,255,255,0.16)' }}
+              >
+                Raporu kopyala
+              </button>
+            </div>
           </div>
         </div>
       );
@@ -209,11 +251,13 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
   }
 }
 
+const ROUTER_FUTURE = { v7_startTransition: true, v7_relativeSplatPath: true } as const;
+
 export default function App() {
   const Router = isNative() ? HashRouter : BrowserRouter;
   return (
     <ErrorBoundary>
-      <Router>
+      <Router future={ROUTER_FUTURE}>
         <Shell />
       </Router>
     </ErrorBoundary>

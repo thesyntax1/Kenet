@@ -267,7 +267,7 @@ export function ToastHost() {
   }, [toast, clear]);
   if (!toast) return null;
   return (
-    <div className={`toast ${toast.tone === 'success' ? 'toast--success' : toast.tone === 'soft' ? 'toast--soft' : ''}`} role="status">
+    <div className={`toast ${toast.tone === 'success' ? 'toast--success' : toast.tone === 'soft' ? 'toast--soft' : ''}`} role="status" aria-live="polite" aria-atomic="true">
       {toast.text}
     </div>
   );

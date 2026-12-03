@@ -18,6 +18,7 @@ import type {
   Completion,
   CompletionResult,
   DayState,
+  MoodId,
   Preferences,
   Profile,
   Rarity,
@@ -74,6 +75,7 @@ function defaultState(): AppState {
     premium: false,
     tutorialStep: 0,
     lastOpen: new Date().toISOString(),
+    favorites: [],
     failures: [],
     lastResult: null,
     toast: null,
@@ -84,6 +86,7 @@ export type ItemKind = 'theme' | 'frame' | 'avatar';
 
 export interface CompleteInput {
   note?: string;
+  mood?: MoodId;
   hasPhoto: boolean;
   hasAudio: boolean;
   partial: boolean;
@@ -118,6 +121,8 @@ interface GameActions {
   receiveFriendTask: (payload: { taskId: string; from: string; note?: string }) => void;
   markSeen: (key: string) => void;
   markCompletionShared: (id: string) => void;
+  toggleFavorite: (taskId: string) => boolean;
+  setCompletionMood: (completionId: string, mood: MoodId | null) => void;
   importState: (data: unknown) => { ok: boolean; message: string };
   exportState: () => string;
   resetAll: () => void;
@@ -336,6 +341,7 @@ export const useGame = create<AppState & GameActions>()(
           at: new Date().toISOString(),
           day: today,
           note: input.note?.slice(0, 280),
+          mood: input.mood,
           hasPhoto: input.hasPhoto,
           hasAudio: input.hasAudio,
           partial: input.partial,
@@ -597,6 +603,22 @@ export const useGame = create<AppState & GameActions>()(
           completions: s.completions.map((c) => (c.id === id ? { ...c, shared: true } : c)),
         })),
 
+      toggleFavorite: (taskId) => {
+        const state = get();
+        const has = state.favorites.includes(taskId);
+        set({
+          favorites: has ? state.favorites.filter((id) => id !== taskId) : [...state.favorites, taskId].slice(-500),
+        });
+        return !has;
+      },
+
+      setCompletionMood: (completionId, mood) =>
+        set((s) => ({
+          completions: s.completions.map((c) =>
+            c.id === completionId ? { ...c, mood: mood ?? undefined } : c,
+          ),
+        })),
+
       setTutorialStep: (step) => set({ tutorialStep: step }),
 
       exportState: () => JSON.stringify(get(), null, 2),
@@ -643,6 +665,7 @@ export const useGame = create<AppState & GameActions>()(
           social: { ...current.social, ...p.social },
           economy: { ...current.economy, ...p.economy },
           streak: { ...current.streak, ...p.streak },
+          favorites: Array.isArray(p.favorites) ? p.favorites : current.favorites,
           toast: null,
           lastResult: null,
         };
