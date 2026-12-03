@@ -156,9 +156,20 @@ export interface AppState {
   tutorialStep: number;
   lastOpen: string;
   favorites: string[];
+  journal: JournalEntry[];
   failures: { at: string; category: CategoryId; day: string }[];
   lastResult: CompletionResult | null;
   toast: { id: string; text: string; tone?: 'default' | 'success' | 'soft' } | null;
+}
+
+export interface JournalEntry {
+  id: string;
+  /** YYYY-MM-DD */
+  day: string;
+  at: string;
+  promptId: string;
+  text: string;
+  mood?: MoodId;
 }
 
 export interface CompletionResult {

@@ -98,6 +98,7 @@ export async function scheduleDailyReminder(hour: number, enabled: boolean, requ
           schedule: { on: { hour, minute: 0 }, repeats: true, allowWhileIdle: true },
           smallIcon: 'ic_stat_kutucuk',
           iconColor: '#F5B942',
+          extra: { kind: 'daily', route: '/' },
         },
       ],
     });
@@ -123,6 +124,19 @@ export async function onAndroidBack(handler: () => void): Promise<() => void> {
   return () => {
     listener.remove();
   };
+}
+
+/** Bildirime dokunulduğunda uygulamayı bugünün kutusuna götürmek için. */
+export async function onNotificationTap(handler: () => void): Promise<() => void> {
+  if (!isNative()) return () => {};
+  try {
+    const listener = await LocalNotifications.addListener('localNotificationActionPerformed', () => handler());
+    return () => {
+      listener.remove();
+    };
+  } catch {
+    return () => {};
+  }
 }
 
 /** Uygulama ön plana döndüğünde (gece yarısını geçen oturumlar) günü tazelemek için. */

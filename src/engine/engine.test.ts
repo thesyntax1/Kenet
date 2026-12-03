@@ -9,6 +9,9 @@ import { countByCategory, completionRate, heatmap, moodAverage, moodCounts, week
 import { seededRandom, weightedPick } from './rng';
 import type { Completion, Profile, StreakState } from '../types';
 import { useGame } from '../store/useGame';
+import { monthCalendar, monthKey, parseMonthKey, shiftMonth } from './calendar';
+import { promptForDay } from '../data/journal';
+import { TASK_STATS } from '../data/tasks';
 
 const baseStreak: StreakState = {
   current: 4,
@@ -326,5 +329,49 @@ describe('duygu ve yıllık özet', () => {
     expect(wrap.total).toBe(0);
     expect(wrap.bestMonth).toBeNull();
     expect(wrap.oneLine).toContain('zaman var');
+  });
+});
+
+
+describe('takvim', () => {
+  it('42 hücreli, pazartesi başlangıçlı ızgara üretir', () => {
+    const days = monthCalendar(2026, 1); // Şubat 2026
+    expect(days).toHaveLength(42);
+    const first = new Date(`${days[0].key}T12:00:00`);
+    expect((first.getDay() + 6) % 7).toBe(0); // pazartesi
+    expect(days.filter((d) => d.inMonth)).toHaveLength(28);
+    expect(days.every((d, i) => i === 0 || d.key > days[i - 1].key)).toBe(true);
+  });
+
+  it('bugünü işaretler ve gelecek günleri ayırır', () => {
+    const today = new Date();
+    const days = monthCalendar(today.getFullYear(), today.getMonth(), today);
+    const todayCell = days.find((d) => d.isToday);
+    expect(todayCell?.key).toBe(dayKey(today));
+    expect(days.some((d) => d.isFuture)).toBe(true);
+    expect(days.filter((d) => d.isFuture).length + days.filter((d) => d.key <= dayKey(today)).length).toBe(42);
+  });
+
+  it('ay anahtarı ve ay kaydırma yıl sınırını doğru yönetir', () => {
+    expect(monthKey(2026, 0)).toBe('2026-01');
+    expect(parseMonthKey('2026-12')).toEqual({ year: 2026, month: 11 });
+    expect(parseMonthKey('bozuk', new Date(2026, 4, 1))).toEqual({ year: 2026, month: 4 });
+    expect(shiftMonth(2026, 11, 1)).toEqual({ year: 2027, month: 0 });
+    expect(shiftMonth(2026, 0, -1)).toEqual({ year: 2025, month: 11 });
+  });
+});
+
+describe('günlük soruları ve içerik havuzu', () => {
+  it('aynı gün için her zaman aynı soruyu seçer', () => {
+    expect(promptForDay('2026-03-04').id).toBe(promptForDay('2026-03-04').id);
+    const ids = new Set(Array.from({ length: 40 }, (_, i) => promptForDay(`2026-04-${String((i % 28) + 1).padStart(2, '0')}`).id));
+    expect(ids.size).toBeGreaterThan(10);
+  });
+
+  it('görev havuzu 360’ın üzerinde ve her kategoride en az 55 görev var', () => {
+    expect(TASK_STATS.total).toBeGreaterThanOrEqual(360);
+    for (const count of Object.values(TASK_STATS.byCategory)) {
+      expect(count).toBeGreaterThanOrEqual(55);
+    }
   });
 });

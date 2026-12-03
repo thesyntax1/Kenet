@@ -18,6 +18,7 @@ import type {
   Completion,
   CompletionResult,
   DayState,
+  JournalEntry,
   MoodId,
   Preferences,
   Profile,
@@ -76,6 +77,7 @@ function defaultState(): AppState {
     tutorialStep: 0,
     lastOpen: new Date().toISOString(),
     favorites: [],
+    journal: [],
     failures: [],
     lastResult: null,
     toast: null,
@@ -122,6 +124,8 @@ interface GameActions {
   markSeen: (key: string) => void;
   markCompletionShared: (id: string) => void;
   toggleFavorite: (taskId: string) => boolean;
+  saveJournal: (input: { text: string; promptId: string; mood?: MoodId }) => JournalEntry | null;
+  deleteJournal: (id: string) => void;
   setCompletionMood: (completionId: string, mood: MoodId | null) => void;
   importState: (data: unknown) => { ok: boolean; message: string };
   exportState: () => string;
@@ -612,6 +616,23 @@ export const useGame = create<AppState & GameActions>()(
         return !has;
       },
 
+      saveJournal: (input) => {
+        const text = input.text.trim();
+        if (!text) return null;
+        const entry: JournalEntry = {
+          id: randomId('j'),
+          day: dayKey(),
+          at: new Date().toISOString(),
+          promptId: input.promptId,
+          text: text.slice(0, 1200),
+          mood: input.mood,
+        };
+        set((s) => ({ journal: [entry, ...s.journal].slice(0, 500) }));
+        return entry;
+      },
+
+      deleteJournal: (id) => set((s) => ({ journal: s.journal.filter((entry) => entry.id !== id) })),
+
       setCompletionMood: (completionId, mood) =>
         set((s) => ({
           completions: s.completions.map((c) =>
@@ -666,6 +687,7 @@ export const useGame = create<AppState & GameActions>()(
           economy: { ...current.economy, ...p.economy },
           streak: { ...current.streak, ...p.streak },
           favorites: Array.isArray(p.favorites) ? p.favorites : current.favorites,
+          journal: Array.isArray(p.journal) ? p.journal : current.journal,
           toast: null,
           lastResult: null,
         };

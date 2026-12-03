@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  CalendarDays,
   ChevronRight,
   Cloud,
   Crown,
+  Feather,
   Flame,
   Gift,
   Info,
@@ -87,9 +89,12 @@ export function ProfileScreen() {
             <div className="eyebrow">Ritim</div>
             <div className="h3">Sürekliliğin</div>
           </div>
-          <button type="button" className="pill" onClick={() => navigate('/yil')}>
-            {new Date().getFullYear()} özeti <ChevronRight size={13} />
-          </button>
+          <div className="row" style={{ gap: 6 }}>
+            <button type="button" className="pill" onClick={() => navigate('/takvim')}>Takvim</button>
+            <button type="button" className="pill" onClick={() => navigate('/yil')}>
+              {new Date().getFullYear()} özeti <ChevronRight size={13} />
+            </button>
+          </div>
         </div>
         <Heatmap completions={state.completions} />
         <p className="tiny" style={{ margin: '8px 0 0' }}>
@@ -127,6 +132,16 @@ export function ProfileScreen() {
       <section style={{ marginTop: 22 }}>
         <SectionTitle title="Kutucuk dünyan" />
         <div className="grid-2">
+          <Card tight onClick={() => navigate('/gunluk')} style={{ textAlign: 'left' }}>
+            <Feather size={18} color="var(--muted)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Günlük</div>
+            <div className="tiny">{state.journal.length} yazı · yalnızca sende</div>
+          </Card>
+          <Card tight onClick={() => navigate('/takvim')} style={{ textAlign: 'left' }}>
+            <CalendarDays size={18} color="var(--muted)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Takvim</div>
+            <div className="tiny">Gün gün ritmin</div>
+          </Card>
           <Card tight onClick={() => navigate('/magaza')} style={{ textAlign: 'left' }}>
             <Palette size={18} color={theme.accent} />
             <div className="small strong" style={{ marginTop: 8 }}>{theme.name}</div>

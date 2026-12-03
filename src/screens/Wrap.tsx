@@ -252,6 +252,11 @@ export function WrapScreen() {
                 <strong>{wrap.challenges}</strong>
                 <span>topluluk hedefi</span>
               </div>
+              <div className="wrap__memory">
+                <span>🪶</span>
+                <strong>{wrap.journalEntries}</strong>
+                <span>günlük yazısı</span>
+              </div>
             </div>
             {wrap.favoriteTask && (
               <Card tight style={{ marginTop: 16 }}>

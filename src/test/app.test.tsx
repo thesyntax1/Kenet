@@ -29,6 +29,26 @@ describe('uygulama açılışı', () => {
     expect((await screen.findAllByText(/Bugünün görevi kutunun içinde|Bugün küçük bir şey yeter/)).length).toBeGreaterThan(0);
   });
 
+  it('takvim ekranı ay ızgarasını gösterir', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/takvim');
+    render(<App />);
+    expect(await screen.findByText('Her hücre bir gün')).toBeTruthy();
+    expect(await screen.findByLabelText('Önceki ay')).toBeTruthy();
+  });
+
+  it('günlük ekranı bugünün sorusunu gösterir', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/gunluk');
+    render(<App />);
+    expect(await screen.findByText('Bugünün sorusu')).toBeTruthy();
+    expect(await screen.findByText('Günlüğe kaydet')).toBeTruthy();
+  });
+
   it('yıllık özet ekranı açılır', async () => {
     useGame.setState((state) => ({
       profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
@@ -97,6 +117,16 @@ describe('günlük kutu akışı', () => {
     expect(useGame.getState().completions.find((c) => c.id === id)?.mood).toBe('zor');
     useGame.getState().setCompletionMood(id, null);
     expect(useGame.getState().completions.find((c) => c.id === id)?.mood).toBeUndefined();
+  });
+
+  it('günlük yazısı kaydedilir, boş metin reddedilir ve silinebilir', () => {
+    expect(useGame.getState().saveJournal({ text: '   ', promptId: 'minnet' })).toBeNull();
+    const entry = useGame.getState().saveJournal({ text: 'Bugün küçük bir şey iyi geldi.', promptId: 'minnet', mood: 'sakin' });
+    expect(entry).toBeTruthy();
+    expect(useGame.getState().journal).toHaveLength(1);
+    expect(useGame.getState().journal[0].mood).toBe('sakin');
+    useGame.getState().deleteJournal(entry!.id);
+    expect(useGame.getState().journal).toHaveLength(0);
   });
 
   it('favoriler açılıp kapanır ve kalıcı durumda tutulur', () => {

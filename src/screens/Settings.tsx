@@ -43,7 +43,9 @@ import type { AppState } from '../types';
 
 function snapshotOf(): Partial<AppState> {
   const s = useGame.getState();
-  const { toast, lastResult, ...rest } = s;
+  // Günlük yazıları bilinçli olarak buluta taşınmaz.
+  const { toast, lastResult, journal, ...rest } = s;
+  void journal;
   return rest;
 }
 
@@ -580,7 +582,7 @@ export function SettingsScreen() {
             </div>
             <div className="row row--between" style={{ marginTop: 8 }}>
               <span className="small">Görev havuzu</span>
-              <span className="tiny">320 görev · 6 kategori</span>
+              <span className="tiny">368 görev · 6 kategori</span>
             </div>
             <div className="row row--between" style={{ marginTop: 8 }}>
               <span className="small">Altyapı</span>

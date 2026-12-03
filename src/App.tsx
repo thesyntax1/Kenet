@@ -4,7 +4,7 @@ import { TabBar } from './components/TabBar';
 import { ToastHost } from './components/ui';
 import { THEMES, THEME_BY_ID } from './data/boxes';
 import { dayKey } from './lib/date';
-import { initNativeChrome, isNative, minimizeApp, onAndroidBack, onAppResume, scheduleDailyReminder } from './lib/native';
+import { initNativeChrome, isNative, minimizeApp, onAndroidBack, onAppResume, onNotificationTap, scheduleDailyReminder } from './lib/native';
 import { clearFriendPayload, readFriendPayload } from './lib/share';
 import { collectDiagnostics, copyText, diagnosticsText, logError } from './lib/diagnostics';
 import { useGame } from './store/useGame';
@@ -24,6 +24,8 @@ const ShopScreen = lazy(() => import('./screens/Shop').then((m) => ({ default: m
 const SummaryScreen = lazy(() => import('./screens/Summary').then((m) => ({ default: m.SummaryScreen })));
 const PremiumScreen = lazy(() => import('./screens/Premium').then((m) => ({ default: m.PremiumScreen })));
 const WrapScreen = lazy(() => import('./screens/Wrap').then((m) => ({ default: m.WrapScreen })));
+const CalendarScreen = lazy(() => import('./screens/Calendar').then((m) => ({ default: m.CalendarScreen })));
+const JournalScreen = lazy(() => import('./screens/Journal').then((m) => ({ default: m.JournalScreen })));
 
 function RouteFallback() {
   return (
@@ -116,9 +118,11 @@ function useAutoBackup() {
     const now = Date.now();
     if (now - lastBackup.current < 5 * 60 * 1000) return;
     lastBackup.current = now;
-    const { toast, lastResult, ...rest } = useGame.getState();
+    // Günlük özel kalır: bulut yedeğine asla dahil edilmez.
+    const { toast, lastResult, journal, ...rest } = useGame.getState();
     void toast;
     void lastResult;
+    void journal;
     saveCloudSnapshot(rest).catch(() => undefined);
   }, [completed]);
 }
@@ -169,6 +173,17 @@ function Shell() {
   }, [location.pathname, navigate]);
 
   useEffect(() => {
+    let remove: (() => void) | undefined;
+    onNotificationTap(() => {
+      useGame.getState().ensureToday();
+      navigate('/');
+    }).then((fn) => {
+      remove = fn;
+    });
+    return () => remove?.();
+  }, [navigate]);
+
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
   }, [location.pathname]);
 
@@ -214,6 +229,8 @@ function Shell() {
           <Route path="/ozet" element={<SummaryScreen />} />
           <Route path="/premium" element={<PremiumScreen />} />
           <Route path="/yil" element={<WrapScreen />} />
+          <Route path="/takvim" element={<CalendarScreen />} />
+          <Route path="/gunluk" element={<JournalScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>

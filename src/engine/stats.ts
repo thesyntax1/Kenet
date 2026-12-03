@@ -185,6 +185,7 @@ export interface YearlyWrap {
   xp: number;
   photos: number;
   notes: number;
+  journalEntries: number;
   distinctTasks: number;
   byCategory: Record<CategoryId, number>;
   topCategory: CategoryId | null;
@@ -231,6 +232,7 @@ export function yearlyWrap(state: AppState, year = new Date().getFullYear()): Ye
   const weeksActive = new Set(items.map((c) => weekStartKey(c.day))).size;
   const activeDays = new Set(items.map((c) => c.day)).size;
   const badges = Object.values(state.badges).filter((iso) => iso.startsWith(prefix)).length;
+  const journalEntries = state.journal.filter((entry) => entry.day.startsWith(prefix)).length;
   const challenges = Object.values(state.challenges).filter((c) => c.done && (c.at ?? '').startsWith(prefix)).length;
   const topCategoryName = topCategory ? CATEGORIES[topCategory].name : null;
 
@@ -253,6 +255,7 @@ export function yearlyWrap(state: AppState, year = new Date().getFullYear()): Ye
     xp: items.reduce((sum, c) => sum + c.xp, 0),
     photos: items.filter((c) => c.hasPhoto).length,
     notes: items.filter((c) => Boolean(c.note?.trim())).length,
+    journalEntries,
     distinctTasks: new Set(items.map((c) => c.taskId)).size,
     byCategory,
     topCategory,

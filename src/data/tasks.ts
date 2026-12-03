@@ -453,10 +453,77 @@ const SEEDS: Record<CategoryId, Seed[]> = {
   ],
 };
 
+/**
+ * 2. dalga içerik: çekirdek havuza eklenen 48 görev.
+ * Ayrı tutulur ki çekirdek liste okunabilir kalsın ve id'ler kaymasın.
+ */
+const EXTRA_SEEDS: Record<CategoryId, Seed[]> = {
+  sosyal: [
+    ['Bir arkadaşına bugün onu özlediğini söyle', 'arkadas', 0, 2, 1],
+    ['Bir mağaza çalışanına ürün hakkında fikir danış', 'yabanci', 1, 3, 3, { place: 'disari' }],
+    ['Bir arkadaşının iyi bir özelliğini ona söyle', 'arkadas', 0, 2, 1],
+    ['Bir toplantıda ya da derste bir soru sor', 'grup', 1, 4, 3],
+    ['Birine “buna vaktim yok” de', 'sinir', 0, 4, 2],
+    ['Bir komşuya merhaba de', 'yabanci', 0, 1, 2, { place: 'disari' }],
+    ['Bir arkadaşına sesli mesaj gönder', 'iletisim', 0, 2, 1],
+    ['Birinin fikrini sor ve cevabını bölmeden dinle', 'iletisim', 0, 2, 2],
+  ],
+  beden: [
+    ['3 dakika boyunca yavaşça yürü', 'hareket', 0, 1, 0],
+    ['Güneş gören bir yerde 5 dakika dur', 'dinlenme', 1, 2, 0, { place: 'disari', hours: 'gunduz' }],
+    ['Bir bardak su içmeden önce derin bir nefes al', 'su', 0, 1, 0],
+    ['30 saniye boyunca omuzlarını gevşet', 'durus', 0, 1, 0],
+    ['Bugün merdivenleri acele etmeden çık', 'hareket', 0, 2, 0],
+    ['10 dakika boyunca oturmadan dur', 'hareket', 1, 2, 0],
+    ['Uyumadan önce 5 dakika gerin', 'dinlenme', 0, 2, 0, { hours: 'aksam' }],
+    ['Bir öğünü telefonsuz ye', 'dinlenme', 1, 3, 0],
+  ],
+  zihin: [
+    ['Bir sayfayı sesli oku', 'okuma', 0, 2, 0],
+    ['Bugünü üç cümleyle yaz', 'yazma', 0, 2, 0],
+    ['Bir dakika boyunca sadece nefesini say', 'sessizlik', 0, 1, 0],
+    ['Bilmediğin bir kelimenin anlamını öğren', 'ogrenme', 0, 2, 0],
+    ['Aynı haberi iki farklı kaynaktan oku', 'ogrenme', 1, 3, 0],
+    ['Telefonunu 20 dakika uzağına koy', 'sessizlik', 1, 3, 0],
+    ['Bir kitaptan hoşuna giden bir cümleyi not al', 'okuma', 0, 2, 0],
+    ['Merak ettiğin bir konuda 5 dakika araştır', 'ogrenme', 1, 3, 0],
+  ],
+  yaraticilik: [
+    ['Gökyüzünün fotoğrafını çek', 'foto', 0, 1, 0, { photo: true }],
+    ['Bir kâğıda aklına gelen ilk şeyi çiz', 'cizim', 0, 2, 0],
+    ['Bir dakika boyunca bir sesi kaydet', 'ses', 0, 2, 0],
+    ['Bir şarkıyı mırıldan', 'muzik', 0, 1, 0],
+    ['Masanı ya da odanı 5 dakika düzenle', 'duzen', 1, 2, 0],
+    ['Bir kelime uydur ve anlamını yaz', 'cizim', 0, 2, 0],
+    ['Bugünün rengini seç ve onu fotoğrafla', 'foto', 0, 2, 0, { photo: true }],
+    ['Bir cümleyi üç farklı şekilde yaz', 'cizim', 0, 2, 0],
+  ],
+  iliski: [
+    ['Annene ya da babana bir fotoğraf gönder', 'aile', 0, 1, 1],
+    ['Eski bir arkadaşına “nerelerdesin” yaz', 'dost', 0, 2, 1],
+    ['Yakınına küçük bir çiçek al', 'romantik', 1, 3, 1, { money: true, place: 'disari' }],
+    ['Bir aile büyüğünü ara', 'aile', 1, 3, 1],
+    ['Bir arkadaşına teşekkür mesajı at', 'nezaket', 0, 1, 1],
+    ['Yakınına bugün onun için ne yapabileceğini sor', 'romantik', 0, 2, 1],
+    ['Bir dostuna eski bir anıyı hatırlat', 'dost', 0, 2, 1],
+    ['Birine onu dinlediğini hissettir', 'nezaket', 0, 2, 1],
+  ],
+  gizem: [
+    ['Bugün farklı bir yoldan eve dön', 'kacis', 1, 2, 0, { place: 'disari' }],
+    ['Bir cümleyi opera gibi söyle', 'absurt', 0, 1, 0],
+    ['Bir arkadaşına küçük bir sürpriz yap', 'surpriz', 0, 2, 1],
+    ['Kendine saçma bir lakap tak', 'kendine', 0, 1, 0],
+    ['Bugün bir işi tersinden yap', 'absurt', 0, 2, 0],
+    ['Bir buluta isim ver', 'kacis', 0, 1, 0, { place: 'disari' }],
+    ['Aynaya bakıp kendine komik bir şey söyle', 'kendine', 0, 1, 0],
+    ['Bir arkadaşına bilmece sor', 'surpriz', 0, 2, 1],
+  ],
+};
+
 function buildTasks(): Task[] {
   const tasks: Task[] = [];
   for (const category of CATEGORY_ORDER) {
-    SEEDS[category].forEach((seed, index) => {
+    [...SEEDS[category], ...EXTRA_SEEDS[category]].forEach((seed, index) => {
       const [text, sub, dur, diff, social, extra = {}] = seed;
       tasks.push({
         id: `${category}-${String(index + 1).padStart(2, '0')}`,
