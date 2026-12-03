@@ -10,6 +10,12 @@ export interface ChatMessage {
   hidden?: boolean;
 }
 
+export interface ChatReaction {
+  message_id: string;
+  device_id: string;
+  emoji: string;
+}
+
 export interface ChatRoom {
   id: string;
   name: string;
@@ -25,6 +31,7 @@ export const CHAT_ROOMS: ChatRoom[] = [
 
 export const CHAT_ENABLED = CLOUD_ENABLED && Boolean(supabase);
 export const MAX_CHAT_LENGTH = 240;
+export const CHAT_EMOJIS = ['🤍', '🔥', '😂', '👏', '🌱'] as const;
 
 const BLOCKED = [
   'aptal',
@@ -56,6 +63,7 @@ export function moderateLocally(text: string): { ok: boolean; reason?: string } 
   if (BLOCKED.some((word) => lower.includes(word))) {
     return { ok: false, reason: 'Bu ifade topluluk kurallarına uygun değil.' };
   }
+  if (/(?:\d[\s.\-]?){10,}/.test(body)) return { ok: false, reason: 'Telefon numarası gibi kişisel bilgileri paylaşma.' };
   if (/(.)\1{9,}/.test(body)) return { ok: false, reason: 'Çok fazla tekrar var.' };
   return { ok: true };
 }
@@ -77,8 +85,45 @@ export async function fetchChatMessages(room: string, limit = 60): Promise<{ ok:
   }
 }
 
+export async function fetchChatReactions(messageIds: string[]): Promise<ChatReaction[]> {
+  if (!supabase || messageIds.length === 0) return [];
+  try {
+    const { data, error } = await supabase
+      .from('chat_reactions')
+      .select('message_id, device_id, emoji')
+      .in('message_id', messageIds.slice(0, 100));
+    if (error) return [];
+    return (data ?? []) as ChatReaction[];
+  } catch {
+    return [];
+  }
+}
+
+export async function toggleChatReaction(params: {
+  messageId: string;
+  deviceId: string;
+  emoji: string;
+}): Promise<{ ok: boolean; active?: boolean; message?: string }> {
+  if (!supabase) return { ok: false, message: 'Çevrimdışısın.' };
+  try {
+    const { data, error } = await supabase.rpc('toggle_chat_reaction', {
+      p_message: params.messageId,
+      p_device: params.deviceId,
+      p_emoji: params.emoji,
+    });
+    if (error) return { ok: false, message: error.message };
+    const row = (Array.isArray(data) ? data[0] : data) as { ok?: boolean; active?: boolean; message?: string } | null;
+    if (row && row.ok === false) return { ok: false, message: row.message ?? 'Tepki eklenemedi.' };
+    return { ok: true, active: row?.active ?? true };
+  } catch {
+    return { ok: false, message: 'Tepki eklenemedi.' };
+  }
+}
+
 export interface ChatSubscriptionHandlers {
   onMessage: (message: ChatMessage) => void;
+  onMessageRemoved?: (messageId: string) => void;
+  onReaction?: (reaction: ChatReaction, removed: boolean) => void;
   onPresence: (count: number) => void;
   onStatus: (status: 'baglaniyor' | 'acik' | 'kapali') => void;
 }
@@ -105,6 +150,30 @@ export function subscribeChat(room: string, deviceId: string, handlers: ChatSubs
       (payload) => {
         const message = payload.new as ChatMessage;
         if (!message?.hidden) handlers.onMessage(message);
+      },
+    )
+    .on(
+      'postgres_changes',
+      { event: 'UPDATE', schema: 'public', table: 'chat_messages', filter: `room=eq.${room}` },
+      (payload) => {
+        const message = payload.new as ChatMessage;
+        if (message?.hidden) handlers.onMessageRemoved?.(message.id);
+      },
+    )
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'chat_reactions' },
+      (payload) => {
+        if (!handlers.onReaction) return;
+        if (payload.eventType === 'DELETE') {
+          const old = payload.old as Partial<ChatReaction>;
+          if (old?.message_id && old?.device_id && old?.emoji) {
+            handlers.onReaction({ message_id: old.message_id, device_id: old.device_id, emoji: old.emoji }, true);
+          }
+          return;
+        }
+        const row = payload.new as ChatReaction;
+        if (row?.message_id && row?.device_id && row?.emoji) handlers.onReaction(row, false);
       },
     )
     .on('presence', { event: 'sync' }, () => {
@@ -153,6 +222,19 @@ export async function sendChatMessage(params: {
     return { ok: true, message: 'Gönderildi.', data: row ?? undefined };
   } catch {
     return { ok: false, message: 'Bağlantı kurulamadı. Birazdan tekrar dene.' };
+  }
+}
+
+export async function deleteChatMessage(messageId: string, deviceId: string): Promise<{ ok: boolean; message: string }> {
+  if (!supabase) return { ok: false, message: 'Çevrimdışısın.' };
+  try {
+    const { data, error } = await supabase.rpc('delete_own_chat_message', { p_message: messageId, p_device: deviceId });
+    if (error) return { ok: false, message: error.message };
+    const row = (Array.isArray(data) ? data[0] : data) as { ok?: boolean; message?: string } | null;
+    if (row && row.ok === false) return { ok: false, message: row.message ?? 'Mesaj silinemedi.' };
+    return { ok: true, message: 'Mesaj silindi.' };
+  } catch {
+    return { ok: false, message: 'Mesaj silinemedi.' };
   }
 }
 

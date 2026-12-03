@@ -389,6 +389,7 @@ describe('meydan mesaj güvenliği', () => {
   it('hakaret ve spam tekrarını yakalar', () => {
     expect(moderateLocally('salak bir şey').ok).toBe(false);
     expect(moderateLocally('aaaaaaaaaaaa').ok).toBe(false);
+    expect(moderateLocally('0555 123 45 67').ok).toBe(false);
   });
 
   it('normal ve nazik mesajlara izin verir', () => {

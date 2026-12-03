@@ -1,23 +1,39 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Flag, Info, RefreshCw, Send, ShieldCheck, Users } from 'lucide-react';
+import { Flag, Info, RefreshCw, Send, ShieldCheck, Trash2, Users } from 'lucide-react';
 import { Button, Card, Chip, ScreenHeader, Sheet } from '../components/ui';
 import { promptForDay } from '../data/journal';
 import { dayKey, formatDateTR, parseDay } from '../lib/date';
 import {
+  CHAT_EMOJIS,
   CHAT_ENABLED,
   CHAT_ROOMS,
   MAX_CHAT_LENGTH,
   chatTime,
   fetchChatMessages,
+  fetchChatReactions,
+  deleteChatMessage,
   moderateLocally,
   nameColor,
   reportChatMessage,
   sendChatMessage,
   subscribeChat,
+  toggleChatReaction,
   type ChatMessage,
+  type ChatReaction,
 } from '../lib/chat';
 import { useGame } from '../store/useGame';
+
+function groupReactions(rows: ChatReaction[]): Record<string, ChatReaction[]> {
+  const map: Record<string, ChatReaction[]> = {};
+  for (const row of rows) {
+    if (!map[row.message_id]) map[row.message_id] = [];
+    map[row.message_id].push(row);
+  }
+  return map;
+}
+
+const reactionKey = (row: ChatReaction) => `${row.device_id}:${row.emoji}`;
 
 const QUICK_LINES = [
   'Bugün küçük bir cesaret gösterdim: ',
@@ -31,6 +47,8 @@ export function MeydanScreen() {
   const state = useGame();
   const [room, setRoom] = useState(CHAT_ROOMS[0].id);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [reactions, setReactions] = useState<Record<string, ChatReaction[]>>({});
+  const [pickerFor, setPickerFor] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [online, setOnline] = useState(0);
@@ -40,6 +58,7 @@ export function MeydanScreen() {
   const [cooldown, setCooldown] = useState(0);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [reportTarget, setReportTarget] = useState<ChatMessage | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<ChatMessage | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const ownName = state.social.hidden ? 'Anonim' : state.social.displayName;
   const prompt = promptForDay(dayKey());
@@ -59,10 +78,31 @@ export function MeydanScreen() {
         return;
       }
       setMessages(result.messages);
+      void fetchChatReactions(result.messages.map((message) => message.id)).then((rows) => {
+        if (alive) setReactions(groupReactions(rows));
+      });
     });
     const unsubscribe = subscribeChat(room, state.social.deviceId, {
       onMessage: (message) => {
         setMessages((current) => (current.some((item) => item.id === message.id) ? current : [...current, message].slice(-120)));
+      },
+      onMessageRemoved: (messageId) => {
+        setMessages((current) => current.filter((message) => message.id !== messageId));
+        setReactions((current) => {
+          const next = { ...current };
+          delete next[messageId];
+          return next;
+        });
+      },
+      onReaction: (reaction, removed) => {
+        setReactions((current) => {
+          const list = current[reaction.message_id] ?? [];
+          if (removed) {
+            return { ...current, [reaction.message_id]: list.filter((row) => reactionKey(row) !== reactionKey(reaction)) };
+          }
+          if (list.some((row) => reactionKey(row) === reactionKey(reaction))) return current;
+          return { ...current, [reaction.message_id]: [...list, reaction] };
+        });
       },
       onPresence: (count) => setOnline(count),
       onStatus: (status) => setConnection(status),
@@ -94,6 +134,31 @@ export function MeydanScreen() {
     }
     return groups;
   }, [messages]);
+
+  const react = async (messageId: string, emoji: string) => {
+    const me = state.social.deviceId;
+    const existing = (reactions[messageId] ?? []).find((row) => row.device_id === me && row.emoji === emoji);
+    const next: ChatReaction = { message_id: messageId, device_id: me, emoji };
+    setPickerFor(null);
+    setReactions((current) => {
+      const list = current[messageId] ?? [];
+      return {
+        ...current,
+        [messageId]: existing ? list.filter((row) => reactionKey(row) !== reactionKey(next)) : [...list, next],
+      };
+    });
+    const result = await toggleChatReaction({ messageId, deviceId: me, emoji });
+    if (!result.ok) {
+      setReactions((current) => {
+        const list = current[messageId] ?? [];
+        return {
+          ...current,
+          [messageId]: existing ? [...list, next] : list.filter((row) => reactionKey(row) !== reactionKey(next)),
+        };
+      });
+      state.notify(result.message ?? 'Tepki eklenemedi.', 'soft');
+    }
+  };
 
   const send = async () => {
     const body = text.trim();
@@ -150,8 +215,10 @@ export function MeydanScreen() {
             setLoading(true);
             fetchChatMessages(room).then((result) => {
               setLoading(false);
-              if (result.ok) setMessages(result.messages);
-              else setError(result.message ?? 'Yüklenemedi.');
+              if (result.ok) {
+                setMessages(result.messages);
+                void fetchChatReactions(result.messages.map((message) => message.id)).then((rows) => setReactions(groupReactions(rows)));
+              } else setError(result.message ?? 'Yüklenemedi.');
             });
           }}
         >
@@ -224,9 +291,49 @@ export function MeydanScreen() {
                     </div>
                   )}
                   <div className="bubble__body">{message.body}</div>
+                  <div className="bubble__reactions">
+                    {CHAT_EMOJIS.map((emoji) => {
+                      const list = (reactions[message.id] ?? []).filter((row) => row.emoji === emoji);
+                      if (list.length === 0) return null;
+                      const mine = list.some((row) => row.device_id === state.social.deviceId);
+                      return (
+                        <button
+                          key={emoji}
+                          type="button"
+                          className={`bubble__reaction ${mine ? 'bubble__reaction--mine' : ''}`}
+                          onClick={() => void react(message.id, emoji)}
+                          aria-label={`${emoji} tepkisi, ${list.length} kişi`}
+                        >
+                          <span>{emoji}</span> {list.length}
+                        </button>
+                      );
+                    })}
+                    <button
+                      type="button"
+                      className="bubble__reaction bubble__reaction--add"
+                      onClick={() => setPickerFor(pickerFor === message.id ? null : message.id)}
+                      aria-label="Tepki ekle"
+                      aria-expanded={pickerFor === message.id}
+                    >
+                      ＋
+                    </button>
+                  </div>
+                  {pickerFor === message.id && (
+                    <div className="bubble__picker">
+                      {CHAT_EMOJIS.map((emoji) => (
+                        <button key={emoji} type="button" onClick={() => void react(message.id, emoji)} aria-label={`${emoji} tepkisi ver`}>
+                          {emoji}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                   <div className="bubble__meta">
                     <span>{chatTime(message.created_at)}</span>
-                    {!own && (
+                    {own ? (
+                      <button type="button" className="bubble__flag" onClick={() => setDeleteTarget(message)} aria-label="Mesajı sil">
+                        <Trash2 size={11} /> sil
+                      </button>
+                    ) : (
                       <button type="button" className="bubble__flag" onClick={() => setReportTarget(message)} aria-label="Mesajı bildir">
                         <Flag size={11} /> bildir
                       </button>
@@ -291,11 +398,42 @@ export function MeydanScreen() {
             <div className="checklist__item"><ShieldCheck size={14} /><span>Rahatsız eden mesajı “bildir” ile işaretle. Bildirimler gizli tutulur.</span></div>
           </div>
           <p className="legal" style={{ margin: 0 }}>
-            13 yaşından küçüksen bu alanı kullanma. Sohbet mesajları 7 gün sonra görünmez olur; kendi mesajlarını
-            silemesen de bildirebilirsin. Acil bir durumda 112’yi ara.
+            13 yaşından küçüksen bu alanı kullanma. Sohbet mesajları 7 gün sonra görünmez olur; kendi mesajını
+            “sil” ile kaldırabilir, rahatsız olduğun mesajı bildirebilirsin. Acil bir durumda 112’yi ara.
           </p>
           <Button variant="soft" block onClick={() => setRulesOpen(false)}>Anladım</Button>
         </div>
+      </Sheet>
+
+      <Sheet open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} title="Mesajı sil" eyebrow="Geri alınamaz">
+        {deleteTarget && (
+          <div className="stack gap-12">
+            <Card tight inset>
+              <p className="small" style={{ margin: 0 }}>“{deleteTarget.body}”</p>
+            </Card>
+            <p className="tiny" style={{ margin: 0 }}>Mesaj meydandan kalkar ve tepkileri de silinir. Bu işlem geri alınamaz.</p>
+            <Button
+              variant="danger"
+              block
+              onClick={async () => {
+                const result = await deleteChatMessage(deleteTarget.id, state.social.deviceId);
+                if (result.ok) {
+                  setMessages((current) => current.filter((message) => message.id !== deleteTarget.id));
+                  setReactions((current) => {
+                    const next = { ...current };
+                    delete next[deleteTarget.id];
+                    return next;
+                  });
+                }
+                state.notify(result.message, result.ok ? 'success' : 'soft');
+                setDeleteTarget(null);
+              }}
+            >
+              <Trash2 size={15} /> Sil
+            </Button>
+            <Button variant="quiet" block onClick={() => setDeleteTarget(null)}>Vazgeç</Button>
+          </div>
+        )}
       </Sheet>
 
       <Sheet open={Boolean(reportTarget)} onClose={() => setReportTarget(null)} title="Mesajı bildir" eyebrow="Moderasyon">

@@ -1710,3 +1710,45 @@ img {
   margin-top: 5px;
   flex: none;
 }
+
+.bubble__reactions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.bubble__reaction {
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  border-radius: 99px;
+  padding: 2px 8px;
+  font-size: 0.68rem;
+  line-height: 1.5;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 26px;
+}
+.bubble__reaction--mine {
+  border-color: color-mix(in srgb, var(--accent) 42%, transparent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--text);
+}
+.bubble__reaction--add { color: var(--muted-2); padding: 2px 7px; }
+.bubble__picker {
+  display: flex;
+  gap: 4px;
+  margin-top: 6px;
+  padding: 5px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--bg-elev);
+  width: fit-content;
+}
+.bubble__picker button {
+  border: none;
+  background: none;
+  font-size: 1.05rem;
+  line-height: 1;
+  padding: 4px;
+  border-radius: 8px;
+  cursor: pointer;
+}
+.bubble__picker button:hover { background: rgba(255, 255, 255, 0.07); }
