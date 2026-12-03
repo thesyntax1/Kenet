@@ -59,6 +59,9 @@ Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik 
 
 ## Android APK
 
+**Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
+`kutucuk-0.9.0-debug.apk` (~6,5 MB, SHA-256 dosyası yanında).
+
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
@@ -137,8 +140,9 @@ içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kal�
 npm test
 ```
 
-21 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
-görev uygunluğu/bekleme süresi, deterministik rastgelelik ve haftalık raporu kapsar.
+27 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
+görev uygunluğu/bekleme süresi, deterministik rastgelelik, haftalık rapor ve **uygulamanın gerçekten açılışı**
+(jsdom + Testing Library: onboarding, ana ekran, kutu açma, tamamlama ve yeniden çevirme) kapsanır.
 
 ## Yol haritası
 

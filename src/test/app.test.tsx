@@ -1,0 +1,84 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import App from '../App';
+import { dayKey } from '../lib/date';
+import { useGame } from '../store/useGame';
+import { TASK_BY_ID } from '../data/tasks';
+
+function resetStore() {
+  useGame.setState(useGame.getInitialState(), true);
+}
+
+describe('uygulama açılışı', () => {
+  beforeEach(() => {
+    resetStore();
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('ilk açılışta onboarding karşılaması gösterir', async () => {
+    render(<App />);
+    expect(await screen.findByText('Her gün küçük bir kutu.')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Devam/ })).toBeTruthy();
+  });
+
+  it('onboarding tamamlanınca ana kutu ekranı açılır', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    render(<App />);
+    expect((await screen.findAllByText(/Bugünün görevi kutunun içinde|Bugün küçük bir şey yeter/)).length).toBeGreaterThan(0);
+  });
+
+  it('bozuk yerel veri uygulamayı kilitlemez', async () => {
+    localStorage.setItem('kutucuk-state-v1', '{"state": bozuk');
+    expect(() => render(<App />)).not.toThrow();
+    expect(await screen.findByText(/Her gün küçük bir kutu|Bugünün görevi/)).toBeTruthy();
+  });
+});
+
+describe('günlük kutu akışı', () => {
+  beforeEach(() => {
+    resetStore();
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz', categories: [] },
+    }));
+  });
+
+  it('kutu açıldığında bugüne gerçek bir görev atar', () => {
+    useGame.getState().ensureToday();
+    useGame.getState().openBox('gunluk');
+    const day = useGame.getState().days[dayKey()];
+    expect(day).toBeTruthy();
+    expect(day.taskId).toBeTruthy();
+    expect(TASK_BY_ID[day.taskId as string]).toBeTruthy();
+    expect(['acildi', 'acik']).toContain(day.status);
+  });
+
+  it('tamamlama kıvılcım, XP ve seri üretir; ikinci kez ödül vermez', () => {
+    useGame.getState().ensureToday();
+    useGame.getState().openBox('gunluk');
+    const before = useGame.getState().economy;
+    const first = useGame.getState().completeTask({ hasPhoto: false, hasAudio: false, partial: false, shareToFeed: false });
+    const afterFirst = useGame.getState();
+    expect(first).toBeTruthy();
+    expect(afterFirst.economy.sparks).toBeGreaterThan(before.sparks);
+    expect(afterFirst.economy.xp).toBeGreaterThan(before.xp);
+    expect(afterFirst.streak.current).toBe(1);
+    expect(afterFirst.completions.length).toBe(1);
+
+    const second = useGame.getState().completeTask({ hasPhoto: false, hasAudio: false, partial: false, shareToFeed: false });
+    expect(second).toBeNull();
+    expect(useGame.getState().completions.length).toBe(1);
+  });
+
+  it('yeniden çevirme yeni bir görev verir ve ücretsiz hakkı tüketir', () => {
+    useGame.getState().ensureToday();
+    useGame.getState().openBox('gunluk');
+    const firstId = useGame.getState().days[dayKey()].taskId;
+    useGame.getState().rerollTask();
+    const state = useGame.getState();
+    expect(state.days[dayKey()].taskId).toBeTruthy();
+    expect(state.days[dayKey()].taskId).not.toBe(firstId);
+    expect(state.days[dayKey()].rerolls).toBe(1);
+  });
+});
