@@ -201,6 +201,27 @@ describe('günlük kutu akışı', () => {
     expect(await screen.findByText('4 al · 4 tut · 6 ver')).toBeTruthy();
   });
 
+  it('yolculuk ve analiz ekranları boş veriyle de açılır', async () => {
+    useGame.setState((state) => ({ profile: { ...state.profile, onboardingDone: true, name: 'Deniz' } }));
+    window.history.replaceState({}, '', '/yolculuk');
+    const journey = render(<App />);
+    expect(await screen.findByText('Sıradaki eşik')).toBeTruthy();
+    journey.unmount();
+
+    window.history.replaceState({}, '', '/analiz');
+    render(<App />);
+    expect(await screen.findByText('Kategori dengesi')).toBeTruthy();
+    expect(await screen.findByText('Son 8 hafta')).toBeTruthy();
+  });
+
+  it('anılar ekranı boş durumda çağrı gösterir', async () => {
+    useGame.setState((state) => ({ profile: { ...state.profile, onboardingDone: true, name: 'Deniz' } }));
+    window.history.replaceState({}, '', '/anilar');
+    render(<App />);
+    expect(await screen.findByText('Henüz anı yok')).toBeTruthy();
+    expect(await screen.findByText('Bugünün kutusu')).toBeTruthy();
+  });
+
   it('favoriler açılıp kapanır ve kalıcı durumda tutulur', () => {
     const first = useGame.getState().toggleFavorite('sosyal-01');
     expect(first).toBe(true);
