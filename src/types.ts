@@ -138,6 +138,19 @@ export interface ChallengeState {
   claimed?: boolean;
 }
 
+export type Energy = 'nazik' | 'denge' | 'cesur';
+
+export interface BreathSession {
+  id: string;
+  at: string;
+  seconds: number;
+}
+
+export interface FocusState {
+  minutes: number;
+  sessions: number;
+}
+
 export interface AppState {
   version: number;
   profile: Profile;
@@ -158,6 +171,11 @@ export interface AppState {
   favorites: string[];
   journal: JournalEntry[];
   inbox: InboxItem[];
+  energy: Energy;
+  weeklyGoal: number;
+  weeklyGoalClaims: string[];
+  breaths: BreathSession[];
+  focus: FocusState;
   failures: { at: string; category: CategoryId; day: string }[];
   lastResult: CompletionResult | null;
   toast: { id: string; text: string; tone?: 'default' | 'success' | 'soft' } | null;

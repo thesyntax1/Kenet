@@ -143,6 +143,10 @@ export const THEMES: ThemeDef[] = [
   { id: 'kadife', name: 'Kadife', desc: 'Derin bordo, yumuşak bir doku.', price: 300, accent: '#E8A0B4', paper: '#211419', boxGradient: 'linear-gradient(155deg,#F2B8C6,#B14A6A 55%,#5D1B32)', ribbon: '#320B18', glow: 'rgba(232,160,180,.32)' },
   { id: 'kar', name: 'Kar', desc: 'Sessiz, beyaz, dingin.', price: 220, accent: '#E6F0FF', paper: '#161B23', boxGradient: 'linear-gradient(155deg,#FFFFFF,#C9D8EA 55%,#8798B0)', ribbon: '#4A5768', glow: 'rgba(230,240,255,.3)' },
   { id: 'bakir', name: 'Bakır', desc: 'Sıcak metal, eski bir kutu.', price: 240, accent: '#F0B27A', paper: '#211812', boxGradient: 'linear-gradient(155deg,#FFCFA0,#B96F3C 55%,#6A3717)', ribbon: '#3A1B09', glow: 'rgba(240,178,122,.32)' },
+  { id: 'lavanta', name: 'Lavanta', desc: 'Sakin bir mor, açık bir pencere.', price: 260, accent: '#C9B6F5', paper: '#181524', boxGradient: 'linear-gradient(155deg,#E4D8FF,#9B84E0 55%,#5A4596)', ribbon: '#2C2352', glow: 'rgba(201,182,245,.36)' },
+  { id: 'gunbatimi', name: 'Gün Batımı', desc: 'Ufukta eriyen turuncu bir çizgi.', price: 280, accent: '#FFB27A', paper: '#221710', boxGradient: 'linear-gradient(155deg,#FFD2A8,#F08A5C 55%,#9C3D24)', ribbon: '#5A1D0F', glow: 'rgba(255,178,122,.36)' },
+  { id: 'deniz', name: 'Derin Deniz', desc: 'Yeşil-mavi, serin ve sessiz.', price: 300, accent: '#8FE3D0', paper: '#101F1E', boxGradient: 'linear-gradient(155deg,#B8F5E6,#3FB8A0 55%,#166B60)', ribbon: '#063B34', glow: 'rgba(143,227,208,.34)' },
+  { id: 'gul', name: 'Gül Bahçesi', desc: 'Toz pembe, yumuşak bir akşam.', price: 320, accent: '#FFB8C8', paper: '#231419', boxGradient: 'linear-gradient(155deg,#FFD6DF,#E9809C 55%,#8F3350)', ribbon: '#4A1527', glow: 'rgba(255,184,200,.34)' },
 ];
 
 export const THEME_BY_ID: Record<string, ThemeDef> = Object.fromEntries(THEMES.map((t) => [t.id, t]));
@@ -161,6 +165,8 @@ export const FRAMES: FrameDef[] = [
   { id: 'kagit', name: 'Kâğıt', desc: 'Eskitilmiş bir kenar', price: 90, style: '1px dashed rgba(234,223,200,.4)' },
   { id: 'isik', name: 'Işık Halkası', desc: 'İçten dışa parlayan yumuşak halka', price: 200, style: '1px solid rgba(124,255,203,.45)' },
   { id: 'efsane', name: 'Efsane', desc: 'Efsane kutusu açanlara', price: 0, style: '1px solid rgba(255,217,160,.6)' },
+  { id: 'cift-cizgi', name: 'Çift Çizgi', desc: 'İnce iki halka, sakin bir kenar', price: 160, style: '1px solid rgba(201,182,245,.45), inset 0 0 0 4px rgba(201,182,245,.08)' },
+  { id: 'yildiz-tozu', name: 'Yıldız Tozu', desc: 'Köşelerde küçük parıltılar', price: 220, style: '1px solid rgba(255,217,138,.5), 0 0 18px rgba(255,217,138,.12)' },
 ];
 
 export interface AvatarDef {
@@ -183,6 +189,12 @@ export const AVATARS: AvatarDef[] = [
   { id: 'mantar', emoji: '🍄', name: 'Mantar', price: 80 },
   { id: 'uzay', emoji: '🚀', name: 'Roket', price: 140 },
   { id: 'kalp', emoji: '💫', name: 'Işık', price: 140 },
+  { id: 'panda', emoji: '🐼', name: 'Panda', price: 120 },
+  { id: 'kaplumbaga', emoji: '🐢', name: 'Kaplumbağa', price: 100 },
+  { id: 'civciv', emoji: '🐥', name: 'Civciv', price: 80 },
+  { id: 'kirpi', emoji: '🦔', name: 'Kirpi', price: 120 },
+  { id: 'balina', emoji: '🐳', name: 'Balina', price: 160 },
+  { id: 'kelebek', emoji: '🦋', name: 'Kelebek', price: 140 },
 ];
 
 export function boxSparkReward(type: BoxType): number {

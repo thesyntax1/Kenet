@@ -28,6 +28,10 @@ const WrapScreen = lazy(() => import('./screens/Wrap').then((m) => ({ default: m
 const CalendarScreen = lazy(() => import('./screens/Calendar').then((m) => ({ default: m.CalendarScreen })));
 const JournalScreen = lazy(() => import('./screens/Journal').then((m) => ({ default: m.JournalScreen })));
 const MeydanScreen = lazy(() => import('./screens/Meydan').then((m) => ({ default: m.MeydanScreen })));
+const BreathScreen = lazy(() => import('./screens/Breath').then((m) => ({ default: m.BreathScreen })));
+const JourneyScreen = lazy(() => import('./screens/Journey').then((m) => ({ default: m.JourneyScreen })));
+const InsightsScreen = lazy(() => import('./screens/Insights').then((m) => ({ default: m.InsightsScreen })));
+const MemoriesScreen = lazy(() => import('./screens/Memories').then((m) => ({ default: m.MemoriesScreen })));
 
 function RouteFallback() {
   return (
@@ -251,6 +255,10 @@ function Shell() {
           <Route path="/takvim" element={<CalendarScreen />} />
           <Route path="/gunluk" element={<JournalScreen />} />
           <Route path="/meydan" element={<MeydanScreen />} />
+          <Route path="/nefes" element={<BreathScreen />} />
+          <Route path="/yolculuk" element={<JourneyScreen />} />
+          <Route path="/analiz" element={<InsightsScreen />} />
+          <Route path="/anilar" element={<MemoriesScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>

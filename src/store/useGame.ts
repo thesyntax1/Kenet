@@ -19,6 +19,8 @@ import type {
   CompletionResult,
   DayState,
   InboxItem,
+  BreathSession,
+  Energy,
   JournalEntry,
   MoodId,
   Preferences,
@@ -80,6 +82,11 @@ function defaultState(): AppState {
     favorites: [],
     journal: [],
     inbox: [],
+    energy: 'denge',
+    weeklyGoal: 4,
+    weeklyGoalClaims: [],
+    breaths: [],
+    focus: { minutes: 0, sessions: 0 },
     failures: [],
     lastResult: null,
     toast: null,
@@ -130,6 +137,11 @@ interface GameActions {
   deleteJournal: (id: string) => void;
   markInboxRead: (id?: string) => void;
   clearInbox: () => void;
+  setEnergy: (energy: Energy) => void;
+  setWeeklyGoal: (goal: number) => void;
+  claimWeeklyGoal: () => { ok: boolean; reward: number };
+  logBreath: (seconds: number) => void;
+  addFocus: (minutes: number) => void;
   setCompletionMood: (completionId: string, mood: MoodId | null) => void;
   importState: (data: unknown) => { ok: boolean; message: string };
   exportState: () => string;
@@ -170,6 +182,7 @@ function buildDay(state: AppState, boxType: BoxType, exclude: string[], attempt 
     exclude,
     boxType,
     streak: state.streak.current,
+    energy: state.energy,
     seedKey: `${today}:${boxType}:${attempt}`,
   });
   return {
@@ -672,6 +685,62 @@ export const useGame = create<AppState & GameActions>()(
 
       clearInbox: () => set({ inbox: [] }),
 
+      setEnergy: (energy) => {
+        const state = get();
+        const today = dayKey();
+        const day = state.days[today];
+        if (day && !day.openedAt) {
+          const rebuilt = buildDay({ ...state, energy }, day.boxType, []);
+          set({ energy, days: { ...state.days, [today]: { ...rebuilt, boxType: day.boxType } } });
+          return;
+        }
+        set({ energy });
+      },
+
+      setWeeklyGoal: (goal) => set({ weeklyGoal: Math.max(3, Math.min(14, Math.round(goal))) }),
+
+      claimWeeklyGoal: () => {
+        const state = get();
+        const week = weekStartKey(dayKey());
+        if (state.weeklyGoalClaims.includes(week)) return { ok: false, reward: 0 };
+        const done = state.completions.filter((c) => weekStartKey(c.day) === week).length;
+        if (done < state.weeklyGoal) return { ok: false, reward: 0 };
+        const reward = 60;
+        set({
+          economy: { ...state.economy, sparks: state.economy.sparks + reward },
+          weeklyGoalClaims: [...state.weeklyGoalClaims, week].slice(-60),
+          inbox: [
+            {
+              id: randomId('in'),
+              at: new Date().toISOString(),
+              title: 'Haftalık hedef tamam',
+              body: `${state.weeklyGoal} görev tamamlandı, +${reward} kıvılcım hesabına eklendi.`,
+              kind: 'sistem' as const,
+              read: false,
+            },
+            ...state.inbox,
+          ].slice(0, 100),
+          toast: { id: randomId('toast'), text: `Haftalık hedef tamam! +${reward} kıvılcım`, tone: 'success' },
+        });
+        return { ok: true, reward };
+      },
+
+      logBreath: (seconds) => {
+        const state = get();
+        const entry: BreathSession = { id: randomId('breath'), at: new Date().toISOString(), seconds };
+        set({ breaths: [entry, ...state.breaths].slice(0, 200) });
+      },
+
+      addFocus: (minutes) => {
+        const state = get();
+        set({
+          focus: {
+            minutes: state.focus.minutes + Math.max(0, Math.round(minutes)),
+            sessions: state.focus.sessions + 1,
+          },
+        });
+      },
+
       setCompletionMood: (completionId, mood) =>
         set((s) => ({
           completions: s.completions.map((c) =>
@@ -727,6 +796,11 @@ export const useGame = create<AppState & GameActions>()(
           streak: { ...current.streak, ...p.streak },
           favorites: Array.isArray(p.favorites) ? p.favorites : current.favorites,
           journal: Array.isArray(p.journal) ? p.journal : current.journal,
+          energy: p.energy === 'nazik' || p.energy === 'cesur' || p.energy === 'denge' ? p.energy : current.energy,
+          weeklyGoal: typeof p.weeklyGoal === 'number' ? Math.max(3, Math.min(14, p.weeklyGoal)) : current.weeklyGoal,
+          weeklyGoalClaims: Array.isArray(p.weeklyGoalClaims) ? p.weeklyGoalClaims : current.weeklyGoalClaims,
+          breaths: Array.isArray(p.breaths) ? p.breaths : current.breaths,
+          focus: p.focus && typeof p.focus.minutes === 'number' ? p.focus : current.focus,
           inbox: Array.isArray(p.inbox) ? p.inbox : current.inbox,
           toast: null,
           lastResult: null,

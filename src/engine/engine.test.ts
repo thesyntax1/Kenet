@@ -13,6 +13,11 @@ import { monthCalendar, monthKey, parseMonthKey, shiftMonth } from './calendar';
 import { promptForDay } from '../data/journal';
 import { moderateLocally, nameColor } from '../lib/chat';
 import { routeForUrl } from '../lib/deeplink';
+import { quoteForDay } from '../data/quotes';
+import { journeyMilestones, journeyProgress } from './journey';
+import { categoryRadar, momentum, weeklySeries, weekdayProfile } from './insights';
+import { completionsToCsv } from '../lib/csv';
+import type { AppState } from '../types';
 import { TASK_STATS } from '../data/tasks';
 
 const baseStreak: StreakState = {
@@ -417,5 +422,112 @@ describe('yerel kısayol adresleri', () => {
     expect(routeForUrl(null)).toBeNull();
     expect(routeForUrl('https://ornek.com')).toBeNull();
     expect(routeForUrl('')).toBeNull();
+  });
+});
+
+function fakeCompletion(overrides: Partial<Completion> = {}): Completion {
+  return {
+    id: `c-${Math.random().toString(36).slice(2, 8)}`,
+    taskId: 'sosyal-1',
+    text: 'Birine selam ver',
+    category: 'sosyal',
+    sub: 'nezaket',
+    rarity: 'yaygin',
+    at: '2026-11-30T10:00:00.000Z',
+    day: '2026-11-30',
+    hasPhoto: false,
+    hasAudio: false,
+    partial: false,
+    sparks: 10,
+    xp: 20,
+    shared: false,
+    ...overrides,
+  };
+}
+
+describe('günün cümlesi', () => {
+  it('aynı gün için aynı cümleyi verir', () => {
+    expect(quoteForDay('2026-12-03').text).toBe(quoteForDay('2026-12-03').text);
+    expect(quoteForDay('2026-12-03').author).toBeTruthy();
+  });
+});
+
+describe('analiz hesapları', () => {
+  it('radar kategori sayılarını normalize eder', () => {
+    const radar = categoryRadar(
+      [
+        fakeCompletion({ category: 'sosyal' }),
+        fakeCompletion({ category: 'sosyal' }),
+        fakeCompletion({ category: 'beden' }),
+      ],
+      3650,
+    );
+    expect(radar).toHaveLength(6);
+    const sosyal = radar.find((r) => r.id === 'sosyal')!;
+    expect(sosyal.count).toBe(2);
+    expect(sosyal.share).toBe(1);
+  });
+
+  it('haftalık seri 8 hafta döner ve sayıları toplar', () => {
+    const series = weeklySeries([fakeCompletion()], 8);
+    expect(series).toHaveLength(8);
+    expect(series.reduce((sum, w) => sum + w.count, 0)).toBe(1);
+  });
+
+  it('gün profili pazartesiden başlar', () => {
+    const profile = weekdayProfile([fakeCompletion({ day: '2026-11-30' })]);
+    expect(profile[0].label).toBe('Pzt');
+    expect(profile[0].count).toBe(1);
+  });
+
+  it('momentum son 7 günü önceki 7 günle karşılaştırır', () => {
+    const ref = new Date('2026-12-03T12:00:00');
+    const recent = fakeCompletion({ day: '2026-12-02', at: '2026-12-02T10:00:00.000Z' });
+    const old = fakeCompletion({ day: '2026-11-15', at: '2026-11-15T10:00:00.000Z' });
+    expect(momentum([recent, old], ref)).toEqual({ last7: 1, prev7: 0, delta: 1 });
+  });
+});
+
+describe('yolculuk eşikleri', () => {
+  const base = {
+    completions: [],
+    badges: {},
+    journal: [],
+    breaths: [],
+    focus: { minutes: 0, sessions: 0 },
+    weeklyGoalClaims: [],
+    streak: { current: 0, longest: 0 },
+  } as unknown as AppState;
+
+  it('boş durumda hiçbir eşik açılmaz', () => {
+    expect(journeyMilestones(base).every((m) => !m.earned)).toBe(true);
+    expect(journeyProgress(base).earned).toBe(0);
+  });
+
+  it('görev, seri ve rozetlerle eşikler açılır', () => {
+    const state = {
+      ...base,
+      completions: Array.from({ length: 10 }, (_, i) =>
+        fakeCompletion({ at: `2026-11-${String(i + 10).padStart(2, '0')}T10:00:00.000Z` }),
+      ),
+      badges: { 'ilk-adim': '2026-11-10T10:00:00.000Z' },
+      streak: { current: 4, longest: 7 },
+    } as unknown as AppState;
+    const milestones = journeyMilestones(state);
+    expect(milestones.find((m) => m.id === 'ilk-kutu')?.earned).toBe(true);
+    expect(milestones.find((m) => m.id === 'on-gorev')?.earned).toBe(true);
+    expect(milestones.find((m) => m.id === 'seri-7')?.earned).toBe(true);
+    expect(milestones.find((m) => m.id === 'seri-30')?.earned).toBe(false);
+    expect(journeyProgress(state).earned).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('CSV dışa aktarma', () => {
+  it('başlık satırı ve kaçışlı hücreler üretir', () => {
+    const csv = completionsToCsv([fakeCompletion({ note: 'virgül, "tırnak"', mood: 'iyi' })]);
+    const [header, row] = csv.split('\n');
+    expect(header).toContain('tarih');
+    expect(row).toContain('"virgül, ""tırnak"""');
+    expect(row).toContain('İyi geldi');
   });
 });

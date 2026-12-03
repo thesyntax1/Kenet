@@ -13,6 +13,10 @@ export interface BadgeStats {
   currentStreak: number;
   challenges: number;
   socialShared: number;
+  breaths: number;
+  focusMinutes: number;
+  weeklyGoals: number;
+  memories: number;
   kindness: number;
   mystery: number;
   friends: number;
@@ -68,6 +72,14 @@ export const BADGES: Badge[] = [
   { id: 'efsane-yolcu', name: 'Kutucuk Efsanesi', desc: '365 görev tamamla', icon: '👑', tier: 'efsane', check: (s) => s.total >= 365 },
   { id: 'gizli-bahce', name: 'Gizli Bahçe', desc: 'Gizli kutu aç', icon: '🔮', tier: 'altın', secret: true, check: (s) => s.mystery >= 5 },
   { id: 'kendine-iyi', name: 'Kendine İyi', desc: '10 kez kendine şaka görevi yap', icon: '🪞', tier: 'gümüş', check: (s) => s.mystery >= 10 },
+  { id: 'ilk-nefes', name: 'İlk Nefes', desc: 'İlk nefes molasını tamamla', icon: '🌬️', tier: 'bronz', check: (s) => s.breaths >= 1 },
+  { id: 'nefes-ustasi', name: 'Nefes Ustası', desc: '10 nefes molası tamamla', icon: '🧘', tier: 'gümüş', check: (s) => s.breaths >= 10 },
+  { id: 'odak-30', name: 'Yarım Saat', desc: 'Toplam 30 dakika odaklan', icon: '⏳', tier: 'bronz', check: (s) => s.focusMinutes >= 30 },
+  { id: 'odak-120', name: 'Derin Odak', desc: 'Toplam 120 dakika odaklan', icon: '🎯', tier: 'altın', check: (s) => s.focusMinutes >= 120 },
+  { id: 'hedef-tutan', name: 'Hedef Tutturan', desc: 'Bir haftalık hedefi tamamla', icon: '🎯', tier: 'bronz', check: (s) => s.weeklyGoals >= 1 },
+  { id: 'hedef-usta', name: 'Hedef Ustası', desc: '4 haftalık hedefi tamamla', icon: '📈', tier: 'altın', check: (s) => s.weeklyGoals >= 4 },
+  { id: 'ani-biriktiren', name: 'Anı Biriktiren', desc: '10 kartpostala not veya duygu ekle', icon: '💭', tier: 'gümüş', check: (s) => s.memories >= 10 },
+  { id: 'anlatan', name: 'Anlatan', desc: '30 kartpostala not veya duygu ekle', icon: '✍️', tier: 'altın', check: (s) => s.memories >= 30 },
 ];
 
 export const BADGE_BY_ID: Record<string, Badge> = Object.fromEntries(BADGES.map((b) => [b.id, b]));

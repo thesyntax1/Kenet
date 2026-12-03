@@ -8,6 +8,10 @@ import {
   Clock,
   Flame,
   Gift,
+  Compass,
+  BarChart3,
+  Wind,
+  Target,
   RefreshCw,
   Share2,
   Sparkles,
@@ -20,8 +24,9 @@ import { AVATARS, BOXES, FRAMES, THEMES, THEME_BY_ID } from '../data/boxes';
 import { DAILY_MISSIONS, weeklyChallengeFor } from '../data/meta';
 import { CATEGORIES, difficultyLabel, durationLabel, getTask } from '../data/tasks';
 import { moodById } from '../data/moods';
+import { quoteForDay } from '../data/quotes';
 import { levelInfo } from '../data/levels';
-import { greetingFor, dayKey, formatDateTR, relativeTimeTR } from '../lib/date';
+import { greetingFor, dayKey, formatDateTR, relativeTimeTR, weekStartKey } from '../lib/date';
 import { fetchCommunityStats, type CommunityStats } from '../lib/social';
 import { formatNumber } from '../engine/progression';
 import { streakAtRisk } from '../engine/streak';
@@ -82,6 +87,11 @@ export function HomeScreen() {
   const challenge = weeklyChallengeState(state);
   const level = levelInfo(economy.xp);
   const unread = state.inbox.filter((item) => !item.read).length;
+  const quote = quoteForDay(today);
+  const weekKey = weekStartKey(today);
+  const weekDone = useMemo(() => completions.filter((c) => weekStartKey(c.day) === weekKey).length, [completions, weekKey]);
+  const goalDone = weekDone >= state.weeklyGoal;
+  const goalClaimed = state.weeklyGoalClaims.includes(weekKey);
 
   useEffect(() => {
     ensureToday();
@@ -277,6 +287,43 @@ export function HomeScreen() {
         </div>
       </div>
 
+      <Card tight style={{ marginTop: 12 }}>
+        <div className="row row--between" style={{ marginBottom: 8 }}>
+          <div className="row" style={{ gap: 8 }}>
+            <Target size={15} color="var(--accent)" />
+            <span className="small strong">Bugün enerjim</span>
+          </div>
+          <span className="tiny">{opened ? 'yarınki kutuya' : 'bugünkü kutuya'}</span>
+        </div>
+        <div className="row" style={{ gap: 6 }}>
+          {([
+            ['nazik', '🌙', 'Nazik'],
+            ['denge', '⚖️', 'Denge'],
+            ['cesur', '🔥', 'Cesur'],
+          ] as const).map(([id, emoji, label]) => (
+            <button
+              key={id}
+              type="button"
+              className={`chip ${state.energy === id ? 'chip--accent' : ''}`}
+              style={{ flex: 1, justifyContent: 'center', minHeight: 38 }}
+              aria-pressed={state.energy === id}
+              onClick={() => {
+                state.setEnergy(id);
+                state.notify(
+                  id === 'nazik' ? 'Nazik mod: yumuşak görevler öne çıkar.' : id === 'cesur' ? 'Cesur mod: biraz daha zorlu görevler.' : 'Denge modu: alışıldık ritim.',
+                  'soft',
+                );
+              }}
+            >
+              <span aria-hidden>{emoji}</span> {label}
+            </button>
+          ))}
+        </div>
+        <p className="tiny" style={{ margin: '8px 0 0' }}>
+          Enerjini seç; kutu açılmadıysa görev buna göre yeniden seçilir. Zorlanmak zorunda değilsin.
+        </p>
+      </Card>
+
       {risk && !isDone && (
         <Card tight className="card--glow" style={{ marginTop: 12, borderColor: 'rgba(252,211,77,.28)' }}>
           <div className="row" style={{ gap: 10 }}>
@@ -293,6 +340,72 @@ export function HomeScreen() {
         <Stat value={`${streak.current}`} label="günlük seri" />
         <Stat value={`${weekCompletions}`} label="bu hafta görev" />
         <Stat value={`${Object.keys(badges).length}`} label="rozet" />
+      </div>
+
+      <Card tight style={{ marginTop: 12 }}>
+        <div className="row row--between" style={{ marginBottom: 8 }}>
+          <div className="row" style={{ gap: 8 }}>
+            <Target size={15} color="var(--good)" />
+            <span className="small strong">Haftalık hedef</span>
+          </div>
+          <span className="tiny">{weekDone}/{state.weeklyGoal}</span>
+        </div>
+        <Progress value={weekDone / Math.max(1, state.weeklyGoal)} />
+        <div className="row row--between" style={{ marginTop: 10 }}>
+          <span className="tiny">
+            {goalClaimed ? 'Bu haftanın ödülü alındı.' : goalDone ? 'Hedefe ulaştın, ödül seni bekliyor.' : `${state.weeklyGoal - weekDone} görev daha.`}
+          </span>
+          {goalDone && !goalClaimed ? (
+            <Button
+              variant="soft"
+              onClick={() => {
+                const result = state.claimWeeklyGoal();
+                state.notify(result.ok ? `+${result.reward} kıvılcım` : 'Ödül alınamadı.', result.ok ? 'success' : 'soft');
+              }}
+            >
+              Ödülü al
+            </Button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn--quiet"
+              onClick={() => {
+                const next = state.weeklyGoal >= 7 ? 3 : state.weeklyGoal + 1;
+                state.setWeeklyGoal(next);
+                state.notify(`Haftalık hedef: ${next} görev.`, 'soft');
+              }}
+            >
+              Hedefi değiştir
+            </button>
+          )}
+        </div>
+      </Card>
+
+      <Card tight style={{ marginTop: 12 }}>
+        <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+          <span style={{ fontSize: 20 }} aria-hidden>💬</span>
+          <div className="grow">
+            <div className="tiny" style={{ textTransform: 'uppercase', letterSpacing: '0.14em', color: 'var(--muted-2)', marginBottom: 3 }}>
+              Günün cümlesi
+            </div>
+            <p className="small" style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '0.98rem', lineHeight: 1.45 }}>
+              “{quote.text}”
+            </p>
+            <div className="tiny" style={{ marginTop: 4 }}>— {quote.author}</div>
+          </div>
+        </div>
+      </Card>
+
+      <div className="row" style={{ gap: 8, marginTop: 12 }}>
+        <button type="button" className="chip" style={{ flex: 1, justifyContent: 'center', minHeight: 40 }} onClick={() => navigate('/nefes')}>
+          <Wind size={13} /> Nefes
+        </button>
+        <button type="button" className="chip" style={{ flex: 1, justifyContent: 'center', minHeight: 40 }} onClick={() => navigate('/yolculuk')}>
+          <Compass size={13} /> Yolculuk
+        </button>
+        <button type="button" className="chip" style={{ flex: 1, justifyContent: 'center', minHeight: 40 }} onClick={() => navigate('/analiz')}>
+          <BarChart3 size={13} /> Analiz
+        </button>
       </div>
 
       <section style={{ marginTop: 22 }}>

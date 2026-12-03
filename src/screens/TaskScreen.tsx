@@ -81,7 +81,8 @@ export function TaskScreen() {
           setTimerRunning(false);
           sounds.sparkle(preferences.sound);
           vibrate(preferences.haptics, [30, 60, 30]);
-          state.notify('Süre doldu. Hazırsan işaretle.', 'success');
+          if (task) state.addFocus(TIMER_SECONDS[task.duration] / 60);
+          state.notify('Süre doldu. Odak dakikalarına eklendi; hazırsan işaretle.', 'success');
           return 0;
         }
         return s - 1;
@@ -244,7 +245,7 @@ export function TaskScreen() {
 
           <div className="row" style={{ gap: 8, marginTop: 12 }}>
             <Button variant="soft" size="lg" block onClick={startTimer} disabled={timerRunning}>
-              <Timer size={17} /> {secondsLeft === null ? 'Süre tut' : 'Devam et'}
+              <Timer size={17} /> {secondsLeft === null ? 'Odak sayacı' : 'Devam et'}
             </Button>
             <Button variant="ghost" size="lg" block onClick={reroll}>
               <RefreshCw size={16} /> Değiştir
@@ -265,6 +266,10 @@ export function TaskScreen() {
               </div>
               <Progress value={1 - secondsLeft / TIMER_SECONDS[task.duration]} />
               <div className="tiny" style={{ marginTop: 6 }}>Sayaç sadece senin için. Süre bitince görev zorunlu bitmiş sayılmaz.</div>
+              <div className="row center" style={{ gap: 8, marginTop: 8 }}>
+                <span className="tiny">toplam {state.focus.minutes} dk odak</span>
+                <button type="button" className="btn btn--quiet" onClick={() => navigate('/nefes')}>Nefes molası</button>
+              </div>
             </Card>
           )}
 

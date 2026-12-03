@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import App from '../App';
-import { dayKey } from '../lib/date';
+import { dayKey, weekStartKey } from '../lib/date';
 import { useGame } from '../store/useGame';
 import { TASK_BY_ID } from '../data/tasks';
 
@@ -141,6 +141,64 @@ describe('günlük kutu akışı', () => {
     expect(useGame.getState().inbox.every((item) => item.read)).toBe(true);
     useGame.getState().clearInbox();
     expect(useGame.getState().inbox).toHaveLength(0);
+  });
+
+  it('enerji modu değişir ve gün açılmamışsa görevi yeniden seçer', () => {
+    useGame.getState().ensureToday();
+    const before = useGame.getState().days[dayKey()]?.taskId;
+    useGame.getState().setEnergy('cesur');
+    expect(useGame.getState().energy).toBe('cesur');
+    expect(useGame.getState().days[dayKey()]?.taskId).toBeTruthy();
+    expect(typeof before).toBe('string');
+  });
+
+  it('haftalık hedef yalnızca hedefe ulaşınca ve bir kez ödül verir', () => {
+    const week = weekStartKey(dayKey());
+    useGame.setState((state) => ({
+      weeklyGoal: 1,
+      weeklyGoalClaims: [],
+      completions: [
+        {
+          id: 'test-c1',
+          taskId: 'sosyal-1',
+          text: 'Test görevi',
+          category: 'sosyal',
+          sub: 'nezaket',
+          rarity: 'yaygin',
+          at: new Date().toISOString(),
+          day: dayKey(),
+          hasPhoto: false,
+          hasAudio: false,
+          partial: false,
+          sparks: 10,
+          xp: 20,
+          shared: false,
+        },
+      ],
+      economy: { ...state.economy, sparks: 0 },
+    }));
+    const first = useGame.getState().claimWeeklyGoal();
+    expect(first.ok).toBe(true);
+    expect(first.reward).toBe(60);
+    expect(useGame.getState().economy.sparks).toBe(60);
+    expect(useGame.getState().weeklyGoalClaims).toContain(week);
+    expect(useGame.getState().claimWeeklyGoal().ok).toBe(false);
+  });
+
+  it('nefes ve odak kayıtları ilerlemeye işlenir', () => {
+    useGame.getState().logBreath(180);
+    useGame.getState().addFocus(10);
+    expect(useGame.getState().breaths).toHaveLength(1);
+    expect(useGame.getState().focus.minutes).toBe(10);
+    expect(useGame.getState().focus.sessions).toBe(1);
+  });
+
+  it('nefes ekranı açılır', async () => {
+    useGame.setState((state) => ({ profile: { ...state.profile, onboardingDone: true, name: 'Deniz' } }));
+    window.history.replaceState({}, '', '/nefes');
+    render(<App />);
+    expect(await screen.findByText('Nefes molası')).toBeTruthy();
+    expect(await screen.findByText('4 al · 4 tut · 6 ver')).toBeTruthy();
   });
 
   it('favoriler açılıp kapanır ve kalıcı durumda tutulur', () => {

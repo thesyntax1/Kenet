@@ -1752,3 +1752,153 @@ img {
   cursor: pointer;
 }
 .bubble__picker button:hover { background: rgba(255, 255, 255, 0.07); }
+
+/* ------------------------------------------------------------------ *
+ * Nefes molası
+ * ------------------------------------------------------------------ */
+
+.breath-wrap {
+  position: relative;
+  width: min(240px, 68vw);
+  aspect-ratio: 1;
+  margin: 6px auto 0;
+  display: grid;
+  place-items: center;
+}
+.breath-halo {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--accent) 26%, transparent), transparent 68%);
+  transition: transform 4s ease-in-out, opacity 4s ease-in-out;
+  opacity: 0.55;
+}
+.breath-circle {
+  position: absolute;
+  inset: 12%;
+  border-radius: 50%;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 70%);
+  transition: transform 4s ease-in-out, box-shadow 4s ease-in-out;
+  box-shadow: 0 0 40px color-mix(in srgb, var(--accent) 14%, transparent);
+}
+.breath-circle--nefes-al { transform: scale(1); }
+.breath-circle--tut { transform: scale(1); animation: breathHold 1.2s ease-in-out infinite alternate; }
+.breath-circle--ver { transform: scale(0.74); }
+.breath-halo--nefes-al { transform: scale(1.06); opacity: 0.8; }
+.breath-halo--tut { transform: scale(1.06); opacity: 0.65; }
+.breath-halo--ver { transform: scale(0.86); opacity: 0.4; }
+@keyframes breathHold {
+  from { box-shadow: 0 0 30px color-mix(in srgb, var(--accent) 12%, transparent); }
+  to { box-shadow: 0 0 56px color-mix(in srgb, var(--accent) 26%, transparent); }
+}
+.breath-core { position: relative; text-align: center; z-index: 1; }
+.breath-count {
+  font-family: var(--font-display);
+  font-size: 3rem;
+  line-height: 1.05;
+  color: var(--text);
+  margin: 2px 0;
+}
+
+/* ------------------------------------------------------------------ *
+ * Yolculuk zaman çizgisi
+ * ------------------------------------------------------------------ */
+
+.timeline { display: flex; flex-direction: column; gap: 2px; }
+.timeline__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 10px 0 10px 4px;
+  position: relative;
+}
+.timeline__item::before {
+  content: '';
+  position: absolute;
+  left: 17px;
+  top: 38px;
+  bottom: -4px;
+  width: 1px;
+  background: var(--line);
+}
+.timeline__item:last-child::before { display: none; }
+.timeline__dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 0.95rem;
+  flex: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  opacity: 0.55;
+}
+.timeline__item--done .timeline__dot {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--accent) 38%, transparent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+.timeline--muted .timeline__dot { filter: grayscale(0.6); }
+
+/* ------------------------------------------------------------------ *
+ * Analiz: radar + çubuklar
+ * ------------------------------------------------------------------ */
+
+.radar-wrap { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.radar { width: min(230px, 62vw); height: auto; flex: none; }
+.radar__label { fill: var(--muted); font-size: 10px; font-family: var(--font-body); }
+@media (max-width: 340px) {
+  .radar-wrap { justify-content: center; }
+}
+.bar-chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 6px;
+  height: 130px;
+  padding-top: 14px;
+}
+.bar-chart__col { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; gap: 4px; min-width: 0; }
+.bar-chart__value { font-size: 0.58rem; color: var(--muted-2); }
+.bar-chart__track { flex: 1; width: 100%; display: flex; align-items: flex-end; }
+.bar-chart__bar {
+  width: 100%;
+  border-radius: 6px 6px 3px 3px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 78%, transparent), color-mix(in srgb, var(--accent) 22%, transparent));
+  min-height: 4px;
+}
+.bar-chart__label { font-size: 0.55rem; color: var(--muted-2); white-space: nowrap; }
+.weekday-bars { display: flex; align-items: flex-end; gap: 6px; height: 84px; margin-bottom: 8px; }
+.weekday-bars__item { flex: 1; display: flex; flex-direction: column; align-items: center; height: 100%; gap: 4px; }
+.weekday-bars__track { flex: 1; width: 100%; display: flex; align-items: flex-end; }
+.weekday-bars__bar {
+  width: 100%;
+  min-height: 4px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--good) 55%, transparent);
+}
+
+/* ------------------------------------------------------------------ *
+ * Anılar
+ * ------------------------------------------------------------------ */
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+}
+.search-field input {
+  border: none;
+  background: none;
+  outline: none;
+  color: var(--text);
+  font-size: 0.85rem;
+  width: 100%;
+}
+.search-field input::placeholder { color: var(--muted-2); }

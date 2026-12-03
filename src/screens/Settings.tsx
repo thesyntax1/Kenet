@@ -22,11 +22,13 @@ import {
 } from 'lucide-react';
 import { Button, Card, Chip, SectionTitle, Segmented, Sheet, Toggle, ScreenHeader } from '../components/ui';
 import { THEMES } from '../data/boxes';
-import { CATEGORIES, CATEGORY_ORDER } from '../data/tasks';
+import { CATEGORIES, CATEGORY_ORDER, getTask } from '../data/tasks';
 import { dayKey } from '../lib/date';
 import { APP_VERSION } from '../lib/appInfo';
 import { clearErrors, collectDiagnostics, copyText, diagnosticsText, readErrors } from '../lib/diagnostics';
 import { clearMedia } from '../lib/media';
+import { completionsToCsv } from '../lib/csv';
+import { syncHomeWidget } from '../lib/widget';
 import { isNative, scheduleDailyReminder } from '../lib/native';
 import {
   CLOUD_ENABLED,
@@ -383,6 +385,30 @@ export function SettingsScreen() {
                 ? 'Telefonda yerel bildirim kullanılır: uygulama kapalıyken de günde en fazla bir hatırlatma gelir.'
                 : 'Tarayıcı kısıtı nedeniyle hatırlatma yalnızca uygulama açıkken planlanır. Android uygulamasında gerçek yerel bildirim çalışır.'}
             </p>
+            <div className="divider" />
+            <div className="row row--between" style={{ gap: 10 }}>
+              <div className="row" style={{ gap: 10 }}>
+                <span style={{ fontSize: 18 }} aria-hidden>📱</span>
+                <div>
+                  <div style={{ fontWeight: 650, fontSize: '0.9rem' }}>Ana ekran widget'ı</div>
+                  <div className="tiny">{isNative() ? 'Kotlin widget: görev, seri, kıvılcım.' : 'Android uygulamasında kullanılabilir.'}</div>
+                </div>
+              </div>
+              <Button
+                variant="soft"
+                onClick={() => {
+                  const task = getTask(state.days[dayKey()]?.taskId);
+                  syncHomeWidget({
+                    task: task?.text ?? 'Bugünün kutusu seni bekliyor.',
+                    streak: state.streak.current,
+                    sparks: state.economy.sparks,
+                    done: state.days[dayKey()]?.status === 'tamamlandi' || state.days[dayKey()]?.status === 'kismen',
+                  }).then(() => state.notify(isNative() ? 'Widget güncellendi.' : 'Widget yalnızca Android uygulamasında çalışır.', isNative() ? 'success' : 'soft'));
+                }}
+              >
+                Güncelle
+              </Button>
+            </div>
           </Card>
         </section>
 
@@ -488,6 +514,27 @@ export function SettingsScreen() {
             <div className="stack gap-8">
               <Button variant="ghost" block onClick={exportData}>
                 <Download size={16} /> Verilerimi indir (JSON)
+              </Button>
+              <Button
+                variant="ghost"
+                block
+                onClick={() => {
+                  if (!state.completions.length) {
+                    state.notify('Henüz indirilecek kartpostal yok.', 'soft');
+                    return;
+                  }
+                  const csv = `\ufeff${completionsToCsv(state.completions)}`;
+                  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+                  const url = URL.createObjectURL(blob);
+                  const link = document.createElement('a');
+                  link.href = url;
+                  link.download = `kutucuk-kartpostallar-${dayKey()}.csv`;
+                  link.click();
+                  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+                  state.notify('CSV indirildi.', 'success');
+                }}
+              >
+                <Download size={16} /> Kartpostalları indir (CSV)
               </Button>
               <input ref={importRef} type="file" accept="application/json" hidden onChange={(e) => importData(e.target.files?.[0])} />
               <Button variant="ghost" block onClick={() => importRef.current?.click()}>

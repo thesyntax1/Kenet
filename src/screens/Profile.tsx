@@ -14,6 +14,10 @@ import {
   ShieldCheck,
   Sparkles,
   Trophy,
+  Wind,
+  Compass,
+  BarChart3,
+  BookHeart,
 } from 'lucide-react';
 import { Button, Card, Chip, Progress, SectionTitle, Sheet, Stat, Toggle } from '../components/ui';
 import { AVATARS, THEMES, THEME_BY_ID } from '../data/boxes';
@@ -156,6 +160,26 @@ export function ProfileScreen() {
             <Sparkles size={18} color="var(--good)" />
             <div className="small strong" style={{ marginTop: 8 }}>Haftalık özet</div>
             <div className="tiny">Paylaşılabilir rapor</div>
+          </Card>
+          <Card tight onClick={() => navigate('/nefes')} style={{ textAlign: 'left' }}>
+            <Wind size={18} color="var(--good)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Nefes molası</div>
+            <div className="tiny">{state.breaths.length} mola · 4-4-6</div>
+          </Card>
+          <Card tight onClick={() => navigate('/yolculuk')} style={{ textAlign: 'left' }}>
+            <Compass size={18} color="var(--accent)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Yolculuk</div>
+            <div className="tiny">Açılan eşikler</div>
+          </Card>
+          <Card tight onClick={() => navigate('/analiz')} style={{ textAlign: 'left' }}>
+            <BarChart3 size={18} color="var(--muted)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Analiz</div>
+            <div className="tiny">Kategori dengesi</div>
+          </Card>
+          <Card tight onClick={() => navigate('/anilar')} style={{ textAlign: 'left' }}>
+            <BookHeart size={18} color="var(--accent)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Anılar</div>
+            <div className="tiny">{stats.memories} not & duygu</div>
           </Card>
           <Card tight onClick={() => navigate('/premium')} style={{ textAlign: 'left' }}>
             <Crown size={18} color="var(--accent)" />

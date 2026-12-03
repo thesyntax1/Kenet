@@ -60,6 +60,7 @@ export function MeydanScreen() {
   const [reportTarget, setReportTarget] = useState<ChatMessage | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ChatMessage | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const composerRef = useRef<HTMLTextAreaElement>(null);
   const ownName = state.social.hidden ? 'Anonim' : state.social.displayName;
   const prompt = promptForDay(dayKey());
 
@@ -241,10 +242,21 @@ export function MeydanScreen() {
       </div>
 
       <Card tight style={{ marginBottom: 8 }}>
-        <div className="row row--between">
+        <div className="row row--between" style={{ alignItems: 'flex-start' }}>
           <div className="tiny grow">
             <strong style={{ color: 'var(--text)' }}>Günün sorusu:</strong> {prompt.text}
           </div>
+          <button
+            type="button"
+            className="btn btn--quiet"
+            style={{ flex: 'none', fontSize: '0.68rem' }}
+            onClick={() => {
+              setText((current) => (current.trim() ? current : 'Bence: '));
+              composerRef.current?.focus();
+            }}
+          >
+            cevapla
+          </button>
         </div>
         <p className="tiny" style={{ margin: '6px 0 0' }}>{roomMeta.desc}</p>
       </Card>
@@ -356,6 +368,7 @@ export function MeydanScreen() {
         </div>
         <div className="row" style={{ gap: 8, alignItems: 'flex-end' }}>
           <textarea
+            ref={composerRef}
             className="textarea meydan__input"
             value={text}
             maxLength={MAX_CHAT_LENGTH}

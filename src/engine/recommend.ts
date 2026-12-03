@@ -4,6 +4,7 @@ import { hoursBucket } from '../lib/date';
 import { seededRandom, weightedPick } from './rng';
 
 export interface RecommendationInput {
+  energy?: 'nazik' | 'denge' | 'cesur';
   now: Date;
   profile: Profile;
   history: Completion[];
@@ -89,11 +90,17 @@ export function scoreTask(task: Task, input: RecommendationInput): { score: numb
   if (profileMatch) reasons.push(`${categoryName(task.category)} ilgi alanlarında`);
   else reasons.push('Konfor alanının biraz dışında bir deneme');
 
-  // 2) Zorluk uyumu
-  const target = DIFFICULTY_TARGET[profile.difficulty];
+  // 2) Zorluk uyumu — günlük enerji, profil tercihinin önüne geçer.
+  const baseTarget = DIFFICULTY_TARGET[profile.difficulty];
+  const target =
+    input.energy === 'nazik' ? Math.max(1.2, baseTarget - 0.9) : input.energy === 'cesur' ? Math.min(3.7, baseTarget + 0.9) : baseTarget;
   const fit = 1 - Math.min(1, Math.abs(task.difficulty - target) / 3);
   score += fit * 2.2;
-  if (fit > 0.7) reasons.push('Zorluk seviyene uygun');
+  if (fit > 0.7) {
+    reasons.push(
+      input.energy === 'nazik' ? 'Bugün nazik bir gün, yumuşak bir adım' : input.energy === 'cesur' ? 'Bugün cesur moddasın' : 'Zorluk seviyene uygun',
+    );
+  }
 
   // 3) Tazelik
   const seenAt = input.lastSeen[task.id];

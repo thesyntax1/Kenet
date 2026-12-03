@@ -14,6 +14,10 @@ const KNOWN_ROUTES = new Set([
   'ozet',
   'ayarlar',
   'koleksiyon',
+  'nefes',
+  'yolculuk',
+  'analiz',
+  'anilar',
 ]);
 
 export function routeForUrl(url: string | null | undefined): string | null {
