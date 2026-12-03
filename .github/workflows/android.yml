@@ -37,6 +37,9 @@ jobs:
       - name: Bağımlılıklar
         run: npm ci --no-audit --no-fund
 
+      - name: Testler
+        run: npm test
+
       - name: Web derlemesi
         run: npm run build
 
