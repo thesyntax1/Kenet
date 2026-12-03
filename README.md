@@ -36,6 +36,8 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | Sosyal | Anonim akış, tepkiler, arkadaş kutusu, haftalık topluluk hedefi, liderlik tablosu |
 | Meydan | Canlı sohbet (Supabase Realtime): 3 oda, çevrimiçi sayısı, emoji tepkileri, kendi mesajını silme, 12 sn / 5 dk 8 mesaj hız limiti, bağlantı–telefon yasağı, mesaj bildirme, 7 günlük saklama |
 | Bildirimler | Uygulama içi kutu: rozet, seviye ve topluluk hedefi bildirimleri, okundu işaretleme, temizleme |
+| Android widget | **Kotlin** ile yazılmış ana ekran widget'ı: bugünün görevi, seri, kıvılcım; dokununca uygulama açılır |
+| Kısayollar | Launcher'da uzun basış: Bugünün kutusu, Meydan, Günlük (`kutucuk://` derin bağlantıları) |
 | Bulut | Supabase (Postgres + RLS) ile isteğe bağlı e-posta yedeği; cihaz kimliğiyle çalışan çevrimdışı-öncelikli yerel durum |
 | Erişilebilirlik | Yazı ölçeği, yüksek kontrast, hareket azaltma, 44 px dokunma hedefleri, `aria-live` bildirimler, odak halkaları |
 | Tanılama | Cihazda kalan hata günlüğü, kopyalanabilir tanılama raporu, çevrimdışı şeridi |
@@ -67,16 +69,16 @@ Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.9.5-debug.apk` (~6,5 MB, SHA-256 dosyası yanında).
+`kutucuk-0.9.6-debug.apk` (~6,5 MB, SHA-256 dosyası yanında).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.9.5-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.9.6-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.9.5`) otomatik olarak GitHub Release'e APK ekler.
+Etiketli sürümler (`android-v0.9.6`) otomatik olarak GitHub Release'e APK ekler.
 
 ### Yerelde derleme
 
@@ -147,9 +149,9 @@ içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kal�
 npm test
 ```
 
-48 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
+50 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
 görev uygunluğu/bekleme süresi, duygu sinyali, ısı haritası, takvim ızgarası, yıllık özet matematiği, günlük
-sorularının deterministikliği, sohbet moderasyonu (bağlantı, telefon, hakaret, spam), içerik havuzu büyüklüğü, haftalık rapor ve **uygulamanın
+sorularının deterministikliği, sohbet moderasyonu (bağlantı, telefon, hakaret, spam), yerel kısayol adresleri, içerik havuzu büyüklüğü, haftalık rapor ve **uygulamanın
 gerçekten açılışı** (jsdom + Testing Library: onboarding, ana ekran, kutu açma, tamamlama, favoriler, duygu
 etiketi, günlük, takvim, bildirim kutusu ve yıllık özet ekranı) kapsanır.
 

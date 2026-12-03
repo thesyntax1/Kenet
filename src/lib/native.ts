@@ -154,6 +154,30 @@ export async function onAppResume(handler: () => void): Promise<() => void> {
   }
 }
 
+/** Uzun basış kısayolları / widget gibi yerel girişlerin adresini yakalar. */
+export async function onAppUrl(handler: (url: string) => void): Promise<() => void> {
+  if (!isNative()) return () => {};
+  try {
+    const listener = await CapacitorApp.addListener('appUrlOpen', (event) => handler(event.url));
+    return () => {
+      listener.remove();
+    };
+  } catch {
+    return () => {};
+  }
+}
+
+/** Uygulama kapalıyken kısayoldan açıldıysa ilk adresi verir. */
+export async function getLaunchUrl(): Promise<string | null> {
+  if (!isNative()) return null;
+  try {
+    const result = await CapacitorApp.getLaunchUrl();
+    return result?.url ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function minimizeApp(): Promise<void> {
   if (!isNative()) return;
   try {

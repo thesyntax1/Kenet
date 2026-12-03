@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/shortcut_today"
+        android:shortcutId="today"
+        android:shortcutLongLabel="@string/shortcut_today_long"
+        android:shortcutShortLabel="@string/shortcut_today">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="kutucuk://bugun"
+            android:targetClass="com.kutucuk.app.MainActivity"
+            android:targetPackage="com.kutucuk.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/shortcut_meydan"
+        android:shortcutId="meydan"
+        android:shortcutLongLabel="@string/shortcut_meydan_long"
+        android:shortcutShortLabel="@string/shortcut_meydan">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="kutucuk://meydan"
+            android:targetClass="com.kutucuk.app.MainActivity"
+            android:targetPackage="com.kutucuk.app" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/shortcut_journal"
+        android:shortcutId="journal"
+        android:shortcutLongLabel="@string/shortcut_journal_long"
+        android:shortcutShortLabel="@string/shortcut_journal">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="kutucuk://gunluk"
+            android:targetClass="com.kutucuk.app.MainActivity"
+            android:targetPackage="com.kutucuk.app" />
+    </shortcut>
+</shortcuts>

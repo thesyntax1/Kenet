@@ -4,7 +4,8 @@ import { TabBar } from './components/TabBar';
 import { ToastHost } from './components/ui';
 import { THEMES, THEME_BY_ID } from './data/boxes';
 import { dayKey } from './lib/date';
-import { initNativeChrome, isNative, minimizeApp, onAndroidBack, onAppResume, onNotificationTap, scheduleDailyReminder } from './lib/native';
+import { getLaunchUrl, initNativeChrome, isNative, minimizeApp, onAndroidBack, onAppResume, onAppUrl, onNotificationTap, scheduleDailyReminder } from './lib/native';
+import { routeForUrl } from './lib/deeplink';
 import { clearFriendPayload, readFriendPayload } from './lib/share';
 import { collectDiagnostics, copyText, diagnosticsText, logError } from './lib/diagnostics';
 import { useGame } from './store/useGame';
@@ -179,6 +180,23 @@ function Shell() {
       useGame.getState().ensureToday();
       navigate('/');
     }).then((fn) => {
+      remove = fn;
+    });
+    return () => remove?.();
+  }, [navigate]);
+
+  useEffect(() => {
+    let remove: (() => void) | undefined;
+    const open = (url: string) => {
+      const path = routeForUrl(url);
+      if (!path) return;
+      useGame.getState().ensureToday();
+      navigate(path);
+    };
+    getLaunchUrl().then((url) => {
+      if (url) open(url);
+    });
+    onAppUrl(open).then((fn) => {
       remove = fn;
     });
     return () => remove?.();

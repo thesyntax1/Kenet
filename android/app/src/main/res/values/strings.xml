@@ -4,4 +4,21 @@
     <string name="title_activity_main">Kutucuk</string>
     <string name="package_name">com.kutucuk.app</string>
     <string name="custom_url_scheme">com.kutucuk.app</string>
+
+    <string name="widget_name">Kutucuk · bugünün kutusu</string>
+    <string name="widget_description">Bugünün görevini, serini ve kıvılcımını ana ekranda gösterir.</string>
+    <string name="widget_empty_task">Kutunu aç, bugünün küçük davetini gör.</string>
+    <string name="widget_streak">🔥 %1$d gün</string>
+    <string name="widget_streak_zero">🔥 0 gün</string>
+    <string name="widget_sparks">⚡ %1$d kıvılcım</string>
+    <string name="widget_sparks_zero">⚡ 0 kıvılcım</string>
+    <string name="widget_open">dokun → aç</string>
+    <string name="widget_done">bugün tamam ✓</string>
+
+    <string name="shortcut_today">Bugünün kutusu</string>
+    <string name="shortcut_today_long">Bugünün kutusunu aç</string>
+    <string name="shortcut_meydan">Meydan</string>
+    <string name="shortcut_meydan_long">Canlı sohbete git</string>
+    <string name="shortcut_journal">Günlük</string>
+    <string name="shortcut_journal_long">Bugünün günlüğünü yaz</string>
 </resources>

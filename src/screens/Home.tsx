@@ -27,6 +27,7 @@ import { formatNumber } from '../engine/progression';
 import { streakAtRisk } from '../engine/streak';
 import { missionState, useGame, weeklyChallengeState } from '../store/useGame';
 import { vibrate } from '../lib/feedback';
+import { syncHomeWidget } from '../lib/widget';
 
 function useMidnightCountdown() {
   const [left, setLeft] = useState('');
@@ -114,6 +115,15 @@ export function HomeScreen() {
     openBox();
     navigate('/gorev?yeni=1');
   };
+
+  useEffect(() => {
+    void syncHomeWidget({
+      task: task?.text ?? 'Bugünün kutusu seni bekliyor.',
+      streak: streak.current,
+      sparks: economy.sparks,
+      done: isDone,
+    });
+  }, [task?.text, streak.current, economy.sparks, isDone]);
 
   const primary = (() => {
     if (!day || !task) {

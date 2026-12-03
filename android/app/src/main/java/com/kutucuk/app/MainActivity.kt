@@ -1,0 +1,15 @@
+package com.kutucuk.app
+
+import android.os.Bundle
+import com.getcapacitor.BridgeActivity
+
+/**
+ * Kutucuk'un Android kabuğu. Web katmanı Capacitor köprüsü üzerinden çalışır;
+ * burada yalnızca cihaza özel yetenekler (ana ekran widget'ı) kaydedilir.
+ */
+class MainActivity : BridgeActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        registerPlugin(KutucukWidgetPlugin::class.java)
+        super.onCreate(savedInstanceState)
+    }
+}

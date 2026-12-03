@@ -12,6 +12,7 @@ import { useGame } from '../store/useGame';
 import { monthCalendar, monthKey, parseMonthKey, shiftMonth } from './calendar';
 import { promptForDay } from '../data/journal';
 import { moderateLocally, nameColor } from '../lib/chat';
+import { routeForUrl } from '../lib/deeplink';
 import { TASK_STATS } from '../data/tasks';
 
 const baseStreak: StreakState = {
@@ -400,5 +401,21 @@ describe('meydan mesaj güvenliği', () => {
   it('aynı isim her zaman aynı rengi alır', () => {
     expect(nameColor('Meraklı Kutu')).toBe(nameColor('Meraklı Kutu'));
     expect(nameColor('A')).not.toBe(nameColor('B'));
+  });
+});
+
+
+describe('yerel kısayol adresleri', () => {
+  it('bilinen rotaları açar, bilinmeyeni ana kutuya gönderir', () => {
+    expect(routeForUrl('kutucuk://bugun')).toBe('/');
+    expect(routeForUrl('kutucuk://meydan')).toBe('/meydan');
+    expect(routeForUrl('kutucuk://gunluk/')).toBe('/gunluk');
+    expect(routeForUrl('kutucuk://bilinmeyen')).toBe('/');
+  });
+
+  it('başka şemaları ve boş girdiyi yoksayar', () => {
+    expect(routeForUrl(null)).toBeNull();
+    expect(routeForUrl('https://ornek.com')).toBeNull();
+    expect(routeForUrl('')).toBeNull();
   });
 });
