@@ -1,6 +1,9 @@
 name: UI preview
 
 on:
+  push:
+    paths:
+      - '.github/workflows/ui-preview.yml'
   workflow_dispatch:
 
 permissions:
