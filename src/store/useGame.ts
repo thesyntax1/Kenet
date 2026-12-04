@@ -1187,11 +1187,14 @@ export const useGame = create<AppState & GameActions>()(
         let days = state.days;
         let seen = state.seen;
         if (outside !== null && day && !day.openedAt && !day.season) {
-          const rebuilt = buildDay({ ...state, location }, day.boxType, [], 0, {
-            micro: day.micro,
-            gentle: day.gentle,
-            outside,
-          });
+          const rebuilt = {
+            ...buildDay({ ...state, location }, day.boxType, day.rerolledIds ?? [], 0, {
+              micro: day.micro,
+              gentle: day.gentle,
+              outside,
+            }),
+            rerolls: day.rerolls ?? 0,
+          };
           days = { ...state.days, [today]: rebuilt };
           seen = { ...state.seen, [rebuilt.taskId as string]: today };
         }

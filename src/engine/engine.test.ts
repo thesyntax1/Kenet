@@ -409,6 +409,34 @@ describe('0.16.0 · Kutu Kulübü ortak hedefi', () => {
   });
 });
 
+describe('0.16.0 · dışarı modu yeniden seçimi', () => {
+  it('açılmamış kutuyu yeniden seçerken değiştir hakkını korur', () => {
+    const initial = useGame.getInitialState();
+    const today = dayKey();
+    const first = TASKS[1];
+    useGame.setState({
+      ...initial,
+      days: {
+        [today]: {
+          date: today,
+          taskId: first.id,
+          boxType: 'gunluk',
+          status: 'yeni',
+          rerolls: 1,
+          rerolledIds: [first.id],
+          assignedAt: new Date().toISOString(),
+        },
+      },
+      location: { enabled: true, outside: null, checkedAt: null, method: null },
+    });
+    useGame.getState().setOutsideMode(true, 'manual');
+    const day = useGame.getState().days[today];
+    expect(day.rerolls).toBe(1);
+    expect(day.rerolledIds).toContain(first.id);
+    expect(useGame.getState().location.outside).toBe(true);
+  });
+});
+
 describe('0.16.0 · dışarı modu önerisi', () => {
   const profile: Profile = { ...useGame.getInitialState().profile, categories: ['beden'], difficulty: 2, dailyMinutes: 5 };
   const outsideTask = TASKS.find((item) => item.place === 'disari' && item.category === 'beden' && !item.flags.includes('mikro'));
