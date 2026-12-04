@@ -201,6 +201,13 @@ describe('günlük kutu akışı', () => {
     expect(useGame.getState().moodsByDay[dayKey()]).toBeUndefined();
   });
 
+  it('dış ödül kıvılcım ekler ve bildirim bırakır', () => {
+    useGame.setState((state) => ({ economy: { ...state.economy, sparks: 0 }, inbox: [] }));
+    useGame.getState().grantSparks(40, 'Kulüp haftalık ödülü');
+    expect(useGame.getState().economy.sparks).toBe(40);
+    expect(useGame.getState().inbox[0]?.title).toBe('Kulüp haftalık ödülü');
+  });
+
   it('sosyal vitrin rozet istatistiklerine yansır', () => {
     useGame.getState().setSocialMeta({ friends: 3, clan: true, clanOwner: true });
     expect(useGame.getState().socialMeta.friends).toBe(3);

@@ -149,6 +149,7 @@ interface GameActions {
   setSocialMeta: (meta: Partial<SocialMeta>) => void;
   spinWheel: () => { ok: boolean; reward: number };
   setDayMood: (mood: MoodId | null) => void;
+  grantSparks: (amount: number, title: string, body?: string) => void;
   setCompletionMood: (completionId: string, mood: MoodId | null) => void;
   importState: (data: unknown) => { ok: boolean; message: string };
   exportState: () => string;
@@ -770,6 +771,19 @@ export const useGame = create<AppState & GameActions>()(
           toast: { id: randomId('toast'), text: `Şans çarkı: +${reward} kıvılcım`, tone: 'success' },
         });
         return { ok: true, reward };
+      },
+
+      grantSparks: (amount, title, body) => {
+        const state = get();
+        if (amount <= 0) return;
+        set({
+          economy: { ...state.economy, sparks: state.economy.sparks + amount },
+          toast: { id: randomId('toast'), text: `${title} +${amount} kıvılcım`, tone: 'success' },
+          inbox: [
+            { id: randomId('in'), at: new Date().toISOString(), title, body: body ?? `+${amount} kıvılcım hesabına eklendi.`, kind: 'sistem' as const, read: false },
+            ...state.inbox,
+          ].slice(0, 100),
+        });
       },
 
       setDayMood: (mood) => {

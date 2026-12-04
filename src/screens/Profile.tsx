@@ -89,6 +89,15 @@ export function ProfileScreen() {
         <Stat value={stats.distinct} label="farklı görev" />
       </div>
 
+      <div className="row" style={{ gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+        <button type="button" className="pill" onClick={() => navigate('/arkadaslar')}>
+          <UserPlus size={12} /> {state.socialMeta.friends} arkadaş
+        </button>
+        <button type="button" className="pill" onClick={() => navigate('/klan')}>
+          <Users size={12} /> {state.socialMeta.clan ? 'kulübünde' : 'kulüp kur'}
+        </button>
+      </div>
+
       <Card tight style={{ marginTop: 12 }}>
         <div className="row row--between" style={{ marginBottom: 10 }}>
           <div>

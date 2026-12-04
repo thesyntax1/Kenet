@@ -6,6 +6,7 @@ import { CATEGORIES } from '../data/tasks';
 import { MOOD_BY_ID } from '../data/moods';
 import { formatDateTR, monthLabel } from '../lib/date';
 import { useGame } from '../store/useGame';
+import { usePhoto } from '../components/Postcard';
 import type { Completion } from '../types';
 
 type Filter = 'tumu' | 'notlu' | 'duygulu';
@@ -101,28 +102,9 @@ export function MemoriesScreen() {
               {monthLabel(Number(month.slice(5, 7)) - 1)} {month.slice(0, 4)} · {items.length}
             </div>
             <div className="stack gap-10">
-              {items.map((item) => {
-                const mood = item.mood ? MOOD_BY_ID[item.mood] : null;
-                const cat = CATEGORIES[item.category];
-                return (
-                  <Card key={item.id} tight>
-                    <div className="row row--between" style={{ alignItems: 'flex-start' }}>
-                      <div className="grow" style={{ minWidth: 0 }}>
-                        <div className="row" style={{ gap: 6, marginBottom: 4 }}>
-                          <span className="tiny">{cat?.name ?? item.category}</span>
-                          <span className="tiny">·</span>
-                          <span className="tiny">{formatDateTR(item.day, { weekday: true })}</span>
-                        </div>
-                        <div className="small strong">{item.text}</div>
-                      </div>
-                      {mood && <Chip tone="soft">{mood.emoji} {mood.label}</Chip>}
-                    </div>
-                    {item.note?.trim() && (
-                      <p className="small muted" style={{ margin: '8px 0 0', fontStyle: 'italic' }}>“{item.note}”</p>
-                    )}
-                  </Card>
-                );
-              })}
+              {items.map((item) => (
+                <MemoryCard key={item.id} item={item} />
+              ))}
             </div>
           </section>
         ))
@@ -135,5 +117,37 @@ export function MemoriesScreen() {
         </div>
       </Card>
     </div>
+  );
+}
+
+
+function MemoryCard({ item }: { item: Completion }) {
+  const photo = usePhoto(item);
+  const mood = item.mood ? MOOD_BY_ID[item.mood] : null;
+  const cat = CATEGORIES[item.category];
+  return (
+    <Card tight>
+      <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+        {photo && (
+          <img
+            src={photo}
+            alt=""
+            style={{ width: 58, height: 58, objectFit: 'cover', borderRadius: 12, flex: 'none' }}
+          />
+        )}
+        <div className="grow" style={{ minWidth: 0 }}>
+          <div className="row" style={{ gap: 6, marginBottom: 4 }}>
+            <span className="tiny">{cat?.name ?? item.category}</span>
+            <span className="tiny">·</span>
+            <span className="tiny">{formatDateTR(item.day, { weekday: true })}</span>
+          </div>
+          <div className="small strong">{item.text}</div>
+          {item.note?.trim() && (
+            <p className="small muted" style={{ margin: '6px 0 0', fontStyle: 'italic' }}>“{item.note}”</p>
+          )}
+        </div>
+        {mood && <Chip tone="soft">{mood.emoji} {mood.label}</Chip>}
+      </div>
+    </Card>
   );
 }

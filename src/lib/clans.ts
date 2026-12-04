@@ -122,6 +122,26 @@ export async function sendClanMessage(
   };
 }
 
+export async function claimClanReward(
+  deviceId: string,
+): Promise<{ ok: boolean; reward: number; message: string }> {
+  const result = await rpc<{ ok?: boolean; reward?: number; message?: string }>('claim_clan_reward', {
+    p_device: deviceId,
+  });
+  return { ok: Boolean(result?.ok), reward: result?.reward ?? 0, message: result?.message ?? 'Ödül alınamadı.' };
+}
+
+export async function kickClanMember(
+  ownerId: string,
+  memberId: string,
+): Promise<{ ok: boolean; message: string }> {
+  const result = await rpc<{ ok?: boolean; message?: string }>('kick_clan_member', {
+    p_owner: ownerId,
+    p_member: memberId,
+  });
+  return { ok: Boolean(result?.ok), message: result?.message ?? 'Üye çıkarılamadı.' };
+}
+
 export async function deleteClanMessage(deviceId: string, id: string): Promise<{ ok: boolean; message: string }> {
   const result = await rpc<{ ok?: boolean; message?: string }>('delete_own_clan_message', {
     p_device: deviceId,

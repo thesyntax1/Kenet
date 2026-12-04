@@ -51,6 +51,12 @@ export function InsightsScreen() {
     .join(' ');
 
   const moodEntries = Object.entries(moods) as [MoodId, number][];
+  const dailyMoodDays = Object.values(state.moodsByDay);
+  const dailyMoodTop = dailyMoodDays.length
+    ? (Object.entries(
+        dailyMoodDays.reduce<Record<string, number>>((acc, id) => ({ ...acc, [id]: (acc[id] ?? 0) + 1 }), {}),
+      ) as [MoodId, number][]).sort((a, b) => b[1] - a[1])[0]
+    : null;
 
   return (
     <div className="screen screen--no-tabs">
@@ -181,6 +187,26 @@ export function InsightsScreen() {
                 );
               })}
             </div>
+          )}
+        </Card>
+      </section>
+
+      <section style={{ marginTop: 20 }}>
+        <SectionTitle title="Günlük ruh hali" />
+        <Card tight>
+          <div className="row row--between">
+            <div>
+              <div className="h3" style={{ margin: 0 }}>{dailyMoodDays.length} gün</div>
+              <div className="tiny">ana ekrandan işaretlendi</div>
+            </div>
+            {dailyMoodTop && MOOD_BY_ID[dailyMoodTop[0]] && (
+              <Chip tone="soft">
+                {MOOD_BY_ID[dailyMoodTop[0]].emoji} en sık: {MOOD_BY_ID[dailyMoodTop[0]].label}
+              </Chip>
+            )}
+          </div>
+          {dailyMoodDays.length === 0 && (
+            <p className="tiny" style={{ margin: '8px 0 0' }}>Ana ekranda “Bugün nasılsın?” sorusuna dokun; burada birikir.</p>
           )}
         </Card>
       </section>

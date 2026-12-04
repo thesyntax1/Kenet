@@ -1,17 +1,19 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Copy, Crown, DoorOpen, LogIn, Plus, RefreshCw, Send, Share2, ShieldCheck, Trash2, Trophy, Users } from 'lucide-react';
+import { Copy, Crown, DoorOpen, LogIn, Plus, RefreshCw, Send, Share2, ShieldCheck, Trash2, Trophy, Users, X } from 'lucide-react';
 import { Button, Card, Chip, EmptyState, Progress, ScreenHeader, SectionTitle, Sheet, Stat } from '../components/ui';
 import { Segmented } from '../components/ui';
 import { copyText } from '../lib/diagnostics';
 import { shareOrCopy } from '../lib/share';
 import {
+  claimClanReward,
   createClan,
   deleteClanMessage,
   fetchClanLeaderboard,
   fetchClanMessages,
   fetchMyClan,
   joinClan,
+  kickClanMember,
   leaveClan,
   sendClanMessage,
   type ClanBoardRow,
@@ -45,6 +47,7 @@ export function ClanScreen() {
   const [busy, setBusy] = useState(false);
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ClanMessage | null>(null);
+  const [kickTarget, setKickTarget] = useState<ClanMember | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
@@ -277,8 +280,24 @@ export function ClanScreen() {
             <span className="tiny">{clan.weekly_total}/50</span>
           </div>
           <Progress value={Math.min(1, clan.weekly_total / 50)} />
-          <div className="tiny" style={{ marginTop: 4 }}>
-            {clan.weekly_total >= 50 ? 'Hedef tamam, kulüp bu hafta güçlü.' : `Hedefe ${50 - clan.weekly_total} görev kaldı.`}
+          <div className="row row--between" style={{ marginTop: 4 }}>
+            <span className="tiny">
+              {clan.weekly_total >= 50 ? 'Hedef tamam, kulüp bu hafta güçlü.' : `Hedefe ${50 - clan.weekly_total} görev kaldı.`}
+            </span>
+            {clan.weekly_total >= 50 && (
+              <button
+                type="button"
+                className="btn btn--soft"
+                style={{ fontSize: '0.7rem', padding: '5px 9px' }}
+                onClick={async () => {
+                  const result = await claimClanReward(device);
+                  if (result.ok) state.grantSparks(result.reward, 'Kulüp haftalık ödülü');
+                  else state.notify(result.message, 'soft');
+                }}
+              >
+                Ödülü al (+40)
+              </button>
+            )}
           </div>
         </div>
         <div className="row" style={{ gap: 8, marginTop: 12 }}>
@@ -397,6 +416,11 @@ export function ClanScreen() {
                 </div>
                 {member.role === 'kurucu' && <Chip tone="accent"><Crown size={11} /> kurucu</Chip>}
                 <span className="pill">{member.weekly}</span>
+                {clan.is_owner && !member.me && (
+                  <button type="button" className="btn btn--icon btn--ghost" aria-label={`${member.display_name} üyeliğini bitir`} onClick={() => setKickTarget(member)}>
+                    <X size={15} />
+                  </button>
+                )}
               </div>
             </Card>
           ))}
@@ -453,6 +477,27 @@ export function ClanScreen() {
           </Button>
           <Button variant="quiet" block onClick={() => setLeaveOpen(false)}>Vazgeç</Button>
         </div>
+      </Sheet>
+
+      <Sheet open={Boolean(kickTarget)} onClose={() => setKickTarget(null)} title="Üyeyi çıkar" eyebrow="Kurucu işlemi">
+        {kickTarget && (
+          <div className="stack gap-12">
+            <p className="small" style={{ margin: 0 }}>{kickTarget.display_name} kulüpten çıkarılacak. İstersen davet koduyla yeniden katılabilir.</p>
+            <Button
+              variant="danger"
+              block
+              onClick={async () => {
+                const result = await kickClanMember(device, kickTarget.device_id);
+                state.notify(result.message, result.ok ? 'success' : 'soft');
+                setKickTarget(null);
+                await load();
+              }}
+            >
+              <X size={15} /> Çıkar
+            </Button>
+            <Button variant="quiet" block onClick={() => setKickTarget(null)}>Vazgeç</Button>
+          </div>
+        )}
       </Sheet>
 
       <Sheet open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} title="Mesajı sil" eyebrow="Geri alınamaz">

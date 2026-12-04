@@ -49,7 +49,11 @@ export function CalendarScreen() {
   const isCurrentMonth = view.year === today.getFullYear() && view.month === today.getMonth();
   const selectedItems = selected ? byDay.get(selected) ?? [] : [];
   const selectedJournal = selected ? state.journal.filter((entry) => entry.day === selected) : [];
-  const selectedMood = selectedItems.find((item) => item.mood)?.mood ?? selectedJournal.find((entry) => entry.mood)?.mood;
+  const selectedMood =
+    selectedItems.find((item) => item.mood)?.mood ??
+    selectedJournal.find((entry) => entry.mood)?.mood ??
+    (selected ? state.moodsByDay[selected] : undefined) ??
+    null;
 
   return (
     <div className="screen screen--no-tabs">
@@ -86,7 +90,7 @@ export function CalendarScreen() {
           ))}
           {days.map((day) => {
             const items = byDay.get(day.key) ?? [];
-            const mood = items.find((item) => item.mood)?.mood;
+            const mood = items.find((item) => item.mood)?.mood ?? state.moodsByDay[day.key];
             const moodMeta = moodById(mood);
             return (
               <button

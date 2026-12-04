@@ -147,6 +147,10 @@ export const THEMES: ThemeDef[] = [
   { id: 'gunbatimi', name: 'Gün Batımı', desc: 'Ufukta eriyen turuncu bir çizgi.', price: 280, accent: '#FFB27A', paper: '#221710', boxGradient: 'linear-gradient(155deg,#FFD2A8,#F08A5C 55%,#9C3D24)', ribbon: '#5A1D0F', glow: 'rgba(255,178,122,.36)' },
   { id: 'deniz', name: 'Derin Deniz', desc: 'Yeşil-mavi, serin ve sessiz.', price: 300, accent: '#8FE3D0', paper: '#101F1E', boxGradient: 'linear-gradient(155deg,#B8F5E6,#3FB8A0 55%,#166B60)', ribbon: '#063B34', glow: 'rgba(143,227,208,.34)' },
   { id: 'gul', name: 'Gül Bahçesi', desc: 'Toz pembe, yumuşak bir akşam.', price: 320, accent: '#FFB8C8', paper: '#231419', boxGradient: 'linear-gradient(155deg,#FFD6DF,#E9809C 55%,#8F3350)', ribbon: '#4A1527', glow: 'rgba(255,184,200,.34)' },
+  { id: 'kutup', name: 'Kutup', desc: 'Buz mavisi, keskin ve sakin bir hava.', price: 300, accent: '#A8D8F0', paper: '#101A22', boxGradient: 'linear-gradient(155deg,#D6F0FF,#7FB8D8 55%,#3A6C8C)', ribbon: '#173247', glow: 'rgba(168,216,240,.34)' },
+  { id: 'col', name: 'Çöl', desc: 'Kum, bal ve uzun bir ufuk.', price: 280, accent: '#E8C48A', paper: '#221B12', boxGradient: 'linear-gradient(155deg,#F5DDB0,#C79A5E 55%,#7A5326)', ribbon: '#3D2810', glow: 'rgba(232,196,138,.32)' },
+  { id: 'limon', name: 'Limon Bahçesi', desc: 'Taze, yeşil ve bir tutam sarı.', price: 260, accent: '#D8E87A', paper: '#1A2012', boxGradient: 'linear-gradient(155deg,#EFF5B8,#B4C95E 55%,#6C7F2E)', ribbon: '#35400F', glow: 'rgba(216,232,122,.32)' },
+  { id: 'murekkep', name: 'Mürekkep', desc: 'Koyu lacivert, ince bir çizgi.', price: 340, accent: '#9FB8E8', paper: '#101426', boxGradient: 'linear-gradient(155deg,#C8D8FF,#5E7BC4 55%,#2A3C7A)', ribbon: '#111C40', glow: 'rgba(159,184,232,.34)' },
 ];
 
 export const THEME_BY_ID: Record<string, ThemeDef> = Object.fromEntries(THEMES.map((t) => [t.id, t]));
@@ -195,6 +199,10 @@ export const AVATARS: AvatarDef[] = [
   { id: 'kirpi', emoji: '🦔', name: 'Kirpi', price: 120 },
   { id: 'balina', emoji: '🐳', name: 'Balina', price: 160 },
   { id: 'kelebek', emoji: '🦋', name: 'Kelebek', price: 140 },
+  { id: 'kartal', emoji: '🦅', name: 'Kartal', price: 160 },
+  { id: 'yunus', emoji: '🐬', name: 'Yunus', price: 140 },
+  { id: 'agac', emoji: '🌳', name: 'Ağaç', price: 100 },
+  { id: 'kartanesi', emoji: '❄️', name: 'Kar Tanesi', price: 120 },
 ];
 
 export function boxSparkReward(type: BoxType): number {

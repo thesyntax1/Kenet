@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Check, Copy, Flame, RefreshCw, Share2, UserPlus, Users, X } from 'lucide-react';
+import { Bell, Check, Copy, Flame, RefreshCw, Share2, Trophy, UserPlus, Users, X } from 'lucide-react';
 import { Button, Card, Chip, EmptyState, ScreenHeader, SectionTitle, Sheet } from '../components/ui';
 import { copyText } from '../lib/diagnostics';
 import { shareOrCopy } from '../lib/share';
@@ -17,6 +17,7 @@ import {
   type FriendRow,
   type NudgeRow,
 } from '../lib/friends';
+import { AVATARS } from '../data/boxes';
 import { useGame } from '../store/useGame';
 import { dayKey, weekStartKey } from '../lib/date';
 
@@ -64,6 +65,13 @@ export function FriendsScreen() {
   const week = weekStartKey(dayKey());
   const myWeekly = state.completions.filter((c) => weekStartKey(c.day) === week).length;
   const leader = accepted.slice().sort((a, b) => b.weekly - a.weekly)[0];
+  const myAvatar = AVATARS.find((item) => item.id === state.inventory.equipped.avatar)?.emoji ?? '🎁';
+  const miniBoard = [
+    ...accepted.map((row) => ({ id: row.device_id, name: row.display_name, avatar: row.avatar, weekly: row.weekly, me: false })),
+    { id: state.social.deviceId, name: 'Sen', avatar: myAvatar, weekly: myWeekly, me: true },
+  ]
+    .sort((a, b) => b.weekly - a.weekly)
+    .slice(0, 6);
   const incoming = friends.filter((f) => f.status === 'bekliyor' && f.direction === 'gelen');
   const outgoing = friends.filter((f) => f.status === 'bekliyor' && f.direction === 'giden');
 
@@ -167,6 +175,23 @@ export function FriendsScreen() {
                   ? `${leader.display_name} ile eşitsin`
                   : `${myWeekly - leader.weekly} öndesin`}
             </span>
+          </div>
+          <div className="row" style={{ gap: 7, marginTop: 10 }}>
+            <Trophy size={14} color="var(--accent)" />
+            <span className="tiny strong">Arkadaş sıralaması</span>
+          </div>
+          <div style={{ marginTop: 6 }}>
+            {miniBoard.map((row, index) => (
+              <div key={row.id} className={`clan-board-row ${row.me ? 'clan-board-row--me' : ''}`}>
+                <span className="clan-board-row__rank">{index + 1}</span>
+                <span style={{ fontSize: 16 }}>{row.avatar || '🎁'}</span>
+                <div className="grow">
+                  <span className="small strong">{row.name}</span>
+                  {row.me && <span className="tiny"> · sen</span>}
+                </div>
+                <span className="pill">{row.weekly}</span>
+              </div>
+            ))}
           </div>
         </Card>
       )}
@@ -303,6 +328,18 @@ export function FriendsScreen() {
                     <div className="tiny">İstek gönderildi, yanıt bekleniyor.</div>
                   </div>
                   <Chip tone="soft">bekliyor</Chip>
+                  <button
+                    type="button"
+                    className="btn btn--icon btn--ghost"
+                    aria-label="İsteği iptal et"
+                    onClick={async () => {
+                      const result = await removeFriend(state.social.deviceId, row.device_id);
+                      state.notify(result.message, result.ok ? 'soft' : 'default');
+                      await load();
+                    }}
+                  >
+                    <X size={15} />
+                  </button>
                 </div>
               </Card>
             ))}
