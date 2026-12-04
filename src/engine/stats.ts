@@ -3,6 +3,7 @@ import { BADGES } from '../data/badges';
 import { CATEGORIES, CATEGORY_ORDER } from '../data/tasks';
 import { MOOD_BY_ID } from '../data/moods';
 import { addDays, dayKey, daysBetween, monthLabel, weekStartKey } from '../lib/date';
+import { gardenState } from './garden';
 import type { AppState, CategoryId, Completion, MoodId } from '../types';
 
 export function emptyCategoryCounts(): Record<CategoryId, number> {
@@ -90,6 +91,11 @@ export function badgeStats(state: AppState): BadgeStats {
     journalEntries: state.journal?.length ?? 0,
     subs,
     weekend,
+    cardsDrawn: new Set(Object.values(state.dailyCards ?? {})).size,
+    cardsSaved: state.savedCards?.length ?? 0,
+    capsules: state.capsules?.length ?? 0,
+    capsulesOpened: (state.capsules ?? []).filter((capsule) => Boolean(capsule.openedAt)).length,
+    gardenBlooms: gardenState(completions).blooms,
   };
 }
 

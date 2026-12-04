@@ -14,6 +14,8 @@ import { randomId } from '../engine/rng';
 import { addDays, dayKey, daysBetween, weekStartKey } from '../lib/date';
 import { RITUAL_BY_ID } from '../data/rituals';
 import { PATH_BY_ID } from '../data/paths';
+import { CARD_BY_ID, cardForDay } from '../data/cards';
+import { CAPSULE_DAY_OPTIONS } from '../data/capsules';
 import { SEASON_BY_ID, activeSeason, seasonClaimKey } from '../data/seasons';
 import {
   STORY_ARC_BY_ID,
@@ -46,6 +48,7 @@ import type {
   Rarity,
   RitualRun,
   WeeklyReview,
+  TimeCapsule,
   SocialMeta,
 } from '../types';
 
@@ -111,6 +114,9 @@ function defaultState(): AppState {
     focusLog: [],
     paths: { active: null, history: [] },
     reviews: [],
+    dailyCards: {},
+    savedCards: [],
+    capsules: [],
     socialMeta: { friends: 0, clan: false, clanOwner: false },
     spins: {},
     moodsByDay: {},
@@ -184,6 +190,11 @@ interface GameActions {
   completePathStep: (step: number, note?: string) => { ok: boolean; message: string; reward?: number };
   leavePath: () => void;
   syncBadges: () => string[];
+  drawDailyCard: () => { ok: boolean; message: string; cardId?: string };
+  toggleSavedCard: (cardId: string) => boolean;
+  sealCapsule: (input: { title: string; body: string; days: number }) => { ok: boolean; message: string; capsule?: TimeCapsule };
+  openCapsule: (id: string) => { ok: boolean; message: string };
+  deleteCapsule: (id: string) => void;
   saveWeeklyReview: (input: { wins: string; friction: string; intention: string; mood?: MoodId | null }) => { ok: boolean; message: string; reward: number };
   setSocialMeta: (meta: Partial<SocialMeta>) => void;
   spinWheel: () => { ok: boolean; reward: number };
@@ -1333,6 +1344,80 @@ export const useGame = create<AppState & GameActions>()(
         return { ok: true, message: existing ? 'Güncellendi.' : 'Hafta kaydedildi.', reward };
       },
 
+      drawDailyCard: () => {
+        const state = get();
+        const today = dayKey();
+        const existing = state.dailyCards?.[today];
+        if (existing && CARD_BY_ID[existing]) {
+          return { ok: true, message: 'Bugünün kartı zaten açık.', cardId: existing };
+        }
+        const card = cardForDay(today);
+        set({
+          dailyCards: { ...(state.dailyCards ?? {}), [today]: card.id },
+          toast: { id: randomId('toast'), text: `Günün kartı: ${card.title}`, tone: 'success' },
+        });
+        get().syncBadges();
+        return { ok: true, message: card.line, cardId: card.id };
+      },
+
+      toggleSavedCard: (cardId) => {
+        const state = get();
+        if (!CARD_BY_ID[cardId]) return false;
+        const has = state.savedCards.includes(cardId);
+        set({
+          savedCards: has ? state.savedCards.filter((id) => id !== cardId) : [...state.savedCards, cardId].slice(-52),
+          toast: {
+            id: randomId('toast'),
+            text: has ? 'Kart koleksiyondan çıkarıldı.' : 'Kart koleksiyona eklendi.',
+            tone: 'soft',
+          },
+        });
+        return !has;
+      },
+
+      sealCapsule: (input) => {
+        const body = input.body.trim().slice(0, 2400);
+        if (body.length < 10) return { ok: false, message: 'Birkaç cümle yaz; kapsül boş kalmasın.' };
+        if (!(CAPSULE_DAY_OPTIONS as readonly number[]).includes(input.days)) {
+          return { ok: false, message: 'Geçerli bir açılma süresi seç.' };
+        }
+        const capsule: TimeCapsule = {
+          id: randomId('kapsul'),
+          title: input.title.trim().slice(0, 80) || 'Kendime mektup',
+          body,
+          createdAt: new Date().toISOString(),
+          openAt: addDays(dayKey(), input.days),
+        };
+        set({
+          capsules: [capsule, ...(get().capsules ?? [])].slice(0, 100),
+          toast: { id: randomId('toast'), text: `Kapsül kapandı. ${capsule.openAt} tarihinde açılacak.`, tone: 'success' },
+        });
+        get().syncBadges();
+        return { ok: true, message: 'Kapsül kapandı. Zamanı gelince hatırlatılacak.', capsule };
+      },
+
+      openCapsule: (id) => {
+        const state = get();
+        const capsule = (state.capsules ?? []).find((item) => item.id === id);
+        if (!capsule) return { ok: false, message: 'Kapsül bulunamadı.' };
+        if (capsule.openedAt) return { ok: true, message: 'Bu kapsül zaten açıldı.' };
+        if (dayKey() < capsule.openAt) {
+          return { ok: false, message: 'Kapsülün zamanı henüz gelmedi. Acele etme.' };
+        }
+        set({
+          capsules: state.capsules.map((item) =>
+            item.id === id ? { ...item, openedAt: new Date().toISOString() } : item,
+          ),
+          toast: { id: randomId('toast'), text: 'Kapsül açıldı. Geçmişten gelen mektup seninle.', tone: 'success' },
+        });
+        get().syncBadges();
+        return { ok: true, message: 'Kapsül açıldı.' };
+      },
+
+      deleteCapsule: (id) => {
+        set({ capsules: (get().capsules ?? []).filter((capsule) => capsule.id !== id) });
+      },
+
       syncBadges: () => {
         const state = get();
         const stats = badgeStats(state);
@@ -1572,6 +1657,20 @@ export const useGame = create<AppState & GameActions>()(
                 ? incoming.paths
                 : current.paths,
             reviews: Array.isArray(incoming.reviews) ? incoming.reviews.slice(0, 60) : current.reviews,
+            dailyCards:
+              incoming.dailyCards && typeof incoming.dailyCards === 'object'
+                ? Object.fromEntries(
+                    Object.entries(incoming.dailyCards).filter(([day, cardId]) => /^\d{4}-\d{2}-\d{2}$/.test(day) && typeof cardId === 'string'),
+                  )
+                : current.dailyCards,
+            savedCards: Array.isArray(incoming.savedCards)
+              ? incoming.savedCards.filter((id): id is string => typeof id === 'string' && Boolean(CARD_BY_ID[id])).slice(-52)
+              : current.savedCards,
+            capsules: Array.isArray(incoming.capsules)
+              ? incoming.capsules
+                  .filter((capsule): capsule is TimeCapsule => Boolean(capsule && typeof capsule.id === 'string' && typeof capsule.body === 'string' && typeof capsule.openAt === 'string'))
+                  .slice(0, 100)
+              : current.capsules,
             story: normalizeStoryState(incoming.story ?? current.story),
             toast: { id: randomId('toast'), text: 'Yedek geri yüklendi.', tone: 'success' },
           });
@@ -1628,6 +1727,20 @@ export const useGame = create<AppState & GameActions>()(
           reviews: Array.isArray(p.reviews)
             ? p.reviews.filter((review): review is WeeklyReview => Boolean(review && typeof review.weekKey === 'string')).slice(0, 60)
             : current.reviews,
+          dailyCards:
+            p.dailyCards && typeof p.dailyCards === 'object'
+              ? Object.fromEntries(
+                  Object.entries(p.dailyCards).filter(([day, cardId]) => /^\d{4}-\d{2}-\d{2}$/.test(day) && typeof cardId === 'string'),
+                )
+              : current.dailyCards,
+          savedCards: Array.isArray(p.savedCards)
+            ? p.savedCards.filter((id): id is string => typeof id === 'string' && Boolean(CARD_BY_ID[id])).slice(-52)
+            : current.savedCards,
+          capsules: Array.isArray(p.capsules)
+            ? p.capsules
+                .filter((capsule): capsule is TimeCapsule => Boolean(capsule && typeof capsule.id === 'string' && typeof capsule.body === 'string' && typeof capsule.openAt === 'string'))
+                .slice(0, 100)
+            : current.capsules,
           socialMeta: p.socialMeta && typeof p.socialMeta.friends === 'number' ? p.socialMeta : current.socialMeta,
           spins: p.spins && typeof p.spins === 'object' ? p.spins : current.spins,
           moodsByDay: p.moodsByDay && typeof p.moodsByDay === 'object' ? p.moodsByDay : current.moodsByDay,

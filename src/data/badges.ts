@@ -35,6 +35,11 @@ export interface BadgeStats {
   journalEntries: number;
   subs: number;
   weekend: number;
+  cardsDrawn: number;
+  cardsSaved: number;
+  capsules: number;
+  capsulesOpened: number;
+  gardenBlooms: number;
 }
 
 export interface Badge {
@@ -151,6 +156,14 @@ export const BADGES: Badge[] = [
   { id: 'yol-14', name: 'On Dört Adım', desc: 'Yol adımlarında 14 gün biriktir', icon: '⬦', tier: 'altın', check: (s) => s.pathSteps >= 14 },
   { id: 'hafta-26', name: 'Yarım Yıl', desc: 'Yirmi altı hafta değerlendir', icon: '▧', tier: 'efsane', check: (s) => s.reviews >= 26 },
   { id: 'odak-100', name: 'Yüz Oturum', desc: '100 odak oturumu tamamla', icon: '◌', tier: 'efsane', check: (s) => s.focusSessions >= 100 },
+
+  { id: 'kart-ilk', name: 'İlk Kart', desc: 'Günün kartını çek', icon: '▭', tier: 'bronz', check: (s) => s.cardsDrawn >= 1 },
+  { id: 'kart-7', name: 'Yedi Yüz', desc: 'Yedi farklı kart gör', icon: '▬', tier: 'gümüş', check: (s) => s.cardsDrawn >= 7 },
+  { id: 'kart-52', name: 'Deste Tamam', desc: 'Elli iki kartın hepsini gör', icon: '▮', tier: 'efsane', check: (s) => s.cardsDrawn >= 52 },
+  { id: 'kapsul-ilk', name: 'Mühürlü Mektup', desc: 'İlk zaman kapsülünü kapat', icon: '✉', tier: 'bronz', check: (s) => s.capsules >= 1 },
+  { id: 'kapsul-3', name: 'Üç Mektup', desc: 'Üç zaman kapsülü bırak', icon: '✉', tier: 'gümüş', check: (s) => s.capsules >= 3 },
+  { id: 'kapsul-ac', name: 'Zaman Yolcusu', desc: 'Bir zaman kapsülünü aç', icon: '⌛', tier: 'altın', check: (s) => s.capsulesOpened >= 1 },
+  { id: 'bahce-cicek', name: 'İlk Çiçek', desc: 'Bahçende bir çiçek açtır', icon: '❀', tier: 'gümüş', check: (s) => s.gardenBlooms >= 1 },
 ];
 
 export const BADGE_BY_ID: Record<string, Badge> = Object.fromEntries(BADGES.map((b) => [b.id, b]));

@@ -86,6 +86,43 @@ describe('uygulama açılışı', () => {
     expect(await screen.findByText('Henüz bir odak oturumu yok.')).toBeTruthy();
   });
 
+  it('küçük kartlar ekranı günün kartını çeker', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/kartlar');
+    render(<App />);
+    expect(await screen.findByText('Günde bir kart; kehanet değil, küçük bir bakış')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /Kartı çek/ }));
+    expect(await screen.findByText('Koleksiyona ekle')).toBeTruthy();
+    expect(Object.keys(useGame.getState().dailyCards)).toHaveLength(1);
+  });
+
+  it('zaman kapsülü yazılır ve mühürlenir', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/kapsul');
+    render(<App />);
+    expect(await screen.findByText('Bugünden geleceğe küçük bir mektup')).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: /Yeni kapsül yaz/ }));
+    fireEvent.change(screen.getByLabelText('Mektup'), { target: { value: 'Bir ay sonraki bana: bugün küçük bir adım attım.' } });
+    fireEvent.click(screen.getByRole('button', { name: /Kapsülü mühürle/ }));
+    expect(useGame.getState().capsules).toHaveLength(1);
+    expect(await screen.findByText('Mühürlü kapsüller')).toBeTruthy();
+  });
+
+  it('küçük bahçe bitkileri ve boş durumu gösterir', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/bahce');
+    render(<App />);
+    expect(await screen.findByText('Bahçe bir yarış değil.')).toBeTruthy();
+    expect(await screen.findByText('Sosyal Cesaret')).toBeTruthy();
+    expect(await screen.findByText('Yaratıcılık')).toBeTruthy();
+  });
+
   it('keşfet arama parametresini devralır', async () => {
     useGame.setState((state) => ({
       profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },

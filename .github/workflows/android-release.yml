@@ -34,37 +34,36 @@ jobs:
       - name: APK'yı yeniden adlandır
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.21.0-debug.apk
-          sha256sum artifacts/kutucuk-0.21.0-debug.apk | tee artifacts/SHA256SUMS.txt
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.22.0-debug.apk
+          sha256sum artifacts/kutucuk-0.22.0-debug.apk | tee artifacts/SHA256SUMS.txt
       - name: Sürüme ekle
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/kutucuk-0.21.0-debug.apk
+            artifacts/kutucuk-0.22.0-debug.apk
             artifacts/SHA256SUMS.txt
           name: Kutucuk ${{ github.ref_name }}
           body: |
-            **Kutucuk 0.21.0 — Daha derin bir günlük döngü**
+            **Kutucuk 0.22.0 — Küçük köşeler**
 
             Her gün küçük bir kutu. İçinde bir görev değil, bir davet var.
 
             ### Bu sürümde
-            - **İçerik iki katına:** 402'den **797 Türkçe göreve**; 49'dan **90 rozete**; 27'den **40 temaya**, 11'den **20 çerçeveye**, 25'ten **40 avatara**; 24'ten **48 günlük sorusuna**.
-            - **Yollar:** 6 rehberli program (1×7, 5×14 gün). Her gün bir görev, kısa bir yansıma ve iki dakikalık not; sıra zorunlu değil, ceza yok.
-            - **Hafta Kapanışı:** üç cümlelik haftalık değerlendirme (iyi gelen, zorlayan, niyet), haftanın çubuk grafiği, duygu etiketi ve geçmiş haftalar. İlk kayıtta +25 kıvılcım.
-            - **Odak Geçmişi:** biten her odak oturumu cihazda kalır; son 14 günün ritmi, toplam dakika, ortalama ve son oturumlar.
-            - **Ana ekran:** seçili yolun sıradaki adımı tek kartta; hafta kapanışı ve odak geçmişi kısayolları.
-            - **Keşfet:** `?q=` ile arama önceden doldurulur; yol görevinden tek dokunuşla Keşfet'e geçilir.
-            - **Yeni rozetler:** yol adımları, biten yollar, hafta kapanışları, odak oturumları, keşif çeşitliliği ve bağ rozetleri.
+            - **Küçük Kartlar:** 52 kartlık bir deste; cesaret, sakinlik, bağ ve merak aileleri. Günde bir kez çekilir, aynı gün aynı kart gelir; koleksiyon ve favoriler cihazda kalır.
+            - **Zaman Kapsülü:** 7, 30, 90 veya 365 gün sonrasına mektup. Kapsül mühürlenir, günü gelince açılır; açılmış mektuplar arşivde durur.
+            - **Küçük Bahçe:** son 30 günün görevlerinden büyüyen altı bitki. Filiz, yaprak, tomurcuk ve çiçek; sulamadığın gün bahçe küsmüyor.
+            - **Ana ekranda “Küçük köşeler”:** günün kartı, zaman kapsülü ve bahçe tek dokunuşla; günlük akışı bölmeyen üç küçük giriş.
+            - **Profil ve bağlantılar:** üç yeni araç kartı; kartlar, kapsüller ve bahçe arasında hızlı geçiş.
+            - **7 yeni rozet:** ilk kart, yedi farklı kart, tam deste, ilk kapsül, üç kapsül, açılan kapsül ve ilk bahçe çiçeği.
 
             ### Korunanlar
             - Tek kutu, nazik ekonomi, seri dondurma, geri dönüş kutusu ve kaçırılan gün cezasızlığı.
             - Günlük hatırlatma kuralı: günde en fazla bir bildirim; odak bildirimi sessizdir ve yalnızca kullanıcı başlatınca görünür.
-            - Tüm veriler cihazda kalır; bulut yedeği isteğe bağlıdır.
-            - 0.20.0 arayüz dili: Manrope + Fraunces, amber vurgu, sıcak mürekkep zemini, tek token sistemi.
+            - Tüm kartlar, kapsüller ve bahçe verisi cihazda kalır; yeni izin veya yeni ağ çağrısı yoktur.
+            - 0.20.0/0.21.0 arayüz dili: Manrope + Fraunces, amber vurgu, sıcak mürekkep zemini, tek token sistemi.
 
             ### Kurulum
-            1. `kutucuk-0.21.0-debug.apk` dosyasını indir.
+            1. `kutucuk-0.22.0-debug.apk` dosyasını indir.
             2. Telefonda dosyayı aç; Android "bilinmeyen kaynaklardan yüklemeye izin ver" derse onayla.
             3. Kur → aç. İlk açılışta bildirim izni isteğe bağlıdır.
 

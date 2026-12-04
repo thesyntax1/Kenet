@@ -46,6 +46,9 @@ const PathsScreen = lazy(() => import('./screens/Paths').then((m) => ({ default:
 const PathDetailScreen = lazy(() => import('./screens/Paths').then((m) => ({ default: m.PathDetailScreen })));
 const WeeklyScreen = lazy(() => import('./screens/Weekly').then((m) => ({ default: m.WeeklyScreen })));
 const FocusHistoryScreen = lazy(() => import('./screens/FocusHistory').then((m) => ({ default: m.FocusHistoryScreen })));
+const CardsScreen = lazy(() => import('./screens/Cards').then((m) => ({ default: m.CardsScreen })));
+const CapsulesScreen = lazy(() => import('./screens/Capsules').then((m) => ({ default: m.CapsulesScreen })));
+const GardenScreen = lazy(() => import('./screens/Garden').then((m) => ({ default: m.GardenScreen })));
 
 function RouteFallback() {
   return (
@@ -315,6 +318,9 @@ function Shell() {
           <Route path="/yol/:id" element={<PathDetailScreen />} />
           <Route path="/haftalik" element={<WeeklyScreen />} />
           <Route path="/odak" element={<FocusHistoryScreen />} />
+          <Route path="/kartlar" element={<CardsScreen />} />
+          <Route path="/kapsul" element={<CapsulesScreen />} />
+          <Route path="/bahce" element={<GardenScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>

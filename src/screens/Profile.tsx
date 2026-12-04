@@ -267,6 +267,21 @@ export function ProfileScreen() {
             <div className="small strong" style={{ marginTop: 8 }}>Odak geçmişi</div>
             <div className="tiny">{state.focusLog?.length ?? 0} oturum · {state.focus.minutes} dk</div>
           </Card>
+          <Card tight onClick={() => navigate('/kartlar')} style={{ textAlign: 'left' }}>
+            <Sparkles size={18} color="var(--accent)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Küçük kartlar</div>
+            <div className="tiny">{Object.keys(state.dailyCards ?? {}).length} gün · 52 kart</div>
+          </Card>
+          <Card tight onClick={() => navigate('/kapsul')} style={{ textAlign: 'left' }}>
+            <Feather size={18} color="var(--good)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Zaman kapsülü</div>
+            <div className="tiny">{(state.capsules ?? []).filter((capsule) => !capsule.openedAt).length} mühürlü mektup</div>
+          </Card>
+          <Card tight onClick={() => navigate('/bahce')} style={{ textAlign: 'left' }}>
+            <Sprout size={18} color="var(--good)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Küçük bahçe</div>
+            <div className="tiny">son 30 günün bitkileri</div>
+          </Card>
           <Card tight onClick={() => navigate('/yolculuk')} style={{ textAlign: 'left' }}>
             <Compass size={18} color="var(--accent)" />
             <div className="small strong" style={{ marginTop: 8 }}>Yolculuk</div>

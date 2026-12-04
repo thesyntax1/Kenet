@@ -3860,3 +3860,244 @@ img {
   font-variant-numeric: tabular-nums;
 }
 .focus-empty { padding: 20px; text-align: center; }
+
+/* 0.22.0 · Küçük köşeler: ana ekranda kart, kapsül ve bahçe. */
+.corner-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.corner-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  min-height: 96px;
+  padding: 11px 10px;
+  text-align: left;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+}
+.corner-tile:active { transform: scale(0.985); }
+.corner-tile__icon {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  background: rgba(255, 246, 232, 0.04);
+  border: 1px solid var(--line);
+}
+.corner-tile__chev { position: absolute; top: 12px; right: 9px; color: var(--muted-2); }
+.corner-tile__title {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 560;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+}
+.corner-tile__sub { color: var(--muted-2); font-size: 0.63rem; line-height: 1.35; }
+
+/* 0.22.0 · Küçük kartlar. */
+.oracle-card { padding: 20px; }
+.oracle-card--today { animation: oracle-in 0.55s cubic-bezier(0.2, 0.7, 0.2, 1); }
+@keyframes oracle-in {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+.oracle-card__top { display: flex; align-items: center; gap: 11px; }
+.oracle-card__mark {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 14px;
+  font-size: 1.25rem;
+}
+.oracle-card__title {
+  font-family: var(--font-display);
+  font-size: 1.9rem;
+  font-weight: 540;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  margin: 16px 0 6px;
+}
+.oracle-card__line {
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+  font-style: italic;
+  line-height: 1.5;
+  color: var(--muted);
+  margin: 0;
+}
+.oracle-card__action {
+  margin-top: 14px;
+  padding: 12px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: rgba(255, 246, 232, 0.03);
+}
+.oracle-card__action p { margin: 4px 0 0; font-size: 0.86rem; line-height: 1.5; }
+.card-draw { display: flex; gap: 14px; align-items: center; padding: 16px; }
+.card-draw__back {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 84px;
+  height: 112px;
+  flex: none;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  background:
+    radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 58%),
+    linear-gradient(155deg, #2a2117, #17120d);
+  color: var(--accent);
+}
+.card-draw__back span { font-size: 1.45rem; }
+.card-draw__back small { font-size: 0.55rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted-2); }
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+.card-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 62px;
+  padding: 7px 4px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: rgba(255, 246, 232, 0.025);
+  color: var(--muted-2);
+  text-align: center;
+}
+.card-tile--locked { opacity: 0.55; }
+.card-tile--seen { background: rgba(255, 246, 232, 0.045); color: var(--text); }
+.card-tile__mark { font-size: 0.92rem; line-height: 1; }
+.card-tile__title {
+  font-size: 0.56rem;
+  line-height: 1.2;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.saved-card { display: flex; align-items: center; gap: 10px; padding: 10px 12px; }
+.saved-card__mark { width: 22px; text-align: center; flex: none; font-size: 1rem; }
+.card-family__bar {
+  height: 4px;
+  margin-top: 9px;
+  border-radius: 99px;
+  background: rgba(255, 246, 232, 0.07);
+  overflow: hidden;
+}
+.card-family__bar span { display: block; height: 100%; border-radius: 99px; }
+.oracle-sheet { padding-top: 4px; }
+.oracle-sheet .oracle-card__line { color: var(--text); }
+
+/* 0.22.0 · Zaman kapsülü. */
+.capsule-intro { padding: 18px; }
+.capsule-intro__mark {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  color: var(--accent);
+}
+.capsule-form { padding: 18px; }
+.capsule-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.capsule-ready {
+  padding: 16px;
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--line));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--accent) 8%, transparent), var(--card) 62%);
+}
+.capsule-ready__mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+.capsule-sealed { display: flex; align-items: center; gap: 10px; padding: 12px; }
+.capsule-sealed__mark {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 10px;
+  color: var(--muted-2);
+  border: 1px solid var(--line);
+}
+.capsule-sealed__days {
+  flex: none;
+  color: var(--muted-2);
+  font-size: 0.64rem;
+  font-variant-numeric: tabular-nums;
+}
+.capsule-empty { padding: 20px; text-align: center; }
+.capsule-opened { padding: 16px; }
+.capsule-opened__body {
+  white-space: pre-wrap;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  line-height: 1.6;
+  margin: 12px 0;
+  padding: 12px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 48%, transparent);
+  background: rgba(255, 246, 232, 0.025);
+  border-radius: 0 10px 10px 0;
+}
+
+/* 0.22.0 · Küçük bahçe. */
+.garden-hero { padding: 14px 14px 10px; }
+.garden-plot { border-radius: 14px; overflow: hidden; background: rgba(0, 0, 0, 0.16); }
+.garden-plot svg { display: block; width: 100%; height: auto; }
+.garden-legend { display: flex; flex-wrap: wrap; gap: 5px 12px; padding: 9px 2px 2px; }
+.garden-legend__item { display: inline-flex; align-items: center; gap: 5px; color: var(--muted-2); font-size: 0.6rem; }
+.garden-legend__item .dot { width: 5px; height: 5px; }
+.garden-note { display: flex; gap: 11px; align-items: flex-start; padding: 14px; margin-top: 12px; }
+.garden-selected { padding: 16px; margin-top: 12px; }
+.garden-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--line);
+}
+.garden-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 4px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: transparent;
+  color: var(--text);
+}
+.garden-row--selected { background: rgba(255, 246, 232, 0.035); }
+.garden-row__swatch { width: 4px; height: 28px; border-radius: 99px; flex: none; }
+.garden-row__title { display: block; font-size: 0.85rem; font-weight: 650; line-height: 1.3; }
+.garden-row__count {
+  flex: none;
+  font-family: var(--font-display);
+  font-size: 0.98rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.garden-cta { padding: 16px; margin-top: 14px; }

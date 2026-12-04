@@ -215,6 +215,17 @@ export interface WeeklyReview {
   mood?: MoodId;
 }
 
+/** 0.22.0 · Geleceğe bırakılan, açılma günü gelene kadar kapalı mektup. */
+export interface TimeCapsule {
+  id: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  /** YYYY-MM-DD · bu günden itibaren açılabilir. */
+  openAt: string;
+  openedAt?: string;
+}
+
 export interface RitualStepState {
   taskId: string;
   done: boolean;
@@ -300,6 +311,12 @@ export interface AppState {
   paths: PathState;
   /** 0.21.0 · Haftalık değerlendirmeler; haftada bir kayıt. */
   reviews: WeeklyReview[];
+  /** 0.22.0 · Günlük kart çekilişleri: gün anahtarı -> kart kimliği. */
+  dailyCards: Record<string, string>;
+  /** 0.22.0 · Koleksiyona alınan kartlar. */
+  savedCards: string[];
+  /** 0.22.0 · Zaman kapsülleri; kapalı ve açılmış mektuplar. */
+  capsules: TimeCapsule[];
   socialMeta: SocialMeta;
   spins: Record<string, number>;
   moodsByDay: Record<string, MoodId>;
