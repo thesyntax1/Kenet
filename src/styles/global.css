@@ -2992,7 +2992,7 @@ img {
 .risk-strip span { display: block; margin-top: 2px; color: var(--muted); font-size: 0.68rem; line-height: 1.4; }
 .risk-strip .btn { flex: none; min-height: 36px; padding: 0 10px; font-size: 0.72rem; }
 
-.home-section { margin-top: 25px; }
+.home-section { margin-top: 44px; }
 .home-section__head {
   display: flex;
   align-items: baseline;
@@ -3594,7 +3594,7 @@ img {
   bottom: 0;
   transform: translateX(-50%);
   width: min(100%, 500px);
-  height: 136px;
+  height: 112px;
   z-index: 35;
   pointer-events: none;
   background: linear-gradient(
