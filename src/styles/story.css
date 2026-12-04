@@ -174,3 +174,8 @@
 .story-banner__emoji { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 10px; font-size: 17px; }
 .story-banner__title { display: block; font-size: 0.8rem; font-weight: 600; margin-top: 2px; }
 .story-banner > svg { color: var(--muted-2); flex: none; }
+
+/* 0.20.0 · Ana ekranda daha sakin hikâye satırı */
+.story-home { padding: 12px 13px; }
+.story-home__emoji { width: 37px; height: 37px; border-radius: 12px; font-size: 19px; }
+.story-home__copy { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.4; }

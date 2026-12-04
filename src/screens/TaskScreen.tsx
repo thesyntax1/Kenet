@@ -306,6 +306,7 @@ export function TaskScreen() {
   return (
     <div className="screen screen--no-tabs" style={{ ['--cat' as string]: cat.color, ['--cat-soft' as string]: cat.soft }}>
       <ScreenHeader
+        eyebrow="Günün daveti"
         title={box.name}
         subtitle={`${cat.name} · ${rarity.name}`}
         back={() => navigate('/')}
@@ -346,6 +347,7 @@ export function TaskScreen() {
                 <ShieldCheck size={13} /> {day?.gentle ? 'nazik kutu' : 'güvenli görev'}
               </span>
             </div>
+            <div className="task-hero__kicker">Bugünün küçük daveti</div>
             <p className="task-text">{task.text}</p>
             <div className="task-meta">
               <Chip><Clock size={12} /> {taskTimeLabel(task)}</Chip>
@@ -426,18 +428,29 @@ export function TaskScreen() {
             </div>
           </div>
 
-          <div className="row" style={{ gap: 8, marginTop: 12 }}>
-            <Button variant="soft" size="lg" block onClick={startTimer} disabled={timerRunning}>
-              <Timer size={17} /> {secondsLeft === null ? 'Odak sayacı' : 'Devam et'}
-            </Button>
-            <Button variant="ghost" size="lg" block onClick={reroll}>
-              <RefreshCw size={16} /> Değiştir · {rights.freeLeft > 0 ? `${rights.freeLeft} ücretsiz` : `${rights.paidCost} ✦`}
-            </Button>
+          <div className="task-tools">
+            <button
+              type="button"
+              className="task-tool task-tool--focus"
+              onClick={startTimer}
+              disabled={timerRunning}
+            >
+              <span className="task-tool__icon"><Timer size={18} /></span>
+              <span className="task-tool__copy">
+                <strong>{timerRunning ? 'Odak sürüyor' : secondsLeft === null ? 'Odak sayacı' : 'Devam et'}</strong>
+                <small>{taskTimeLabel(task)} · kilit ekranında sessiz</small>
+              </span>
+              <Play size={15} className="task-tool__play" />
+            </button>
+            <button type="button" className="task-tool task-tool--reroll" onClick={reroll}>
+              <RefreshCw size={16} />
+              <span>Değiştir</span>
+              <small>{rights.freeLeft > 0 ? `${rights.freeLeft} ücretsiz` : `${rights.paidCost} ✦`}</small>
+            </button>
           </div>
           <button
             type="button"
-            className="btn btn--quiet"
-            style={{ marginTop: 6 }}
+            className="btn btn--quiet task-discover"
             onClick={() => navigate('/kesfet')}
           >
             <Search size={14} /> Başka bir görev seç · Keşfet
@@ -467,7 +480,17 @@ export function TaskScreen() {
             </Card>
           )}
 
-          <Card tight style={{ marginTop: 12 }}>
+          <details className="task-journal">
+            <summary className="task-journal__summary">
+              <span className="task-journal__icon"><Camera size={16} /></span>
+              <span className="grow">
+                <strong>Bir iz bırak</strong>
+                <small>Not, fotoğraf, ses ve duygu · isteğe bağlı</small>
+              </span>
+              <ChevronDown size={17} className="task-journal__chev" />
+            </summary>
+            <div className="task-journal__body">
+          <Card tight>
             <div className="row row--between" style={{ marginBottom: 8 }}>
               <span className="label">Küçük bir iz bırak (isteğe bağlı)</span>
               <span className="tiny">{note.length}/280</span>
@@ -524,7 +547,7 @@ export function TaskScreen() {
             )}
           </Card>
 
-          <Card tight style={{ marginTop: 12 }}>
+          <Card tight>
             <div className="row row--between" style={{ marginBottom: 8 }}>
               <span className="label">Nasıl hissettin?</span>
               <span className="tiny">isteğe bağlı · önerileri iyileştirir</span>
@@ -554,6 +577,8 @@ export function TaskScreen() {
               Zorlanmak da bir sonuç. “Zor” işaretlersen Kutucuk yakında daha yumuşak bir kutu seçer.
             </p>
           </Card>
+            </div>
+          </details>
 
           <div className="sticky-cta stack gap-8" style={{ marginTop: 14 }}>
             <Button variant="primary" size="lg" block disabled={busy} onClick={() => finish(false)}>

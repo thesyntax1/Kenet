@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, CalendarDays, CheckCircle2 } from 'lucide-react';
-import { Button, Card, Chip, Progress } from './ui';
+import { CalendarDays, CheckCircle2, ChevronRight } from 'lucide-react';
+import { Card, Chip, Progress } from './ui';
 import {
   STORY_ARC_BY_ID,
   activeStoryArc,
@@ -25,18 +25,26 @@ export function StoryHomeCard() {
   const finished = Boolean(run?.completedAt);
 
   return (
-    <Card tight className="story-home" style={{ marginBottom: 12, borderColor: `${arc.accent}55` }}>
-      <div className="row" style={{ gap: 11, alignItems: 'flex-start' }}>
+    <Card
+      tight
+      className="story-home"
+      style={{ marginTop: 12, borderColor: `${arc.accent}44` }}
+      onClick={() => navigate('/hikaye')}
+      role="button"
+      tabIndex={0}
+      aria-label={`${arc.title} · hikâyeyi aç`}
+    >
+      <div className="row" style={{ gap: 11, alignItems: 'center' }}>
         <span className="story-home__emoji" style={{ background: arc.soft, borderColor: `${arc.accent}44` }} aria-hidden>
           {arc.emoji}
         </span>
         <div className="grow" style={{ minWidth: 0 }}>
           <div className="row row--wrap" style={{ gap: 6 }}>
             <span className="eyebrow">Sezon Hikâyesi</span>
-            {run && <Chip tone="accent"><CalendarDays size={11} /> {done}/{arc.chapters.length} bölüm</Chip>}
+            {run && <Chip tone="accent"><CalendarDays size={11} /> {done}/{arc.chapters.length}</Chip>}
           </div>
           <div className="small strong" style={{ marginTop: 3 }}>{arc.title}</div>
-          <div className="tiny" style={{ marginTop: 3 }}>
+          <div className="tiny story-home__copy" style={{ marginTop: 3 }}>
             {finished
               ? 'Bu yılın hikâyesi tamamlandı.'
               : run && current
@@ -46,16 +54,13 @@ export function StoryHomeCard() {
                 : `${arc.subtitle} · ${arc.windowLabel}`}
           </div>
         </div>
-        {finished ? <CheckCircle2 size={18} color="var(--good)" style={{ flex: 'none', marginTop: 4 }} /> : null}
+        {finished ? <CheckCircle2 size={17} color="var(--good)" style={{ flex: 'none' }} /> : <ChevronRight size={16} color="var(--muted)" style={{ flex: 'none' }} />}
       </div>
       {run && (
-        <div style={{ marginTop: 10 }}>
+        <div style={{ marginTop: 9 }}>
           <Progress value={done / arc.chapters.length} />
         </div>
       )}
-      <Button variant="soft" block style={{ marginTop: 10 }} onClick={() => navigate('/hikaye')}>
-        {run && !finished ? 'Hikâyeye devam et' : run ? 'Hikâyeyi gör' : 'Hikâyeyi aç'} <ArrowRight size={15} />
-      </Button>
     </Card>
   );
 }

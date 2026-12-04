@@ -377,7 +377,13 @@ function Slides({ onDone }: { onDone: () => void }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '62dvh' }}>
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center' }}>
-        <div style={{ fontSize: 58, marginBottom: 16 }}>{slide.emoji}</div>
+        {index === 0 ? (
+          <div className="onboarding-box">
+            <BoxVisual theme={THEMES[0]} size="md" animated={false} />
+          </div>
+        ) : (
+          <div className="onboarding-mark" aria-hidden>{slide.emoji}</div>
+        )}
         <div className="eyebrow">{slide.eyebrow}</div>
         <h1 className="h1" style={{ margin: '10px 0 14px' }}>{slide.title}</h1>
         <p className="small muted" style={{ maxWidth: 320, margin: '0 auto', lineHeight: 1.6 }}>{slide.text}</p>

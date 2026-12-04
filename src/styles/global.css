@@ -2751,13 +2751,13 @@ img {
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
-  margin: 20px 0 20px;
+  margin: 17px 0 18px;
 }
 .home-intro__copy { min-width: 0; }
 .home-title {
   font-family: var(--font-display);
   font-weight: 520;
-  font-size: clamp(2.3rem, 10.4vw, 3rem);
+  font-size: clamp(2.15rem, 9.8vw, 2.8rem);
   line-height: 0.97;
   letter-spacing: -0.045em;
   margin: 8px 0 0;
@@ -2907,12 +2907,12 @@ img {
 }
 .today__title {
   font-family: var(--font-display);
-  font-size: clamp(1.62rem, 7vw, 2.05rem);
-  line-height: 1.12;
+  font-size: clamp(1.5rem, 6.4vw, 1.88rem);
+  line-height: 1.13;
   letter-spacing: -0.035em;
   font-weight: 540;
-  margin: 10px auto 6px;
-  max-width: 20ch;
+  margin: 9px auto 5px;
+  max-width: 21ch;
   text-wrap: balance;
   font-variation-settings: 'SOFT' 36, 'WONK' 1, 'opsz' 44;
 }
@@ -2922,16 +2922,16 @@ img {
   font-size: 0.72rem;
   line-height: 1.45;
 }
-.today__actions { margin-top: 15px; }
-.today__actions .btn { min-height: 54px; }
+.today__actions { margin-top: 13px; }
+.today__actions .btn { min-height: 52px; }
 .today__foot {
   display: flex;
   align-items: center;
   justify-content: center;
   flex-wrap: wrap;
   gap: 4px 10px;
-  min-height: 25px;
-  margin-top: 8px;
+  min-height: 23px;
+  margin-top: 6px;
 }
 .today__foot:empty { display: none; }
 
@@ -3163,4 +3163,194 @@ img {
   font-size: 0.65rem;
   line-height: 1.5;
   text-align: center;
+}
+
+/* Onboarding: emoji yerine marka kutusu ve sakin işaret. */
+.onboarding-box {
+  display: grid;
+  place-items: center;
+  margin: -8px auto 4px;
+  transform: scale(0.92);
+}
+.onboarding-box .box-stage { padding: 0; }
+.onboarding-mark {
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  margin: 0 auto 18px;
+  border-radius: 24px;
+  font-size: 32px;
+  border: 1px solid color-mix(in srgb, var(--accent) 20%, var(--line));
+  background:
+    radial-gradient(90% 90% at 35% 20%, color-mix(in srgb, var(--accent) 18%, transparent), transparent 65%),
+    var(--card);
+  box-shadow: 0 20px 40px -30px var(--accent), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+/* ------------------------------------------------------------------ *
+ * 0.20.0 · Görev ekranı: tek net eylem, gerisi isteğe bağlı.
+ * ------------------------------------------------------------------ */
+.task-hero {
+  background:
+    radial-gradient(125% 105% at 0% 0%, color-mix(in srgb, var(--cat) 18%, transparent), transparent 58%),
+    linear-gradient(180deg, rgba(255, 246, 232, 0.072), rgba(255, 246, 232, 0.02));
+  border-color: color-mix(in srgb, var(--cat) 18%, var(--line));
+  border-radius: 27px;
+  padding: 18px 19px 20px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.055), 0 24px 60px -48px var(--cat);
+}
+.task-hero::after {
+  opacity: 0.5;
+  filter: blur(28px);
+}
+.task-hero__kicker {
+  position: relative;
+  z-index: 1;
+  margin-top: 18px;
+  color: color-mix(in srgb, var(--cat) 74%, var(--text));
+  font-size: 0.62rem;
+  font-weight: 750;
+  letter-spacing: 0.17em;
+  text-transform: uppercase;
+}
+.task-text {
+  position: relative;
+  z-index: 1;
+  font-size: clamp(1.72rem, 7.4vw, 2.08rem);
+  line-height: 1.12;
+  letter-spacing: -0.033em;
+  margin: 8px 0 15px;
+  max-width: 21ch;
+  font-weight: 520;
+  text-wrap: balance;
+  font-variation-settings: 'SOFT' 34, 'WONK' 1, 'opsz' 46;
+}
+.task-meta { gap: 6px; }
+.task-meta .chip {
+  min-height: 28px;
+  padding: 0 9px;
+  font-size: 0.68rem;
+  background: rgba(0, 0, 0, 0.14);
+}
+.task-hero .why-link {
+  margin-top: 12px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--muted-2);
+  font-size: 0.69rem;
+}
+.task-hero .why-link:hover { color: var(--text); }
+.task-hero .community-note {
+  margin-top: 12px;
+  background: rgba(0, 0, 0, 0.12);
+  border-color: rgba(255, 246, 232, 0.06);
+}
+
+.task-tools {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(96px, 0.9fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+.task-tool {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 8px 11px;
+  border-radius: 16px;
+  border: 1px solid var(--line);
+  background: rgba(255, 246, 232, 0.035);
+  color: var(--text);
+  text-align: left;
+  transition: transform 0.16s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.task-tool:active { transform: scale(0.985); }
+.task-tool:disabled { opacity: 0.72; }
+.task-tool--focus {
+  border-color: color-mix(in srgb, var(--accent) 24%, var(--line));
+  background:
+    radial-gradient(100% 130% at 0% 0%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 65%),
+    rgba(255, 246, 232, 0.035);
+}
+.task-tool__icon {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  flex: none;
+  border-radius: 11px;
+  color: var(--accent);
+  background: rgba(233, 183, 107, 0.1);
+  border: 1px solid rgba(233, 183, 107, 0.15);
+}
+.task-tool__copy { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.task-tool__copy strong { font-size: 0.82rem; font-weight: 750; }
+.task-tool__copy small { color: var(--muted-2); font-size: 0.61rem; line-height: 1.3; }
+.task-tool__play { margin-left: auto; flex: none; color: var(--muted); }
+.task-tool--reroll {
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+.task-tool--reroll svg { color: var(--muted-2); }
+.task-tool--reroll span { font-size: 0.72rem; }
+.task-tool--reroll small { color: var(--muted-2); font-size: 0.58rem; }
+.task-discover { margin: 6px auto 0; display: flex; font-size: 0.72rem; }
+
+.task-journal {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 17px;
+  background: rgba(255, 246, 232, 0.022);
+  overflow: hidden;
+}
+.task-journal__summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 13px;
+  cursor: pointer;
+  list-style: none;
+}
+.task-journal__summary::-webkit-details-marker { display: none; }
+.task-journal__icon {
+  display: grid;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  flex: none;
+  border-radius: 10px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.task-journal__summary strong { display: block; font-size: 0.82rem; font-weight: 750; }
+.task-journal__summary small { display: block; margin-top: 1px; color: var(--muted-2); font-size: 0.64rem; }
+.task-journal__chev { margin-left: auto; flex: none; color: var(--muted-2); transition: transform 0.22s ease; }
+.task-journal[open] .task-journal__chev { transform: rotate(180deg); }
+.task-journal__body {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 0 8px 8px;
+}
+.task-journal__body > .card { margin: 0; }
+
+.task-hero + .task-tools { margin-top: 11px; }
+.sticky-cta {
+  bottom: 4px;
+  padding-top: 14px;
+  background: linear-gradient(180deg, transparent, #080705 46%);
+  padding-bottom: 3px;
+}
+.timer {
+  font-size: clamp(2.5rem, 13vw, 3.2rem);
+  font-weight: 520;
+  letter-spacing: -0.035em;
+  font-variation-settings: 'SOFT' 32, 'opsz' 48;
 }
