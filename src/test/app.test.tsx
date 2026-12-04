@@ -2,9 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import App from '../App';
 import { dayKey, weekStartKey } from '../lib/date';
-import { useGame } from '../store/useGame';
+import { rerollRights, useGame } from '../store/useGame';
 import { TASKS, TASK_BY_ID } from '../data/tasks';
 import { VictoryCard } from '../components/VictoryCard';
+import { activeSeason } from '../data/seasons';
+import { isMicroTask } from '../data/tasks';
 import type { Completion } from '../types';
 
 function resetStore() {
@@ -397,5 +399,80 @@ describe('paylaşım kartları', () => {
     expect(screen.getByText('bugünün küçük zaferi')).toBeTruthy();
     expect(screen.getByText('kutucuk.app')).toBeTruthy();
     expect(screen.getByText(/anonim · fotoğrafsız/)).toBeTruthy();
+  });
+});
+
+
+describe('0.15.0 · mikro mod, sezon kutusu ve müze', () => {
+  beforeEach(() => {
+    resetStore();
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Selin', categories: [] },
+    }));
+  });
+
+  it('mikro mod açılınca bugünün kutusu bir dakikalık göreve döner', () => {
+    useGame.getState().ensureToday();
+    useGame.getState().setMicroMode(true);
+    const day = useGame.getState().days[dayKey()];
+    expect(useGame.getState().microMode).toBe(true);
+    expect(day.micro).toBe(true);
+    expect(isMicroTask(TASK_BY_ID[day.taskId as string])).toBe(true);
+  });
+
+  it('sezon kutusu bir kez alınır; tema ve kıvılcım verir', () => {
+    useGame.getState().ensureToday();
+    const season = activeSeason();
+    if (!season) return;
+    const before = useGame.getState().economy.sparks;
+    const result = useGame.getState().claimSeasonalBox();
+    expect(result.ok).toBe(true);
+    expect(result.themeId).toBe(season.themeId);
+    expect(useGame.getState().seasonClaims).toContain(`${season.id}-${new Date().getFullYear()}`);
+    expect(useGame.getState().inventory.owned).toContain(season.themeId);
+    expect(useGame.getState().economy.sparks).toBe(before + 25);
+    expect(useGame.getState().claimSeasonalBox().ok).toBe(false);
+  });
+
+  it('değiştirme hakkı günde bir ücretsiz, sonrası kıvılcımlı', () => {
+    useGame.getState().ensureToday();
+    const first = rerollRights(useGame.getState());
+    expect(first.freeLeft).toBe(1);
+    expect(first.isFree).toBe(true);
+    useGame.getState().openBox('gunluk');
+    useGame.getState().rerollTask();
+    const second = rerollRights(useGame.getState());
+    expect(second.freeLeft).toBe(0);
+    expect(second.isFree).toBe(false);
+    expect(second.paidCost).toBeGreaterThan(0);
+  });
+
+  it('anonim sayaç günü ve görevi yerelde bir kez işaretler', () => {
+    useGame.getState().markCommunityStep('2026-12-03', 'beden-01');
+    useGame.getState().markCommunityStep('2026-12-03', 'zihin-02');
+    expect(useGame.getState().communitySteps['2026-12-03']).toBe('zihin-02');
+    expect(Object.keys(useGame.getState().communitySteps)).toHaveLength(1);
+  });
+
+  it('ana ekranda mikro mod ve haftalık cümle görünür', async () => {
+    useGame.getState().ensureToday();
+    render(<App />);
+    expect(await screen.findByText('Mikro mod · 1 dakika')).toBeTruthy();
+    expect(await screen.findByText(/Bu hafta .*görevi yaptın|Bu hafta henüz bir görev yok/)).toBeTruthy();
+  });
+
+  it('aylık kart bağlantısı ay raporunu açar', async () => {
+    window.history.replaceState({}, '', '/ozet?donem=ay');
+    render(<App />);
+    expect((await screen.findAllByText('Aylık Kutu Raporu')).length).toBeGreaterThan(0);
+    expect(await screen.findByText('Aylık kart · yalnızca cihazında hesaplanır')).toBeTruthy();
+  });
+
+  it('müze ekranı kartpostal vitrini ve rozet duvarını gösterir', async () => {
+    window.history.replaceState({}, '', '/muze');
+    render(<App />);
+    expect((await screen.findAllByText(/Kutucuk Müzesi/)).length).toBeGreaterThan(0);
+    expect(await screen.findByText('Kartpostal vitrini')).toBeTruthy();
+    expect(await screen.findByText('Rozet duvarı')).toBeTruthy();
   });
 });

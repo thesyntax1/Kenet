@@ -19,6 +19,7 @@ import { TaskScreen } from './screens/TaskScreen';
 
 // Ağır ekranlar tembel yüklenir: ilk açılış daha hızlı, mobil veri daha az.
 const CollectionScreen = lazy(() => import('./screens/Collection').then((m) => ({ default: m.CollectionScreen })));
+const MuseumScreen = lazy(() => import('./screens/Museum').then((m) => ({ default: m.MuseumScreen })));
 const SocialScreen = lazy(() => import('./screens/Social').then((m) => ({ default: m.SocialScreen })));
 const ProfileScreen = lazy(() => import('./screens/Profile').then((m) => ({ default: m.ProfileScreen })));
 const SettingsScreen = lazy(() => import('./screens/Settings').then((m) => ({ default: m.SettingsScreen })));
@@ -279,6 +280,7 @@ function Shell() {
           <Route path="/onboarding" element={<OnboardingScreen />} />
           <Route path="/gorev" element={<TaskScreen />} />
           <Route path="/koleksiyon" element={<CollectionScreen />} />
+          <Route path="/muze" element={<MuseumScreen />} />
           <Route path="/sosyal" element={<SocialScreen />} />
           <Route path="/profil" element={<ProfileScreen />} />
           <Route path="/ayarlar" element={<SettingsScreen />} />

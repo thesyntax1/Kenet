@@ -1,4 +1,5 @@
 import type { CategoryId, Difficulty, DurationBucket, Hours, Place, SocialLevel, Task } from '../types';
+import type { SeasonId } from './seasons';
 
 export interface CategoryMeta {
   id: CategoryId;
@@ -530,6 +531,80 @@ const EXTRA_SEEDS: Record<CategoryId, Seed[]> = {
   ],
 };
 
+/** 0.15.0 · Mikro mod: gerçekten bir dakikada bitebilecek, nazik adımlar. */
+const MICRO_SEEDS: Record<CategoryId, Seed[]> = {
+  sosyal: [
+    ['Bir arkadaşına tek satırlık bir Teşekkürler yaz', 'arkadas', 0, 1, 1],
+    ['Birine gülümse ve iyi günler de', 'yabanci', 0, 1, 2, { place: 'disari' }],
+  ],
+  beden: [
+    ['Bir dakika boyunca omuzlarını gevşet', 'durus', 0, 1, 0],
+    ['On derin nefes al, saymayı bırak', 'dinlenme', 0, 1, 0],
+  ],
+  zihin: [
+    ['Bir dakika boyunca sadece nefesini dinle', 'sessizlik', 0, 1, 0],
+    ['Telefonunu bir dakika ters çevir ve beklet', 'sessizlik', 0, 1, 0],
+  ],
+  yaraticilik: [
+    ['Bir dakikada üç kelime yaz, cümle kurma', 'yazma', 0, 1, 0],
+    ['Bir dakikalık komik bir ses kaydı al', 'ses', 0, 1, 0],
+  ],
+  iliski: [
+    ['Bir yakınına tek cümlelik bir sevgi notu at', 'aile', 0, 1, 1],
+    ['Eski bir arkadaşına tek kelimeyle seslen', 'dost', 0, 1, 1],
+  ],
+  gizem: [
+    ['Bir dakika hiçbir şey yapmadan camdan bak', 'kacis', 0, 1, 0],
+    ['Kendine bir dakikalık saçma bir lakap tak', 'kendine', 0, 1, 0],
+  ],
+};
+
+/** Gizli kutuya özel sürpriz görevler: normal havuzda asla görünmez. */
+const SECRET_SEEDS: { category: CategoryId; seed: Seed }[] = [
+  { category: 'gizem', seed: ['Bir kâğıda rastgele üç kelime yaz ve tek cümle kur', 'absurt', 0, 1, 0] },
+  { category: 'beden', seed: ['On saniye boyunca tek ayak üstünde dur', 'hareket', 0, 1, 0] },
+  { category: 'zihin', seed: ['En sevdiğin sesi hatırla ve bir cümleyle tarif et', 'sessizlik', 0, 2, 0] },
+  { category: 'iliski', seed: ['Birine onu neden sevdiğini tek cümleyle söyle', 'dost', 0, 2, 1] },
+  { category: 'sosyal', seed: ['Bir dükkânda çalışana bugünün en iyi şeyini sor', 'yabanci', 1, 3, 3, { place: 'disari' }] },
+  { category: 'yaraticilik', seed: ['Kendi adını bir şarkı gibi söyle', 'muzik', 0, 1, 0] },
+  { category: 'gizem', seed: ['Bugün farklı bir bardaktan su iç', 'kacis', 0, 1, 0] },
+  { category: 'zihin', seed: ['Bir dakika boyunca bir tek şeyi izle', 'sessizlik', 0, 1, 0] },
+];
+
+/** Sezonluk kutu görevleri: yalnızca aktif sezon kutusunda çıkar. */
+const SEASON_SEEDS: { season: SeasonId; category: CategoryId; seed: Seed }[] = [
+  { season: 'yilbasi', category: 'iliski', seed: ['Bir yakınına yeni yıl için tek cümlelik bir dilek yaz', 'aile', 0, 1, 1] },
+  { season: 'yilbasi', category: 'gizem', seed: ['Evde tek bir köşeye küçük bir ışık yak ve ona bak', 'kacis', 0, 1, 0] },
+  { season: 'sinav', category: 'zihin', seed: ['Çalışırken bir dakika sadece nefesine odaklan', 'durus', 0, 1, 0] },
+  { season: 'sinav', category: 'beden', seed: ['Masadan kalk, otuz saniye gerin', 'hareket', 0, 1, 0] },
+  { season: 'bahar', category: 'beden', seed: ['Dışarı çık, bir ağaca dokun ve bir nefes al', 'dinlenme', 0, 1, 0, { place: 'disari' }] },
+  { season: 'bahar', category: 'yaraticilik', seed: ['Yolda gördüğün bir çiçeğin fotoğrafını çek', 'foto', 0, 1, 0, { place: 'disari', photo: true }] },
+  { season: 'bayram', category: 'iliski', seed: ['Bir yakınına bayram mesajı yaz', 'aile', 0, 1, 1] },
+  { season: 'bayram', category: 'sosyal', seed: ['Birine küçük bir tatlı ikram et', 'nezaket', 0, 2, 1, { money: true }] },
+];
+
+function pushSeeds(target: Task[], seeds: Seed[], idPrefix: string, category: CategoryId, cooldown: number, extraFlags: string[] = []) {
+  seeds.forEach((seed, index) => {
+    const [text, sub, dur, diff, social, extra = {}] = seed;
+    target.push({
+      id: `${idPrefix}-${String(index + 1).padStart(2, '0')}`,
+      text,
+      category,
+      sub,
+      duration: DURATIONS[dur],
+      difficulty: diff,
+      social,
+      money: Boolean(extra.money),
+      place: extra.place ?? 'her',
+      photo: Boolean(extra.photo),
+      hours: extra.hours ?? 'her',
+      cooldown: extra.cooldown ?? cooldown,
+      flags: [...extraFlags, ...(extra.flags ? extra.flags.split(',') : [])],
+      minAge: extra.minAge ?? 13,
+    });
+  });
+}
+
 function buildTasks(): Task[] {
   const tasks: Task[] = [];
   for (const category of CATEGORY_ORDER) {
@@ -592,6 +667,22 @@ function buildTasks(): Task[] {
       minAge: 13,
     });
   });
+  // 0.15.0 · Mikro mod havuzu
+  for (const category of CATEGORY_ORDER) {
+    pushSeeds(tasks, MICRO_SEEDS[category], `mikro-${category}`, category, 8, ['mikro']);
+  }
+  // Gizli kutu sürprizleri
+  const secretTasks: Task[] = [];
+  SECRET_SEEDS.forEach(({ category, seed }, index) => {
+    pushSeeds(secretTasks, [seed], `gizli-${String(index + 1).padStart(2, '0')}`, category, 30, ['gizli']);
+  });
+  tasks.push(...secretTasks);
+  // Sezonluk görevler
+  const seasonTasks: Task[] = [];
+  SEASON_SEEDS.forEach(({ season, category, seed }, index) => {
+    pushSeeds(seasonTasks, [seed], `sezon-${String(index + 1).padStart(2, '0')}`, category, 5, [`sezon:${season}`]);
+  });
+  tasks.push(...seasonTasks);
   return tasks;
 }
 
@@ -610,6 +701,19 @@ export const TASK_STATS = {
     return acc;
   }, {}),
 };
+
+export function isMicroTask(task: Task): boolean {
+  return task.flags.includes('mikro');
+}
+
+export function isSecretTask(task: Task): boolean {
+  return task.flags.includes('gizli');
+}
+
+/** Görev süresi etiketi: mikro görevler gerçekten ~1 dakika. */
+export function taskTimeLabel(task: Task): string {
+  return isMicroTask(task) ? '~1 dk' : durationLabel(task.duration);
+}
 
 export function getTask(id: string | null | undefined): Task | undefined {
   return id ? TASK_BY_ID[id] : undefined;

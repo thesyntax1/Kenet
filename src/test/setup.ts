@@ -39,6 +39,9 @@ if (!window.IntersectionObserver) {
 
 window.scrollTo = vi.fn();
 
+// jsdom canvas bağlamı sağlamaz; kart üretimi testte sessizce atlanır.
+HTMLCanvasElement.prototype.getContext = (() => null) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+
 afterEach(() => {
   cleanup();
   localStorage.clear();

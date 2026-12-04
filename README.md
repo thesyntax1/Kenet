@@ -27,17 +27,25 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | Günlük döngü | 7 kutu türü (Günlük, Nadir, Efsane, Gizli, Arkadaş, Hediye, Geri Dönüş), nadirlik ve kıvılcım ödülü |
 | Açılış töreni | Güne göre değişen dört notalı yumuşak ses, haptik deseni ve 1,1–1,5 sn’lik kapak animasyonu; aynı gün tekrar etmez |
 | Nazik kutu | “Bugün olmadı” denince ertesi gün otomatik olarak daha yumuşak bir Geri Dönüş kutusu; suçluluk dili yok |
-| Görev havuzu | 368 Türkçe görev, 6 kategori, 22 alt kategori, süre/yer/risk etiketleri, güvenlik filtresi |
-| Keşfet | 368 görevde Türkçe arama, kategori/süre/favori filtreleri, şansına seçim, tek dokunuşla “bugüne al” |
+| Görev havuzu | 402 Türkçe görev, 6 kategori, 22 alt kategori, süre/yer/risk etiketleri, güvenlik filtresi |
+| Keşfet | 402 görevde Türkçe arama, kategori/süre/favori filtreleri, şansına seçim, tek dokunuşla “bugüne al” |
 | Ritüel | 5 hazır üç adımlık ritüel (sabah, akşam, bağ, yaratıcı, cesaret); gün içi ilerleme, günde bir kez +18–22 kıvılcım, ana ekran kartı |
-| İlerleme | 50 seviye, 48 rozet, 23 tema, 11 çerçeve, 25 avatar, günlük meta hedefler |
+| İlerleme | 50 seviye, 49 rozet, 27 tema, 11 çerçeve, 25 avatar, günlük meta hedefler |
 | Şeffaflık | “Neden bu görev?” kartı: son 7 günün kategori dağılımı, seçim nedenleri; yapay zekâ ve reklam kullanılmadığı açıkça yazar |
 | Seri | Dondurma hakkını **tek dokunuşla kullanma**, haftada bir esnek izin, geri dönüş kutusu; kaçırılan gün cezası yok |
+| Geri dönüş | 7+ gün aradan sonra “Seni özledik” kutusu, yumuşak görev ve ilk açılışta +15 kıvılcım; suçlayıcı dil yok |
+| Gizli kutu | Seriden bağımsız **%5 sürpriz şans**; yalnızca gizli kutuda çıkan 8 özel görev |
+| Mikro mod | “Bugün sadece 1 dakikan varsa” anahtarı: ~1 dakikalık 12 görev, 60 saniyelik odak sayacı, Keşfet'te “1 dk” filtresi |
+| Sezon kutuları | Yılbaşı, sınav, bahar ve bayram pencereleri; sezonluk görev + **4 özel tema** + 25 kıvılcım, müzede arşiv |
+| Anonim sayaç | “Bugün 1.248 kişi küçük bir adım attı”: isim, yorum ve sıralama olmadan yalnızca toplam sayılar |
+| Değiştir / Sonra | Günde **1 ücretsiz değiştirme** (premium 3), sonrası 20 kıvılcım onayı; “Sonra” kutu silmez, yarın da açılabilir |
+| Müze | Kartpostal vitrini, rozet duvarı, tema koleksiyonu, sezon köşesi ve duygu arşivi tek ekranda |
 | Koleksiyon | Arama, kategori/favori filtreleri, fotoğraflı kartpostallar (not + nadirlik + filigran), **PNG olarak paylaşma**, duygu etiketleri, aylık ve yıllık özet |
 | Günlük | 24 soruluk özel günlük; duygu etiketi, aylık geçmiş, silme; hiçbir yere gönderilmez |
 | Takvim | Ay ızgarası, gün detayı, duygu renkleri, günlük ruh hali işaretleri, günlük bağlantısı |
 | Paylaşım | **Anonim “bugünün küçük zaferi” kartı** (4:5, filigranlı, fotoğrafsız) ve PNG olarak dışa aktarma |
 | Duygu & ritim | Görev sonrası “nasıl hissettin?” etiketi, 12 haftalık ısı haritası, öneri motoruna duygu sinyali |
+| Haftalık & aylık | “Bu hafta 4 sosyal, 2 beden görevi yaptın.” cümlesi, gün gün çubuklar, aylık 1080×1350 PNG kart |
 | Yıllık hikâye | 5 sahnelik wrap ekranı (kategori, aylar, duygular, anılar), 1080×1350 paylaşım kartı |
 | Sosyal | Anonim akış, tepkiler, arkadaş kutusu, haftalık topluluk hedefi, liderlik tablosu |
 | Meydan | Canlı sohbet (Supabase Realtime): 3 oda, çevrimiçi sayısı, emoji tepkileri, kendi mesajını silme, 12 sn / 5 dk 8 mesaj hız limiti, bağlantı–telefon yasağı, mesaj bildirme, 7 günlük saklama |
@@ -88,16 +96,16 @@ Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.14.0-debug.apk` (~6,7 MB, SHA-256 dosyası yanında).
+`kutucuk-0.15.0-debug.apk` (~6,7 MB, SHA-256 dosyası yanında).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.14.0-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.15.0-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.14.0`) otomatik olarak GitHub Release'e APK ekler.
+Etiketli sürümler (`android-v0.15.0`) otomatik olarak GitHub Release'e APK ekler.
 
 ### Yerelde derleme
 
@@ -158,6 +166,7 @@ içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kal�
 - Varsayılan olarak hiçbir kişisel veri gönderilmez; durum cihazda `localStorage`'da tutulur.
 - Bulut yedeği isteğe bağlıdır ve e-posta ile giriş gerektirir.
 - Sosyal paylaşım anonim takma adla yapılır; yorum, mesaj ve profil fotoğrafı yoktur.
+- Anonim topluluk sayacında cihaz kimliği gün tuzuyla özetlenir; sunucuda isim, metin veya görev notu tutulmaz.
 - Görev havuzu; alkol, su, yükseklik, araç ve riskli etiketli içerikleri öneri motorunda eler.
 - 13 yaş altı için hesap açılmaz; uygulama terapi değildir ve bunu açıkça söyler.
 - Android'de `usesCleartextTraffic=false`; tüm trafik HTTPS.
@@ -168,24 +177,24 @@ içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kal�
 npm test
 ```
 
-82 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
+98 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
 görev uygunluğu/bekleme süresi, duygu sinyali, ısı haritası, takvim ızgarası, yıllık özet matematiği, günlük
 sorularının deterministikliği, sohbet moderasyonu (bağlantı, telefon, hakaret, spam), yerel kısayol adresleri, radar/haftalık seri,
 yolculuk eşikleri, CSV kaçışları, içerik havuzu büyüklüğü, haftalık rapor, ruh hali şeridi, ritüel adım seçimi
-ve **uygulamanın gerçekten açılışı** (jsdom + Testing Library: onboarding, ana ekran, kutu açma, tamamlama,
-favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel ve yıllık özet ekranı) kapsanır.
+gizli kutu olasılığı, mikro/sezon görev filtreleri, anonim sayaç, sezon pencereleri ve **uygulamanın gerçekten açılışı** (jsdom + Testing Library: onboarding, ana ekran, kutu açma, tamamlama,
+favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, müze ve yıllık özet ekranı) kapsanır.
 
 ## Yol haritası
 
-- [x] Günlük kutu döngüsü, 368 görev, 50 seviye, 48 rozet
+- [x] Günlük kutu döngüsü, 402 görev, 50 seviye, 49 rozet
 - [x] Koleksiyon, özet, paylaşım kartı, sosyal katman
 - [x] Supabase şeması ve RLS, isteğe bağlı bulut yedeği
 - [x] Android (Capacitor) sarmalayıcı, ikonlar, bildirimler, CI ile APK
 - [x] Duygu etiketleri, ısı haritası, yıllık wrap, favoriler, tanılama
-- [x] Günlük, takvim, 368 görevlik havuz, bildirime dokunma ile kutuya dönüş
+- [x] Günlük, takvim, 402 görevlik havuz, bildirime dokunma ile kutuya dönüş
 - [x] **0.13.0:** Keşfet ekranı, üç adımlık ritüeller, arkadaş meydan okuması, kulüp haftalık görevi ve duyurusu,
       ruh hali şeridi, 3 tema + 4 çerçeve + 3 avatar, Kotlin Hızlı Ayarlar kutucuğu
-- [x] **0.14.0:** açılış töreni (ses + haptik + animasyon), nazik kutu, dondurucu düğmesi, şeffaf “neden bu görev?” kartı,
+- [x] **0.15.0:** açılış töreni (ses + haptik + animasyon), nazik kutu, dondurucu düğmesi, şeffaf “neden bu görev?” kartı,
       fotoğraflı kartpostalların PNG paylaşımı, arkadaşa kutu gönderme, anonim zafer kartı
 - [x] Canlı sohbet (Meydan), uygulama içi bildirim merkezi
 - [x] Enerji modu, haftalık hedef, nefes molası, yolculuk, analiz, anılar, CSV

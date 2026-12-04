@@ -1,4 +1,5 @@
 import { TASKS } from '../data/tasks';
+import { SEASON_BY_ID, seasonOfTaskFlags } from '../data/seasons';
 import type { BoxType, CategoryId, Completion, Profile, Task } from '../types';
 import { hoursBucket } from '../lib/date';
 import { seededRandom, weightedPick } from './rng';
@@ -14,6 +15,10 @@ export interface RecommendationInput {
   boxType: BoxType;
   streak: number;
   seedKey?: string;
+  /** Aktif sezon kimliği; yalnızca o sezonun görevleri havuza girer. */
+  season?: string;
+  /** Mikro mod: yalnızca bir dakikalık görevler. */
+  micro?: boolean;
 }
 
 export interface Recommendation {
@@ -43,6 +48,12 @@ export function isTaskEligible(task: Task, input: RecommendationInput): boolean 
   if (profile.categories.length && !profile.categories.includes(task.category)) return false;
   if (!profile.socialEnabled && task.social >= 2) return false;
   if (!DURATION_ALLOWED[profile.dailyMinutes].includes(task.duration)) return false;
+  // 0.15.0 · Gizli kutu görevleri yalnızca gizli kutuda, sezonluk görevler yalnızca kendi sezonunda.
+  if (task.flags.includes('gizli') && input.boxType !== 'gizli') return false;
+  const seasonFlag = seasonOfTaskFlags(task.flags);
+  if (seasonFlag && seasonFlag !== input.season) return false;
+  // Mikro mod açıksa yalnızca mikro havuzu; kapalıysa mikro görevler normal kutuya karışmaz.
+  if (Boolean(input.micro) !== task.flags.includes('mikro')) return false;
   if (profile.ageBucket === '13-17' && task.money) return false;
   if (profile.ageBucket === '13-17' && task.social >= 3) return false;
   const allowedHours = HOUR_COMPAT[hoursBucket(now)] ?? ['her'];
@@ -133,6 +144,19 @@ export function scoreTask(task: Task, input: RecommendationInput): { score: numb
     score += 2.2;
     reasons.push('Uzun aradan sonra yumuşak bir başlangıç');
   }
+  if (input.micro) reasons.unshift('Mikro mod: bir dakikalık küçük bir adım');
+  const seasonFlag = seasonOfTaskFlags(task.flags);
+  if (seasonFlag) {
+    const season = SEASON_BY_ID[seasonFlag as keyof typeof SEASON_BY_ID];
+    if (season) {
+      score += 1.2;
+      reasons.unshift(`${season.name} kutusundan bir davet`);
+    }
+  }
+  if (task.flags.includes('gizli')) {
+    score += 1;
+    reasons.unshift('Gizli kutudan çıkan sürpriz bir görev');
+  }
 
   // 8) Fotoğraf önerisi — koleksiyon değeri
   if (task.photo) score += 0.4;
@@ -177,20 +201,37 @@ export function eligibleTasks(input: RecommendationInput): Task[] {
 }
 
 export function recommendTask(input: RecommendationInput): Recommendation {
-  const seed = input.seedKey ?? `${input.boxType}:${startOfDay(input.now)}:${input.profile.name}`;
+  const seed =
+    input.seedKey ??
+    `${input.boxType}:${startOfDay(input.now)}:${input.profile.name}${input.season ? `:${input.season}` : ''}${input.micro ? ':mikro' : ''}`;
   const rand = seededRandom(seed);
   // %15 "konfor dışı" keşif: ara sıra ilgi listesi dışından da görev öner.
   const explore = seededRandom(`${seed}:explore`)() < 0.15;
   const effective: RecommendationInput = explore
     ? { ...input, profile: { ...input.profile, categories: [] } }
     : input;
-  const pool = eligibleTasks(effective);
+  let pool = eligibleTasks(effective);
+  // Gizli kutu her zaman sürpriz havuzundan, sezon kutusu her zaman sezon görevinden seçilir.
+  if (input.boxType === 'gizli') {
+    const secretPool = pool.filter((task) => task.flags.includes('gizli'));
+    if (secretPool.length) pool = secretPool;
+  }
+  if (input.season) {
+    const seasonalPool = pool.filter((task) => seasonOfTaskFlags(task.flags) === input.season);
+    if (seasonalPool.length) pool = seasonalPool;
+  }
   const scored = pool.map((task) => ({ task, ...scoreTask(task, effective) }));
   scored.sort((a, b) => b.score - a.score);
   const shortlist = scored.slice(0, Math.min(12, scored.length));
   const chosen = weightedPick(shortlist, (s) => Math.max(0.05, s.score - shortlist[shortlist.length - 1].score + 0.4), rand) ?? shortlist[0];
   if (!chosen) {
-    const fallback = TASKS[Math.floor(rand() * TASKS.length)];
+    const safe = TASKS.filter(
+      (task) =>
+        !task.flags.includes('gizli') &&
+        !task.flags.includes('mikro') &&
+        !seasonOfTaskFlags(task.flags),
+    );
+    const fallback = safe[Math.floor(rand() * safe.length)] ?? TASKS[0];
     return { task: fallback, reasons: ['Bugün sana uygun bir sürpriz seçtim'], score: 0 };
   }
   return chosen;
@@ -198,11 +239,15 @@ export function recommendTask(input: RecommendationInput): Recommendation {
 
 export function chooseBoxType(params: { streak: number; daysSinceLast: number; premium: boolean; rand?: () => number }): BoxType {
   const rand = params.rand ?? Math.random;
+  // Geri dönüş her şeyden önce gelir: uzun aradan sonra yumuşak kutu.
   if (params.daysSinceLast >= 7) return 'donus';
+  // 0.15.0 · Gizli kutu artık seri şartına bağlı değil; her gün bağımsız ~%5 sürpriz.
+  // Not: premium yalnızca ikinci kutuyu açar, gizli kutu şansını satın almaz.
+  const secretRoll = rand();
+  if (secretRoll < 0.05) return 'gizli';
   const roll = rand();
   if (params.streak >= 7 && roll < 0.65) return 'efsane';
   if (params.streak >= 3 && roll < 0.5) return 'nadir';
-  if (params.streak >= 5 && roll > 0.95) return 'gizli';
   return 'gunluk';
 }
 

@@ -13,19 +13,22 @@ import {
   ShieldCheck,
   Sparkles,
   Square,
+  Users,
   Timer,
 } from 'lucide-react';
 import { BoxVisual } from '../components/BoxVisual';
 import { Celebration } from '../components/Celebration';
 import { Button, Card, Chip, Progress, ScreenHeader, Sheet } from '../components/ui';
 import { BOXES, RARITY_META, THEMES, THEME_BY_ID } from '../data/boxes';
-import { CATEGORIES, difficultyLabel, durationLabel, getTask, SUBCATEGORY_LABELS } from '../data/tasks';
+import { CATEGORIES, difficultyLabel, getTask, isMicroTask, isSecretTask, SUBCATEGORY_LABELS, taskTimeLabel } from '../data/tasks';
 import { MOODS } from '../data/moods';
 import type { MoodId } from '../types';
 import { dayKey } from '../lib/date';
 import { sounds, vibrate } from '../lib/feedback';
 import { compressImage, audioKey, photoKey, saveMedia } from '../lib/media';
-import { useGame } from '../store/useGame';
+import { rerollRights, useGame } from '../store/useGame';
+import { fetchCommunityPulse, recordCommunityStep, type CommunityPulse } from '../lib/community';
+import { SEASON_BY_ID } from '../data/seasons';
 
 const TIMER_SECONDS = { kisa: 120, orta: 600, uzun: 1800 } as const;
 
@@ -61,6 +64,8 @@ export function TaskScreen() {
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [timerRunning, setTimerRunning] = useState(false);
   const [failOpen, setFailOpen] = useState(false);
+  const [rerollConfirm, setRerollConfirm] = useState(false);
+  const [pulse, setPulse] = useState<CommunityPulse | null>(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -69,6 +74,17 @@ export function TaskScreen() {
   useEffect(() => {
     if (!day) navigate('/', { replace: true });
   }, [day, navigate]);
+
+  useEffect(() => {
+    if (!task?.id) return;
+    let active = true;
+    fetchCommunityPulse(task.id).then((value) => {
+      if (active) setPulse(value);
+    });
+    return () => {
+      active = false;
+    };
+  }, [task?.id]);
 
   useEffect(() => {
     if (!revealing) return;
@@ -119,6 +135,9 @@ export function TaskScreen() {
   if (!day || !task) return null;
   const cat = CATEGORIES[task.category];
   const box = BOXES[day.boxType];
+  const timerBase = isMicroTask(task) ? 60 : TIMER_SECONDS[task.duration];
+  const rights = rerollRights(state);
+  const season = day.season ? SEASON_BY_ID[day.season as keyof typeof SEASON_BY_ID] : null;
   const rarity = RARITY_META[day.rarity ?? 'yaygin'];
   const opened = Boolean(day.openedAt) && !revealing;
   const isDone = day.status === 'tamamlandi' || day.status === 'kismen';
@@ -189,17 +208,25 @@ export function TaskScreen() {
     if (result) {
       sounds.complete(preferences.sound);
       vibrate(preferences.haptics, [12, 40, 12, 40, 24]);
+      // Anonim sayaç: yalnızca toplam sayı gönderilir, isim/metin asla.
+      state.markCommunityStep(today, task.id);
+      void recordCommunityStep(state.social.deviceId, task.id, task.category);
     }
   };
 
   const startTimer = () => {
-    const base = TIMER_SECONDS[task.duration];
+    const base = timerBase;
     setSecondsLeft((s) => (s === null || s === 0 ? base : s));
     setTimerRunning(true);
     vibrate(preferences.haptics, 10);
   };
 
   const reroll = () => {
+    const rights = rerollRights(state);
+    if (!rights.isFree) {
+      setRerollConfirm(true);
+      return;
+    }
     const result = state.rerollTask();
     state.notify(result.message, result.ok ? 'soft' : 'default');
     if (result.ok) {
@@ -249,9 +276,12 @@ export function TaskScreen() {
             </div>
             <p className="task-text">{task.text}</p>
             <div className="task-meta">
-              <Chip><Clock size={12} /> {durationLabel(task.duration)}</Chip>
+              <Chip><Clock size={12} /> {taskTimeLabel(task)}</Chip>
               <Chip>{difficultyLabel(task.difficulty)}</Chip>
               <Chip>{SUBCATEGORY_LABELS[task.sub] ?? cat.short}</Chip>
+              {isMicroTask(task) && <Chip tone="accent">⏱️ mikro görev</Chip>}
+              {season && <Chip tone="accent">{season.emoji} {season.name}</Chip>}
+              {isSecretTask(task) && <Chip tone="accent">🔮 gizli kutu sürprizi</Chip>}
               {task.photo && <Chip tone="accent"><Camera size={12} /> fotoğraf önerilir</Chip>}
             </div>
             <button type="button" className="why-link" onClick={() => setWhyOpen(true)}>
@@ -262,6 +292,18 @@ export function TaskScreen() {
                 Dün olmadı; bugün daha yumuşak bir görev seçtik. Yine de istemezsen değiştirebilirsin.
               </div>
             )}
+            {day?.boxType === 'donus' && (
+              <div className="tiny gentle-note">
+                Seni özledik. Bu kutu bir geri dönüş daveti; seri ya da geçmiş hesabı sorulmuyor.
+              </div>
+            )}
+            <div className="community-note">
+              <Users size={12} />
+              <span>
+                Bugün bu görevi {pulse ? Math.max(1, pulse.task).toLocaleString('tr-TR') : '…'} kişi yaptı
+                <span style={{ opacity: 0.65 }}> · anonim sayaç, isim yok</span>
+              </span>
+            </div>
           </div>
 
           <div className="row" style={{ gap: 8, marginTop: 12 }}>
@@ -269,7 +311,7 @@ export function TaskScreen() {
               <Timer size={17} /> {secondsLeft === null ? 'Odak sayacı' : 'Devam et'}
             </Button>
             <Button variant="ghost" size="lg" block onClick={reroll}>
-              <RefreshCw size={16} /> Değiştir
+              <RefreshCw size={16} /> Değiştir · {rights.freeLeft > 0 ? `${rights.freeLeft} ücretsiz` : `${rights.paidCost} ✦`}
             </Button>
           </div>
           <button
@@ -293,7 +335,7 @@ export function TaskScreen() {
                   Sıfırla
                 </Button>
               </div>
-              <Progress value={1 - secondsLeft / TIMER_SECONDS[task.duration]} />
+              <Progress value={1 - secondsLeft / timerBase} />
               <div className="tiny" style={{ marginTop: 6 }}>Sayaç sadece senin için. Süre bitince görev zorunlu bitmiş sayılmaz.</div>
               <div className="row center" style={{ gap: 8, marginTop: 8 }}>
                 <span className="tiny">toplam {state.focus.minutes} dk odak</span>
@@ -403,6 +445,7 @@ export function TaskScreen() {
                   state.postponeTask();
                   navigate('/');
                 }}
+                title="Kutu silinmez; yarın da burada kalır."
               >
                 Sonra
               </Button>
@@ -481,6 +524,41 @@ export function TaskScreen() {
             Kutucuk bir terapi ya da tedavi aracı değildir. Öneriler cihazında çalışan basit kurallarla seçilir;
             hiçbir görev için ücret ya da sponsorluk almıyoruz. Verilerini profilinden indirebilir, silebilirsin.
           </p>
+        </div>
+      </Sheet>
+
+      <Sheet open={rerollConfirm} onClose={() => setRerollConfirm(false)} title="Görevi değiştir" eyebrow="Değiştirme hakkı">
+        <div className="stack gap-16">
+          <p className="small muted" style={{ margin: 0 }}>
+            Bugünkü ücretsiz değiştirme hakkını ({rights.limit}) kullandın. Yeni bir görev seçmek {rights.paidCost} kıvılcım.
+            İstemezsen kutu olduğu gibi kalır; bu bir kayıp değil.
+          </p>
+          <div className="row" style={{ gap: 8 }}>
+            <Chip>Serin: {state.streak.current} gün</Chip>
+            <Chip tone="accent"><Sparkles size={12} /> {state.economy.sparks} kıvılcım</Chip>
+          </div>
+          <Button
+            variant="primary"
+            block
+            disabled={!rights.canPaid}
+            onClick={() => {
+              setRerollConfirm(false);
+              const result = state.rerollTask();
+              state.notify(result.message, result.ok ? 'soft' : 'default');
+              if (result.ok) {
+                setNote('');
+                setMood(null);
+                setPhoto(null);
+                setPhotoPreview(null);
+                setAudio(null);
+                setAudioUrl(null);
+                navigate('/gorev', { replace: true });
+              }
+            }}
+          >
+            {rights.canPaid ? `${rights.paidCost} kıvılcımla değiştir` : `${rights.paidCost - state.economy.sparks} kıvılcım daha gerekiyor`}
+          </Button>
+          <Button variant="ghost" block onClick={() => setRerollConfirm(false)}>Vazgeç</Button>
         </div>
       </Sheet>
 

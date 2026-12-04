@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Archive,
   ArrowRight,
   Bell,
   BookOpen,
+  CalendarDays,
   ChevronRight,
   Clock,
   Flame,
@@ -20,6 +22,7 @@ import {
   Sprout,
   Timer,
   Trash2,
+  Users,
 } from 'lucide-react';
 import { BoxVisual } from '../components/BoxVisual';
 import { Button, Card, Chip, Progress, SectionTitle, Sheet, Stat } from '../components/ui';
@@ -27,19 +30,21 @@ import { AVATARS, BOXES, FRAMES, THEMES, THEME_BY_ID } from '../data/boxes';
 import { DAILY_MISSIONS, weeklyChallengeFor } from '../data/meta';
 import { RITUAL_BY_ID, suggestedRitual } from '../data/rituals';
 import { ritualProgress } from '../engine/rhythm';
-import { CATEGORIES, difficultyLabel, durationLabel, getTask } from '../data/tasks';
+import { CATEGORIES, difficultyLabel, getTask, taskTimeLabel } from '../data/tasks';
 import { MOODS, moodById } from '../data/moods';
 import { quoteForDay } from '../data/quotes';
 import { levelInfo } from '../data/levels';
 import { greetingFor, dayKey, formatDateTR, relativeTimeTR, weekStartKey } from '../lib/date';
-import { fetchCommunityStats, type CommunityStats } from '../lib/social';
+import { fetchCommunityPulse, type CommunityPulse } from '../lib/community';
 import { SOCIAL_ENABLED, fetchFriendBoxes, type FriendBoxRow } from '../lib/friends';
 import { formatNumber } from '../engine/progression';
 import { streakAtRisk } from '../engine/streak';
-import { missionState, useGame, weeklyChallengeState } from '../store/useGame';
+import { missionState, rerollRights, useGame, weeklyChallengeState } from '../store/useGame';
 import { sounds, vibrate } from '../lib/feedback';
 import { openingDuration, openingHapticPattern, openingLabel } from '../engine/ceremony';
 import { syncHomeWidget } from '../lib/widget';
+import { SEASON_BY_ID, activeSeason, seasonClaimKey, seasonDaysLeft } from '../data/seasons';
+import { categorySentence, countByCategory } from '../engine/stats';
 
 function useMidnightCountdown() {
   const [left, setLeft] = useState('');
@@ -88,8 +93,9 @@ export function HomeScreen() {
   const theme = THEME_BY_ID[inventory.equipped.theme] ?? THEMES[0];
   const avatar = AVATARS.find((a) => a.id === inventory.equipped.avatar) ?? AVATARS[0];
   const countdown = useMidnightCountdown();
-  const [community, setCommunity] = useState<CommunityStats | null>(null);
+  const [pulse, setPulse] = useState<CommunityPulse | null>(null);
   const [inboxOpen, setInboxOpen] = useState(false);
+  const [rerollConfirm, setRerollConfirm] = useState(false);
   const [spinning, setSpinning] = useState(false);
   const [opening, setOpening] = useState(false);
   const [giftBoxes, setGiftBoxes] = useState<FriendBoxRow[]>([]);
@@ -109,13 +115,13 @@ export function HomeScreen() {
 
   useEffect(() => {
     let active = true;
-    fetchCommunityStats().then((stats) => {
-      if (active) setCommunity(stats);
+    fetchCommunityPulse(task?.id).then((value) => {
+      if (active) setPulse(value);
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [task?.id]);
 
   useEffect(() => {
     if (!SOCIAL_ENABLED) return;
@@ -138,8 +144,19 @@ export function HomeScreen() {
   const risk = streakAtRisk(streak);
   const isDone = day?.status === 'tamamlandi' || day?.status === 'kismen';
   const opened = Boolean(day?.openedAt);
-  const minutes = task ? durationLabel(task.duration) : '';
+  const minutes = task ? taskTimeLabel(task) : '';
   const cat = task ? CATEGORIES[task.category] : null;
+  const season = activeSeason();
+  const seasonClaimed = season ? state.seasonClaims.includes(seasonClaimKey(season)) : false;
+  const seasonLeft = season ? seasonDaysLeft() : 0;
+  const seasonTheme = season ? THEME_BY_ID[season.themeId] : null;
+  const rights = rerollRights(state);
+  const weekItems = useMemo(() => completions.filter((c) => weekStartKey(c.day) === weekKey), [completions, weekKey]);
+  const weekSentence = useMemo(() => categorySentence(countByCategory(weekItems), 'hafta'), [weekItems]);
+  const communitySentenceText = pulse
+    ? `Bugün ${pulse.total.toLocaleString('tr-TR')} kişi küçük bir adım attı`
+    : 'Topluluk sayacı hazırlanıyor…';
+  const joinedCommunity = Boolean(task && state.communitySteps[today] === task.id);
 
   /** Kutu açılış töreni: güne özel dört nota + titreşim + 1,1–1,5 sn'lik animasyon. */
   const open = () => {
@@ -208,6 +225,16 @@ export function HomeScreen() {
         </Button>
       );
     }
+    if (day.status === 'ertelendi') {
+      return (
+        <div className="stack gap-8" style={{ width: '100%' }}>
+          <div className="tiny center" style={{ color: 'var(--muted)' }}>Sonra dedin; kutu kaybolmadı.</div>
+          <Button variant="primary" size="lg" block onClick={() => state.resumeTask()}>
+            Bugün yine bak <ArrowRight size={18} />
+          </Button>
+        </div>
+      );
+    }
     return (
       <Button variant="primary" size="lg" block onClick={() => navigate('/gorev')}>
         Görevi gör <ArrowRight size={18} />
@@ -273,13 +300,72 @@ export function HomeScreen() {
         </Card>
       )}
 
+      {day?.boxType === 'donus' && !isDone && (
+        <Card tight className="comeback-card" style={{ marginBottom: 12 }}>
+          <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+            <span style={{ fontSize: 22 }} aria-hidden>🕊️</span>
+            <div className="grow">
+              <div className="small strong">Seni özledik.</div>
+              <p className="tiny" style={{ margin: '3px 0 0' }}>
+                Aradan zaman geçti. Ceza yok, geri sayım yok: bu kutu yumuşak bir “merhaba” için burada. Açtığında küçük bir
+                geri dönüş hediyesi de seni bekliyor.
+              </p>
+            </div>
+          </div>
+        </Card>
+      )}
+
+      {season && seasonTheme && (
+        <Card tight className="season-card" style={{ marginBottom: 12, borderColor: `${season.accent}55` }}>
+          <div className="row" style={{ gap: 11, alignItems: 'flex-start' }}>
+            <span
+              className="season-card__emoji"
+              style={{ background: season.soft, color: season.accent, borderColor: `${season.accent}44` }}
+              aria-hidden
+            >
+              {season.emoji}
+            </span>
+            <div className="grow" style={{ minWidth: 0 }}>
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <span className="small strong">{season.name}</span>
+                <Chip tone="accent">{seasonLeft} gün</Chip>
+                {state.pendingSeasonal === season.id && <Chip>yarın</Chip>}
+              </div>
+              <div className="tiny" style={{ marginTop: 3 }}>{season.greeting}</div>
+              <div className="tiny" style={{ marginTop: 4, opacity: 0.85 }}>
+                {seasonClaimed
+                  ? `${season.themeId === inventory.equipped.theme ? 'Teman takılı' : 'Tema sende'} · müzede saklı`
+                  : 'Sezon kutusu: özel tema + 25 kıvılcım + sezonluk görev.'}
+              </div>
+            </div>
+            {seasonClaimed ? (
+              <Button variant="ghost" onClick={() => navigate('/muze')}>Müze</Button>
+            ) : (
+              <Button
+                variant="soft"
+                onClick={() => {
+                  const result = state.claimSeasonalBox();
+                  state.notify(result.message, result.ok ? 'success' : 'soft');
+                }}
+              >
+                Kutuyu al
+              </Button>
+            )}
+          </div>
+        </Card>
+      )}
+
       <div className="card card--glow" style={{ padding: '18px 18px 16px', textAlign: 'center' }}>
         <div className="row row--between" style={{ marginBottom: 2 }}>
           <span className="rarity" style={{ color: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 12%, transparent)' }}>
-            {day ? BOXES[day.boxType].name : 'Hediye Kutusu'}
+            {day?.season
+              ? `${SEASON_BY_ID[day.season as keyof typeof SEASON_BY_ID]?.emoji ?? '🎁'} ${SEASON_BY_ID[day.season as keyof typeof SEASON_BY_ID]?.name ?? 'Sezon Kutusu'}`
+              : day
+                ? BOXES[day.boxType].name
+                : 'Hediye Kutusu'}
           </span>
           <span className="tiny row" style={{ gap: 5 }}>
-            <Clock size={12} /> {isDone ? 'Yarın yeni kutu' : opened ? 'Açıldı' : 'Hazır'}
+            <Clock size={12} /> {day?.micro ? '1 dk' : isDone ? 'Yarın yeni kutu' : opened ? 'Açıldı' : 'Hazır'}
           </span>
         </div>
         <BoxVisual
@@ -313,11 +399,19 @@ export function HomeScreen() {
         {primary}
         <div className="row center" style={{ gap: 10, marginTop: 12 }}>
           {opened && !isDone && day?.status !== 'yeni' && (
-            <button type="button" className="btn btn--quiet" onClick={() => {
-              const result = rerollTask();
-              notify(result.message, result.ok ? 'soft' : 'default');
-            }}>
-              <RefreshCw size={14} /> Değiştir
+            <button
+              type="button"
+              className="btn btn--quiet"
+              onClick={() => {
+                if (rights.isFree) {
+                  const result = rerollTask();
+                  notify(result.message, result.ok ? 'soft' : 'default');
+                } else {
+                  setRerollConfirm(true);
+                }
+              }}
+            >
+              <RefreshCw size={14} /> Değiştir · {rights.freeLeft > 0 ? `${rights.freeLeft} ücretsiz` : `${rights.paidCost} ✦`}
             </button>
           )}
           {premium && !isDone && opened && (
@@ -387,6 +481,34 @@ export function HomeScreen() {
         </div>
         <p className="tiny" style={{ margin: '8px 0 0' }}>
           Enerjini seç; kutu açılmadıysa görev buna göre yeniden seçilir. Zorlanmak zorunda değilsin.
+        </p>
+      </Card>
+
+      <Card tight style={{ marginTop: 12 }} className={state.microMode ? 'card--glow' : ''}>
+        <div className="row row--between">
+          <div className="row" style={{ gap: 9 }}>
+            <span style={{ fontSize: 19 }} aria-hidden>⏱️</span>
+            <div>
+              <div className="small strong">Mikro mod · 1 dakika</div>
+              <div className="tiny">
+                {state.microMode
+                  ? day?.micro
+                    ? 'Bugünün kutusu bir dakikalık. Sadece bu kadar vaktin varsa yeter.'
+                    : 'Açık. Sıradaki kutun bir dakikalık olacak.'
+                  : 'Bugün sadece bir dakikan varsa bu modu aç.'}
+              </div>
+            </div>
+          </div>
+          <Button
+            variant={state.microMode ? 'soft' : 'ghost'}
+            onClick={() => state.setMicroMode(!state.microMode)}
+            aria-pressed={state.microMode}
+          >
+            {state.microMode ? 'Açık' : 'Aç'}
+          </Button>
+        </div>
+        <p className="tiny" style={{ margin: '8px 0 0' }}>
+          Mikro görevler gerçekten ~1 dakika sürer. Kutu açıldıysa mod yarına geçer; bugünkü görev değişmez.
         </p>
       </Card>
 
@@ -476,6 +598,25 @@ export function HomeScreen() {
         <Stat value={`${weekCompletions}`} label="bu hafta görev" />
         <Stat value={`${Object.keys(badges).length}`} label="rozet" />
       </div>
+
+      <Card
+        tight
+        style={{ marginTop: 12 }}
+        onClick={() => navigate('/ozet')}
+        role="button"
+        tabIndex={0}
+      >
+        <div className="row" style={{ gap: 10 }}>
+          <span className="mission__icon" style={{ background: 'color-mix(in srgb, var(--good) 14%, transparent)' }}>
+            <CalendarDays size={16} color="var(--good)" />
+          </span>
+          <div className="grow" style={{ minWidth: 0 }}>
+            <div className="small strong" style={{ lineHeight: 1.4 }}>{weekSentence}</div>
+            <div className="tiny" style={{ marginTop: 3 }}>Haftalık özet · aylık kart ve paylaşılabilir rapor</div>
+          </div>
+          <ChevronRight size={16} color="var(--muted)" />
+        </div>
+      </Card>
 
       <Card tight style={{ marginTop: 12 }}>
         <div className="row row--between" style={{ marginBottom: 8 }}>
@@ -644,15 +785,27 @@ export function HomeScreen() {
 
       <section style={{ marginTop: 22 }}>
         <Card tight>
-          <div className="row" style={{ gap: 10 }}>
+          <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
             <div className="mission__icon" style={{ background: 'color-mix(in srgb, var(--accent) 14%, transparent)' }}>
-              <Sparkles size={16} color="var(--accent)" />
+              <Users size={16} color="var(--accent)" />
             </div>
-            <div className="grow">
-              <div style={{ fontSize: '0.86rem', fontWeight: 650 }}>
-                Bugün {formatNumber(community?.total ?? 1248)} küçük cesaret
+            <div className="grow" style={{ minWidth: 0 }}>
+              <div className="small strong">{communitySentenceText}</div>
+              <div className="tiny" style={{ marginTop: 3 }}>
+                Anonim sayaç · isim yok, yorum yok, sıralama yok · {pulse?.live ? 'canlı' : 'örnek veri'}
               </div>
-              <div className="tiny">Toplulukta şu an devam eden görevler · {community?.live ? 'canlı' : 'örnek veri'}</div>
+              <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                {Object.entries(pulse?.byCategory ?? {})
+                  .sort((a, b) => b[1] - a[1])
+                  .slice(0, 3)
+                  .map(([key, count]) => (
+                    <span key={key} className="pill">
+                      <span className="dot" style={{ background: CATEGORIES[key as keyof typeof CATEGORIES]?.color ?? 'var(--muted)' }} />
+                      {CATEGORIES[key as keyof typeof CATEGORIES]?.short.toLocaleLowerCase('tr') ?? key} · {formatNumber(count)}
+                    </span>
+                  ))}
+                {joinedCommunity && <Chip tone="live">sen de varsın</Chip>}
+              </div>
             </div>
             <button type="button" className="btn btn--icon btn--ghost" onClick={() => navigate('/sosyal')} aria-label="Topluluk">
               <ArrowRight size={16} />
@@ -667,18 +820,51 @@ export function HomeScreen() {
         <br />
         Fotoğrafların cihazında kalır; paylaşmak tamamen senin seçimin.
       </p>
-      <div className="row center" style={{ gap: 8 }}>
+      <div className="row center" style={{ gap: 8, flexWrap: 'wrap' }}>
         <button type="button" className="btn btn--quiet" onClick={() => navigate('/ozet')}>
           <Share2 size={14} /> Haftalık özet
         </button>
         <span className="tiny">·</span>
-        <button type="button" className="btn btn--quiet" onClick={() => navigate('/magaza')}>
-          <Sparkles size={14} /> {THEMES.find((t) => t.id === inventory.equipped.theme)?.name}
+        <button type="button" className="btn btn--quiet" onClick={() => navigate('/ozet?donem=ay')}>
+          <CalendarDays size={14} /> Aylık kart
+        </button>
+        <span className="tiny">·</span>
+        <button type="button" className="btn btn--quiet" onClick={() => navigate('/muze')}>
+          <Archive size={14} /> Müze
         </button>
       </div>
       <span className="tiny center-text" style={{ opacity: 0.5 }}>
         {FRAMES.length} çerçeve · {weeklyChallengeFor(new Date()).reward} kıvılcım ödül · {preferences.reduceMotion ? 'sakin mod açık' : 'animasyonlar açık'}
       </span>
+
+      <Sheet open={rerollConfirm} onClose={() => setRerollConfirm(false)} title="Görevi değiştir" eyebrow="Değiştirme hakkı">
+        <div className="stack gap-16">
+          <p className="small muted" style={{ margin: 0 }}>
+            Bugünkü ücretsiz değiştirme hakkını ({rights.limit}) kullandın. Yeni bir görev seçmek {rights.paidCost} kıvılcım.
+            Değiştirmemek de tamamen sorun değil; kutu yarın da burada.
+          </p>
+          <div className="row" style={{ gap: 8 }}>
+            <Chip>Serin: {state.streak.current} gün</Chip>
+            <Chip tone="accent"><Sparkles size={12} /> {state.economy.sparks} kıvılcım</Chip>
+          </div>
+          <Button
+            variant="primary"
+            block
+            disabled={!rights.canPaid}
+            onClick={() => {
+              const result = rerollTask();
+              setRerollConfirm(false);
+              notify(result.message, result.ok ? 'soft' : 'default');
+            }}
+          >
+            {rights.canPaid ? `${rights.paidCost} kıvılcımla değiştir` : `${rights.paidCost - state.economy.sparks} kıvılcım daha gerekiyor`}
+          </Button>
+          <Button variant="ghost" block onClick={() => setRerollConfirm(false)}>Vazgeç</Button>
+          <button type="button" className="btn btn--quiet" onClick={() => navigate('/premium')}>
+            Kutucuk+ ile günde 3 ücretsiz değiştirme
+          </button>
+        </div>
+      </Sheet>
 
       <Sheet
         open={inboxOpen}

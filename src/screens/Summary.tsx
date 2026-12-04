@@ -1,24 +1,37 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { Download, Share2, Sparkles, TrendingUp } from 'lucide-react';
 import { Button, Card, Chip, Progress, ScreenHeader, Segmented, Stat } from '../components/ui';
 import { CATEGORIES, CATEGORY_ORDER } from '../data/tasks';
+import { THEME_BY_ID } from '../data/boxes';
 import { MOODS, moodSentence } from '../data/moods';
 import { Heatmap } from '../components/Heatmap';
 import { dayKey, formatDateTR, monthLabel, weekdayTR, weekStartKey } from '../lib/date';
 import { shareOrCopy } from '../lib/share';
-import { countByCategory, moodAverage, moodCounts, weeklyReport } from '../engine/stats';
+import { categorySentence, countByCategory, moodAverage, moodCounts, weeklyReport } from '../engine/stats';
 import { useGame } from '../store/useGame';
 
 type Mode = 'hafta' | 'ay';
 
 export function SummaryScreen() {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
   const state = useGame();
-  const [mode, setMode] = useState<Mode>('hafta');
+  const initialMode: Mode = params.get('donem') === 'ay' ? 'ay' : 'hafta';
+  const [mode, setMode] = useState<Mode>(initialMode);
   const [image, setImage] = useState<string | null>(null);
   const theme = state.inventory.equipped.theme;
-  const accent = { gece: '#F5B942', seftali: '#FFB08A', orman: '#8FE3B0', okyanus: '#7FD4F0', altin: '#FFD98A', polaroid: '#EADFC8', neon: '#7CFFCB', sakura: '#FFC2D6', kozmos: '#C4B5FD', kadife: '#E8A0B4', kar: '#E6F0FF', bakir: '#F0B27A' }[theme] ?? '#F5B942';
+  const accent = THEME_BY_ID[theme]?.accent ?? '#F5B942';
+
+  useEffect(() => {
+    const next: Mode = params.get('donem') === 'ay' ? 'ay' : 'hafta';
+    setMode(next);
+  }, [params]);
+
+  const changeMode = (next: Mode) => {
+    setMode(next);
+    setParams(next === 'ay' ? { donem: 'ay' } : {}, { replace: true });
+  };
 
   const report = useMemo(() => {
     const now = new Date();
@@ -38,16 +51,21 @@ export function SummaryScreen() {
     const monthKey = dayKey(now).slice(0, 7);
     const items = state.completions.filter((c) => c.day.startsWith(monthKey));
     const byCat = countByCategory(items);
-    const days = new Set(items.map((c) => c.day));
+    const active = new Set(items.map((c) => c.day));
+    const totalDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const days = Array.from({ length: totalDays }, (_, index) => {
+      const key = dayKey(new Date(now.getFullYear(), now.getMonth(), index + 1));
+      return { key, count: items.filter((c) => c.day === key).length };
+    });
     return {
       title: 'Aylık Kutu Raporu',
       range: `${monthLabel(now.getMonth())} ${now.getFullYear()}`,
       total: items.length,
       sparks: items.reduce((sum, c) => sum + c.sparks, 0),
-      activeDays: days.size,
-      days: [] as { key: string; count: number }[],
+      activeDays: active.size,
+      days,
       byCategory: byCat,
-      bestDay: [...days].sort((a, b) => items.filter((c) => c.day === b).length - items.filter((c) => c.day === a).length)[0] ?? null,
+      bestDay: [...active].sort((a, b) => items.filter((c) => c.day === b).length - items.filter((c) => c.day === a).length)[0] ?? null,
     };
   }, [mode, state.completions]);
 
@@ -58,6 +76,7 @@ export function SummaryScreen() {
   }, [report]);
 
   const maxCount = Math.max(1, ...report.days.map((d) => d.count));
+  const sentence = useMemo(() => categorySentence(report.byCategory, mode), [report.byCategory, mode]);
 
   const periodItems = useMemo(() => {
     if (mode === 'hafta') {
@@ -89,7 +108,13 @@ export function SummaryScreen() {
     const H = 1350;
     canvas.width = W;
     canvas.height = H;
-    const ctx = canvas.getContext('2d');
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = canvas.getContext('2d');
+    } catch {
+      // Canvas desteklenmeyen ortamlarda (ör. test) kart üretimi sessizce durur.
+      return;
+    }
     if (!ctx) return;
 
     const bg = ctx.createLinearGradient(0, 0, W, H);
@@ -209,9 +234,9 @@ export function SummaryScreen() {
     if (!image) return;
     try {
       const blob = await (await fetch(image)).blob();
-      const file = new File([blob], 'kutucuk-ozet.png', { type: 'image/png' });
+      const file = new File([blob], `kutucuk-${mode}.png`, { type: 'image/png' });
       if (navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: 'Kutucuk özetim', text: 'Kutucuk’ta bu dönem ne yaptım?' });
+        await navigator.share({ files: [file], title: mode === 'ay' ? 'Kutucuk aylık kartım' : 'Kutucuk haftalık özetim', text: 'Kutucuk’ta bu dönem ne yaptım?' });
         return;
       }
     } catch {
@@ -227,7 +252,7 @@ export function SummaryScreen() {
 
       <Segmented
         value={mode}
-        onChange={setMode}
+        onChange={(next) => changeMode(next as Mode)}
         items={[
           { id: 'hafta', label: 'Bu hafta' },
           { id: 'ay', label: 'Bu ay' },
@@ -249,23 +274,33 @@ export function SummaryScreen() {
         </div>
       </Card>
 
-      {mode === 'hafta' && (
-        <Card tight style={{ marginTop: 12 }}>
-          <div className="row row--between" style={{ marginBottom: 12 }}>
-            <span className="label">Gün gün</span>
-            <span className="tiny">{weekStartKey(dayKey())} haftası</span>
+      <Card tight style={{ marginTop: 12 }}>
+        <div className="row" style={{ gap: 10 }}>
+          <span className="mission__icon" style={{ background: 'color-mix(in srgb, var(--good) 14%, transparent)' }}>📊</span>
+          <div className="grow">
+            <div className="small strong" style={{ lineHeight: 1.45 }}>{sentence}</div>
+            <div className="tiny" style={{ marginTop: 3 }}>
+              {mode === 'hafta' ? 'Haftalık özet' : 'Aylık kart'} · yalnızca cihazında hesaplanır
+            </div>
           </div>
-          <div className="week-bars">
-            {report.days.map((d) => (
-              <div key={d.key} className="week-bar" title={`${formatDateTR(d.key)} · ${d.count} görev`}>
-                <span className="tiny" style={{ opacity: d.count ? 1 : 0.4 }}>{d.count || ''}</span>
-                <div className="week-bar__fill" style={{ height: `${8 + (d.count / maxCount) * 74}%`, opacity: d.count ? 1 : 0.18 }} />
-                <span className="week-bar__label">{weekdayTR(d.key).slice(0, 3)}</span>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
+        </div>
+      </Card>
+
+      <Card tight style={{ marginTop: 12 }}>
+        <div className="row row--between" style={{ marginBottom: 12 }}>
+          <span className="label">Gün gün</span>
+          <span className="tiny">{mode === 'hafta' ? `${weekStartKey(dayKey())} haftası` : report.range}</span>
+        </div>
+        <div className={mode === 'hafta' ? 'week-bars' : 'week-bars week-bars--month'}>
+          {report.days.map((d) => (
+            <div key={d.key} className="week-bar" title={`${formatDateTR(d.key)} · ${d.count} görev`}>
+              <span className="tiny" style={{ opacity: d.count ? 1 : 0.4 }}>{d.count || ''}</span>
+              <div className="week-bar__fill" style={{ height: `${8 + (d.count / maxCount) * 74}%`, opacity: d.count ? 1 : 0.18 }} />
+              <span className="week-bar__label">{mode === 'hafta' ? weekdayTR(d.key).slice(0, 3) : d.key.slice(-2)}</span>
+            </div>
+          ))}
+        </div>
+      </Card>
 
       <Card tight style={{ marginTop: 12 }}>
         <div className="row row--between" style={{ marginBottom: 10 }}>

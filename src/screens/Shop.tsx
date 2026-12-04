@@ -58,7 +58,8 @@ export function ShopScreen() {
       {tab === 'theme' && (
         <div className="stack gap-8" style={{ marginTop: 14 }}>
           {THEMES.map((theme) => {
-            const owned = inventory.owned.includes(theme.id) || theme.price === 0;
+            const seasonalLocked = Boolean(theme.seasonal && !inventory.owned.includes(theme.id));
+            const owned = inventory.owned.includes(theme.id) || (theme.price === 0 && !theme.seasonal);
             const active = inventory.equipped.theme === theme.id;
             return (
               <Card key={theme.id} tight className={active ? 'card--glow' : ''}>
@@ -70,14 +71,18 @@ export function ShopScreen() {
                     <div style={{ fontWeight: 700, fontSize: '0.94rem' }}>{theme.name}</div>
                     <div className="tiny">{theme.desc}</div>
                     <div className="row" style={{ gap: 6, marginTop: 4 }}>
-                      {owned ? (
+                      {seasonalLocked ? (
+                        <Chip tone="accent">Sezonluk · kutuyla gelir</Chip>
+                      ) : owned ? (
                         <Chip tone={active ? 'live' : undefined}>{active ? 'Kullanılıyor' : 'Sende var'}</Chip>
                       ) : (
                         <span className="price-tag"><Sparkles size={11} /> {theme.price}</span>
                       )}
                     </div>
                   </div>
-                  {owned ? (
+                  {seasonalLocked ? (
+                    <Button variant="ghost" disabled>Sezonu bekle</Button>
+                  ) : owned ? (
                     <Button variant={active ? 'ghost' : 'soft'} onClick={() => state.equip('theme', theme.id)} disabled={active}>
                       {active ? <Check size={15} /> : 'Seç'}
                     </Button>

@@ -74,6 +74,7 @@ export function badgeStats(state: AppState): BadgeStats {
     returnedAfterBreak: returnedAfterBreak(completions),
     perfectWeeks: perfectWeeks(completions),
     rituals: state.ritualClaims?.length ?? 0,
+    seasons: state.seasonClaims?.length ?? 0,
   };
 }
 
@@ -281,4 +282,24 @@ export function yearlyWrap(state: AppState, year = new Date().getFullYear()): Ye
     activeWeeks: weeksActive,
     oneLine,
   };
+}
+
+/**
+ * 0.15.0 · "Bu hafta 4 sosyal, 2 beden görevi yaptın." cümlesi.
+ * Sıfır günlerde suçlayıcı olmayan tek cümlelik bir davet döner.
+ */
+export function categorySentence(
+  byCategory: Partial<Record<CategoryId, number>>,
+  period: 'hafta' | 'ay' = 'hafta',
+): string {
+  const entries = (Object.entries(byCategory) as [CategoryId, number][])
+    .filter(([, count]) => count > 0)
+    .sort((a, b) => b[1] - a[1]);
+  const label = period === 'hafta' ? 'Bu hafta' : 'Bu ay';
+  if (!entries.length) return `${label} henüz bir görev yok. Küçük bir adım yeter.`;
+  const parts = entries
+    .slice(0, 3)
+    .map(([id, count]) => `${count} ${CATEGORIES[id].short.toLocaleLowerCase('tr')}`);
+  const extra = entries.length > 3 ? ` ve ${entries.length - 3} kategori daha` : '';
+  return `${label} ${parts.join(', ')} görevi yaptın${extra}.`;
 }

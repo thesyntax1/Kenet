@@ -22,6 +22,7 @@ import {
   Sprout,
   UserPlus,
   Users,
+  Archive,
 } from 'lucide-react';
 import { Button, Card, Chip, Progress, SectionTitle, Sheet, Stat, Toggle } from '../components/ui';
 import { AVATARS, THEMES, THEME_BY_ID } from '../data/boxes';
@@ -213,6 +214,16 @@ export function ProfileScreen() {
             <Sparkles size={18} color="var(--good)" />
             <div className="small strong" style={{ marginTop: 8 }}>Haftalık özet</div>
             <div className="tiny">Paylaşılabilir rapor</div>
+          </Card>
+          <Card tight onClick={() => navigate('/ozet?donem=ay')} style={{ textAlign: 'left' }}>
+            <CalendarDays size={18} color="var(--accent)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Aylık kart</div>
+            <div className="tiny">Ayın kartpostalı · PNG</div>
+          </Card>
+          <Card tight onClick={() => navigate('/muze')} style={{ textAlign: 'left' }}>
+            <Archive size={18} color="var(--accent)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Kutucuk Müzesi</div>
+            <div className="tiny">{state.completions.length} kartpostal · {Object.keys(state.badges).length} rozet</div>
           </Card>
           <Card tight onClick={() => navigate('/nefes')} style={{ textAlign: 'left' }}>
             <Wind size={18} color="var(--good)" />

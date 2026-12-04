@@ -12,6 +12,7 @@ import { recommendTask, chooseBoxType } from '../engine/recommend';
 import { randomId } from '../engine/rng';
 import { addDays, dayKey, daysBetween, weekStartKey } from '../lib/date';
 import { RITUAL_BY_ID } from '../data/rituals';
+import { SEASON_BY_ID, activeSeason, seasonClaimKey } from '../data/seasons';
 import type {
   AppState,
   BoxType,
@@ -98,6 +99,10 @@ function defaultState(): AppState {
     failures: [],
     lastResult: null,
     toast: null,
+    microMode: false,
+    seasonClaims: [],
+    pendingSeasonal: null,
+    communitySteps: {},
   };
 }
 
@@ -165,6 +170,11 @@ interface GameActions {
   exportState: () => string;
   resetAll: () => void;
   setTutorialStep: (step: number) => void;
+  /** Mikro mod: bugünün kutusu açılmadıysa hemen bir dakikalık göreve döner. */
+  setMicroMode: (value: boolean) => void;
+  /** Sezon kutusunu al: tema + kıvılcım + sezonluk görev. */
+  claimSeasonalBox: () => { ok: boolean; message: string; sparks?: number; themeId?: string };
+  markCommunityStep: (day: string, taskId: string) => void;
 }
 
 export function rarityForBox(box: BoxType): Rarity {
@@ -185,8 +195,18 @@ function missionProgress(state: AppState): string[] {
   return progress;
 }
 
-function buildDay(state: AppState, boxType: BoxType, exclude: string[], attempt = 0, gentle = false): DayState {
-  const today = dayKey();
+function buildDay(
+  state: AppState,
+  boxType: BoxType,
+  exclude: string[],
+  attempt = 0,
+  opts: { gentle?: boolean; season?: string; micro?: boolean; date?: string } = {},
+): DayState {
+  const gentle = Boolean(opts.gentle);
+  const season = opts.season;
+  // Sezon kutusu her zaman önceliklidir; mikro bayrağı yalnızca açıkça verilirse ya da yeni gün kurulurken uygulanır.
+  const micro = !season && ('micro' in opts ? Boolean(opts.micro) : state.microMode);
+  const today = opts.date ?? dayKey();
   const lastSeen = state.seen;
   const recentFailures = state.failures
     .filter((f) => daysBetween(f.day, today) <= 7)
@@ -201,7 +221,9 @@ function buildDay(state: AppState, boxType: BoxType, exclude: string[], attempt 
     boxType,
     streak: state.streak.current,
     energy: gentle ? 'nazik' : state.energy,
-    seedKey: `${today}:${boxType}:${attempt}${gentle ? ':gentle' : ''}`,
+    seedKey: `${today}:${boxType}:${attempt}${gentle ? ':gentle' : ''}${micro ? ':mikro' : ''}${season ? `:${season}` : ''}`,
+    season,
+    micro,
   });
   return {
     date: today,
@@ -212,9 +234,11 @@ function buildDay(state: AppState, boxType: BoxType, exclude: string[], attempt 
     rerolls: 0,
     assignedAt: new Date().toISOString(),
     rerolledIds: exclude,
-    reasons: gentle ? ['Dün olmadı; bugün daha yumuşak bir kutu seçtik', ...reasons.slice(0, 1)] : reasons,
+    reasons: gentle ? ['Dün olmadı; bugün daha yumuşak bir kutu seçtik', ...reasons.slice(0, 2)] : reasons,
     rarity: rarityForBox(boxType),
     gentle,
+    season,
+    micro: micro || undefined,
   };
 }
 
@@ -253,7 +277,21 @@ export const useGame = create<AppState & GameActions>()(
         const yesterdayStatus = state.days[yesterday]?.status;
         // Ceza yok: dün yapılamadıysa bugün daha kolay bir kutu gelir.
         const gentle = yesterdayStatus === 'yapilmadi' || yesterdayStatus === 'ertelendi';
-        const day = buildDay({ ...state, streak }, gentle ? 'donus' : boxType, [], 0, gentle);
+        // Sezon kutusu varsa önce o; yoksa mikro mod günlük kutuya dönüşür.
+        const todaySeason = activeSeason();
+        const pendingSeason =
+          state.pendingSeasonal && todaySeason?.id === state.pendingSeasonal ? state.pendingSeasonal : null;
+        const micro = !pendingSeason && state.microMode;
+        const finalType: BoxType = pendingSeason ? 'hediye' : micro ? 'gunluk' : gentle ? 'donus' : boxType;
+        const day = buildDay({ ...state, streak }, finalType, [], 0, {
+          gentle,
+          season: pendingSeason ?? undefined,
+          micro,
+        });
+        if (pendingSeason) {
+          const season = SEASON_BY_ID[pendingSeason as keyof typeof SEASON_BY_ID];
+          day.reasons = [`${season?.name ?? 'Sezon'} kutusu yarından bugüne geldi`, ...(day.reasons ?? []).slice(0, 2)];
+        }
         const seen = { ...state.seen, [day.taskId as string]: today };
         const keptDays: Record<string, DayState> = {};
         const cutoff = addDays(today, -180);
@@ -266,6 +304,7 @@ export const useGame = create<AppState & GameActions>()(
           days: { ...keptDays, [today]: day },
           meta: { date: today, ids: DAILY_MISSIONS.map((m) => m.id), claimed: [], bonusClaimed: false },
           lastOpen: new Date().toISOString(),
+          pendingSeasonal: pendingSeason ? null : state.pendingSeasonal,
         });
       },
 
@@ -292,6 +331,8 @@ export const useGame = create<AppState & GameActions>()(
         const day = state.days[today];
         if (!day) return;
         const nextType = boxType ?? day.boxType;
+        // Geri dönüş kutusu ilk açılışta küçük bir "seni özledik" hediyesi verir.
+        const welcomeBack = nextType === 'donus' && !day.openedAt;
         set({
           days: {
             ...state.days,
@@ -303,6 +344,12 @@ export const useGame = create<AppState & GameActions>()(
               openedAt: day.openedAt ?? new Date().toISOString(),
             },
           },
+          ...(welcomeBack
+            ? {
+                economy: { ...state.economy, sparks: state.economy.sparks + 15, lifetimeSparks: state.economy.lifetimeSparks + 15 },
+                toast: { id: randomId('toast'), text: 'Seni özledik. Geri dönüş hediyesi: +15 kıvılcım', tone: 'soft' as const },
+              }
+            : {}),
         });
       },
 
@@ -316,8 +363,9 @@ export const useGame = create<AppState & GameActions>()(
         const day = state.days[today];
         if (!day) return false;
         if (day.rerolledIds.length > 0) return false;
-        const next = buildDay(state, 'nadir', [day.taskId as string], 1);
+        const next = buildDay(state, 'nadir', [day.taskId as string], 1, { season: day.season, micro: false });
         next.isWelcome = day.isWelcome;
+        next.gentle = day.gentle;
         set({
           days: { ...state.days, [today]: next },
           seen: { ...state.seen, [next.taskId as string]: today },
@@ -337,7 +385,11 @@ export const useGame = create<AppState & GameActions>()(
           return { ok: false, message: `Değiştirme hakkın bitti. ${REROLL_COST} kıvılcım gerekiyor.` };
         }
         const exclude = [...day.rerolledIds, day.taskId];
-        const next = buildDay(state, day.boxType, exclude, day.rerolls + 1);
+        const next = buildDay(state, day.boxType, exclude, day.rerolls + 1, {
+          season: day.season,
+          micro: day.micro,
+          gentle: day.gentle,
+        });
         next.isWelcome = day.isWelcome;
         next.rerolls = day.rerolls + 1;
         next.openedAt = day.openedAt;
@@ -523,8 +575,11 @@ export const useGame = create<AppState & GameActions>()(
         const day = state.days[today];
         if (!day) return;
         set({
-          days: { ...state.days, [today]: { ...day, status: 'ertelendi' } },
-          toast: { id: randomId('toast'), text: 'Not aldım. Kutu burada, hazır olduğunda aç.', tone: 'soft' },
+          days: {
+            ...state.days,
+            [today]: { ...day, status: 'ertelendi', postponedAt: new Date().toISOString() },
+          },
+          toast: { id: randomId('toast'), text: 'Sonra dedin. Kutu burada kalıyor; istediğinde açabilirsin.', tone: 'soft' },
         });
       },
 
@@ -742,7 +797,11 @@ export const useGame = create<AppState & GameActions>()(
         const today = dayKey();
         const day = state.days[today];
         if (day && !day.openedAt) {
-          const rebuilt = buildDay({ ...state, energy }, day.boxType, []);
+          const rebuilt = buildDay({ ...state, energy }, day.boxType, [], 0, {
+            season: day.season,
+            micro: day.micro,
+            gentle: day.gentle,
+          });
           set({ energy, days: { ...state.days, [today]: { ...rebuilt, boxType: day.boxType } } });
           return;
         }
@@ -973,6 +1032,113 @@ export const useGame = create<AppState & GameActions>()(
 
       setTutorialStep: (step) => set({ tutorialStep: step }),
 
+      setMicroMode: (value) => {
+        const state = get();
+        const today = dayKey();
+        const day = state.days[today];
+        if (!value) {
+          set({ microMode: false, toast: { id: randomId('toast'), text: 'Mikro mod kapandı. Yarın normal kutuya dönersin.', tone: 'soft' } });
+          return;
+        }
+        if (!day) {
+          set({ microMode: true, toast: { id: randomId('toast'), text: 'Mikro mod açık. Kutun bir dakikalık olacak.', tone: 'soft' } });
+          return;
+        }
+        if (day.season) {
+          set({ microMode: true, toast: { id: randomId('toast'), text: 'Mikro mod açık. Sezon kutusundan sonra uygulanacak.', tone: 'soft' } });
+          return;
+        }
+        if (day.openedAt) {
+          set({ microMode: true, toast: { id: randomId('toast'), text: 'Mikro mod açık. Yarınki kutu bir dakikalık olacak.', tone: 'soft' } });
+          return;
+        }
+        const rebuilt = buildDay(state, 'gunluk', [], 0, { micro: true, gentle: day.gentle });
+        set({
+          microMode: true,
+          days: { ...state.days, [today]: rebuilt },
+          seen: { ...state.seen, [rebuilt.taskId as string]: today },
+          toast: { id: randomId('toast'), text: 'Mikro mod açık: bugün sadece bir dakikan varsa.', tone: 'soft' },
+        });
+      },
+
+      claimSeasonalBox: () => {
+        const state = get();
+        const season = activeSeason();
+        if (!season) {
+          return { ok: false, message: 'Şu an aktif bir sezon yok. Yakında yeni bir kutu gelir.' };
+        }
+        const key = seasonClaimKey(season);
+        if (state.seasonClaims.includes(key)) {
+          return { ok: false, message: 'Bu sezonun kutusunu zaten aldın. Müzede duruyor.' };
+        }
+        if (!state.profile.onboardingDone) {
+          return { ok: false, message: 'Önce ilk kutunu aç, sonra sezon kutusu gelir.' };
+        }
+        const today = dayKey();
+        const day = state.days[today];
+        const canReplace = Boolean(day && !day.openedAt && day.status === 'yeni');
+        let days = state.days;
+        if (canReplace && day) {
+          const next = buildDay(state, 'hediye', [], 0, { season: season.id, micro: false });
+          next.reasons = [`${season.name} için özel bir kutu`, season.blurb];
+          days = { ...state.days, [today]: next };
+        }
+        const owned = Array.from(new Set([...state.inventory.owned, season.themeId]));
+        const nextTaskId = days[today]?.taskId;
+        const nextState = {
+          seasonClaims: [...state.seasonClaims, key].slice(-24),
+          pendingSeasonal: canReplace ? null : season.id,
+          days,
+          seen: canReplace && nextTaskId ? { ...state.seen, [nextTaskId]: today } : state.seen,
+          economy: {
+            ...state.economy,
+            sparks: state.economy.sparks + 25,
+            lifetimeSparks: state.economy.lifetimeSparks + 25,
+          },
+          inventory: {
+            ...state.inventory,
+            owned,
+            equipped: { ...state.inventory.equipped, theme: season.themeId },
+          },
+          inbox: [
+            {
+              id: randomId('in'),
+              at: new Date().toISOString(),
+              title: `${season.name} kutusu geldi`,
+              body: canReplace
+                ? 'Bugünün kutusu sezonluk oldu. Tema envanterine eklendi, +25 kıvılcım.'
+                : 'Bugünkü kutun açıldı; sezon kutusu yarın seni bekleyecek. Tema ve +25 kıvılcım şimdiden sende.',
+              kind: 'sistem' as const,
+              read: false,
+            },
+            ...state.inbox,
+          ].slice(0, 100),
+          toast: {
+            id: randomId('toast'),
+            text: canReplace
+              ? `${season.name} kutusu açıldı · tema sende, +25 kıvılcım`
+              : `${season.name} kutusu yarına hazır · tema sende, +25 kıvılcım`,
+            tone: 'success' as const,
+          },
+        };
+        set(nextState);
+        return {
+          ok: true,
+          message: canReplace ? 'Sezon kutusu bugünün kutusu oldu.' : 'Sezon kutusu yarına hazırlandı.',
+          sparks: 25,
+          themeId: season.themeId,
+        };
+      },
+
+      markCommunityStep: (day, taskId) => {
+        const state = get();
+        if (state.communitySteps[day] === taskId) return;
+        const entries = Object.entries({ ...state.communitySteps, [day]: taskId })
+          .sort(([a], [b]) => (a < b ? -1 : 1))
+          .slice(-365);
+        set({ communitySteps: Object.fromEntries(entries) });
+      },
+
       exportState: () => JSON.stringify(get(), null, 2),
 
       importState: (data) => {
@@ -1033,6 +1199,13 @@ export const useGame = create<AppState & GameActions>()(
               : current.ritual,
           ritualClaims: Array.isArray(p.ritualClaims) ? p.ritualClaims : current.ritualClaims,
           inbox: Array.isArray(p.inbox) ? p.inbox : current.inbox,
+          microMode: typeof p.microMode === 'boolean' ? p.microMode : current.microMode,
+          seasonClaims: Array.isArray(p.seasonClaims) ? p.seasonClaims.filter((id): id is string => typeof id === 'string') : current.seasonClaims,
+          pendingSeasonal: typeof p.pendingSeasonal === 'string' ? p.pendingSeasonal : current.pendingSeasonal,
+          communitySteps:
+            p.communitySteps && typeof p.communitySteps === 'object' && !Array.isArray(p.communitySteps)
+              ? p.communitySteps
+              : current.communitySteps,
           toast: null,
           lastResult: null,
         };
@@ -1040,6 +1213,21 @@ export const useGame = create<AppState & GameActions>()(
     },
   ),
 );
+
+/** "Değiştir" hakkı: günde 1 ücretsiz, premium 3; sonrası 20 kıvılcım. */
+export function rerollRights(state: AppState) {
+  const day = state.days[dayKey()];
+  const used = day?.rerolls ?? 0;
+  const limit = state.premium ? PREMIUM_REROLLS : TOTAL_FREE_REROLLS;
+  return {
+    limit,
+    used,
+    freeLeft: Math.max(0, limit - used),
+    paidCost: REROLL_COST,
+    canPaid: state.economy.sparks >= REROLL_COST,
+    isFree: used < limit,
+  };
+}
 
 /** UI yardımcıları */
 export function useToday() {

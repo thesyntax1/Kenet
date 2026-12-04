@@ -1,7 +1,7 @@
 /** Tek kaynak: sürüm bilgisi. `package.json` ile elle senkron tutulur. */
-export const APP_VERSION = '0.14.0';
+export const APP_VERSION = '0.15.0';
 export const APP_CODENAME = 'Kutu';
-export const APP_BUILD = '2026.12.24';
+export const APP_BUILD = '2026.12.04';
 export const SUPPORT_EMAIL = 'merhaba@kutucuk.app';
 
 export const isDevBuild = (): boolean => {

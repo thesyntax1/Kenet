@@ -111,6 +111,12 @@ export interface DayState {
   rerolledIds: string[];
   reasons?: string[];
   rarity?: Rarity;
+  /** Aktif sezon kutusuysa sezon kimliği. */
+  season?: string;
+  /** Mikro mod ile seçilmiş bir dakikalık görev. */
+  micro?: boolean;
+  /** "Sonra" dendiyse zaman damgası; kutu silinmez, yarın da burada kalır. */
+  postponedAt?: string;
 }
 
 export interface DailyMetaState {
@@ -206,6 +212,14 @@ export interface AppState {
   failures: { at: string; category: CategoryId; day: string }[];
   lastResult: CompletionResult | null;
   toast: { id: string; text: string; tone?: 'default' | 'success' | 'soft' } | null;
+  /** 0.15.0 · Mikro mod tercihi (1 dakikalık görevler). */
+  microMode: boolean;
+  /** Alınan sezon kutuları: `${seasonId}-${yıl}`. */
+  seasonClaims: string[];
+  /** Bugün açılamayan sezon kutusu yarına taşınır. */
+  pendingSeasonal: string | null;
+  /** Gün → görev kimliği: anonim topluluk sayacına katıldığın günler. */
+  communitySteps: Record<string, string>;
 }
 
 export type InboxKind = 'rozet' | 'seviye' | 'meydan' | 'sistem' | 'seri';

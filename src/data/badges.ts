@@ -26,6 +26,7 @@ export interface BadgeStats {
   returnedAfterBreak: boolean;
   perfectWeeks: number;
   rituals: number;
+  seasons: number;
 }
 
 export interface Badge {
@@ -58,6 +59,7 @@ export const BADGES: Badge[] = [
   { id: 'arsivci', name: 'Arşivci', desc: '150 farklı görev tamamla', icon: '🏛️', tier: 'efsane', check: (s) => s.distinct >= 150 },
   { id: 'kaos-ustasi', name: 'Kaos Ustası', desc: '10 gizemli görev tamamla', icon: '🎲', tier: 'gümüş', check: (s) => s.mystery >= 10 },
   { id: 'geri-donen', name: 'Geri Dönen', desc: '7 gün aradan sonra geri dön', icon: '🪃', tier: 'gümüş', check: (s) => s.returnedAfterBreak },
+  { id: 'sezon-yolcusu', name: 'Sezon Yolcusu', desc: '2 farklı sezon kutusu al', icon: '🍂', tier: 'gümüş', check: (s) => s.seasons >= 2 },
   { id: 'comert', name: 'Cömert', desc: '5 başkasına iyilik görevi tamamla', icon: '🤲', tier: 'altın', check: (s) => s.kindness >= 5 },
   { id: 'sessiz-bilge', name: 'Sessiz Bilge', desc: '10 zihin görevi tamamla', icon: '🧘', tier: 'gümüş', check: (s) => c(s, 'zihin') >= 10 },
   { id: 'yeni-rota', name: 'Yeni Rota', desc: '10 farklı yoldan git', icon: '🧭', tier: 'altın', check: (s) => c(s, 'gizem') >= 20 },

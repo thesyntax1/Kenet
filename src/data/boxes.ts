@@ -60,7 +60,7 @@ export const BOXES: Record<BoxType, BoxDef> = {
     rarity: 'gizli',
     sparks: 40,
     blurb: 'Nereden çıktığı belli değil. Açmadan bilemezsin.',
-    condition: '%5 sürpriz şans',
+    condition: 'Her gün %5 · seri şartı yok',
     gradient: 'linear-gradient(155deg,#3DDC97 0%,#0F9B73 50%,#0B4F46 100%)',
     ribbon: '#052E2B',
     glow: 'rgba(61,220,151,.45)',
@@ -128,6 +128,8 @@ export interface ThemeDef {
   free?: boolean;
   premium?: boolean;
   unlockLevel?: number;
+  /** Sezon kutusundan kazanılır; mağazada satılmaz. */
+  seasonal?: 'yilbasi' | 'sinav' | 'bahar' | 'bayram';
 }
 
 export const THEMES: ThemeDef[] = [
@@ -154,6 +156,11 @@ export const THEMES: ThemeDef[] = [
   { id: 'gokyuzu', name: 'Gökyüzü', desc: 'Açık mavi, uzun bir öğleden sonra.', price: 300, accent: '#9CC8FF', paper: '#111A26', boxGradient: 'linear-gradient(155deg,#CFE6FF,#6FA8E0 55%,#2F5A8C)', ribbon: '#14324F', glow: 'rgba(156,200,255,.34)' },
   { id: 'zumrut', name: 'Zümrüt', desc: 'Derin yeşil, parlak bir taş gibi.', price: 320, accent: '#7BE0B0', paper: '#0F1F1B', boxGradient: 'linear-gradient(155deg,#C2F5DA,#3FAF84 55%,#14614A)', ribbon: '#073328', glow: 'rgba(123,224,176,.36)' },
   { id: 'visne', name: 'Vişne', desc: 'Koyu kırmızı, tatlı bir serinlik.', price: 300, accent: '#F08AA8', paper: '#221319', boxGradient: 'linear-gradient(155deg,#FFC0D2,#C84A70 55%,#6E1C36)', ribbon: '#3B0C1B', glow: 'rgba(240,138,168,.34)' },
+  // 0.15.0 · Sezonluk temalar: yalnızca sezon kutusundan kazanılır, satın alınamaz.
+  { id: 'yilbasi-isiklari', name: 'Yılbaşı Işıkları', desc: 'Sıcak sarı ışıklar, kırmızı bir kurdele.', price: 0, accent: '#FFD98A', paper: '#1A1410', boxGradient: 'linear-gradient(155deg,#FFE7B0,#D9A441 55%,#7A2E2E)', ribbon: '#4A1616', glow: 'rgba(255,217,138,.42)', seasonal: 'yilbasi' },
+  { id: 'sinav-gecesi', name: 'Sınav Gecesi', desc: 'Mavi bir masa lambası, açık bir defter.', price: 0, accent: '#A8C8F0', paper: '#101827', boxGradient: 'linear-gradient(155deg,#CFE0FF,#6F8FC8 55%,#2E3F6B)', ribbon: '#14213F', glow: 'rgba(168,200,240,.38)', seasonal: 'sinav' },
+  { id: 'bahar-cicegi', name: 'Bahar Çiçeği', desc: 'Pembe bir çiçek, yeşil bir dal.', price: 0, accent: '#FFC2D6', paper: '#1B1F18', boxGradient: 'linear-gradient(155deg,#FFD9E5,#F0A0B8 55%,#5E8A5A)', ribbon: '#2F4A2C', glow: 'rgba(255,194,214,.36)', seasonal: 'bahar' },
+  { id: 'bayram-sekeri', name: 'Bayram Şekeri', desc: 'Renkli bir tabak, tarçınlı bir koku.', price: 0, accent: '#FFC09A', paper: '#211812', boxGradient: 'linear-gradient(155deg,#FFE1C0,#E89A63 55%,#8A3D2A)', ribbon: '#4A2318', glow: 'rgba(255,192,154,.36)', seasonal: 'bayram' },
 ];
 
 export const THEME_BY_ID: Record<string, ThemeDef> = Object.fromEntries(THEMES.map((t) => [t.id, t]));

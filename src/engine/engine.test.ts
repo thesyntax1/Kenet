@@ -4,8 +4,8 @@ import { completionReward, rewardsBetween, healthScore, streakMultiplier } from 
 import { applyCompletion, refillMonthlyFreezes } from './streak';
 import { levelFromXp, thresholdForLevel } from '../data/levels';
 import { TASKS } from '../data/tasks';
-import { isTaskEligible, recommendTask } from './recommend';
-import { countByCategory, completionRate, heatmap, moodAverage, moodCounts, weeklyReport, yearlyWrap } from './stats';
+import { chooseBoxType, isTaskEligible, recommendTask } from './recommend';
+import { categorySentence, countByCategory, completionRate, heatmap, moodAverage, moodCounts, weeklyReport, yearlyWrap } from './stats';
 import { seededRandom, weightedPick } from './rng';
 import type { Completion, Profile, StreakState } from '../types';
 import { useGame } from '../store/useGame';
@@ -21,7 +21,10 @@ import { moodStrip, moodStripSummary, ritualProgress } from './rhythm';
 import { RITUALS, ritualSteps, suggestedRitual } from '../data/rituals';
 import { ceremonyHash, openingChime, openingDuration, openingHapticPattern, openingLabel } from './ceremony';
 import type { AppState } from '../types';
-import { TASK_STATS } from '../data/tasks';
+import { TASK_STATS, isMicroTask, isSecretTask } from '../data/tasks';
+import { SEASONS, activeSeason, seasonDaysLeft } from '../data/seasons';
+import { communitySentence, demoPulse } from '../lib/community';
+import { THEMES } from '../data/boxes';
 
 const baseStreak: StreakState = {
   current: 4,
@@ -604,5 +607,101 @@ describe('kutu açılış töreni', () => {
     expect(duration).toBeLessThanOrEqual(1500);
     expect(openingLabel('2026-03-10').length).toBeGreaterThan(3);
     expect(ceremonyHash('2026-03-10')).toBe(ceremonyHash('2026-03-10'));
+  });
+});
+
+
+describe('0.15.0 · gizli kutu, mikro mod ve sezonlar', () => {
+  const profile: Profile = {
+    name: 'Selin',
+    pronoun: 'sen',
+    categories: ['sosyal', 'beden', 'zihin', 'yaraticilik', 'iliski', 'gizem'],
+    difficulty: 2,
+    dailyMinutes: 15,
+    notifyHour: 20,
+    socialEnabled: true,
+    ageBucket: '25-34',
+    onboardingDone: true,
+    flexibleStreak: true,
+    quietHours: true,
+    joinedAt: '2026-02-01T10:00:00.000Z',
+  };
+  const base = {
+    now: new Date('2026-12-03T09:00:00'),
+    profile,
+    history: [],
+    lastSeen: {},
+    streak: 4,
+  };
+  const seq = (...values: number[]) => {
+    let index = 0;
+    return () => values[Math.min(index++, values.length - 1)] ?? 0;
+  };
+
+  it('gizli kutu %5 bağımsız şansla ve seri şartı olmadan gelir', () => {
+    expect(chooseBoxType({ streak: 0, daysSinceLast: 1, premium: false, rand: seq(0.01, 0.9) })).toBe('gizli');
+    expect(chooseBoxType({ streak: 0, daysSinceLast: 1, premium: false, rand: seq(0.5) })).toBe('gunluk');
+    expect(chooseBoxType({ streak: 8, daysSinceLast: 1, premium: false, rand: seq(0.5, 0.1) })).toBe('efsane');
+    expect(chooseBoxType({ streak: 3, daysSinceLast: 1, premium: false, rand: seq(0.5, 0.2) })).toBe('nadir');
+  });
+
+  it('geri dönüş kutusu her zaman gizli kutudan önce gelir', () => {
+    expect(chooseBoxType({ streak: 30, daysSinceLast: 8, premium: true, rand: () => 0.001 })).toBe('donus');
+  });
+
+  it('gizli ve mikro görevler yalnızca kendi kutularında çalışır', () => {
+    const secret = TASKS.find(isSecretTask)!;
+    const micro = TASKS.find(isMicroTask)!;
+    expect(isTaskEligible(secret, { ...base, boxType: 'gunluk' })).toBe(false);
+    expect(isTaskEligible(secret, { ...base, boxType: 'gizli' })).toBe(true);
+    expect(isTaskEligible(micro, { ...base, boxType: 'gunluk' })).toBe(false);
+    expect(isTaskEligible(micro, { ...base, boxType: 'gunluk', micro: true })).toBe(true);
+  });
+
+  it('sezonluk görev yalnızca kendi sezonunda havuza girer', () => {
+    const seasonal = TASKS.find((task) => task.flags.some((flag) => flag.startsWith('sezon:')))!;
+    const season = seasonal.flags.find((flag) => flag.startsWith('sezon:'))!.slice(6);
+    expect(isTaskEligible(seasonal, { ...base, boxType: 'hediye' })).toBe(false);
+    expect(isTaskEligible(seasonal, { ...base, boxType: 'hediye', season })).toBe(true);
+  });
+
+  it('mikro ve gizli havuzlar beklenen büyüklükte', () => {
+    expect(TASKS.filter(isMicroTask).length).toBeGreaterThanOrEqual(12);
+    expect(TASKS.filter(isSecretTask).length).toBeGreaterThanOrEqual(8);
+    expect(TASKS.filter(isMicroTask).every((task) => task.duration === 'kisa')).toBe(true);
+    expect(TASK_STATS.total).toBeGreaterThanOrEqual(380);
+  });
+
+  it('gizli kutu ve sezon kutusu kendi özel havuzundan görev seçer', () => {
+    const gizli = recommendTask({ ...base, boxType: 'gizli' });
+    expect(isSecretTask(gizli.task)).toBe(true);
+    const sezon = recommendTask({ ...base, boxType: 'hediye', season: 'yilbasi' });
+    expect(sezon.task.flags).toContain('sezon:yilbasi');
+    const mikro = recommendTask({ ...base, boxType: 'gunluk', micro: true });
+    expect(isMicroTask(mikro.task)).toBe(true);
+  });
+
+  it('sezon pencereleri takvime göre açılır', () => {
+    expect(activeSeason(new Date(2026, 11, 3))?.id).toBe('yilbasi');
+    expect(activeSeason(new Date(2026, 0, 20))?.id).toBe('sinav');
+    expect(activeSeason(new Date(2026, 2, 10))?.id).toBe('bahar');
+    expect(activeSeason(new Date(2026, 6, 1))).toBeNull();
+    expect(seasonDaysLeft(new Date(2026, 11, 3))).toBeGreaterThanOrEqual(30);
+    expect(SEASONS.every((season) => THEMES.some((theme) => theme.id === season.themeId && theme.seasonal === season.id))).toBe(true);
+  });
+
+  it('kategori cümlesi Türkçe ve suçlayıcı olmayan biçimde kurulur', () => {
+    expect(categorySentence({ sosyal: 4, beden: 2 }, 'hafta')).toBe('Bu hafta 4 sosyal, 2 beden görevi yaptın.');
+    expect(categorySentence({}, 'ay')).toContain('henüz bir görev yok');
+  });
+
+  it('anonim sayaç örnek verisi güne göre kararlı ve görev sayısı içerir', () => {
+    const pulse = demoPulse('2026-12-03', 'beden-01');
+    expect(pulse.total).toBeGreaterThan(500);
+    expect(pulse.live).toBe(false);
+    expect(pulse.task).toBeGreaterThan(0);
+    expect(demoPulse('2026-12-03', 'beden-01')).toEqual(pulse);
+    expect(communitySentence(pulse, true)).toContain('bu görevi');
+    expect(communitySentence(pulse)).toContain('küçük bir adım attı');
   });
 });

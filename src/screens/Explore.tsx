@@ -9,14 +9,17 @@ import {
   SUBCATEGORY_LABELS,
   TASKS,
   difficultyLabel,
-  durationLabel,
   getTask,
+  isMicroTask,
+  isSecretTask,
+  taskTimeLabel,
 } from '../data/tasks';
 import { dayKey } from '../lib/date';
+import { activeSeason, seasonOfTaskFlags } from '../data/seasons';
 import { useGame } from '../store/useGame';
 import type { CategoryId, DurationBucket, Task } from '../types';
 
-type DurationFilter = 'hepsi' | DurationBucket;
+type DurationFilter = 'hepsi' | DurationBucket | 'mikro';
 
 export function ExploreScreen() {
   const navigate = useNavigate();
@@ -30,11 +33,17 @@ export function ExploreScreen() {
   const day = state.days[today];
   const dayDone = day?.status === 'tamamlandi' || day?.status === 'kismen';
 
+  const season = activeSeason();
   const results = useMemo(() => {
     const needle = query.trim().toLocaleLowerCase('tr');
     return TASKS.filter((task) => {
+      // Gizli kutu görevleri ve aktif olmayan sezon görevleri keşfette görünmez.
+      if (isSecretTask(task)) return false;
+      const taskSeason = seasonOfTaskFlags(task.flags);
+      if (taskSeason && taskSeason !== season?.id) return false;
       if (category !== 'hepsi' && task.category !== category) return false;
-      if (duration !== 'hepsi' && task.duration !== duration) return false;
+      if (duration === 'mikro' && !isMicroTask(task)) return false;
+      if (duration !== 'hepsi' && duration !== 'mikro' && task.duration !== duration) return false;
       if (onlyFavorites && !state.favorites.includes(task.id)) return false;
       if (!needle) return true;
       const haystack = `${task.text} ${SUBCATEGORY_LABELS[task.sub] ?? ''} ${CATEGORIES[task.category].name}`.toLocaleLowerCase('tr');
@@ -45,7 +54,7 @@ export function ExploreScreen() {
       if (favA !== favB) return favA - favB;
       return a.difficulty - b.difficulty;
     });
-  }, [query, category, duration, onlyFavorites, state.favorites]);
+  }, [query, category, duration, onlyFavorites, state.favorites, season?.id]);
 
   const visible = results.slice(0, 80);
 
@@ -129,6 +138,7 @@ export function ExploreScreen() {
           label="Süre filtresi"
           items={[
             { id: 'hepsi', label: 'Her süre' },
+            { id: 'mikro', label: '1 dk' },
             { id: 'kisa', label: 'Kısa' },
             { id: 'orta', label: 'Orta' },
             { id: 'uzun', label: 'Uzun' },
@@ -188,7 +198,7 @@ export function ExploreScreen() {
                     <div className="row" style={{ gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
                       <Chip tone="soft">{meta.name}</Chip>
                       <span className="tiny row" style={{ gap: 3 }}>
-                        <Clock size={11} /> {durationLabel(task.duration)}
+                        <Clock size={11} /> {taskTimeLabel(task)}
                       </span>
                       <span className="tiny">{difficultyLabel(task.difficulty)}</span>
                       {isToday && <Chip tone="live">bugün</Chip>}
@@ -237,7 +247,7 @@ export function ExploreScreen() {
               <div className="grow">
                 <div className="small strong" style={{ lineHeight: 1.4 }}>{picked.text}</div>
                 <div className="tiny" style={{ marginTop: 3 }}>
-                  {CATEGORIES[picked.category].name} · {durationLabel(picked.duration)} · {difficultyLabel(picked.difficulty)}
+                  {CATEGORIES[picked.category].name} · {taskTimeLabel(picked)} · {difficultyLabel(picked.difficulty)}
                 </div>
               </div>
             </div>
