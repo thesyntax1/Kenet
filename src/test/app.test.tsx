@@ -185,6 +185,29 @@ describe('günlük kutu akışı', () => {
     expect(useGame.getState().claimWeeklyGoal().ok).toBe(false);
   });
 
+  it('şans çarkı günde bir kez ödül verir', () => {
+    useGame.setState((state) => ({ economy: { ...state.economy, sparks: 0 }, spins: {} }));
+    const first = useGame.getState().spinWheel();
+    expect(first.ok).toBe(true);
+    expect(first.reward).toBeGreaterThanOrEqual(5);
+    expect(useGame.getState().economy.sparks).toBe(first.reward);
+    expect(useGame.getState().spinWheel().ok).toBe(false);
+  });
+
+  it('günlük ruh hali kaydedilir ve kaldırılabilir', () => {
+    useGame.getState().setDayMood('iyi');
+    expect(useGame.getState().moodsByDay[dayKey()]).toBe('iyi');
+    useGame.getState().setDayMood(null);
+    expect(useGame.getState().moodsByDay[dayKey()]).toBeUndefined();
+  });
+
+  it('sosyal vitrin rozet istatistiklerine yansır', () => {
+    useGame.getState().setSocialMeta({ friends: 3, clan: true, clanOwner: true });
+    expect(useGame.getState().socialMeta.friends).toBe(3);
+    expect(useGame.getState().socialMeta.clan).toBe(true);
+    expect(useGame.getState().socialMeta.clanOwner).toBe(true);
+  });
+
   it('nefes ve odak kayıtları ilerlemeye işlenir', () => {
     useGame.getState().logBreath(180);
     useGame.getState().addFocus(10);

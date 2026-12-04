@@ -26,7 +26,7 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | --- | --- |
 | Günlük döngü | 7 kutu türü (Günlük, Nadir, Efsane, Gizli, Arkadaş, Hediye, Geri Dönüş), nadirlik ve kıvılcım ödülü |
 | Görev havuzu | 368 Türkçe görev, 6 kategori, 22 alt kategori, süre/yer/risk etiketleri, güvenlik filtresi |
-| İlerleme | 50 seviye, 42 rozet, 16 tema, 7 çerçeve, 18 avatar, günlük meta hedefler |
+| İlerleme | 50 seviye, 47 rozet, 16 tema, 7 çerçeve, 18 avatar, günlük meta hedefler |
 | Seri | Dondurma hakkı, esnek mod, geri dönüş kutusu; kaçırılan gün cezası yok |
 | Koleksiyon | Arama, kategori/favori filtreleri, kartpostallar, duygu etiketleri, aylık ve yıllık özet |
 | Günlük | 24 soruluk özel günlük; duygu etiketi, aylık geçmiş, silme; hiçbir yere gönderilmez |
@@ -43,6 +43,10 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | Analiz | Kategori radarı, son 8 hafta çubukları, haftanın günleri, duygu dağılımı, momentum, gözlemler |
 | Anılar | Not veya duygu eklenen kartpostallar; arama, filtre, ay gruplu görünüm |
 | Dışa aktarma | JSON yedeğine ek olarak kaçışlı CSV (Excel/Sheets uyumlu) |
+| Arkadaşlar | 6 haneli arkadaş kodu, kodla ekleme, gelen/giden istekler, dürtme (saatte 1), kaldırma, haftalık kıyas |
+| Kulüpler | 30 kişilik kulüp kur/katıl, davet kodu, haftalık puan & hedef, sıralama, üye rolleri, kulüp sohbeti (8 sn/240 karakter) |
+| Günün şansı | Günde bir çevirme; 5–30 kıvılcım, ağırlıklı ödül tablosu |
+| Ruh hali | Ana ekranda günlük “bugün nasılsın?” check-in’i, cihazda saklanır |
 | Android widget | **Kotlin** ile yazılmış ana ekran widget'ı: bugünün görevi, seri, kıvılcım; dokununca uygulama açılır |
 | Kısayollar | Launcher'da uzun basış: Bugünün kutusu, Meydan, Günlük (`kutucuk://` derin bağlantıları) |
 | Bulut | Supabase (Postgres + RLS) ile isteğe bağlı e-posta yedeği; cihaz kimliğiyle çalışan çevrimdışı-öncelikli yerel durum |
@@ -76,16 +80,16 @@ Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.10.0-debug.apk` (~6,5 MB, SHA-256 dosyası yanında).
+`kutucuk-0.11.0-debug.apk` (~6,5 MB, SHA-256 dosyası yanında).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.10.0-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.11.0-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.10.0`) otomatik olarak GitHub Release'e APK ekler.
+Etiketli sürümler (`android-v0.11.0`) otomatik olarak GitHub Release'e APK ekler.
 
 ### Yerelde derleme
 
@@ -156,7 +160,7 @@ içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kal�
 npm test
 ```
 
-64 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
+67 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
 görev uygunluğu/bekleme süresi, duygu sinyali, ısı haritası, takvim ızgarası, yıllık özet matematiği, günlük
 sorularının deterministikliği, sohbet moderasyonu (bağlantı, telefon, hakaret, spam), yerel kısayol adresleri, radar/haftalık seri,
 yolculuk eşikleri, CSV kaçışları, içerik havuzu büyüklüğü, haftalık rapor ve **uygulamanın
@@ -165,7 +169,7 @@ etiketi, günlük, takvim, bildirim kutusu ve yıllık özet ekranı) kapsanır.
 
 ## Yol haritası
 
-- [x] Günlük kutu döngüsü, 368 görev, 50 seviye, 42 rozet
+- [x] Günlük kutu döngüsü, 368 görev, 50 seviye, 47 rozet
 - [x] Koleksiyon, özet, paylaşım kartı, sosyal katman
 - [x] Supabase şeması ve RLS, isteğe bağlı bulut yedeği
 - [x] Android (Capacitor) sarmalayıcı, ikonlar, bildirimler, CI ile APK
@@ -173,6 +177,8 @@ etiketi, günlük, takvim, bildirim kutusu ve yıllık özet ekranı) kapsanır.
 - [x] Günlük, takvim, 368 görevlik havuz, bildirime dokunma ile kutuya dönüş
 - [x] Canlı sohbet (Meydan), uygulama içi bildirim merkezi
 - [x] Enerji modu, haftalık hedef, nefes molası, yolculuk, analiz, anılar, CSV
+- [x] Arkadaşlar (kod, istek, dürtme) ve kulüpler (sıralama, üyeler, kulüp sohbeti)
+- [x] Günün şansı çarkı ve günlük ruh hali check-in'i
 - [x] Kotlin ana ekran widget'ı ve launcher kısayolları
 - [ ] Mağaza imzası ve Play Console yayını
 - [ ] Gerçek uygulama içi satın alma (RevenueCat)

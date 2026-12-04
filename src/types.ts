@@ -146,6 +146,12 @@ export interface BreathSession {
   seconds: number;
 }
 
+export interface SocialMeta {
+  friends: number;
+  clan: boolean;
+  clanOwner: boolean;
+}
+
 export interface FocusState {
   minutes: number;
   sessions: number;
@@ -176,6 +182,9 @@ export interface AppState {
   weeklyGoalClaims: string[];
   breaths: BreathSession[];
   focus: FocusState;
+  socialMeta: SocialMeta;
+  spins: Record<string, number>;
+  moodsByDay: Record<string, MoodId>;
   failures: { at: string; category: CategoryId; day: string }[];
   lastResult: CompletionResult | null;
   toast: { id: string; text: string; tone?: 'default' | 'success' | 'soft' } | null;

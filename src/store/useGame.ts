@@ -26,6 +26,7 @@ import type {
   Preferences,
   Profile,
   Rarity,
+  SocialMeta,
 } from '../types';
 
 const STORAGE_KEY = 'kutucuk-state-v1';
@@ -87,6 +88,9 @@ function defaultState(): AppState {
     weeklyGoalClaims: [],
     breaths: [],
     focus: { minutes: 0, sessions: 0 },
+    socialMeta: { friends: 0, clan: false, clanOwner: false },
+    spins: {},
+    moodsByDay: {},
     failures: [],
     lastResult: null,
     toast: null,
@@ -142,6 +146,9 @@ interface GameActions {
   claimWeeklyGoal: () => { ok: boolean; reward: number };
   logBreath: (seconds: number) => void;
   addFocus: (minutes: number) => void;
+  setSocialMeta: (meta: Partial<SocialMeta>) => void;
+  spinWheel: () => { ok: boolean; reward: number };
+  setDayMood: (mood: MoodId | null) => void;
   setCompletionMood: (completionId: string, mood: MoodId | null) => void;
   importState: (data: unknown) => { ok: boolean; message: string };
   exportState: () => string;
@@ -731,6 +738,49 @@ export const useGame = create<AppState & GameActions>()(
         set({ breaths: [entry, ...state.breaths].slice(0, 200) });
       },
 
+      setSocialMeta: (meta) => set((s) => ({ socialMeta: { ...s.socialMeta, ...meta } })),
+
+      spinWheel: () => {
+        const state = get();
+        const today = dayKey();
+        if (state.spins[today]) return { ok: false, reward: 0 };
+        const table: [number, number][] = [
+          [5, 26],
+          [8, 22],
+          [10, 18],
+          [12, 13],
+          [15, 9],
+          [20, 6],
+          [25, 4],
+          [30, 2],
+        ];
+        const roll = Math.random() * 100;
+        let acc = 0;
+        let reward = 5;
+        for (const [value, weight] of table) {
+          acc += weight;
+          if (roll <= acc) {
+            reward = value;
+            break;
+          }
+        }
+        set({
+          economy: { ...state.economy, sparks: state.economy.sparks + reward },
+          spins: { ...state.spins, [today]: reward },
+          toast: { id: randomId('toast'), text: `Şans çarkı: +${reward} kıvılcım`, tone: 'success' },
+        });
+        return { ok: true, reward };
+      },
+
+      setDayMood: (mood) => {
+        const state = get();
+        const today = dayKey();
+        const next = { ...state.moodsByDay };
+        if (mood) next[today] = mood;
+        else delete next[today];
+        set({ moodsByDay: next });
+      },
+
       addFocus: (minutes) => {
         const state = get();
         set({
@@ -801,6 +851,9 @@ export const useGame = create<AppState & GameActions>()(
           weeklyGoalClaims: Array.isArray(p.weeklyGoalClaims) ? p.weeklyGoalClaims : current.weeklyGoalClaims,
           breaths: Array.isArray(p.breaths) ? p.breaths : current.breaths,
           focus: p.focus && typeof p.focus.minutes === 'number' ? p.focus : current.focus,
+          socialMeta: p.socialMeta && typeof p.socialMeta.friends === 'number' ? p.socialMeta : current.socialMeta,
+          spins: p.spins && typeof p.spins === 'object' ? p.spins : current.spins,
+          moodsByDay: p.moodsByDay && typeof p.moodsByDay === 'object' ? p.moodsByDay : current.moodsByDay,
           inbox: Array.isArray(p.inbox) ? p.inbox : current.inbox,
           toast: null,
           lastResult: null,

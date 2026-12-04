@@ -1,0 +1,122 @@
+import { CHAT_ENABLED } from './chat';
+import { supabase } from './supabase';
+
+export const SOCIAL_ENABLED = CHAT_ENABLED;
+
+export interface FriendRow {
+  friendship_id: string;
+  status: 'bekliyor' | 'kabul';
+  direction: 'gelen' | 'giden';
+  device_id: string;
+  display_name: string;
+  avatar: string;
+  level: number;
+  streak: number;
+  total: number;
+  weekly: number;
+  created_at: string;
+}
+
+export interface NudgeRow {
+  id: string;
+  from_device: string;
+  display_name: string;
+  avatar: string;
+  created_at: string;
+}
+
+async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T | null> {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await supabase.rpc(name, args);
+    if (error) return null;
+    return (Array.isArray(data) ? data[0] : data) as T;
+  } catch {
+    return null;
+  }
+}
+
+export interface PlayerSnapshot {
+  deviceId: string;
+  displayName: string;
+  avatar: string;
+  level: number;
+  streak: number;
+  total: number;
+  weekly: number;
+  xp: number;
+}
+
+/** Anonim oyuncu vitrini: arkadaş listesinde görünen ad, seviye ve seri. */
+export async function syncPlayer(snapshot: PlayerSnapshot): Promise<boolean> {
+  if (!SOCIAL_ENABLED) return false;
+  const result = await rpc<{ ok?: boolean }>('upsert_player', {
+    p_device: snapshot.deviceId,
+    p_name: snapshot.displayName,
+    p_avatar: snapshot.avatar,
+    p_level: snapshot.level,
+    p_streak: snapshot.streak,
+    p_total: snapshot.total,
+    p_weekly: snapshot.weekly,
+    p_xp: snapshot.xp,
+  });
+  return Boolean(result?.ok);
+}
+
+export async function fetchFriendCode(deviceId: string): Promise<string | null> {
+  const result = await rpc<{ ok?: boolean; code?: string }>('my_friend_code', { p_device: deviceId });
+  return result?.ok && result.code ? result.code : null;
+}
+
+export async function addFriendByCode(
+  deviceId: string,
+  code: string,
+): Promise<{ ok: boolean; message: string; state?: 'sent' | 'accepted' }> {
+  if (!SOCIAL_ENABLED) return { ok: false, message: 'Bağlantı yok. İnternete bağlanınca tekrar dene.' };
+  if (!/^[A-Z0-9]{4,8}$/.test(code.trim().toUpperCase())) {
+    return { ok: false, message: 'Kod 6 karakter olmalı (ör. 8MVCQ6).' };
+  }
+  const result = await rpc<{ ok?: boolean; message?: string; state?: 'sent' | 'accepted' }>('send_friend_request', {
+    p_device: deviceId,
+    p_code: code.trim().toUpperCase(),
+  });
+  if (!result) return { ok: false, message: 'İstek gönderilemedi.' };
+  return { ok: Boolean(result.ok), message: result.message ?? 'İstek gönderildi.', state: result.state };
+}
+
+export async function fetchFriends(deviceId: string): Promise<FriendRow[]> {
+  const result = await rpc<{ ok?: boolean; items?: FriendRow[] }>('list_friends', { p_device: deviceId });
+  return Array.isArray(result?.items) ? result.items : [];
+}
+
+export async function respondFriendRequest(
+  deviceId: string,
+  id: string,
+  accept: boolean,
+): Promise<{ ok: boolean; message: string }> {
+  const result = await rpc<{ ok?: boolean; message?: string }>('respond_friend_request', {
+    p_device: deviceId,
+    p_id: id,
+    p_accept: accept,
+  });
+  return { ok: Boolean(result?.ok), message: result?.message ?? 'İşlem tamamlanamadı.' };
+}
+
+export async function removeFriend(deviceId: string, other: string): Promise<{ ok: boolean; message: string }> {
+  const result = await rpc<{ ok?: boolean; message?: string }>('remove_friend', { p_device: deviceId, p_other: other });
+  return { ok: Boolean(result?.ok), message: result?.message ?? 'Arkadaşlıktan çıkarıldı.' };
+}
+
+export async function nudgeFriend(deviceId: string, other: string): Promise<{ ok: boolean; message: string }> {
+  const result = await rpc<{ ok?: boolean; message?: string }>('nudge_friend', { p_device: deviceId, p_other: other });
+  return { ok: Boolean(result?.ok), message: result?.message ?? 'Dürtülemedi.' };
+}
+
+export async function fetchNudges(deviceId: string): Promise<NudgeRow[]> {
+  const result = await rpc<{ ok?: boolean; items?: NudgeRow[] }>('list_nudges', { p_device: deviceId });
+  return Array.isArray(result?.items) ? result.items : [];
+}
+
+export async function markNudgesSeen(deviceId: string): Promise<void> {
+  await rpc<{ ok?: boolean }>('mark_nudges_seen', { p_device: deviceId });
+}

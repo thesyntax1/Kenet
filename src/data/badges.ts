@@ -17,9 +17,11 @@ export interface BadgeStats {
   focusMinutes: number;
   weeklyGoals: number;
   memories: number;
+  friends: number;
+  clan: boolean;
+  clanOwner: boolean;
   kindness: number;
   mystery: number;
-  friends: number;
   freezesUsed: number;
   returnedAfterBreak: boolean;
   perfectWeeks: number;
@@ -80,6 +82,10 @@ export const BADGES: Badge[] = [
   { id: 'hedef-usta', name: 'Hedef Ustası', desc: '4 haftalık hedefi tamamla', icon: '📈', tier: 'altın', check: (s) => s.weeklyGoals >= 4 },
   { id: 'ani-biriktiren', name: 'Anı Biriktiren', desc: '10 kartpostala not veya duygu ekle', icon: '💭', tier: 'gümüş', check: (s) => s.memories >= 10 },
   { id: 'anlatan', name: 'Anlatan', desc: '30 kartpostala not veya duygu ekle', icon: '✍️', tier: 'altın', check: (s) => s.memories >= 30 },
+  { id: 'ilk-arkadas', name: 'İlk Arkadaş', desc: 'İlk arkadaşını ekle', icon: '🫂', tier: 'bronz', check: (s) => s.friends >= 1 },
+  { id: 'uc-arkadas', name: 'Küçük Çevre', desc: '3 arkadaş edin', icon: '👥', tier: 'gümüş', check: (s) => s.friends >= 3 },
+  { id: 'klan-uyesi', name: 'Kulüpten', desc: 'Bir kulübe katıl', icon: '🏕️', tier: 'bronz', check: (s) => s.clan },
+  { id: 'klan-kurucusu', name: 'Kulüp Kurucusu', desc: 'Kendi kulübünü kur', icon: '🚩', tier: 'altın', check: (s) => s.clanOwner },
 ];
 
 export const BADGE_BY_ID: Record<string, Badge> = Object.fromEntries(BADGES.map((b) => [b.id, b]));

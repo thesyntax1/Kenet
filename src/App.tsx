@@ -2,12 +2,14 @@ import { Component, lazy, Suspense, useEffect, useRef, type ReactNode } from 're
 import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { TabBar } from './components/TabBar';
 import { ToastHost } from './components/ui';
-import { THEMES, THEME_BY_ID } from './data/boxes';
-import { dayKey } from './lib/date';
+import { AVATARS, THEMES, THEME_BY_ID } from './data/boxes';
+import { levelInfo } from './data/levels';
+import { dayKey, weekStartKey } from './lib/date';
 import { getLaunchUrl, initNativeChrome, isNative, minimizeApp, onAndroidBack, onAppResume, onAppUrl, onNotificationTap, scheduleDailyReminder } from './lib/native';
 import { routeForUrl } from './lib/deeplink';
 import { clearFriendPayload, readFriendPayload } from './lib/share';
 import { collectDiagnostics, copyText, diagnosticsText, logError } from './lib/diagnostics';
+import { syncPlayer } from './lib/friends';
 import { useGame } from './store/useGame';
 import { useOnline } from './lib/online';
 import { CLOUD_ENABLED, saveCloudSnapshot } from './lib/supabase';
@@ -32,6 +34,8 @@ const BreathScreen = lazy(() => import('./screens/Breath').then((m) => ({ defaul
 const JourneyScreen = lazy(() => import('./screens/Journey').then((m) => ({ default: m.JourneyScreen })));
 const InsightsScreen = lazy(() => import('./screens/Insights').then((m) => ({ default: m.InsightsScreen })));
 const MemoriesScreen = lazy(() => import('./screens/Memories').then((m) => ({ default: m.MemoriesScreen })));
+const FriendsScreen = lazy(() => import('./screens/Friends').then((m) => ({ default: m.FriendsScreen })));
+const ClanScreen = lazy(() => import('./screens/Clan').then((m) => ({ default: m.ClanScreen })));
 
 function RouteFallback() {
   return (
@@ -102,6 +106,34 @@ function useNotificationScheduler() {
   }, [notifyHour, notificationsOn]);
 }
 
+/** Anonim oyuncu vitrini: arkadaş/klan listelerinde ad, seviye ve haftalık ilerleme görünür. */
+function usePlayerSync() {
+  const deviceId = useGame((s) => s.social.deviceId);
+  const displayName = useGame((s) => s.social.displayName);
+  const hidden = useGame((s) => s.social.hidden);
+  const avatarId = useGame((s) => s.inventory.equipped.avatar);
+  const xp = useGame((s) => s.economy.xp);
+  const streak = useGame((s) => s.streak.current);
+  const completions = useGame((s) => s.completions);
+  useEffect(() => {
+    if (!deviceId) return;
+    const level = levelInfo(xp);
+    const avatar = AVATARS.find((item) => item.id === avatarId)?.emoji ?? '🎁';
+    const week = weekStartKey(dayKey());
+    const weekly = completions.filter((c) => weekStartKey(c.day) === week).length;
+    syncPlayer({
+      deviceId,
+      displayName: hidden ? 'Anonim Kutu' : displayName || 'Meraklı Kutu',
+      avatar,
+      level: level.level,
+      streak,
+      total: completions.length,
+      weekly,
+      xp,
+    }).catch(() => undefined);
+  }, [deviceId, displayName, hidden, avatarId, xp, streak, completions]);
+}
+
 function useFriendInvite() {
   const receiveFriendTask = useGame((s) => s.receiveFriendTask);
   const onboardingDone = useGame((s) => s.profile.onboardingDone);
@@ -158,6 +190,7 @@ function Shell() {
 
   useErrorTelemetry();
   useAutoBackup();
+  usePlayerSync();
   useDayRefresh();
   useNotificationScheduler();
   useFriendInvite();
@@ -259,6 +292,8 @@ function Shell() {
           <Route path="/yolculuk" element={<JourneyScreen />} />
           <Route path="/analiz" element={<InsightsScreen />} />
           <Route path="/anilar" element={<MemoriesScreen />} />
+          <Route path="/arkadaslar" element={<FriendsScreen />} />
+          <Route path="/klan" element={<ClanScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>

@@ -18,6 +18,8 @@ import {
   Compass,
   BarChart3,
   BookHeart,
+  UserPlus,
+  Users,
 } from 'lucide-react';
 import { Button, Card, Chip, Progress, SectionTitle, Sheet, Stat, Toggle } from '../components/ui';
 import { AVATARS, THEMES, THEME_BY_ID } from '../data/boxes';
@@ -175,6 +177,16 @@ export function ProfileScreen() {
             <BarChart3 size={18} color="var(--muted)" />
             <div className="small strong" style={{ marginTop: 8 }}>Analiz</div>
             <div className="tiny">Kategori dengesi</div>
+          </Card>
+          <Card tight onClick={() => navigate('/arkadaslar')} style={{ textAlign: 'left' }}>
+            <UserPlus size={18} color="var(--good)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Arkadaşlar</div>
+            <div className="tiny">{state.socialMeta.friends} arkadaş · kodla ekle</div>
+          </Card>
+          <Card tight onClick={() => navigate('/klan')} style={{ textAlign: 'left' }}>
+            <Users size={18} color="var(--accent)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Kulüp</div>
+            <div className="tiny">{state.socialMeta.clan ? 'Kulübünü gör' : 'Kur veya katıl'}</div>
           </Card>
           <Card tight onClick={() => navigate('/anilar')} style={{ textAlign: 'left' }}>
             <BookHeart size={18} color="var(--accent)" />

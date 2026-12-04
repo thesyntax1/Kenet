@@ -23,7 +23,7 @@ import { Button, Card, Chip, Progress, SectionTitle, Sheet, Stat } from '../comp
 import { AVATARS, BOXES, FRAMES, THEMES, THEME_BY_ID } from '../data/boxes';
 import { DAILY_MISSIONS, weeklyChallengeFor } from '../data/meta';
 import { CATEGORIES, difficultyLabel, durationLabel, getTask } from '../data/tasks';
-import { moodById } from '../data/moods';
+import { MOODS, moodById } from '../data/moods';
 import { quoteForDay } from '../data/quotes';
 import { levelInfo } from '../data/levels';
 import { greetingFor, dayKey, formatDateTR, relativeTimeTR, weekStartKey } from '../lib/date';
@@ -83,6 +83,7 @@ export function HomeScreen() {
   const countdown = useMidnightCountdown();
   const [community, setCommunity] = useState<CommunityStats | null>(null);
   const [inboxOpen, setInboxOpen] = useState(false);
+  const [spinning, setSpinning] = useState(false);
   const missions = missionState(state);
   const challenge = weeklyChallengeState(state);
   const level = levelInfo(economy.xp);
@@ -322,6 +323,62 @@ export function HomeScreen() {
         <p className="tiny" style={{ margin: '8px 0 0' }}>
           Enerjini seç; kutu açılmadıysa görev buna göre yeniden seçilir. Zorlanmak zorunda değilsin.
         </p>
+      </Card>
+
+      <Card tight style={{ marginTop: 12 }}>
+        <div className="row row--between" style={{ marginBottom: 8 }}>
+          <span className="small strong">Bugün nasılsın?</span>
+          <span className="tiny">isteğe bağlı</span>
+        </div>
+        <div className="mood-grid" role="group" aria-label="Günlük ruh hali">
+          {MOODS.map((mood) => {
+            const selected = state.moodsByDay[today] === mood.id;
+            return (
+              <button
+                key={mood.id}
+                type="button"
+                className={`mood-chip ${selected ? 'mood-chip--on' : ''}`}
+                aria-pressed={selected}
+                onClick={() => {
+                  state.setDayMood(selected ? null : mood.id);
+                  state.notify(selected ? 'İşaret kaldırıldı.' : `${mood.emoji} ${mood.label} olarak işaretlendi.`, 'soft');
+                }}
+              >
+                <span>{mood.emoji}</span>
+                <span className="tiny">{mood.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card tight style={{ marginTop: 12 }}>
+        <div className="row row--between">
+          <div className="row" style={{ gap: 9 }}>
+            <span style={{ fontSize: 19 }} aria-hidden>{spinning ? '🎡' : '🎁'}</span>
+            <div>
+              <div className="small strong">Günün şansı</div>
+              <div className="tiny">
+                {state.spins[today] ? `Bugün +${state.spins[today]} kıvılcım kazandın.` : 'Günde bir kez çarkı çevir.'}
+              </div>
+            </div>
+          </div>
+          <Button
+            variant="soft"
+            disabled={Boolean(state.spins[today]) || spinning}
+            onClick={() => {
+              if (spinning) return;
+              setSpinning(true);
+              window.setTimeout(() => {
+                const result = state.spinWheel();
+                setSpinning(false);
+                if (!result.ok) state.notify('Bugünkü şansını zaten kullandın.', 'soft');
+              }, 900);
+            }}
+          >
+            {state.spins[today] ? 'alındı' : spinning ? 'çevriliyor…' : 'Çevir'}
+          </Button>
+        </div>
       </Card>
 
       {risk && !isDone && (

@@ -18,6 +18,8 @@ const KNOWN_ROUTES = new Set([
   'yolculuk',
   'analiz',
   'anilar',
+  'arkadaslar',
+  'klan',
 ]);
 
 export function routeForUrl(url: string | null | undefined): string | null {
