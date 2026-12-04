@@ -1,5 +1,6 @@
+import { toBlob } from 'html-to-image';
 import { getTask } from '../data/tasks';
-import { nativeShare } from './native';
+import { isNative, nativeShare, nativeShareImage } from './native';
 
 export interface FriendPayload {
   taskId: string;
@@ -79,4 +80,77 @@ export function copyText(text: string): Promise<boolean> {
 
 export function shareTextForTask(text: string): string {
   return `Kutucuk’ta bugünkü görevim: “${text}”. Küçük bir cesaret, gerçek bir gün.`;
+}
+
+export type ImageShareOutcome = 'shared' | 'downloaded' | 'copied' | 'failed';
+
+/** Bir DOM düğümünü PNG'ye çevirir. Kartpostal ve zafer kartı için kullanılır. */
+export async function nodeToPngBlob(node: HTMLElement): Promise<Blob | null> {
+  try {
+    return await toBlob(node, {
+      pixelRatio: 2,
+      backgroundColor: '#08070d',
+      cacheBust: true,
+    });
+  } catch {
+    return null;
+  }
+}
+
+function blobToBase64(blob: Blob): Promise<string | null> {
+  return new Promise((resolve) => {
+    try {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const result = typeof reader.result === 'string' ? reader.result : '';
+        resolve(result.includes(',') ? result.slice(result.indexOf(',') + 1) : null);
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+export function downloadBlob(blob: Blob, filename: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+/**
+ * Kartı görsel olarak paylaş: dosya paylaşımı destekleniyorsa paylaşım sayfası,
+ * desteklenmiyorsa indirme. Görsel üretilemezse metin paylaşımına düşer.
+ */
+export async function shareNodeImage(
+  node: HTMLElement | null,
+  params: { filename: string; title: string; text: string; url?: string },
+): Promise<ImageShareOutcome> {
+  const blob = node ? await nodeToPngBlob(node) : null;
+  if (!blob) {
+    const outcome = await shareOrCopy(params);
+    return outcome === 'copied' ? 'copied' : outcome === 'share' ? 'shared' : 'failed';
+  }
+  if (isNative()) {
+    const base64 = await blobToBase64(blob);
+    if (base64 && (await nativeShareImage(base64, params.filename, params.title))) return 'shared';
+  }
+  const file = new File([blob], params.filename, { type: 'image/png' });
+  try {
+    if (typeof navigator !== 'undefined' && navigator.canShare?.({ files: [file] })) {
+      await navigator.share({ files: [file], title: params.title, text: params.text });
+      return 'shared';
+    }
+  } catch {
+    // Kullanıcı paylaşım penceresini kapatmış olabilir; indirmeye düşmüyoruz.
+    return 'failed';
+  }
+  downloadBlob(blob, params.filename);
+  return 'downloaded';
 }

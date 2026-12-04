@@ -7,6 +7,7 @@ import { MOOD_BY_ID } from '../data/moods';
 import { formatDateTR, monthLabel } from '../lib/date';
 import { useGame } from '../store/useGame';
 import { usePhoto } from '../components/Postcard';
+import { PostcardSheet } from '../components/PostcardSheet';
 import type { Completion } from '../types';
 
 type Filter = 'tumu' | 'notlu' | 'duygulu';
@@ -16,6 +17,7 @@ export function MemoriesScreen() {
   const state = useGame();
   const [filter, setFilter] = useState<Filter>('tumu');
   const [query, setQuery] = useState('');
+  const [active, setActive] = useState<Completion | null>(null);
 
   const memories = useMemo(() => {
     const list = state.completions.filter((c) => Boolean(c.note?.trim()) || Boolean(c.mood));
@@ -103,12 +105,18 @@ export function MemoriesScreen() {
             </div>
             <div className="stack gap-10">
               {items.map((item) => (
-                <MemoryCard key={item.id} item={item} />
+                <MemoryCard key={item.id} item={item} onClick={() => setActive(item)} />
               ))}
             </div>
           </section>
         ))
       )}
+
+      <PostcardSheet
+        completion={active}
+        frame={state.inventory.equipped.frame}
+        onClose={() => setActive(null)}
+      />
 
       <Card tight style={{ marginTop: 18 }}>
         <div className="row" style={{ gap: 9 }}>
@@ -121,12 +129,12 @@ export function MemoriesScreen() {
 }
 
 
-function MemoryCard({ item }: { item: Completion }) {
+function MemoryCard({ item, onClick }: { item: Completion; onClick?: () => void }) {
   const photo = usePhoto(item);
   const mood = item.mood ? MOOD_BY_ID[item.mood] : null;
   const cat = CATEGORIES[item.category];
   return (
-    <Card tight>
+    <Card tight onClick={onClick}>
       <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
         {photo && (
           <img

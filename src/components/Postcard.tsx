@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { FRAMES } from '../data/boxes';
+import { FRAMES, RARITY_META } from '../data/boxes';
 import { CATEGORIES } from '../data/tasks';
 import { formatDateTR } from '../lib/date';
 import { mediaUrl, photoKey } from '../lib/media';
@@ -50,6 +50,8 @@ export function Postcard({
   const photo = usePhoto(completion);
   const cat = CATEGORIES[completion.category];
   const frameClass = FRAME_CLASS[frame] ?? '';
+  const rarity = RARITY_META[completion.rarity];
+  const note = completion.note?.trim();
   const content = (
     <>
       {photo && <div className="postcard__photo" style={{ backgroundImage: `url(${photo})` }} />}
@@ -62,21 +64,30 @@ export function Postcard({
       </div>
       <div className="postcard__body">
         <div className="postcard__quote">“{completion.text}”</div>
-        <div className="postcard__meta" style={{ marginTop: 8 }}>
-          {completion.partial ? 'Kısmen' : 'Tamamlandı'} · +{completion.sparks} kıvılcım
+        {note && <p className="postcard__note">“{note}”</p>}
+        <div className="row row--between" style={{ marginTop: 8, gap: 6 }}>
+          <span className="postcard__meta">
+            {completion.partial ? 'Kısmen' : 'Tamamlandı'} · +{completion.sparks} kıvılcım
+          </span>
+          <span className="postcard__rarity" style={{ color: rarity.color, background: rarity.soft }}>
+            {rarity.name}
+          </span>
         </div>
+      </div>
+      <div className="postcard__watermark" aria-hidden>
+        <span>◈</span> Kutucuk · kutucuk.app
       </div>
     </>
   );
   const cls = `postcard ${frameClass}`;
   if (onClick) {
     return (
-      <button type="button" className={cls} onClick={onClick} aria-label={completion.text}>
+      <button type="button" className={cls} data-rarity={completion.rarity} onClick={onClick} aria-label={completion.text}>
         {content}
       </button>
     );
   }
-  return <div className={cls}>{content}</div>;
+  return <div className={cls} data-rarity={completion.rarity}>{content}</div>;
 }
 
 export function PostcardPreview({ completion, frame }: { completion: Completion; frame?: string }) {

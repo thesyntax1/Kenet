@@ -108,6 +108,16 @@ export const CATEGORIES: Record<CategoryId, CategoryMeta> = {
 
 export const CATEGORY_ORDER: CategoryId[] = ['sosyal', 'beden', 'zihin', 'yaraticilik', 'iliski', 'gizem'];
 
+/** Kart ve şeritlerde kullanılan kısa kategori simgeleri. */
+export const CATEGORY_EMOJI: Record<CategoryId, string> = {
+  sosyal: '🤝',
+  beden: '🌱',
+  zihin: '🧠',
+  yaraticilik: '🎨',
+  iliski: '💛',
+  gizem: '🔮',
+};
+
 type Extra = {
   money?: true;
   place?: Place;

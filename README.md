@@ -25,14 +25,18 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | Alan | Ne var? |
 | --- | --- |
 | Günlük döngü | 7 kutu türü (Günlük, Nadir, Efsane, Gizli, Arkadaş, Hediye, Geri Dönüş), nadirlik ve kıvılcım ödülü |
+| Açılış töreni | Güne göre değişen dört notalı yumuşak ses, haptik deseni ve 1,1–1,5 sn’lik kapak animasyonu; aynı gün tekrar etmez |
+| Nazik kutu | “Bugün olmadı” denince ertesi gün otomatik olarak daha yumuşak bir Geri Dönüş kutusu; suçluluk dili yok |
 | Görev havuzu | 368 Türkçe görev, 6 kategori, 22 alt kategori, süre/yer/risk etiketleri, güvenlik filtresi |
 | Keşfet | 368 görevde Türkçe arama, kategori/süre/favori filtreleri, şansına seçim, tek dokunuşla “bugüne al” |
 | Ritüel | 5 hazır üç adımlık ritüel (sabah, akşam, bağ, yaratıcı, cesaret); gün içi ilerleme, günde bir kez +18–22 kıvılcım, ana ekran kartı |
 | İlerleme | 50 seviye, 48 rozet, 23 tema, 11 çerçeve, 25 avatar, günlük meta hedefler |
-| Seri | Dondurma hakkı, esnek mod, geri dönüş kutusu; kaçırılan gün cezası yok |
-| Koleksiyon | Arama, kategori/favori filtreleri, kartpostallar, duygu etiketleri, aylık ve yıllık özet |
+| Şeffaflık | “Neden bu görev?” kartı: son 7 günün kategori dağılımı, seçim nedenleri; yapay zekâ ve reklam kullanılmadığı açıkça yazar |
+| Seri | Dondurma hakkını **tek dokunuşla kullanma**, haftada bir esnek izin, geri dönüş kutusu; kaçırılan gün cezası yok |
+| Koleksiyon | Arama, kategori/favori filtreleri, fotoğraflı kartpostallar (not + nadirlik + filigran), **PNG olarak paylaşma**, duygu etiketleri, aylık ve yıllık özet |
 | Günlük | 24 soruluk özel günlük; duygu etiketi, aylık geçmiş, silme; hiçbir yere gönderilmez |
 | Takvim | Ay ızgarası, gün detayı, duygu renkleri, günlük ruh hali işaretleri, günlük bağlantısı |
+| Paylaşım | **Anonim “bugünün küçük zaferi” kartı** (4:5, filigranlı, fotoğrafsız) ve PNG olarak dışa aktarma |
 | Duygu & ritim | Görev sonrası “nasıl hissettin?” etiketi, 12 haftalık ısı haritası, öneri motoruna duygu sinyali |
 | Yıllık hikâye | 5 sahnelik wrap ekranı (kategori, aylar, duygular, anılar), 1080×1350 paylaşım kartı |
 | Sosyal | Anonim akış, tepkiler, arkadaş kutusu, haftalık topluluk hedefi, liderlik tablosu |
@@ -45,7 +49,7 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | Analiz | Kategori radarı, son 8 hafta çubukları, haftanın günleri, duygu dağılımı, **son 14 günün ruh hali şeridi**, momentum, gözlemler |
 | Anılar | Not, duygu veya **fotoğraf** eklenen kartpostallar; arama, filtre, ay gruplu görünüm |
 | Dışa aktarma | JSON yedeğine ek olarak kaçışlı CSV (Excel/Sheets uyumlu) |
-| Arkadaşlar | 6 haneli kod, kodla ekleme, istek kabul/iptal, dürtme (saatte 1), kaldırma, mini haftalık sıralama, **görevle meydan okuma** (kabul edilirse bugünün kutusuna düşer), arkadaş profil kartı |
+| Arkadaşlar | 6 haneli kod, kodla ekleme, istek kabul/iptal, dürtme (saatte 1), kaldırma, mini haftalık sıralama, **görevle meydan okuma**, **arkadaşa kutu gönderme** (haftada 5, aynı arkadaşa günde 1), arkadaş profil kartı |
 | Kulüpler | 30 kişilik kulüp kur/katıl, davet kodu, haftalık puan & hedef, **+40 kıvılcım ödülü**, **haftalık kulüp görevi (+25)**, **kurucu duyurusu**, üye çıkarma (kurucu), sıralama, kulüp sohbeti |
 | Günün şansı | Günde bir çevirme; 5–30 kıvılcım, ağırlıklı ödül tablosu |
 | Ruh hali | Ana ekranda günlük “bugün nasılsın?” check-in’i, cihazda saklanır |
@@ -64,6 +68,7 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 - Koyu durum çubuğu, tam ekran açılış, özel splash ve uygulama ikonu
 - Donanım geri tuşu: her ekrandan ana kutuya döner, ana ekranda uygulamayı küçültür
 - **Hızlı Ayarlar kutucuğu (Kotlin `TileService`)**: bildirim panelinden tek dokunuşla bugünün kutusu
+- Kartpostal ve zafer kartı PNG'leri Capacitor **Filesystem + Share** ile Android paylaşım sayfasına dosya olarak verilir
 
 ## Hızlı başlangıç (web)
 
@@ -83,16 +88,16 @@ Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.13.0-debug.apk` (~6,6 MB, SHA-256 dosyası yanında).
+`kutucuk-0.14.0-debug.apk` (~6,7 MB, SHA-256 dosyası yanında).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.13.0-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.14.0-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.13.0`) otomatik olarak GitHub Release'e APK ekler.
+Etiketli sürümler (`android-v0.14.0`) otomatik olarak GitHub Release'e APK ekler.
 
 ### Yerelde derleme
 
@@ -163,7 +168,7 @@ içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kal�
 npm test
 ```
 
-77 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
+82 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
 görev uygunluğu/bekleme süresi, duygu sinyali, ısı haritası, takvim ızgarası, yıllık özet matematiği, günlük
 sorularının deterministikliği, sohbet moderasyonu (bağlantı, telefon, hakaret, spam), yerel kısayol adresleri, radar/haftalık seri,
 yolculuk eşikleri, CSV kaçışları, içerik havuzu büyüklüğü, haftalık rapor, ruh hali şeridi, ritüel adım seçimi
@@ -180,6 +185,8 @@ favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel ve
 - [x] Günlük, takvim, 368 görevlik havuz, bildirime dokunma ile kutuya dönüş
 - [x] **0.13.0:** Keşfet ekranı, üç adımlık ritüeller, arkadaş meydan okuması, kulüp haftalık görevi ve duyurusu,
       ruh hali şeridi, 3 tema + 4 çerçeve + 3 avatar, Kotlin Hızlı Ayarlar kutucuğu
+- [x] **0.14.0:** açılış töreni (ses + haptik + animasyon), nazik kutu, dondurucu düğmesi, şeffaf “neden bu görev?” kartı,
+      fotoğraflı kartpostalların PNG paylaşımı, arkadaşa kutu gönderme, anonim zafer kartı
 - [x] Canlı sohbet (Meydan), uygulama içi bildirim merkezi
 - [x] Enerji modu, haftalık hedef, nefes molası, yolculuk, analiz, anılar, CSV
 - [x] Arkadaşlar (kod, istek, dürtme) ve kulüpler (sıralama, üyeler, kulüp sohbeti)

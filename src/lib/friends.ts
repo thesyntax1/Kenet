@@ -30,6 +30,19 @@ export interface DuelRow {
   seen: boolean;
 }
 
+export interface FriendBoxRow {
+  id: string;
+  task_id: string;
+  note: string | null;
+  status: 'bekliyor' | 'alindi';
+  seen: boolean;
+  direction: 'gelen' | 'giden';
+  device_id: string;
+  display_name: string;
+  avatar: string;
+  created_at: string;
+}
+
 export interface NudgeRow {
   id: string;
   from_device: string;
@@ -171,4 +184,47 @@ export async function respondDuel(
 
 export async function markDuelsSeen(deviceId: string): Promise<void> {
   await rpc<{ ok?: boolean }>('mark_duels_seen', { p_device: deviceId });
+}
+
+/** Arkadaşına kutu gönder: haftada 5, aynı arkadaşa günde 1. */
+export async function sendFriendBox(
+  deviceId: string,
+  other: string,
+  taskId: string,
+  note?: string,
+): Promise<{ ok: boolean; message: string }> {
+  if (!SOCIAL_ENABLED) return { ok: false, message: 'Kutu göndermek için internet gerekir.' };
+  const result = await rpc<{ ok?: boolean; message?: string }>('send_friend_box', {
+    p_device: deviceId,
+    p_other: other,
+    p_task: taskId,
+    p_note: note ?? null,
+  });
+  return { ok: Boolean(result?.ok), message: result?.message ?? 'Kutu gönderilemedi.' };
+}
+
+export async function fetchFriendBoxes(deviceId: string): Promise<FriendBoxRow[]> {
+  const result = await rpc<{ ok?: boolean; items?: FriendBoxRow[] }>('list_friend_boxes', { p_device: deviceId });
+  return Array.isArray(result?.items) ? result.items : [];
+}
+
+export async function claimFriendBox(
+  deviceId: string,
+  id: string,
+): Promise<{ ok: boolean; message: string; taskId?: string; note?: string | null; from?: string }> {
+  const result = await rpc<{ ok?: boolean; message?: string; task_id?: string; note?: string | null; from_name?: string }>(
+    'claim_friend_box',
+    { p_device: deviceId, p_id: id },
+  );
+  return {
+    ok: Boolean(result?.ok),
+    message: result?.message ?? 'Kutu açılamadı.',
+    taskId: result?.task_id,
+    note: result?.note ?? null,
+    from: result?.from_name,
+  };
+}
+
+export async function markFriendBoxesSeen(deviceId: string): Promise<void> {
+  await rpc<{ ok?: boolean }>('mark_friend_boxes_seen', { p_device: deviceId });
 }

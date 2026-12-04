@@ -13,7 +13,8 @@ import { postCommunityEvent } from '../lib/social';
 import { useGame } from '../store/useGame';
 import type { CompletionResult } from '../types';
 import { Confetti } from './Confetti';
-import { Button, Card, Chip } from './ui';
+import { Button, Card, Chip, Sheet } from './ui';
+import { VictoryCard, VictoryShareActions } from './VictoryCard';
 
 export function Celebration({ result }: { result: CompletionResult }) {
   const navigate = useNavigate();
@@ -22,6 +23,7 @@ export function Celebration({ result }: { result: CompletionResult }) {
   const [sparks, setSparks] = useState(0);
   const [sharing, setSharing] = useState(false);
   const [shared, setShared] = useState(completion.shared);
+  const [victoryOpen, setVictoryOpen] = useState(false);
   const cat = CATEGORIES[completion.category];
   const level = levelInfo(state.economy.xp);
   const message = completion.partial
@@ -211,14 +213,30 @@ export function Celebration({ result }: { result: CompletionResult }) {
               Ana ekran <ArrowRight size={16} />
             </Button>
           </div>
-          <button type="button" className="btn btn--quiet" onClick={shareExternal}>
-            <Zap size={14} /> Dışarıda paylaş
-          </button>
+          <div className="row" style={{ gap: 8 }}>
+            <button type="button" className="btn btn--quiet grow" onClick={shareExternal}>
+              <Zap size={14} /> Dışarıda paylaş
+            </button>
+            <button type="button" className="btn btn--quiet grow" onClick={() => setVictoryOpen(true)}>
+              <Share2 size={14} /> Zafer kartı
+            </button>
+          </div>
           <p className="tiny center-text" style={{ opacity: 0.7, margin: '4px 0 0' }}>
             Yarın yeni bir kutu var. Hazır olduğunda aç.
           </p>
         </div>
       </div>
+
+      <Sheet open={victoryOpen} onClose={() => setVictoryOpen(false)} title="Bugünün küçük zaferi" eyebrow="Anonim · fotoğrafsız">
+        <div className="stack gap-12">
+          <VictoryCard completion={completion} />
+          <VictoryShareActions completion={completion} />
+          <p className="tiny" style={{ margin: 0 }}>
+            Kartta yalnızca görev metni, kategori ve tarih var. Adın, fotoğrafın veya notun karta eklenmez.
+          </p>
+          <Button variant="quiet" block onClick={() => setVictoryOpen(false)}>Kapat</Button>
+        </div>
+      </Sheet>
     </div>
   );
 }

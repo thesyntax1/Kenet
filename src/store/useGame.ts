@@ -138,6 +138,7 @@ interface GameActions {
   clearToast: () => void;
   clearResult: () => void;
   receiveFriendTask: (payload: { taskId: string; from: string; note?: string }) => void;
+  protectStreak: () => { ok: boolean; message: string };
   markSeen: (key: string) => void;
   markCompletionShared: (id: string) => void;
   toggleFavorite: (taskId: string) => boolean;
@@ -184,7 +185,7 @@ function missionProgress(state: AppState): string[] {
   return progress;
 }
 
-function buildDay(state: AppState, boxType: BoxType, exclude: string[], attempt = 0): DayState {
+function buildDay(state: AppState, boxType: BoxType, exclude: string[], attempt = 0, gentle = false): DayState {
   const today = dayKey();
   const lastSeen = state.seen;
   const recentFailures = state.failures
@@ -199,8 +200,8 @@ function buildDay(state: AppState, boxType: BoxType, exclude: string[], attempt 
     exclude,
     boxType,
     streak: state.streak.current,
-    energy: state.energy,
-    seedKey: `${today}:${boxType}:${attempt}`,
+    energy: gentle ? 'nazik' : state.energy,
+    seedKey: `${today}:${boxType}:${attempt}${gentle ? ':gentle' : ''}`,
   });
   return {
     date: today,
@@ -211,8 +212,9 @@ function buildDay(state: AppState, boxType: BoxType, exclude: string[], attempt 
     rerolls: 0,
     assignedAt: new Date().toISOString(),
     rerolledIds: exclude,
-    reasons,
+    reasons: gentle ? ['Dün olmadı; bugün daha yumuşak bir kutu seçtik', ...reasons.slice(0, 1)] : reasons,
     rarity: rarityForBox(boxType),
+    gentle,
   };
 }
 
@@ -247,7 +249,11 @@ export const useGame = create<AppState & GameActions>()(
           set({ streak, lastOpen: new Date().toISOString() });
           return;
         }
-        const day = buildDay({ ...state, streak }, boxType, []);
+        const yesterday = addDays(today, -1);
+        const yesterdayStatus = state.days[yesterday]?.status;
+        // Ceza yok: dün yapılamadıysa bugün daha kolay bir kutu gelir.
+        const gentle = yesterdayStatus === 'yapilmadi' || yesterdayStatus === 'ertelendi';
+        const day = buildDay({ ...state, streak }, gentle ? 'donus' : boxType, [], 0, gentle);
         const seen = { ...state.seen, [day.taskId as string]: today };
         const keptDays: Record<string, DayState> = {};
         const cutoff = addDays(today, -180);
@@ -466,6 +472,35 @@ export const useGame = create<AppState & GameActions>()(
           lastResult: result,
         });
         return result;
+      },
+
+      protectStreak: () => {
+        const state = get();
+        const today = dayKey();
+        if (state.streak.current <= 0) return { ok: false, message: 'Korunacak bir seri yok. Bugün ilk günün olabilir.' };
+        if (state.streak.lastCompleted === today) return { ok: false, message: 'Bugün serin zaten güvende.' };
+        if (state.streak.freezes <= 0) return { ok: false, message: 'Dondurma hakkın kalmadı. Yeni ay bir tane daha gelecek.' };
+        const next = {
+          ...state.streak,
+          freezes: state.streak.freezes - 1,
+          lastCompleted: today,
+        };
+        set({
+          streak: next,
+          inbox: [
+            {
+              id: randomId('in'),
+              at: new Date().toISOString(),
+              title: 'Serin korundu',
+              body: `Bir dondurma hakkı kullandın. ${next.current} günlük serin olduğu gibi duruyor.`,
+              kind: 'seri' as const,
+              read: false,
+            },
+            ...state.inbox,
+          ].slice(0, 100),
+          toast: { id: randomId('toast'), text: 'Serin korundu. Bugün dinlenmek de bir adım.', tone: 'soft' },
+        });
+        return { ok: true, message: 'Dondurma kullanıldı, serin korundu.' };
       },
 
       failTask: () => {

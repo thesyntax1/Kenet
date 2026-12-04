@@ -106,6 +106,8 @@ export interface DayState {
   friendNote?: string;
   fromName?: string;
   isWelcome?: boolean;
+  /** Dün "bugün olmadı" denildiyse bugün daha yumuşak bir kutu seçilir. */
+  gentle?: boolean;
   rerolledIds: string[];
   reasons?: string[];
   rarity?: Rarity;

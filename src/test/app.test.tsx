@@ -1,9 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import App from '../App';
 import { dayKey, weekStartKey } from '../lib/date';
 import { useGame } from '../store/useGame';
 import { TASKS, TASK_BY_ID } from '../data/tasks';
+import { VictoryCard } from '../components/VictoryCard';
+import type { Completion } from '../types';
 
 function resetStore() {
   useGame.setState(useGame.getInitialState(), true);
@@ -330,5 +332,70 @@ describe('keşfet ve ritüel', () => {
     render(<App />);
     expect(await screen.findByText('Üç küçük adım, tek bir sıra')).toBeTruthy();
     expect(await screen.findByText('Ritüeli başlat')).toBeTruthy();
+  });
+});
+
+describe('nazik kutu ve seri koruması', () => {
+  beforeEach(() => {
+    resetStore();
+    window.history.replaceState({}, '', '/');
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('bugün olmadı denince ertesi gün daha yumuşak bir kutu gelir', () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date('2026-12-10T10:00:00'));
+    useGame.setState((state) => ({ profile: { ...state.profile, onboardingDone: true, name: 'Deniz' } }));
+    useGame.getState().ensureToday();
+    useGame.getState().failTask();
+    expect(useGame.getState().days['2026-12-10'].status).toBe('yapilmadi');
+
+    vi.setSystemTime(new Date('2026-12-11T09:00:00'));
+    useGame.getState().ensureToday();
+    const next = useGame.getState().days['2026-12-11'];
+    expect(next).toBeTruthy();
+    expect(next.gentle).toBe(true);
+    expect(next.boxType).toBe('donus');
+    expect(next.reasons?.[0]).toMatch(/Dün olmadı/);
+  });
+
+  it('dondurucu seriyi korur ve hakkı tüketir', () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true },
+      streak: { ...state.streak, current: 4, longest: 4, lastCompleted: '2026-12-08', freezes: 1 },
+    }));
+    const first = useGame.getState().protectStreak();
+    expect(first.ok).toBe(true);
+    expect(useGame.getState().streak.freezes).toBe(0);
+    expect(useGame.getState().streak.lastCompleted).toBe(dayKey());
+    const second = useGame.getState().protectStreak();
+    expect(second.ok).toBe(false);
+  });
+});
+
+describe('paylaşım kartları', () => {
+  it('zafer kartı anonim ve filigranlı görünür', () => {
+    const completion: Completion = {
+      id: 'c1',
+      taskId: TASK_BY_ID['sosyal-01']?.id ?? 'sosyal-01',
+      text: 'Bir yabancıya içten bir iltifat et.',
+      category: 'sosyal',
+      sub: 'yabanci',
+      rarity: 'yaygin',
+      at: '2026-12-10T10:00:00.000Z',
+      day: '2026-12-10',
+      hasPhoto: false,
+      hasAudio: false,
+      partial: false,
+      sparks: 12,
+      xp: 30,
+      shared: false,
+    };
+    render(<VictoryCard completion={completion} />);
+    expect(screen.getByText('bugünün küçük zaferi')).toBeTruthy();
+    expect(screen.getByText('kutucuk.app')).toBeTruthy();
+    expect(screen.getByText(/anonim · fotoğrafsız/)).toBeTruthy();
   });
 });

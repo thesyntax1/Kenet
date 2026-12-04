@@ -1,4 +1,6 @@
 import { haptic } from './native';
+import { dayKey } from './date';
+import { openingChime } from '../engine/ceremony';
 
 let ctx: AudioContext | null = null;
 
@@ -27,11 +29,18 @@ function tone(freq: number, duration = 0.18, type: OscillatorType = 'sine', gain
 }
 
 export const sounds = {
-  open(enabled: boolean) {
+  /** Günün tören sesi: dört yumuşak nota, hafif bir yankı. */
+  open(enabled: boolean, day: string = dayKey()) {
     if (!enabled) return;
-    tone(392, 0.22, 'sine', 0.04);
-    tone(523.25, 0.3, 'sine', 0.045, 0.1);
-    tone(659.25, 0.45, 'sine', 0.04, 0.2);
+    const notes = openingChime(day);
+    notes.forEach((freq, index) => tone(freq, 0.3, 'sine', 0.038, index * 0.085));
+    tone(notes[0] / 2, 0.5, 'sine', 0.02, 0.34);
+  },
+  /** Daha yumuşak, tek notalı hatırlatma: "bugün olmadı" kutusu ve nazik anlar. */
+  gentle(enabled: boolean) {
+    if (!enabled) return;
+    tone(329.63, 0.4, 'sine', 0.028);
+    tone(392, 0.5, 'sine', 0.022, 0.14);
   },
   complete(enabled: boolean) {
     if (!enabled) return;

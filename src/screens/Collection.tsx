@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Camera, ChevronRight, Download, Heart, Search, Share2, Sparkles } from 'lucide-react';
 import { Postcard, frameLabel } from '../components/Postcard';
+import { PostcardShareActions } from '../components/PostcardSheet';
 import { Button, Card, Chip, EmptyState, Progress, SectionTitle, Sheet, Stat } from '../components/ui';
 import { CATEGORIES, CATEGORY_ORDER } from '../data/tasks';
 import { MOODS, moodById } from '../data/moods';
@@ -230,6 +231,7 @@ export function CollectionScreen() {
         {active && (
           <div className="stack gap-14">
             <Postcard completion={active} frame={frame} />
+            <PostcardShareActions completion={active} frame={frame} />
             <div className="row row--between">
               <div className="tiny">{formatDateTR(active.day, { weekday: true, year: true })} · {formatTime(active.at)}</div>
               <Chip>{frameLabel(frame)}</Chip>

@@ -28,7 +28,7 @@ import { AVATARS, THEMES, THEME_BY_ID } from '../data/boxes';
 import { BADGES, BADGE_BY_ID } from '../data/badges';
 import { levelInfo } from '../data/levels';
 import { CATEGORIES, CATEGORY_ORDER, TASKS } from '../data/tasks';
-import { formatDateTR } from '../lib/date';
+import { dayKey, formatDateTR, weekStartKey } from '../lib/date';
 import { badgeStats } from '../engine/stats';
 import { Heatmap } from '../components/Heatmap';
 import { useGame } from '../store/useGame';
@@ -118,6 +118,46 @@ export function ProfileScreen() {
           Her hücre bir gün. Boş günler eksiklik değil; ritmin doğal bir parçası.
         </p>
       </Card>
+
+      <section style={{ marginTop: 18 }}>
+        <SectionTitle title="Seri koruması" action={<span className="tiny">ceza yok</span>} />
+        <Card tight>
+          <div className="streak-guard">
+            <div className="streak-guard__cell">
+              <span className="tiny">Dondurma</span>
+              <strong>{state.streak.freezes}</strong>
+              <span className="tiny">ayda {state.premium ? 3 : 1}</span>
+            </div>
+            <div className="streak-guard__cell">
+              <span className="tiny">Haftalık izin</span>
+              <strong>{state.streak.skipUsedWeek === weekStartKey(dayKey()) ? 'kullanıldı' : 'hazır'}</strong>
+              <span className="tiny">esnek mod{state.profile.flexibleStreak ? ' açık' : ' kapalı'}</span>
+            </div>
+            <div className="streak-guard__cell">
+              <span className="tiny">Bugün</span>
+              <strong>{state.streak.lastCompleted === dayKey() ? 'güvende' : 'bekliyor'}</strong>
+              <span className="tiny">{state.streak.current} günlük seri</span>
+            </div>
+          </div>
+          {state.streak.lastCompleted !== dayKey() && state.streak.current > 0 && state.streak.freezes > 0 && (
+            <Button
+              variant="soft"
+              block
+              style={{ marginTop: 10 }}
+              onClick={() => {
+                const outcome = state.protectStreak();
+                state.notify(outcome.message, outcome.ok ? 'success' : 'soft');
+              }}
+            >
+              <ShieldCheck size={15} /> Dondurucu kullan, serimi koru
+            </Button>
+          )}
+          <p className="tiny" style={{ margin: '8px 0 0' }}>
+            Dondurucu bugünü “yapılmış” saymaz; yalnızca serinin kopmasını engeller. Bugünün görevini yine
+            tamamlayabilirsin.
+          </p>
+        </Card>
+      </section>
 
       <section style={{ marginTop: 22 }}>
         <SectionTitle

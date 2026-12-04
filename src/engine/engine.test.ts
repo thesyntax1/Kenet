@@ -19,6 +19,7 @@ import { categoryRadar, momentum, weeklySeries, weekdayProfile } from './insight
 import { completionsToCsv } from '../lib/csv';
 import { moodStrip, moodStripSummary, ritualProgress } from './rhythm';
 import { RITUALS, ritualSteps, suggestedRitual } from '../data/rituals';
+import { ceremonyHash, openingChime, openingDuration, openingHapticPattern, openingLabel } from './ceremony';
 import type { AppState } from '../types';
 import { TASK_STATS } from '../data/tasks';
 
@@ -577,5 +578,31 @@ describe('ritim ve ritüel yardımcıları', () => {
     expect(suggestedRitual(8).id).toBe('sabah');
     expect(suggestedRitual(21).id).toBe('aksam');
     expect(suggestedRitual(14).id).toBe('yaratici');
+  });
+});
+
+describe('kutu açılış töreni', () => {
+  it('aynı gün aynı, farklı günlerde farklı notalar verir', () => {
+    const first = openingChime('2026-03-10');
+    expect(first).toEqual(openingChime('2026-03-10'));
+    expect(first).toHaveLength(4);
+    expect(first.every((freq) => freq > 200 && freq < 1200)).toBe(true);
+    const distinct = new Set(
+      ['2026-03-10', '2026-03-11', '2026-03-12', '2026-03-13', '2026-03-14', '2026-03-15'].map((day) =>
+        openingChime(day).join(','),
+      ),
+    );
+    expect(distinct.size).toBeGreaterThan(1);
+  });
+
+  it('titreşim deseni ve süre güvenli aralıkta kalır', () => {
+    const pattern = openingHapticPattern('2026-03-10');
+    expect(pattern.length).toBeGreaterThanOrEqual(3);
+    expect(pattern.every((ms) => ms > 0 && ms < 200)).toBe(true);
+    const duration = openingDuration('2026-03-10');
+    expect(duration).toBeGreaterThanOrEqual(1100);
+    expect(duration).toBeLessThanOrEqual(1500);
+    expect(openingLabel('2026-03-10').length).toBeGreaterThan(3);
+    expect(ceremonyHash('2026-03-10')).toBe(ceremonyHash('2026-03-10'));
   });
 });

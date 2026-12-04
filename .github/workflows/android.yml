@@ -66,14 +66,14 @@ jobs:
       - name: APK'yı yeniden adlandır
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk "artifacts/kutucuk-0.13.0-debug.apk"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "artifacts/kutucuk-0.14.0-debug.apk"
           ls -lh artifacts
 
       - name: APK yükle
         uses: actions/upload-artifact@v4
         with:
           name: kutucuk-debug-apk
-          path: artifacts/kutucuk-0.13.0-debug.apk
+          path: artifacts/kutucuk-0.14.0-debug.apk
           if-no-files-found: error
           retention-days: 30
 
@@ -81,5 +81,5 @@ jobs:
         run: |
           echo "### 📦 Kutucuk APK hazır" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
-          echo "Artifact: **kutucuk-debug-apk** (kutucuk-0.13.0-debug.apk)" >> $GITHUB_STEP_SUMMARY
+          echo "Artifact: **kutucuk-debug-apk** (kutucuk-0.14.0-debug.apk)" >> $GITHUB_STEP_SUMMARY
           echo "Telefona kurmak için artifact'ı indir, 'Bilinmeyen kaynaklar'a izin ver ve kur." >> $GITHUB_STEP_SUMMARY

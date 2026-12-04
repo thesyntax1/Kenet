@@ -15,6 +15,7 @@ import {
   RefreshCw,
   Search,
   Share2,
+  ShieldCheck,
   Sparkles,
   Sprout,
   Timer,
@@ -32,10 +33,12 @@ import { quoteForDay } from '../data/quotes';
 import { levelInfo } from '../data/levels';
 import { greetingFor, dayKey, formatDateTR, relativeTimeTR, weekStartKey } from '../lib/date';
 import { fetchCommunityStats, type CommunityStats } from '../lib/social';
+import { SOCIAL_ENABLED, fetchFriendBoxes, type FriendBoxRow } from '../lib/friends';
 import { formatNumber } from '../engine/progression';
 import { streakAtRisk } from '../engine/streak';
 import { missionState, useGame, weeklyChallengeState } from '../store/useGame';
-import { vibrate } from '../lib/feedback';
+import { sounds, vibrate } from '../lib/feedback';
+import { openingDuration, openingHapticPattern, openingLabel } from '../engine/ceremony';
 import { syncHomeWidget } from '../lib/widget';
 
 function useMidnightCountdown() {
@@ -88,6 +91,8 @@ export function HomeScreen() {
   const [community, setCommunity] = useState<CommunityStats | null>(null);
   const [inboxOpen, setInboxOpen] = useState(false);
   const [spinning, setSpinning] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const [giftBoxes, setGiftBoxes] = useState<FriendBoxRow[]>([]);
   const missions = missionState(state);
   const challenge = weeklyChallengeState(state);
   const level = levelInfo(economy.xp);
@@ -112,6 +117,17 @@ export function HomeScreen() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!SOCIAL_ENABLED) return;
+    let active = true;
+    fetchFriendBoxes(state.social.deviceId).then((list) => {
+      if (active) setGiftBoxes(list.filter((box) => box.direction === 'gelen' && box.status === 'bekliyor'));
+    });
+    return () => {
+      active = false;
+    };
+  }, [state.social.deviceId]);
+
   const weekCompletions = useMemo(() => {
     const start = new Date();
     start.setDate(start.getDate() - 6);
@@ -125,10 +141,17 @@ export function HomeScreen() {
   const minutes = task ? durationLabel(task.duration) : '';
   const cat = task ? CATEGORIES[task.category] : null;
 
+  /** Kutu açılış töreni: güne özel dört nota + titreşim + 1,1–1,5 sn'lik animasyon. */
   const open = () => {
-    vibrate(preferences.haptics, [10, 40, 14]);
-    openBox();
-    navigate('/gorev?yeni=1');
+    if (opening) return;
+    setOpening(true);
+    sounds.open(preferences.sound, today);
+    vibrate(preferences.haptics, openingHapticPattern(today));
+    window.setTimeout(() => {
+      setOpening(false);
+      openBox();
+      navigate('/gorev?yeni=1');
+    }, openingDuration(today));
   };
 
   useEffect(() => {
@@ -150,8 +173,8 @@ export function HomeScreen() {
     }
     if (day.status === 'yeni') {
       return (
-        <Button variant="primary" size="lg" block onClick={open}>
-          Kutuyu aç <Gift size={18} />
+        <Button variant="primary" size="lg" block onClick={open} disabled={opening}>
+          {opening ? 'Açılıyor…' : 'Kutuyu aç'} <Gift size={18} />
         </Button>
       );
     }
@@ -236,6 +259,20 @@ export function HomeScreen() {
         Bugün küçük bir şey yeter. Kutu seni bekliyor.
       </p>
 
+      {day?.gentle && (
+        <Card tight className="gentle-card" style={{ marginBottom: 12 }}>
+          <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+            <span style={{ fontSize: 22 }} aria-hidden>🌱</span>
+            <div className="grow">
+              <div className="small strong">Dün olmadı. Sorun değil.</div>
+              <p className="tiny" style={{ margin: '3px 0 0' }}>
+                Bugün senin için daha yumuşak bir kutu seçtik. Serin olduğu yerde duruyor; ceza yok, gecikme yok.
+              </p>
+            </div>
+          </div>
+        </Card>
+      )}
+
       <div className="card card--glow" style={{ padding: '18px 18px 16px', textAlign: 'center' }}>
         <div className="row row--between" style={{ marginBottom: 2 }}>
           <span className="rarity" style={{ color: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 12%, transparent)' }}>
@@ -249,9 +286,11 @@ export function HomeScreen() {
           theme={theme}
           boxType={day?.boxType ?? 'hediye'}
           opened={opened}
+          opening={opening}
           onClick={day?.status === 'yeni' ? open : undefined}
           animated={!preferences.reduceMotion}
         />
+        {opening && <div className="box-opening-label">{openingLabel(today)}</div>}
         {task && cat ? (
           <div style={{ marginTop: 4 }}>
             <div className="row center" style={{ gap: 6, marginBottom: 8 }}>
@@ -291,6 +330,28 @@ export function HomeScreen() {
           )}
         </div>
       </div>
+
+      {giftBoxes.length > 0 && (
+        <Card
+          tight
+          className="gift-inbox-card"
+          style={{ marginTop: 12 }}
+          onClick={() => navigate('/arkadaslar')}
+          role="button"
+          tabIndex={0}
+        >
+          <div className="row" style={{ gap: 10 }}>
+            <span className="friend-row__avatar" style={{ fontSize: '1.2rem' }}>{giftBoxes[0].avatar || '🎁'}</span>
+            <div className="grow">
+              <div className="small strong">
+                {giftBoxes[0].display_name} sana {giftBoxes.length > 1 ? `${giftBoxes.length} kutu` : 'bir kutu'} gönderdi
+              </div>
+              <div className="tiny">“{giftBoxes[0].note ?? 'Bugün için seçtim.'}” · açmak için dokun</div>
+            </div>
+            <ChevronRight size={16} color="var(--muted)" />
+          </div>
+        </Card>
+      )}
 
       <Card tight style={{ marginTop: 12 }}>
         <div className="row row--between" style={{ marginBottom: 8 }}>
@@ -391,8 +452,21 @@ export function HomeScreen() {
             <Timer size={18} color="var(--warn)" />
             <div className="grow">
               <div style={{ fontSize: '0.86rem', fontWeight: 650 }}>Serin bugün henüz güvende değil.</div>
-              <div className="tiny">Küçük bir görev yeter. Dondurma hakkın varsa o da işe yarar.</div>
+              <div className="tiny">Küçük bir görev yeter. İstersen dondurma hakkınla serini koru.</div>
             </div>
+          </div>
+          <div className="row row--between" style={{ marginTop: 10, gap: 8 }}>
+            <span className="tiny">Dondurma hakkın: {state.streak.freezes}</span>
+            <Button
+              variant="soft"
+              disabled={state.streak.freezes <= 0}
+              onClick={() => {
+                const outcome = state.protectStreak();
+                state.notify(outcome.message, outcome.ok ? 'success' : 'soft');
+              }}
+            >
+              <ShieldCheck size={14} /> Dondurucu kullan
+            </Button>
           </div>
         </Card>
       )}

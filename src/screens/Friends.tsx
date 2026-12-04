@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Check, Copy, Flame, RefreshCw, Share2, Swords, Target, Trophy, UserPlus, UserRound, Users, X } from 'lucide-react';
+import { Bell, Check, Copy, Flame, Gift, PackageOpen, RefreshCw, Share2, Swords, Target, Trophy, UserPlus, Users, X } from 'lucide-react';
 import { Button, Card, Chip, EmptyState, ScreenHeader, SectionTitle, Sheet } from '../components/ui';
 import { copyText } from '../lib/diagnostics';
 import { shareOrCopy } from '../lib/share';
@@ -15,9 +15,13 @@ import {
   removeFriend,
   respondFriendRequest,
   fetchDuels,
+  fetchFriendBoxes,
+  claimFriendBox,
   respondDuel,
   sendDuel,
+  sendFriendBox,
   type DuelRow,
+  type FriendBoxRow,
   type FriendRow,
   type NudgeRow,
 } from '../lib/friends';
@@ -43,6 +47,11 @@ export function FriendsScreen() {
   const [duelTaskId, setDuelTaskId] = useState<string>('');
   const [duelNote, setDuelNote] = useState('');
   const [duelBusy, setDuelBusy] = useState(false);
+  const [boxes, setBoxes] = useState<FriendBoxRow[]>([]);
+  const [boxTarget, setBoxTarget] = useState<FriendRow | null>(null);
+  const [boxTaskId, setBoxTaskId] = useState('');
+  const [boxNote, setBoxNote] = useState('');
+  const [boxBusy, setBoxBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!SOCIAL_ENABLED) {
@@ -56,15 +65,17 @@ export function FriendsScreen() {
       await new Promise((resolve) => window.setTimeout(resolve, 1200));
       myCode = await fetchFriendCode(state.social.deviceId);
     }
-    const [list, nudgeList, duelList] = await Promise.all([
+    const [list, nudgeList, duelList, boxList] = await Promise.all([
       fetchFriends(state.social.deviceId),
       fetchNudges(state.social.deviceId),
       fetchDuels(state.social.deviceId),
+      fetchFriendBoxes(state.social.deviceId),
     ]);
     setCode(myCode);
     setFriends(list);
     setNudges(nudgeList);
     setDuels(duelList);
+    setBoxes(boxList);
     state.setSocialMeta({ friends: list.filter((f) => f.status === 'kabul').length });
     if (nudgeList.length) await markNudgesSeen(state.social.deviceId);
     setLoading(false);
@@ -90,6 +101,8 @@ export function FriendsScreen() {
   const outgoing = friends.filter((f) => f.status === 'bekliyor' && f.direction === 'giden');
   const incomingDuels = duels.filter((duel) => duel.direction === 'gelen' && duel.status === 'bekliyor');
   const sentDuels = duels.filter((duel) => duel.direction === 'giden' && duel.status !== 'red').slice(0, 4);
+  const incomingBoxes = boxes.filter((box) => box.direction === 'gelen' && box.status === 'bekliyor');
+  const sentBoxes = boxes.filter((box) => box.direction === 'giden').slice(0, 3);
 
   /** Meydan okuma için öneri listesi: önce favoriler, sonra kısa görevler. */
   const duelSuggestions = (() => {
@@ -116,6 +129,41 @@ export function FriendsScreen() {
       setDuelTarget(null);
       await load();
     }
+  };
+
+  const openBox = (friend: FriendRow) => {
+    setBoxTarget(friend);
+    setBoxTaskId(duelSuggestions[0]?.id ?? '');
+    setBoxNote('');
+  };
+
+  const submitBox = async () => {
+    if (!boxTarget || !boxTaskId || boxBusy) return;
+    setBoxBusy(true);
+    const result = await sendFriendBox(state.social.deviceId, boxTarget.device_id, boxTaskId, boxNote.trim() || undefined);
+    setBoxBusy(false);
+    state.notify(result.message, result.ok ? 'success' : 'soft');
+    if (result.ok) {
+      setBoxTarget(null);
+      state.grantSparks(10, 'Kutu gönderildi', `${boxTarget.display_name} açınca ikiniz de kazandınız.`);
+      await load();
+    }
+  };
+
+  const claimBox = async (box: FriendBoxRow) => {
+    const result = await claimFriendBox(state.social.deviceId, box.id);
+    if (!result.ok || !result.taskId) {
+      state.notify(result.message, 'soft');
+      return;
+    }
+    state.receiveFriendTask({
+      taskId: result.taskId,
+      from: result.from ?? box.display_name,
+      note: result.note ?? 'Sana bir kutu seçti',
+    });
+    state.grantSparks(12, 'Arkadaş kutusu açıldı', `${result.from ?? box.display_name} sana bir kutu gönderdi.`);
+    await load();
+    navigate('/gorev');
   };
 
   const acceptDuel = async (duel: DuelRow) => {
@@ -284,6 +332,51 @@ export function FriendsScreen() {
         </Card>
       )}
 
+      {incomingBoxes.length > 0 && (
+        <Card tight style={{ marginTop: 12, borderColor: 'color-mix(in srgb, var(--good) 34%, transparent)' }}>
+          <div className="row row--between" style={{ marginBottom: 8 }}>
+            <div className="row" style={{ gap: 8 }}>
+              <Gift size={15} color="var(--good)" />
+              <span className="small strong">Sana gelen kutular</span>
+            </div>
+            <Chip tone="live">{incomingBoxes.length}</Chip>
+          </div>
+          <div className="stack gap-8">
+            {incomingBoxes.map((box) => (
+              <div key={box.id} className="duel-row">
+                <span className="friend-row__avatar">{box.avatar || '🎁'}</span>
+                <div className="grow">
+                  <div className="small strong">{box.display_name} bir kutu seçti</div>
+                  <div className="tiny">“{getTask(box.task_id)?.text ?? 'Sürpriz bir görev'}”</div>
+                  {box.note && <div className="tiny duel-row__note">“{box.note}”</div>}
+                </div>
+                <Button variant="primary" onClick={() => void claimBox(box)}>
+                  <PackageOpen size={14} /> Aç
+                </Button>
+              </div>
+            ))}
+          </div>
+          <p className="tiny" style={{ margin: '8px 0 0' }}>
+            Kutuyu açınca görev bugünün kutusuna yerleşir; ikiniz de kıvılcım kazanırsınız.
+          </p>
+        </Card>
+      )}
+
+      {sentBoxes.length > 0 && (
+        <Card tight style={{ marginTop: 12 }}>
+          <div className="row" style={{ gap: 8, marginBottom: 6 }}>
+            <Gift size={14} color="var(--muted)" />
+            <span className="tiny strong">Gönderdiğin kutular</span>
+          </div>
+          {sentBoxes.map((box) => (
+            <div key={box.id} className="row row--between" style={{ padding: '5px 0' }}>
+              <span className="tiny ellipsis">{box.display_name} · {getTask(box.task_id)?.text ?? 'görev'}</span>
+              <Chip tone="soft">{box.status === 'alindi' ? 'açıldı' : 'yolda'}</Chip>
+            </div>
+          ))}
+        </Card>
+      )}
+
       {incomingDuels.length > 0 && (
         <Card tight style={{ marginTop: 12, borderColor: 'color-mix(in srgb, var(--accent) 30%, transparent)' }}>
           <div className="row row--between" style={{ marginBottom: 8 }}>
@@ -416,20 +509,30 @@ export function FriendsScreen() {
                   <button
                     type="button"
                     className="btn btn--icon btn--ghost"
+                    aria-label={`${row.display_name} kişisine kutu gönder`}
+                    onClick={() => openBox(row)}
+                  >
+                    <Gift size={15} />
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--icon btn--ghost"
                     aria-label={`${row.display_name} kişisine meydan oku`}
                     onClick={() => openDuel(row)}
                   >
                     <Swords size={15} />
                   </button>
-                  <Button
-                    variant="ghost"
+                  <button
+                    type="button"
+                    className="btn btn--icon btn--ghost"
+                    aria-label={`${row.display_name} kişisini dürt`}
                     onClick={async () => {
                       const result = await nudgeFriend(state.social.deviceId, row.device_id);
                       state.notify(result.message, result.ok ? 'success' : 'soft');
                     }}
                   >
-                    <Bell size={14} /> Dürt
-                  </Button>
+                    <Bell size={15} />
+                  </button>
                   <button
                     type="button"
                     className="btn btn--icon btn--ghost"
@@ -524,7 +627,10 @@ export function FriendsScreen() {
             >
               <Bell size={15} /> Dürt
             </Button>
-            <Button variant="primary" block onClick={() => { const friend = profileTarget; setProfileTarget(null); openDuel(friend); }}>
+            <Button variant="primary" block onClick={() => { const friend = profileTarget; setProfileTarget(null); openBox(friend); }}>
+              <Gift size={15} /> Kutu gönder
+            </Button>
+            <Button variant="soft" block onClick={() => { const friend = profileTarget; setProfileTarget(null); openDuel(friend); }}>
               <Swords size={15} /> Meydan oku
             </Button>
             <Button variant="quiet" block onClick={() => setProfileTarget(null)}>Kapat</Button>
@@ -567,6 +673,46 @@ export function FriendsScreen() {
               <Swords size={15} /> {duelBusy ? 'gönderiliyor…' : 'Meydan okumayı gönder'}
             </Button>
             <Button variant="quiet" block onClick={() => setDuelTarget(null)}>Vazgeç</Button>
+          </div>
+        )}
+      </Sheet>
+
+      <Sheet open={Boolean(boxTarget)} onClose={() => setBoxTarget(null)} title="Kutu gönder" eyebrow={boxTarget ? boxTarget.display_name : ''}>
+        {boxTarget && (
+          <div className="stack gap-12">
+            <p className="small" style={{ margin: 0 }}>
+              Bir görev seç, kutuya koy. Arkadaşın açınca görev onun bugünkü kutusuna düşer; ikiniz de kıvılcım kazanırsınız.
+            </p>
+            <div className="tiny">Haftada 5 kutu · aynı arkadaşa günde 1</div>
+            <div className="stack gap-8">
+              {duelSuggestions.map((task) => (
+                <button
+                  key={task.id}
+                  type="button"
+                  className={`duel-task ${boxTaskId === task.id ? 'duel-task--on' : ''}`}
+                  aria-pressed={boxTaskId === task.id}
+                  onClick={() => setBoxTaskId(task.id)}
+                >
+                  <Gift size={14} />
+                  <span className="grow" style={{ textAlign: 'left' }}>
+                    <span className="small strong" style={{ display: 'block', lineHeight: 1.35 }}>{task.text}</span>
+                    <span className="tiny">{durationLabel(task.duration)} · {difficultyLabel(task.difficulty)}</span>
+                  </span>
+                  {boxTaskId === task.id && <Check size={15} color="var(--accent)" />}
+                </button>
+              ))}
+            </div>
+            <input
+              className="input"
+              value={boxNote}
+              onChange={(event) => setBoxNote(event.target.value.slice(0, 90))}
+              placeholder="Kutuya küçük bir not (isteğe bağlı)"
+              aria-label="Kutu notu"
+            />
+            <Button variant="primary" block onClick={() => void submitBox()} disabled={!boxTaskId || boxBusy}>
+              <Gift size={15} /> {boxBusy ? 'gönderiliyor…' : 'Kutuyu gönder'}
+            </Button>
+            <Button variant="quiet" block onClick={() => setBoxTarget(null)}>Vazgeç</Button>
           </div>
         )}
       </Sheet>

@@ -5,6 +5,7 @@ import { Share } from '@capacitor/share';
 import { StatusBar, Style } from '@capacitor/status-bar';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { App as CapacitorApp } from '@capacitor/app';
+import { Directory, Filesystem } from '@capacitor/filesystem';
 
 export const isNative = (): boolean => {
   try {
@@ -105,6 +106,27 @@ export async function scheduleDailyReminder(hour: number, enabled: boolean, requ
     return { ok: true, message: `Her gün ${String(hour).padStart(2, '0')}:00 için hatırlatma kuruldu.` };
   } catch (error) {
     return { ok: false, message: 'Hatırlatma kurulamadı.' };
+  }
+}
+
+/** PNG'yi önbelleğe yazar ve Android paylaşım sayfasına dosya olarak verir. */
+export async function nativeShareImage(base64: string, filename: string, title: string): Promise<boolean> {
+  if (!isNative()) return false;
+  try {
+    const written = await Filesystem.writeFile({
+      path: `kutucuk/${filename}`,
+      data: base64,
+      directory: Directory.Cache,
+      recursive: true,
+    });
+    await Share.share({
+      title,
+      files: [written.uri],
+      dialogTitle: 'Kutucuk’u paylaş',
+    });
+    return true;
+  } catch {
+    return false;
   }
 }
 

@@ -41,6 +41,15 @@ export function TaskScreen() {
   const isNew = params.get('yeni') === '1';
 
   const [revealing, setRevealing] = useState(isNew || day?.status === 'yeni');
+  const last7 = state.completions.filter((item) => {
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 7);
+    return item.day >= cutoff.toISOString().slice(0, 10);
+  });
+  const byCategory = last7.reduce<Record<string, number>>((acc, item) => {
+    acc[item.category] = (acc[item.category] ?? 0) + 1;
+    return acc;
+  }, {});
   const [whyOpen, setWhyOpen] = useState(false);
   const [note, setNote] = useState('');
   const [mood, setMood] = useState<MoodId | null>(null);
@@ -63,12 +72,15 @@ export function TaskScreen() {
 
   useEffect(() => {
     if (!revealing) return;
+    const fresh = day?.status === 'yeni';
     const t = setTimeout(() => {
       state.openBox();
-      sounds.open(preferences.sound);
-      vibrate(preferences.haptics, [8, 30, 12]);
+      if (fresh) {
+        sounds.open(preferences.sound, today);
+        vibrate(preferences.haptics, [8, 30, 12, 26, 18]);
+      }
       setRevealing(false);
-    }, 1100);
+    }, fresh ? 1100 : 420);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -232,7 +244,7 @@ export function TaskScreen() {
                 <span className="dot" style={{ background: rarity.color }} /> {rarity.label}
               </span>
               <span className="tiny row" style={{ gap: 5 }}>
-                <ShieldCheck size={13} /> güvenli görev
+                <ShieldCheck size={13} /> {day?.gentle ? 'nazik kutu' : 'güvenli görev'}
               </span>
             </div>
             <p className="task-text">{task.text}</p>
@@ -242,6 +254,14 @@ export function TaskScreen() {
               <Chip>{SUBCATEGORY_LABELS[task.sub] ?? cat.short}</Chip>
               {task.photo && <Chip tone="accent"><Camera size={12} /> fotoğraf önerilir</Chip>}
             </div>
+            <button type="button" className="why-link" onClick={() => setWhyOpen(true)}>
+              <Info size={13} /> Neden bu görev? · kural tabanlı, reklam yok
+            </button>
+            {day?.gentle && (
+              <div className="tiny gentle-note">
+                Dün olmadı; bugün daha yumuşak bir görev seçtik. Yine de istemezsen değiştirebilirsin.
+              </div>
+            )}
           </div>
 
           <div className="row" style={{ gap: 8, marginTop: 12 }}>
@@ -319,7 +339,10 @@ export function TaskScreen() {
             {photoPreview && (
               <div className="row" style={{ gap: 10, marginTop: 12 }}>
                 <img src={photoPreview} alt="Eklediğin fotoğraf" style={{ width: 72, height: 72, objectFit: 'cover', borderRadius: 12 }} />
-                <div className="tiny grow">Fotoğraf yalnızca bu cihazda saklanır. Sunucuya yüklenmez.</div>
+                <div className="tiny grow">
+                  Bu fotoğraf tamamlayınca kartpostalına dönüşecek; yalnızca bu cihazda saklanır. Dilediğin zaman PNG
+                  olarak paylaşabilirsin.
+                </div>
                 <Button variant="quiet" onClick={() => { setPhoto(null); setPhotoPreview(null); }}>Kaldır</Button>
               </div>
             )}
@@ -372,7 +395,7 @@ export function TaskScreen() {
               <Sparkles size={18} /> Yaptım
             </Button>
             <div className="row" style={{ gap: 8 }}>
-              <Button variant="ghost" block onClick={() => setFailOpen(true)}>Yapamadım</Button>
+              <Button variant="ghost" block onClick={() => setFailOpen(true)}>Bugün olmadı</Button>
               <Button
                 variant="ghost"
                 block
@@ -402,7 +425,8 @@ export function TaskScreen() {
       <Sheet open={whyOpen} onClose={() => setWhyOpen(false)} title="Neden bu görev?" eyebrow="Şeffaflık">
         <div className="stack gap-10">
           <p className="small muted" style={{ margin: 0 }}>
-            Bu görev; seçtiğin ilgi alanları, geçmişte hoşlandığın görevler ve bugünkü serin gibi sinyallere göre sıralandı.
+            Bu görev; seçtiğin ilgi alanları, son günlerdeki görevlerin, enerji modun ve serin gibi sinyallere göre
+            sıralandı. Sana bir şey satmaya çalışmıyoruz: reklam, sponsorlu görev veya gizli puanlama yok.
           </p>
           <div className="checklist">
             {(day.reasons ?? ['Sana uygun bir sürpriz olarak seçildi']).map((reason) => (
@@ -412,6 +436,26 @@ export function TaskScreen() {
               </div>
             ))}
           </div>
+          <Card tight inset>
+            <div className="row row--between" style={{ marginBottom: 4 }}>
+              <span className="tiny">Son 7 gün</span>
+              <span className="tiny">{last7.length} görev</span>
+            </div>
+            <div className="why-signals">
+              {Object.entries(byCategory).map(([key, count]) => (
+                <span key={key} className="why-signals__item">
+                  <span className="dot" style={{ background: CATEGORIES[key as keyof typeof CATEGORIES].color }} />
+                  <span className="tiny">{CATEGORIES[key as keyof typeof CATEGORIES].short}</span>
+                  <strong>{count}</strong>
+                </span>
+              ))}
+            </div>
+            <p className="tiny" style={{ margin: '8px 0 0' }}>
+              {last7.filter((c) => c.category === task.category).length === 0
+                ? `Son 7 günde ${cat.short.toLocaleLowerCase('tr')} görevi yapmamışsın; bugün küçük bir denge önerdik.`
+                : `Son 7 günde ${last7.filter((c) => c.category === task.category).length} ${cat.short.toLocaleLowerCase('tr')} görevi yaptın; bu görev o çizgiyi sürdürüyor.`}
+            </p>
+          </Card>
           <div className="divider" />
           <div className="row row--between">
             <span className="tiny">Kategori</span>
@@ -427,11 +471,15 @@ export function TaskScreen() {
           </div>
           <div className="row row--between">
             <span className="tiny">Öneri motoru</span>
-            <span className="small">kural tabanlı + kişiselleştirme</span>
+            <span className="small">kural tabanlı, cihazında</span>
+          </div>
+          <div className="row row--between">
+            <span className="tiny">Yapay zekâ</span>
+            <span className="small">kullanılmıyor · reklam yok</span>
           </div>
           <p className="legal" style={{ margin: 0 }}>
-            Kutucuk bir terapi ya da tedavi aracı değildir. Görevler öneridir; zorunluluk yoktur. Verilerini profilinden
-            indirebilir, silebilirsin.
+            Kutucuk bir terapi ya da tedavi aracı değildir. Öneriler cihazında çalışan basit kurallarla seçilir;
+            hiçbir görev için ücret ya da sponsorluk almıyoruz. Verilerini profilinden indirebilir, silebilirsin.
           </p>
         </div>
       </Sheet>
@@ -447,6 +495,22 @@ export function TaskScreen() {
               Bugünkü serin: <strong>{state.streak.current} gün</strong> · Dondurma hakkın: {state.streak.freezes}
             </div>
           </div>
+          {state.streak.freezes > 0 && state.streak.lastCompleted !== today && (
+            <Button
+              variant="soft"
+              block
+              onClick={() => {
+                const outcome = state.protectStreak();
+                state.notify(outcome.message, outcome.ok ? 'success' : 'soft');
+                if (outcome.ok) {
+                  setFailOpen(false);
+                  navigate('/');
+                }
+              }}
+            >
+              <ShieldCheck size={15} /> Dondurucu kullan, serimi koru
+            </Button>
+          )}
           <Button
             variant="primary"
             block

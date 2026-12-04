@@ -5,6 +5,7 @@ import { Button, Card, Chip, EmptyState, ScreenHeader, Segmented, Sheet } from '
 import {
   CATEGORIES,
   CATEGORY_ORDER,
+  CATEGORY_EMOJI,
   SUBCATEGORY_LABELS,
   TASKS,
   difficultyLabel,
@@ -16,15 +17,6 @@ import { useGame } from '../store/useGame';
 import type { CategoryId, DurationBucket, Task } from '../types';
 
 type DurationFilter = 'hepsi' | DurationBucket;
-
-const CATEGORY_EMOJI: Record<CategoryId, string> = {
-  sosyal: '🤝',
-  beden: '🌱',
-  zihin: '🧠',
-  yaraticilik: '🎨',
-  iliski: '💛',
-  gizem: '🔮',
-};
 
 export function ExploreScreen() {
   const navigate = useNavigate();
