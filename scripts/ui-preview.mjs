@@ -103,6 +103,16 @@ await desktopPage.waitForTimeout(500);
 await desktopPage.screenshot({ path: `${out}/17-desktop-home.png`, fullPage: false });
 await desktop.close();
 
+// Kutlama anı.
+await page.goto(`${base}/gorev`, { waitUntil: 'networkidle' });
+await page.waitForTimeout(500);
+const done = page.getByRole('button', { name: /Yaptım/ });
+if (await done.count()) {
+  await done.first().click();
+  await page.waitForTimeout(900);
+  await shot('18-celebration');
+}
+
 // Uzun sayfanın tamamı, taşma ve ritmi kontrol etmek için.
 await page.goto(`${base}/`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(400);

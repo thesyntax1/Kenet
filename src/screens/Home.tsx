@@ -489,7 +489,7 @@ export function HomeScreen() {
             <span className="rhythm-tile__sub">{journalToday ? 'bugün yazıldı' : 'bugünün sorusu'}</span>
           </button>
           <button type="button" className="rhythm-tile" onClick={() => navigate('/analiz')}>
-            <span className="rhythm-tile__icon" style={{ color: '#c7b6df' }}>
+            <span className="rhythm-tile__icon" style={{ color: 'var(--accent)' }}>
               <Target size={17} />
             </span>
             <ChevronRight size={14} className="rhythm-tile__chev" />
@@ -846,6 +846,8 @@ export function HomeScreen() {
           </button>
         </div>
       </Sheet>
+
+      <div className="home-fade" aria-hidden />
 
       <Sheet
         open={inboxOpen}

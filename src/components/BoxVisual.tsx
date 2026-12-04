@@ -3,6 +3,16 @@ import type { ThemeDef } from '../data/boxes';
 import type { BoxType } from '../types';
 import { BOXES } from '../data/boxes';
 
+const SEAL_GLYPH: Record<BoxType, string> = {
+  gunluk: '✦',
+  nadir: '◆',
+  efsane: '★',
+  gizli: '◈',
+  arkadas: '✉',
+  hediye: '❖',
+  donus: '↺',
+};
+
 export function BoxVisual({
   theme,
   boxType = 'gunluk',
@@ -61,8 +71,8 @@ export function BoxVisual({
         />
         <div className="box__body" />
         <div className="box__ribbon" />
-        <div className="box__seal" style={{ fontSize: 20 }}>
-          {opened ? '✨' : box.emoji}
+        <div className="box__seal">
+          {opened ? '✓' : SEAL_GLYPH[boxType]}
         </div>
       </Tag>
     </div>

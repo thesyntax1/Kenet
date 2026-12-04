@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, BookOpen, Check, Share2, ShieldCheck, Sparkles, Trophy, Zap } from 'lucide-react';
+import { ArrowRight, BookOpen, Check, Leaf, Share2, ShieldCheck, Sparkles, Trophy, Zap } from 'lucide-react';
 import { BADGE_BY_ID } from '../data/badges';
 import { CATEGORIES } from '../data/tasks';
 import { levelInfo } from '../data/levels';
@@ -83,7 +83,7 @@ export function Celebration({ result }: { result: CompletionResult }) {
         <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '30px 0 20px' }}>
           <div className={`celebrate-mark ${completion.partial ? 'celebrate-mark--soft' : ''}`} aria-hidden>
             <span className="celebrate-mark__ring" />
-            {completion.partial ? <span className="celebrate-mark__emoji">🌱</span> : <Sparkles size={27} />}
+            {completion.partial ? <Leaf size={29} /> : <Sparkles size={27} />}
           </div>
           <div className="center">
             <Chip tone="live"><Check size={12} /> {completion.partial ? 'Kısmen tamamlandı' : 'Tamamlandı'}</Chip>

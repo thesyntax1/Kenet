@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Bell, Check, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Bell, Check, Leaf, Sparkles } from 'lucide-react';
 import { BoxVisual } from '../components/BoxVisual';
 import { Button, Card, Chip, Progress, Toggle } from '../components/ui';
 import { AVATARS, THEMES, THEME_BY_ID } from '../data/boxes';
@@ -14,19 +14,16 @@ const SLIDES = [
     eyebrow: 'Hoş geldin',
     title: 'Her gün küçük bir kutu.',
     text: 'İçinde bir görev değil, bir davet var. Yapmazsan ayıp değil; yarın yeni bir kutu gelir.',
-    emoji: '🎁',
   },
   {
     eyebrow: 'Neden',
     title: 'Küçük şeyler gerçekten işe yarar.',
     text: 'Bir iltifat, üç sayfa kitap, on dakika yürüyüş. Büyük değişimler küçük tekrarlardan doğar.',
-    emoji: '✨',
   },
   {
     eyebrow: 'Nasıl',
     title: 'Kendi hızında, baskı yok.',
     text: 'Seri dondurma hakkı, esnek seri, ceza yok. Fotoğrafların cihazında kalır; paylaşmak senin seçimin.',
-    emoji: '🕊️',
   },
 ];
 
@@ -382,7 +379,7 @@ function Slides({ onDone }: { onDone: () => void }) {
             <BoxVisual theme={THEMES[0]} size="md" animated={false} />
           </div>
         ) : (
-          <div className="onboarding-mark" aria-hidden>{slide.emoji}</div>
+          <div className="onboarding-mark" aria-hidden>{index === 1 ? <Sparkles size={46} /> : <Leaf size={46} />}</div>
         )}
         <div className="eyebrow">{slide.eyebrow}</div>
         <h1 className="h1" style={{ margin: '10px 0 14px' }}>{slide.title}</h1>
