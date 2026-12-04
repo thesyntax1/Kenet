@@ -96,6 +96,23 @@ bölümler üç aylık dönemlere ayrılır. En fazla 48 an sayfa olur; kalanlar
 - **Gizlilik:** Kitap cihazda üretilir. Hiçbir fotoğraf, not veya ses sunucuya yüklenmez; yalnızca kullanıcı
   “paylaş” ya da “yazdır” dediğinde dosya cihazdan çıkar. Dışa aktarılan HTML'in CSP'si dış ağ isteğini kapatır.
 
+## Arayüz ve tasarım
+
+Arayüz tek bir tasarım tokenı sayfasından beslenir; renk, tipografi, boşluk ve yarıçap değerleri
+`src/styles/global.css` içinde tanımlıdır. Amaç süslü değil, sakin ve okunur bir yüzey: sıcak mürekkep
+zemini, tek vurgu rengi (varsayılan amber) ve içerikten gelen renk.
+
+- **Tipografi:** Manrope (arayüz) + Fraunces (başlık ve editoryal anlar). Rol ölçeği 28 / 20 / 17 / 15 / 13 px;
+  Türkçe karakterler için genişletilmiş alt kümeler uygulamayla birlikte paketlenir, ağdan yüklenmez.
+- **Boşluk:** 8 pt tabanlı ölçek (16 / 24 / 32 / 48). Dokunma hedefleri en az 44 px, kart araları en az 8 px.
+- **Ana ekran:** selamlama, bugünün kutusu ve tek ana eylem; ritüel, ruh hali ve diğer araçlar katlanır
+  bölümlerde. İlk bakışta karar yorgunluğu yok.
+- **Görev ekranı:** davet başlığı, görev metni, odak sayacı ve “Yaptım / Bugün olmadı” akışı; günlük, fotoğraf,
+  ses ve ruh hali tek bir “günlüğe ekle” bölümünde saklanır.
+- **Keşfet:** 402 görevi yoğun, taranabilir satırlarda gösterir; kategori ve süre filtreleri tek kaydırmalı şeritte.
+- **Hareket ve erişilebilirlik:** `prefers-reduced-motion`, yüksek kontrast, yazı ölçeği ve odak halkaları desteklenir;
+  animasyonlar 300 ms altında tutulur.
+
 ## Hızlı başlangıç (web)
 
 ```bash
@@ -114,16 +131,16 @@ Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.19.0-debug.apk` (~9,4 MB, SHA-256 dosyası yanında).
+`kutucuk-0.20.0-debug.apk` (~9,4 MB, SHA-256 dosyası yanında).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.19.0-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.20.0-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.19.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
+Etiketli sürümler (`android-v0.20.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
 Android 14+ veya Health Connect uygulaması gerekir; izin verilmezse özellik sessizce kapalı kalır.
 
 ### Kilit ekranı ve odak sayacı
@@ -250,6 +267,8 @@ favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, m
 - [x] **0.19.0:** Odak sayacı kilit ekranı görünürlüğü: Android'de sessiz canlı bildirim +
       canlı chronometer'li widget, iOS kilit ekranı widget'ı, Live Activity ve Apple Watch
       komplikasyon kaynak iskeleti
+- [x] **0.20.0:** Arayüz yeniden tasarımı: editoryal ana ekran, sadeleşen görev ekranı, yoğun Keşfet
+      listesi, sıcak kutu paleti, Manrope/Fraunces tipografi ve tek token sistemi; işlevler ve rotalar korunur
 - [x] Canlı sohbet (Meydan), uygulama içi bildirim merkezi
 - [x] Enerji modu, haftalık hedef, nefes molası, yolculuk, analiz, anılar, CSV
 - [x] Arkadaşlar (kod, istek, dürtme) ve kulüpler (sıralama, üyeler, kulüp sohbeti)

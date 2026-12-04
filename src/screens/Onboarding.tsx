@@ -13,7 +13,7 @@ const SLIDES = [
   {
     eyebrow: 'Hoş geldin',
     title: 'Her gün küçük bir kutu.',
-    text: 'İçinde bir görev değil, bir davet var. Yapmazsan ayıp değil; yarın yeni bir kutu gelir.',
+    text: 'İçinde bir görev değil, bir davet var. Yapmazsan sorun değil; yarın yeni bir kutu gelir.',
   },
   {
     eyebrow: 'Neden',
@@ -298,20 +298,22 @@ export function OnboardingScreen() {
 
             <div className="field">
               <span className="label">Kutu teması</span>
-              <div className="grid-2">
+              <div className="onboarding-themes">
                 {THEMES.filter((t) => t.price === 0).map((t) => (
                   <button
                     key={t.id}
                     type="button"
-                    className={`card card--tight ${theme === t.id ? 'card--glow' : ''}`}
-                    style={{ padding: 8, textAlign: 'left', borderColor: theme === t.id ? 'var(--accent)' : undefined }}
+                    className={`onboarding-theme ${theme === t.id ? 'onboarding-theme--on' : ''}`}
                     onClick={() => setTheme(t.id)}
+                    aria-pressed={theme === t.id}
                   >
                     <div className="theme-swatch" style={{ background: t.boxGradient, ['--ribbon' as string]: t.ribbon }}>
                       <span className="theme-swatch__ribbon" />
                     </div>
-                    <div style={{ marginTop: 8, fontSize: '0.82rem', fontWeight: 650 }}>{t.name}</div>
-                    <div className="tiny">{theme === t.id ? 'Seçili' : t.desc}</div>
+                    <div className="onboarding-theme__row">
+                      <span className="onboarding-theme__name">{t.name}</span>
+                      {theme === t.id && <Check size={12} color="var(--accent)" />}
+                    </div>
                   </button>
                 ))}
               </div>
@@ -372,7 +374,7 @@ function Slides({ onDone }: { onDone: () => void }) {
   const [index, setIndex] = useState(0);
   const slide = SLIDES[index];
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '62dvh' }}>
+    <div className="onboarding-slides">
       <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center' }}>
         {index === 0 ? (
           <div className="onboarding-box">

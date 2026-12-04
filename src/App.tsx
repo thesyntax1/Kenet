@@ -45,8 +45,9 @@ const StoryScreen = lazy(() => import('./screens/Story').then((m) => ({ default:
 
 function RouteFallback() {
   return (
-    <div className="screen" style={{ minHeight: '60dvh', justifyContent: 'center', alignItems: 'center' }}>
-      <div className="eyebrow" style={{ animation: 'pulse 1.6s infinite' }}>yükleniyor…</div>
+    <div className="route-loading" role="status" aria-live="polite">
+      <span className="route-loading__mark" aria-hidden>◈</span>
+      <span className="route-loading__label">Kutucuk hazırlanıyor</span>
     </div>
   );
 }
@@ -327,32 +328,27 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
   render() {
     if (this.state.error) {
       return (
-        <div style={{ minHeight: '100dvh', display: 'grid', placeItems: 'center', padding: 24, background: '#0b0a10', color: '#f4f1ea' }}>
-          <div style={{ maxWidth: 380, textAlign: 'center' }}>
-            <div style={{ fontSize: 44 }}>🫣</div>
-            <h1 style={{ fontFamily: 'Georgia, serif', fontSize: '1.6rem', margin: '14px 0 8px' }}>Küçük bir aksaklık oldu.</h1>
-            <p style={{ color: '#a9a3b8', fontSize: '.9rem' }}>Kutucuk toparlanmaya çalışıyor. Sayfayı yenilemek genelde işe yarar.</p>
-            <div style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 16, flexWrap: 'wrap' }}>
-              <button
-                type="button"
-                onClick={() => window.location.reload()}
-                style={{ padding: '13px 20px', borderRadius: 14, background: '#f5b942', color: '#221607', fontWeight: 700, border: 'none' }}
-              >
-                Yenile
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const report = collectDiagnostics(useGame.getState());
-                  copyText(diagnosticsText(report)).then((ok) => {
-                    if (ok) window.alert('Tanılama raporu kopyalandı. Destek ekibine iletebilirsin.');
-                  });
-                }}
-                style={{ padding: '13px 20px', borderRadius: 14, background: 'rgba(255,255,255,0.08)', color: '#f4f1ea', fontWeight: 600, border: '1px solid rgba(255,255,255,0.16)' }}
-              >
-                Raporu kopyala
-              </button>
-            </div>
+        <div className="fatal">
+          <span className="fatal__mark" aria-hidden>◈</span>
+          <div className="eyebrow">Bir aksaklık</div>
+          <h1 className="display">Küçük bir aksaklık oldu.</h1>
+          <p>Kutucuk toparlanmaya çalışıyor. Sayfayı yenilemek genelde işe yarar.</p>
+          <div className="fatal__actions">
+            <button type="button" className="btn btn--primary" onClick={() => window.location.reload()}>
+              Yenile
+            </button>
+            <button
+              type="button"
+              className="btn btn--soft"
+              onClick={() => {
+                const report = collectDiagnostics(useGame.getState());
+                copyText(diagnosticsText(report)).then((ok) => {
+                  if (ok) window.alert('Tanılama raporu kopyalandı. Destek ekibine iletebilirsin.');
+                });
+              }}
+            >
+              Raporu kopyala
+            </button>
           </div>
         </div>
       );

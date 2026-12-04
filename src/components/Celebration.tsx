@@ -89,7 +89,7 @@ export function Celebration({ result }: { result: CompletionResult }) {
             <Chip tone="live"><Check size={12} /> {completion.partial ? 'Kısmen tamamlandı' : 'Tamamlandı'}</Chip>
           </div>
           <div className="celebrate-kicker">Bugünün küçük zaferi</div>
-          <h1 className="display center-text" style={{ fontSize: '2.45rem', margin: '8px 0 8px' }}>
+          <h1 className="display center-text" style={{ fontSize: '2.45rem', margin: '11px 0 8px', lineHeight: 1.1 }}>
             {completion.partial ? 'Yarım da bir başlangıç.' : 'İşte bu.'}
           </h1>
           <p className="small muted center-text" style={{ margin: '0 auto 20px', maxWidth: 320 }}>{message}</p>
