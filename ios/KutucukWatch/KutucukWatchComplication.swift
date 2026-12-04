@@ -7,11 +7,23 @@ struct KutucukWatchEntry: TimelineEntry {
     let task: String
     let remaining: Int
     let total: Int
+    let dayTask: String
+    let dayDone: Bool
+    let dayStreak: Int
 }
 
 struct KutucukWatchProvider: TimelineProvider {
     func placeholder(in context: Context) -> KutucukWatchEntry {
-        KutucukWatchEntry(date: Date(), active: true, task: "On dakika yürü", remaining: 600, total: 600)
+        KutucukWatchEntry(
+            date: Date(),
+            active: true,
+            task: "On dakika yürü",
+            remaining: 600,
+            total: 600,
+            dayTask: "Bugünün küçük daveti",
+            dayDone: false,
+            dayStreak: 3
+        )
     }
 
     func getSnapshot(in context: Context, completion: @escaping (KutucukWatchEntry) -> Void) {
@@ -25,12 +37,16 @@ struct KutucukWatchProvider: TimelineProvider {
 
     private func entry() -> KutucukWatchEntry {
         let snapshot = KutucukFocusShared.snapshot()
+        let day = KutucukDayShared.snapshot()
         return KutucukWatchEntry(
             date: Date(),
             active: snapshot.active,
             task: snapshot.task,
             remaining: snapshot.remaining,
-            total: snapshot.total
+            total: snapshot.total,
+            dayTask: day.task,
+            dayDone: day.done,
+            dayStreak: day.streak
         )
     }
 }
@@ -66,9 +82,9 @@ private struct KutucukWatchView: View {
             ZStack {
                 AccessoryWidgetBackground()
                 VStack(spacing: 1) {
-                    Image(systemName: entry.active ? "timer" : "shippingbox")
+                    Image(systemName: entry.active ? "timer" : entry.dayDone ? "checkmark" : "shippingbox")
                         .font(.caption2)
-                    Text(shortTime)
+                    Text(entry.active ? shortTime : "\(entry.dayStreak)")
                         .font(.headline.monospacedDigit())
                 }
             }
@@ -76,14 +92,18 @@ private struct KutucukWatchView: View {
             HStack(spacing: 8) {
                 Image(systemName: "timer").foregroundStyle(.orange)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Kutucuk · odak").font(.caption2).foregroundStyle(.secondary)
-                    Text(entry.active ? shortTime : "Hazır")
+                    Text(entry.active ? "Kutucuk · odak" : "Kutucuk · bugün")
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                    Text(entry.active ? shortTime : entry.dayDone ? "Tamam" : "\(entry.dayStreak) gün")
                         .font(.headline.monospacedDigit())
-                    Text(entry.task).font(.caption2).lineLimit(1)
+                    Text(entry.active ? entry.task : entry.dayTask)
+                        .font(.caption2)
+                        .lineLimit(1)
                 }
             }
         default:
-            Text(entry.active ? "Kutucuk · \(shortTime)" : "Kutucuk · hazır")
+            Text(entry.active ? "Kutucuk · \(shortTime)" : entry.dayDone ? "Kutucuk · bugün tamam" : "Kutucuk · \(entry.dayTask)")
         }
     }
 

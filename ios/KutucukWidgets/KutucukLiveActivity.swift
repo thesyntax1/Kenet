@@ -7,6 +7,7 @@ import WidgetKit
 struct KutucukWidgets: WidgetBundle {
     @WidgetBundleBuilder
     var body: some Widget {
+        KutucukTodayWidget()
         KutucukFocusLiveActivity()
     }
 }
