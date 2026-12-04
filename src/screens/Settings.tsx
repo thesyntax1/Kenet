@@ -29,6 +29,7 @@ import { clearErrors, collectDiagnostics, copyText, diagnosticsText, readErrors 
 import { clearMedia } from '../lib/media';
 import { completionsToCsv } from '../lib/csv';
 import { syncHomeWidget } from '../lib/widget';
+import { stopFocusLive } from '../lib/focus';
 import { isNative, scheduleDailyReminder } from '../lib/native';
 import {
   CLOUD_ENABLED,
@@ -377,6 +378,18 @@ export function SettingsScreen() {
               label="Sessiz saatler"
               hint="23:00–08:00 arasında bildirim gönderilmez."
             />
+            {isNative() && (
+              <Toggle
+                checked={state.preferences.focusLive !== false}
+                onChange={(v) => {
+                  state.setPrefs({ focusLive: v });
+                  if (!v) void stopFocusLive();
+                  state.notify(v ? 'Kilit ekranı odak sayacı açık.' : 'Kilit ekranı odak sayacı kapalı.', 'soft');
+                }}
+                label="Kilit ekranı odak sayacı"
+                hint="Odak sayacı başlatınca kilit ekranında sessiz, canlı bir süre görünür. Günlük hatırlatmadan ayrıdır; ses veya ek bildirim üretmez."
+              />
+            )}
             <Button variant="soft" block style={{ marginTop: 8 }} onClick={requestNotifications} disabled={notifyState === 'granted'}>
               <Bell size={15} /> {notifyState === 'granted' ? 'Bildirim izni verildi' : 'Bildirim izni ver'}
             </Button>
@@ -391,7 +404,7 @@ export function SettingsScreen() {
                 <span style={{ fontSize: 18 }} aria-hidden>📱</span>
                 <div>
                   <div style={{ fontWeight: 650, fontSize: '0.9rem' }}>Ana ekran widget'ı</div>
-                  <div className="tiny">{isNative() ? 'Kotlin widget: görev, seri, kıvılcım.' : 'Android uygulamasında kullanılabilir.'}</div>
+                  <div className="tiny">{isNative() ? 'Kotlin widget: görev, seri, kıvılcım ve canlı odak süresi.' : 'Android uygulamasında kullanılabilir.'}</div>
                 </div>
               </div>
               <Button

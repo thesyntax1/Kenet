@@ -58,6 +58,8 @@ export interface Preferences {
   haptics: boolean;
   sound: boolean;
   notifications: boolean;
+  /** Kilit ekranı odak sayacı; yalnızca kullanıcı sayacı başlatınca görünür. */
+  focusLive: boolean;
 }
 
 export interface Economy {

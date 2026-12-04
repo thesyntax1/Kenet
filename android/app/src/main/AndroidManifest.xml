@@ -51,6 +51,14 @@
                 android:resource="@xml/widget_kutucuk_info" />
         </receiver>
 
+        <receiver
+            android:name=".KutucukFocusAlarmReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.kutucuk.app.FOCUS_ALARM" />
+            </intent-filter>
+        </receiver>
+
         <!-- Bildirim panelinden tek dokunuşla bugünün kutusu -->
         <service
             android:name=".KutucukTileService"

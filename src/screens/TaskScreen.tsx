@@ -34,6 +34,8 @@ import { SEASON_BY_ID } from '../data/seasons';
 import { STORY_ARC_BY_ID, type StoryArcId } from '../data/story';
 import { HEALTH_STEP_TARGET, healthVerifiesTask, isHealthVerifiableTask, stepProgress } from '../engine/health';
 import { readHealthToday } from '../lib/health';
+import { isNative } from '../lib/native';
+import { ensureFocusNotificationPermission, formatFocusClock, pauseFocusLive, readFocusLive, startFocusLive, stopFocusLive } from '../lib/focus';
 
 const TIMER_SECONDS = { kisa: 120, orta: 600, uzun: 1800 } as const;
 
@@ -68,6 +70,7 @@ export function TaskScreen() {
   const [recording, setRecording] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [timerRunning, setTimerRunning] = useState(false);
+  const timerDeadlineRef = useRef<number | null>(null);
   const [failOpen, setFailOpen] = useState(false);
   const [rerollConfirm, setRerollConfirm] = useState(false);
   const [pulse, setPulse] = useState<CommunityPulse | null>(null);
@@ -80,6 +83,25 @@ export function TaskScreen() {
   useEffect(() => {
     if (!day) navigate('/', { replace: true });
   }, [day, navigate]);
+
+  useEffect(() => {
+    if (!isNative() || !task) return;
+    let active = true;
+    readFocusLive().then((saved) => {
+      if (!active || !saved.active) return;
+      if (saved.task !== task.text || saved.remaining <= 0) {
+        void stopFocusLive();
+        return;
+      }
+      setSecondsLeft(saved.remaining);
+      setTimerRunning(saved.running);
+      timerDeadlineRef.current = saved.running ? Date.now() + saved.remaining * 1000 : null;
+    });
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [task?.id]);
 
   useEffect(() => {
     if (!task?.id) return;
@@ -108,24 +130,26 @@ export function TaskScreen() {
   }, []);
 
   useEffect(() => {
-    if (!timerRunning || secondsLeft === null) return;
-    const timer = setInterval(() => {
-      setSecondsLeft((s) => {
-        if (s === null) return null;
-        if (s <= 1) {
-          setTimerRunning(false);
-          sounds.sparkle(preferences.sound);
-          vibrate(preferences.haptics, [30, 60, 30]);
-          if (task) state.addFocus(TIMER_SECONDS[task.duration] / 60);
-          state.notify('Süre doldu. Odak dakikalarına eklendi; hazırsan işaretle.', 'success');
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
+    if (!timerRunning || !task) return;
+    const tick = () => {
+      const deadline = timerDeadlineRef.current;
+      if (deadline === null) return;
+      const remaining = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+      setSecondsLeft(remaining);
+      if (remaining > 0) return;
+      setTimerRunning(false);
+      timerDeadlineRef.current = null;
+      sounds.sparkle(preferences.sound);
+      vibrate(preferences.haptics, [30, 60, 30]);
+      state.addFocus(TIMER_SECONDS[task.duration] / 60);
+      state.notify('Süre doldu. Odak dakikalarına eklendi; hazırsan işaretle.', 'success');
+      void stopFocusLive();
+    };
+    const timer = setInterval(tick, 1000);
+    tick();
     return () => clearInterval(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [timerRunning, secondsLeft === null, preferences.sound]);
+  }, [timerRunning, task?.id, preferences.sound]);
 
   useEffect(() => {
     return () => {
@@ -202,6 +226,9 @@ export function TaskScreen() {
 
   const finish = (partial: boolean) => {
     setBusy(true);
+    timerDeadlineRef.current = null;
+    setTimerRunning(false);
+    void stopFocusLive();
     if (photo) saveMedia(photoKey(task.id, today), photo);
     if (audio) saveMedia(audioKey(task.id, today), audio);
     const result = state.completeTask({
@@ -223,13 +250,36 @@ export function TaskScreen() {
   };
 
   const startTimer = () => {
-    const base = timerBase;
-    setSecondsLeft((s) => (s === null || s === 0 ? base : s));
+    const base = secondsLeft === null || secondsLeft === 0 ? timerBase : secondsLeft;
+    setSecondsLeft(base);
     setTimerRunning(true);
+    timerDeadlineRef.current = Date.now() + base * 1000;
     vibrate(preferences.haptics, 10);
+    if (preferences.focusLive !== false) {
+      void (async () => {
+        const allowed = await ensureFocusNotificationPermission();
+        if (!allowed) return;
+        await startFocusLive(base, timerBase, task.text);
+      })();
+    }
+  };
+
+  const toggleTimer = () => {
+    if (timerRunning) {
+      setTimerRunning(false);
+      timerDeadlineRef.current = null;
+      if (preferences.focusLive !== false) {
+        void pauseFocusLive(secondsLeft ?? 0, task.text);
+      }
+      return;
+    }
+    startTimer();
   };
 
   const reroll = () => {
+    timerDeadlineRef.current = null;
+    setTimerRunning(false);
+    void stopFocusLive();
     const rights = rerollRights(state);
     if (!rights.isFree) {
       setRerollConfirm(true);
@@ -247,8 +297,6 @@ export function TaskScreen() {
       navigate('/gorev', { replace: true });
     }
   };
-
-  const mmss = (total: number) => `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 
   return (
     <div className="screen screen--no-tabs" style={{ ['--cat' as string]: cat.color, ['--cat-soft' as string]: cat.soft }}>
@@ -392,18 +440,21 @@ export function TaskScreen() {
 
           {secondsLeft !== null && (
             <Card tight style={{ marginTop: 10, textAlign: 'center' }}>
-              <div className="timer">{mmss(secondsLeft)}</div>
+              <div className="timer">{formatFocusClock(secondsLeft)}</div>
               <div className="row center" style={{ gap: 8 }}>
-                <Button variant="ghost" onClick={() => setTimerRunning((r) => !r)}>
+                <Button variant="ghost" onClick={toggleTimer}>
                   {timerRunning ? <Pause size={15} /> : <Play size={15} />}
                   {timerRunning ? 'Duraklat' : 'Başlat'}
                 </Button>
-                <Button variant="quiet" onClick={() => { setSecondsLeft(null); setTimerRunning(false); }}>
+                <Button variant="quiet" onClick={() => { setSecondsLeft(null); setTimerRunning(false); timerDeadlineRef.current = null; void stopFocusLive(); }}>
                   Sıfırla
                 </Button>
               </div>
               <Progress value={1 - secondsLeft / timerBase} />
-              <div className="tiny" style={{ marginTop: 6 }}>Sayaç sadece senin için. Süre bitince görev zorunlu bitmiş sayılmaz.</div>
+              <div className="tiny" style={{ marginTop: 6 }}>
+                Sayaç sadece senin için. Süre bitince görev zorunlu bitmiş sayılmaz.
+                {isNative() && preferences.focusLive !== false ? ' Kilit ekranında sessizce görünür.' : ''}
+              </div>
               <div className="row center" style={{ gap: 8, marginTop: 8 }}>
                 <span className="tiny">toplam {state.focus.minutes} dk odak</span>
                 <button type="button" className="btn btn--quiet" onClick={() => navigate('/nefes')}>Nefes molası</button>

@@ -22,6 +22,7 @@ const KNOWN_ROUTES = new Set([
   'klan',
   'kesfet',
   'ritual',
+  'gorev',
 ]);
 
 export function routeForUrl(url: string | null | undefined): string | null {

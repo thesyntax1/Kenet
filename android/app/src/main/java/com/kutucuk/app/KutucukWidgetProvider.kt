@@ -6,6 +6,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.view.View
 import android.widget.RemoteViews
 
 /**
@@ -35,14 +36,46 @@ class KutucukWidgetProvider : AppWidgetProvider() {
             val streak = prefs.getInt("streak", 0)
             val sparks = prefs.getInt("sparks", 0)
             val done = prefs.getBoolean("done", false)
+            val focus = KutucukFocusStore.read(context)
 
             views.setTextViewText(R.id.widget_task, task)
             views.setTextViewText(R.id.widget_streak, context.getString(R.string.widget_streak, streak))
             views.setTextViewText(R.id.widget_sparks, context.getString(R.string.widget_sparks, sparks))
             views.setTextViewText(
                 R.id.widget_status,
-                context.getString(if (done) R.string.widget_done else R.string.widget_open)
+                context.getString(
+                    when {
+                        focus.running -> R.string.widget_focus_running
+                        focus.active && focus.remainingSeconds > 0 -> R.string.widget_focus_paused
+                        focus.active -> R.string.widget_focus_done
+                        done -> R.string.widget_done
+                        else -> R.string.widget_open
+                    }
+                )
             )
+
+            if (focus.active && focus.remainingSeconds > 0) {
+                views.setViewVisibility(R.id.widget_focus_row, View.VISIBLE)
+                views.setTextViewText(
+                    R.id.widget_focus_label,
+                    context.getString(R.string.widget_focus_label, focus.task)
+                )
+                if (focus.running) {
+                    views.setViewVisibility(R.id.widget_focus_chrono, View.VISIBLE)
+                    views.setViewVisibility(R.id.widget_focus_paused, View.GONE)
+                    views.setChronometer(R.id.widget_focus_chrono, focus.endAt, null, true)
+                    views.setChronometerCountDown(R.id.widget_focus_chrono, true)
+                } else {
+                    views.setViewVisibility(R.id.widget_focus_chrono, View.GONE)
+                    views.setViewVisibility(R.id.widget_focus_paused, View.VISIBLE)
+                    views.setTextViewText(
+                        R.id.widget_focus_paused,
+                        context.getString(R.string.widget_focus_remaining, focus.remainingSeconds / 60, focus.remainingSeconds % 60)
+                    )
+                }
+            } else {
+                views.setViewVisibility(R.id.widget_focus_row, View.GONE)
+            }
 
             val intent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
