@@ -105,11 +105,12 @@ APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.16.0`) otomatik olarak GitHub Release'e APK ekler.
+Etiketli sürümler (`android-v0.16.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
+Android 14+ veya Health Connect uygulaması gerekir; izin verilmezse özellik sessizce kapalı kalır.
 
 ### Yerelde derleme
 
-Gereksinimler: JDK 21, Android SDK (compileSdk 35), Node 22.
+Gereksinimler: JDK 21, Android SDK (compileSdk 36), Node 22. Android 8.0 (API 26) ve üzeri.
 
 ```bash
 npm ci
