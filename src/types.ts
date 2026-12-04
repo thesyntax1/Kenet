@@ -171,6 +171,50 @@ export interface FocusState {
   sessions: number;
 }
 
+/** Tek bir odak oturumu; cihazda kalır, yalnızca kullanıcı başlatınca oluşur. */
+export interface FocusSession {
+  id: string;
+  at: string;
+  /** YYYY-MM-DD */
+  day: string;
+  minutes: number;
+  taskText: string;
+  taskId?: string;
+}
+
+export interface PathStepRecord {
+  /** Sıfır tabanlı adım. */
+  step: number;
+  /** YYYY-MM-DD */
+  day: string;
+  at: string;
+  note?: string;
+}
+
+/** Bir yolun kullanıcıya ait ilerlemesi. */
+export interface PathRun {
+  pathId: string;
+  startedAt: string;
+  completed: PathStepRecord[];
+  finishedAt?: string;
+}
+
+export interface PathState {
+  active: PathRun | null;
+  history: PathRun[];
+}
+
+export interface WeeklyReview {
+  id: string;
+  /** Pazartesi başlangıçlı hafta anahtarı. */
+  weekKey: string;
+  at: string;
+  wins: string;
+  friction: string;
+  intention: string;
+  mood?: MoodId;
+}
+
 export interface RitualStepState {
   taskId: string;
   done: boolean;
@@ -250,6 +294,12 @@ export interface AppState {
   weeklyGoalClaims: string[];
   breaths: BreathSession[];
   focus: FocusState;
+  /** 0.21.0 · Odak oturumlarının cihazda kalan günlüğü. */
+  focusLog: FocusSession[];
+  /** 0.21.0 · Rehberli yollar: tek aktif yol + biten yol geçmişi. */
+  paths: PathState;
+  /** 0.21.0 · Haftalık değerlendirmeler; haftada bir kayıt. */
+  reviews: WeeklyReview[];
   socialMeta: SocialMeta;
   spins: Record<string, number>;
   moodsByDay: Record<string, MoodId>;

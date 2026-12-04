@@ -42,6 +42,10 @@ const ExploreScreen = lazy(() => import('./screens/Explore').then((m) => ({ defa
 const RitualScreen = lazy(() => import('./screens/Ritual').then((m) => ({ default: m.RitualScreen })));
 const HealthScreen = lazy(() => import('./screens/Health').then((m) => ({ default: m.HealthScreen })));
 const StoryScreen = lazy(() => import('./screens/Story').then((m) => ({ default: m.StoryScreen })));
+const PathsScreen = lazy(() => import('./screens/Paths').then((m) => ({ default: m.PathsScreen })));
+const PathDetailScreen = lazy(() => import('./screens/Paths').then((m) => ({ default: m.PathDetailScreen })));
+const WeeklyScreen = lazy(() => import('./screens/Weekly').then((m) => ({ default: m.WeeklyScreen })));
+const FocusHistoryScreen = lazy(() => import('./screens/FocusHistory').then((m) => ({ default: m.FocusHistoryScreen })));
 
 function RouteFallback() {
   return (
@@ -307,6 +311,10 @@ function Shell() {
           <Route path="/ritual" element={<RitualScreen />} />
           <Route path="/saglik" element={<HealthScreen />} />
           <Route path="/hikaye" element={<StoryScreen />} />
+          <Route path="/yollar" element={<PathsScreen />} />
+          <Route path="/yol/:id" element={<PathDetailScreen />} />
+          <Route path="/haftalik" element={<WeeklyScreen />} />
+          <Route path="/odak" element={<FocusHistoryScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>

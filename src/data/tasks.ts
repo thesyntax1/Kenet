@@ -1,6 +1,7 @@
 import type { CategoryId, Difficulty, DurationBucket, Hours, Place, SocialLevel, Task } from '../types';
 import type { SeasonId } from './seasons';
 import { STORY_TASKS } from './story';
+import { WAVE_SEEDS } from './taskWave';
 
 export interface CategoryMeta {
   id: CategoryId;
@@ -609,7 +610,7 @@ function pushSeeds(target: Task[], seeds: Seed[], idPrefix: string, category: Ca
 function buildTasks(): Task[] {
   const tasks: Task[] = [];
   for (const category of CATEGORY_ORDER) {
-    [...SEEDS[category], ...EXTRA_SEEDS[category]].forEach((seed, index) => {
+    [...SEEDS[category], ...EXTRA_SEEDS[category], ...WAVE_SEEDS[category]].forEach((seed, index) => {
       const [text, sub, dur, diff, social, extra = {}] = seed;
       tasks.push({
         id: `${category}-${String(index + 1).padStart(2, '0')}`,

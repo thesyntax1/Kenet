@@ -146,7 +146,7 @@ export function TaskScreen() {
       timerDeadlineRef.current = null;
       sounds.sparkle(preferences.sound);
       vibrate(preferences.haptics, [30, 60, 30]);
-      state.addFocus(TIMER_SECONDS[task.duration] / 60);
+      state.addFocus(TIMER_SECONDS[task.duration] / 60, task.text, task.id);
       state.notify('Süre doldu. Odak dakikalarına eklendi; hazırsan işaretle.', 'success');
       void stopFocusLive();
     };
@@ -476,6 +476,7 @@ export function TaskScreen() {
               <div className="row center" style={{ gap: 8, marginTop: 8 }}>
                 <span className="tiny">toplam {state.focus.minutes} dk odak</span>
                 <button type="button" className="btn btn--quiet" onClick={() => navigate('/nefes')}>Nefes molası</button>
+                <button type="button" className="btn btn--quiet" onClick={() => navigate('/odak')}>Odak geçmişi</button>
               </div>
             </Card>
           )}

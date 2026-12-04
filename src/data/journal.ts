@@ -37,6 +37,32 @@ export const JOURNAL_PROMPTS: JournalPrompt[] = [
   { id: 'guc', text: 'Bugün kendimi güçlü hissettiğim an?', hint: 'Küçük bir “hayır” da olabilir.', tone: 'cesaret' },
   { id: 'komik', text: 'Bugün neye güldüm?', hint: 'Kendine gülmek de serbest.', tone: 'mizah' },
   { id: 'bitis', text: 'Bugünü kapatmadan önce söylemek istediğim bir şey?', hint: 'Kimse okumayacak. Sadece sen.', tone: 'minnet' },
+
+  // 0.21.0 · İkinci dalga sorular: aynı sakin ton, farklı kapılar.
+  { id: 'hava', text: 'Bugün hava bana ne hatırlattı?', hint: 'Sıcak, soğuk, rüzgâr… hepsi bir anı olabilir.', tone: 'merak' },
+  { id: 'yol', text: 'Bugün yürüdüğüm yolun en güzel yeri neresiydi?', hint: 'Bir köşe, bir ağaç, bir gölge.', tone: 'merak' },
+  { id: 'muzik', text: 'Bugün kafamda kalan şarkı hangisiydi?', hint: 'Neden takıldığını da düşün.', tone: 'mizah' },
+  { id: 'yemek', text: 'Bugün en çok hangi tadı sevdim?', hint: 'Bir lokma da yeter.', tone: 'minnet' },
+  { id: 'koku', text: 'Bugün burnuma gelen bir koku neydi?', hint: 'Ekmek, kahve, yağmur…', tone: 'sakinlik' },
+  { id: 'doku', text: 'Bugün dokunduğum en güzel şey neydi?', hint: 'Bir kumaş, bir yaprak, bir el.', tone: 'sakinlik' },
+  { id: 'isik', text: 'Bugün ışığın beni yakaladığı an?', hint: 'Bir pencere, bir gölge, bir parıltı.', tone: 'sakinlik' },
+  { id: 'sessizlik2', text: 'Bugün en çok hangi sessizliği sevdim?', hint: 'Kalabalık içindeki sessizlik de olur.', tone: 'sakinlik' },
+  { id: 'esik', text: 'Bugün bir eşikten geçtim mi?', hint: 'Küçük bir başlangıç ya da bitiş.', tone: 'cesaret' },
+  { id: 'izin2', text: 'Bugün kendime söylediğim en nazik cümle?', hint: 'Söyleyemediysen şimdi yaz.', tone: 'minnet' },
+  { id: 'arkadas2', text: 'Bugün kiminle konuşmak iyi geldi?', hint: 'Kısa bir mesaj bile sayılır.', tone: 'minnet' },
+  { id: 'sinir3', text: 'Bugün sınırımı koruduğum bir an?', hint: 'Hayır demek de bir bakım.', tone: 'cesaret' },
+  { id: 'merak2', text: 'Bugün aklımı kurcalayan bir soru?', hint: 'Cevabı aramak zorunda değilsin.', tone: 'merak' },
+  { id: 'beden2', text: 'Bugün bedenimde en çok neresi rahattı?', hint: 'Bir parmağın ucundan bir nefese.', tone: 'sakinlik' },
+  { id: 'uyku', text: 'Dün gece rüyamda ne vardı?', hint: 'Hatırlamıyorsan hissini yaz.', tone: 'merak' },
+  { id: 'yarin2', text: 'Yarın için kendime bırakmak istediğim not?', hint: 'Bir cümle, bir kelime, bir çizgi.', tone: 'minnet' },
+  { id: 'kucuk2', text: 'Bugün fark ettiğim küçük bir güzellik?', hint: 'Gözden kaçmasın diye yaz.', tone: 'minnet' },
+  { id: 'zaman', text: 'Bugün zamanı en iyi nasıl kullandım?', hint: 'Bir iş, bir mola, bir bekleyiş.', tone: 'merak' },
+  { id: 'kayip', text: 'Bugün neyi kaybettim, neyi buldum?', hint: 'Eşya değil; bir duygu da olabilir.', tone: 'cesaret' },
+  { id: 'gokyuzu', text: 'Bugün gökyüzü nasıldı?', hint: 'Rengi, bulutu, sessizliği.', tone: 'sakinlik' },
+  { id: 'kahkaha', text: 'Bugün beni güldüren bir cümle?', hint: 'Saçma olanlar en iyisi.', tone: 'mizah' },
+  { id: 'sukran', text: 'Bugün minnettar olduğum bir şey?', hint: 'Çok küçük bir şey olabilir.', tone: 'minnet' },
+  { id: 'niyet', text: 'Yarın tek bir niyetim ne?', hint: 'Yapılabilir ve nazik olsun.', tone: 'cesaret' },
+  { id: 'kutu', text: 'Bugün hangi kutuyu açtım, içinden ne çıktı?', hint: 'Gerçek kutu olmak zorunda değil.', tone: 'mizah' },
 ];
 
 export function promptForDay(day: string): JournalPrompt {

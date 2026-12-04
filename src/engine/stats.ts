@@ -48,6 +48,13 @@ export function badgeStats(state: AppState): BadgeStats {
   const night = completions.filter((c) => new Date(c.at).getHours() >= 22).length;
   const morning = completions.filter((c) => new Date(c.at).getHours() < 8).length;
   const challenges = Object.values(state.challenges).filter((c) => c.done).length;
+  const pathRuns = [...(state.paths?.history ?? []), ...(state.paths?.active ? [state.paths.active] : [])];
+  const pathSteps = pathRuns.reduce((sum, run) => sum + run.completed.length, 0);
+  const weekend = completions.filter((c) => {
+    const day = new Date(c.at).getDay();
+    return day === 0 || day === 6;
+  }).length;
+  const subs = new Set(completions.map((c) => c.sub).filter(Boolean)).size;
   return {
     total: completions.length,
     byCategory,
@@ -75,6 +82,14 @@ export function badgeStats(state: AppState): BadgeStats {
     perfectWeeks: perfectWeeks(completions),
     rituals: state.ritualClaims?.length ?? 0,
     seasons: state.seasonClaims?.length ?? 0,
+    pathSteps,
+    pathsFinished: state.paths?.history?.length ?? 0,
+    reviews: state.reviews?.length ?? 0,
+    focusSessions: Math.max(state.focusLog?.length ?? 0, state.focus?.sessions ?? 0),
+    longestFocus: (state.focusLog ?? []).reduce((max, item) => Math.max(max, item.minutes), 0),
+    journalEntries: state.journal?.length ?? 0,
+    subs,
+    weekend,
   };
 }
 
@@ -111,7 +126,7 @@ export function weeklyReport(completions: Completion[], reference: Date = new Da
     byCategory,
     topCategory: sorted[0] && sorted[0][1] > 0 ? (sorted[0][0] as CategoryId) : null,
     activeDays: days.filter((d) => d.count > 0).length,
-    bestDay: days.slice().sort((a, b) => b.count - a.count)[0]?.key ?? null,
+    bestDay: weekItems.length ? days.slice().sort((a, b) => b.count - a.count)[0]?.key ?? null : null,
   };
 }
 

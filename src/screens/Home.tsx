@@ -31,6 +31,7 @@ import { LocationCard } from '../components/LocationCard';
 import { HealthCard } from '../components/HealthCard';
 import { ClanHomeCard } from '../components/ClanHomeCard';
 import { StoryHomeCard } from '../components/StoryHomeCard';
+import { PathHomeCard } from '../components/PathHomeCard';
 import { AVATARS, BOXES, FRAMES, THEMES, THEME_BY_ID } from '../data/boxes';
 import { DAILY_MISSIONS, weeklyChallengeFor } from '../data/meta';
 import { RITUAL_BY_ID, suggestedRitual } from '../data/rituals';
@@ -456,6 +457,10 @@ export function HomeScreen() {
         </div>
       )}
 
+      <div style={{ marginTop: 12 }}>
+        <PathHomeCard />
+      </div>
+
       <section className="home-section">
         <div className="home-section__head">
           <h2 className="home-section__title">Bugünün ritmi</h2>
@@ -506,6 +511,14 @@ export function HomeScreen() {
         </div>
         <Progress value={weekDone / Math.max(1, state.weeklyGoal)} />
         <p className="tiny week-sentence">{weekSentence}</p>
+        <div className="row" style={{ gap: 12, marginTop: 6 }}>
+          <button type="button" className="btn btn--quiet" onClick={() => navigate('/haftalik')}>
+            Hafta kapanışı <ArrowRight size={13} />
+          </button>
+          <button type="button" className="btn btn--quiet" onClick={() => navigate('/odak')}>
+            Odak geçmişi <ChevronRight size={13} />
+          </button>
+        </div>
         <div className="row row--between" style={{ marginTop: 8, gap: 8 }}>
           <span className="tiny">
             {goalClaimed ? 'Bu haftanın ödülü alındı.' : goalDone ? 'Hedefe ulaştın, ödül seni bekliyor.' : `${state.weeklyGoal - weekDone} görev daha.`}

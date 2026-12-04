@@ -34,36 +34,37 @@ jobs:
       - name: APK'yı yeniden adlandır
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.20.0-debug.apk
-          sha256sum artifacts/kutucuk-0.20.0-debug.apk | tee artifacts/SHA256SUMS.txt
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.21.0-debug.apk
+          sha256sum artifacts/kutucuk-0.21.0-debug.apk | tee artifacts/SHA256SUMS.txt
       - name: Sürüme ekle
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/kutucuk-0.20.0-debug.apk
+            artifacts/kutucuk-0.21.0-debug.apk
             artifacts/SHA256SUMS.txt
           name: Kutucuk ${{ github.ref_name }}
           body: |
-            **Kutucuk 0.20.0 — Arayüz yeniden tasarımı**
+            **Kutucuk 0.21.0 — Daha derin bir günlük döngü**
 
             Her gün küçük bir kutu. İçinde bir görev değil, bir davet var.
 
             ### Bu sürümde
-            - **Editoryal ana ekran:** selamlama, bugünün kutusu ve tek ana eylem; ritüel, ruh hali ve diğer araçlar katlanır bölümlerde.
-            - **Sade görev ekranı:** davet başlığı, görev metni, odak sayacı ve “Yaptım / Bugün olmadı” akışı; günlük, fotoğraf, ses ve ruh hali tek bir bölümde.
-            - **Yoğun Keşfet:** 402 görev daha kısa, taranabilir satırlarda; kategori ve süre filtreleri tek kaydırmalı şeritte.
-            - **Manrope + Fraunces:** Türkçe karakterleri kapsayan, uygulamayla paketlenen iki font; 8 pt boşluk ve 28/20/17/15/13 tipografi ölçeği.
-            - **Sıcak palet:** amber vurgu, sıcak mürekkep zemini ve yumuşatılmış kutu renkleri; emoji mühürler yerine tipografik işaretler.
-            - **Daha iyi onboarding:** marka kutusu, tek kaydırmalı tema şeridi ve daha az seçim yorgunluğu.
-            - **Erişilebilirlik:** hareket azaltma, yüksek kontrast, yazı ölçeği, 44 px hedefler ve odak halkaları korunuyor.
+            - **İçerik iki katına:** 402'den **797 Türkçe göreve**; 49'dan **90 rozete**; 27'den **40 temaya**, 11'den **20 çerçeveye**, 25'ten **40 avatara**; 24'ten **48 günlük sorusuna**.
+            - **Yollar:** 6 rehberli program (1×7, 5×14 gün). Her gün bir görev, kısa bir yansıma ve iki dakikalık not; sıra zorunlu değil, ceza yok.
+            - **Hafta Kapanışı:** üç cümlelik haftalık değerlendirme (iyi gelen, zorlayan, niyet), haftanın çubuk grafiği, duygu etiketi ve geçmiş haftalar. İlk kayıtta +25 kıvılcım.
+            - **Odak Geçmişi:** biten her odak oturumu cihazda kalır; son 14 günün ritmi, toplam dakika, ortalama ve son oturumlar.
+            - **Ana ekran:** seçili yolun sıradaki adımı tek kartta; hafta kapanışı ve odak geçmişi kısayolları.
+            - **Keşfet:** `?q=` ile arama önceden doldurulur; yol görevinden tek dokunuşla Keşfet'e geçilir.
+            - **Yeni rozetler:** yol adımları, biten yollar, hafta kapanışları, odak oturumları, keşif çeşitliliği ve bağ rozetleri.
 
             ### Korunanlar
-            - 402 görev, 7 kutu, günlük, takvim, Kutu Kitabı, sezonluk hikâyeler, odak sayacı ve kilit ekranı bildirimi.
+            - Tek kutu, nazik ekonomi, seri dondurma, geri dönüş kutusu ve kaçırılan gün cezasızlığı.
             - Günlük hatırlatma kuralı: günde en fazla bir bildirim; odak bildirimi sessizdir ve yalnızca kullanıcı başlatınca görünür.
             - Tüm veriler cihazda kalır; bulut yedeği isteğe bağlıdır.
+            - 0.20.0 arayüz dili: Manrope + Fraunces, amber vurgu, sıcak mürekkep zemini, tek token sistemi.
 
             ### Kurulum
-            1. `kutucuk-0.20.0-debug.apk` dosyasını indir.
+            1. `kutucuk-0.21.0-debug.apk` dosyasını indir.
             2. Telefonda dosyayı aç; Android "bilinmeyen kaynaklardan yüklemeye izin ver" derse onayla.
             3. Kur → aç. İlk açılışta bildirim izni isteğe bağlıdır.
 

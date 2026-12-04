@@ -161,6 +161,21 @@ export const THEMES: ThemeDef[] = [
   { id: 'sinav-gecesi', name: 'Sınav Gecesi', desc: 'Mavi bir masa lambası, açık bir defter.', price: 0, accent: '#AFC3D8', paper: '#121821', boxGradient: 'linear-gradient(155deg,#D3DFEC,#8298B4 55%,#485A70)', ribbon: '#202C3A', glow: 'rgba(175,195,216,.32)', seasonal: 'sinav' },
   { id: 'bahar-cicegi', name: 'Bahar Çiçeği', desc: 'Pembe bir çiçek, yeşil bir dal.', price: 0, accent: '#E4B6BA', paper: '#1B1B18', boxGradient: 'linear-gradient(155deg,#F0D2D2,#D39A9E 55%,#6E7F63)', ribbon: '#3A2C2C', glow: 'rgba(228,182,186,.3)', seasonal: 'bahar' },
   { id: 'bayram-sekeri', name: 'Bayram Şekeri', desc: 'Renkli bir tabak, tarçınlı bir koku.', price: 0, accent: '#E4B694', paper: '#211812', boxGradient: 'linear-gradient(155deg,#F0D6B8,#D2A077 55%,#8A5A42)', ribbon: '#40281B', glow: 'rgba(228,182,148,.3)', seasonal: 'bayram' },
+
+  // 0.21.0 · Üçüncü dalga temalar: daha geniş bir palet, aynı sıcak ton.
+  { id: 'fildisi', name: 'Fildişi', desc: 'Krem, sıcak ve zamansız.', price: 280, accent: '#EFE2C8', paper: '#201C15', boxGradient: 'linear-gradient(155deg,#FFF6E4,#DCC9A6 55%,#8E7A58)', ribbon: '#433522', glow: 'rgba(239,226,200,.3)' },
+  { id: 'yesil-cay', name: 'Yeşil Çay', desc: 'Açık yeşil, sakin bir öğle.', price: 260, accent: '#BCD9A8', paper: '#171F16', boxGradient: 'linear-gradient(155deg,#DDEBC8,#8FAF76 55%,#4A6338)', ribbon: '#25331B', glow: 'rgba(188,217,168,.3)' },
+  { id: 'turk-kahvesi', name: 'Türk Kahvesi', desc: 'Koyu kahve, bakır bir cezve.', price: 300, accent: '#D8A878', paper: '#1D1510', boxGradient: 'linear-gradient(155deg,#EBC9A4,#A96B3E 55%,#5C3318)', ribbon: '#301708', glow: 'rgba(216,168,120,.32)' },
+  { id: 'nane', name: 'Nane', desc: 'Serin, ferah, açık bir nefes.', price: 240, accent: '#A8E0C8', paper: '#111E1B', boxGradient: 'linear-gradient(155deg,#D2F5E6,#6FBFA4 55%,#2E6B5A)', ribbon: '#0F362C', glow: 'rgba(168,224,200,.32)' },
+  { id: 'safran', name: 'Safran', desc: 'Sıcak sarı, baharatlı bir iz.', price: 320, accent: '#F0C878', paper: '#211B10', boxGradient: 'linear-gradient(155deg,#FFE2A8,#D6A24E 55%,#8A5D1E)', ribbon: '#422B0C', glow: 'rgba(240,200,120,.36)' },
+  { id: 'leylak', name: 'Leylak', desc: 'Açık mor, baharın ilk haberi.', price: 280, accent: '#D8C0F0', paper: '#1B1724', boxGradient: 'linear-gradient(155deg,#F0E2FF,#B79AD8 55%,#6E528E)', ribbon: '#332447', glow: 'rgba(216,192,240,.34)' },
+  { id: 'kum', name: 'Kum', desc: 'Sıcak bej, kıyıda bir akşam.', price: 260, accent: '#E0C8A0', paper: '#201B14', boxGradient: 'linear-gradient(155deg,#F2E0C2,#C8A87A 55%,#7A5E3C)', ribbon: '#3B2C1A', glow: 'rgba(224,200,160,.3)' },
+  { id: 'buz', name: 'Buz', desc: 'Soğuk mavi, berrak bir sabah.', price: 300, accent: '#B8E0F5', paper: '#101922', boxGradient: 'linear-gradient(155deg,#E2F5FF,#8FC8E0 55%,#4A7A99)', ribbon: '#1B3A4D', glow: 'rgba(184,224,245,.32)' },
+  { id: 'kavak', name: 'Kavak', desc: 'Açık ahşap, uzun bir gölge.', price: 240, accent: '#D8C8A8', paper: '#1D1A14', boxGradient: 'linear-gradient(155deg,#EFE2C8,#BFA77E 55%,#75603E)', ribbon: '#382C1A', glow: 'rgba(216,200,168,.3)' },
+  { id: 'kiremit', name: 'Kiremit', desc: 'Eski bir çatı, sıcak bir kırmızı.', price: 300, accent: '#E0A080', paper: '#211512', boxGradient: 'linear-gradient(155deg,#F2C2A8,#C06A48 55%,#6E301C)', ribbon: '#39160B', glow: 'rgba(224,160,128,.32)' },
+  { id: 'ada', name: 'Ada', desc: 'Deniz yeşili, uzak bir kıyı.', price: 320, accent: '#9CE0C8', paper: '#101D1C', boxGradient: 'linear-gradient(155deg,#D2F5E8,#5FBFA8 55%,#1E6B60)', ribbon: '#0A332E', glow: 'rgba(156,224,200,.34)' },
+  { id: 'kagit-gece', name: 'Kâğıt Gece', desc: 'Koyu gri, ince bir mürekkep.', price: 260, accent: '#C8C2B8', paper: '#181714', boxGradient: 'linear-gradient(155deg,#E0DCD2,#9A948A 55%,#4E4A42)', ribbon: '#26231E', glow: 'rgba(200,194,184,.24)' },
+  { id: 'mercan', name: 'Mercan', desc: 'Canlı bir turuncu, küçük bir kutlama.', price: 340, accent: '#FFB08A', paper: '#231612', boxGradient: 'linear-gradient(155deg,#FFD2B8,#F0805A 55%,#9C3A24)', ribbon: '#4D170B', glow: 'rgba(255,176,138,.36)' },
 ];
 
 export const THEME_BY_ID: Record<string, ThemeDef> = Object.fromEntries(THEMES.map((t) => [t.id, t]));
@@ -185,6 +200,17 @@ export const FRAMES: FrameDef[] = [
   { id: 'cicek', name: 'Çiçek', desc: 'Kesikli, pembe bir kenar', price: 140, style: '1px dashed rgba(255,194,214,.5)' },
   { id: 'cift-altin', name: 'Çift Altın', desc: 'İki ince altın halka', price: 260, style: '1px solid rgba(255,217,138,.55), inset 0 0 0 4px rgba(255,217,138,.08)' },
   { id: 'gece-cerceve', name: 'Gece Mavisi', desc: 'Koyu mavi, yumuşak bir ışıltı', price: 240, style: '1px solid rgba(159,184,232,.5), 0 0 20px rgba(94,123,196,.14)' },
+
+  // 0.21.0 · Yeni çerçeveler: aynı sakin dil, farklı kenarlar.
+  { id: 'bakir-ince', name: 'İnce Bakır', desc: 'Sıcak metal, tek bir çizgi', price: 180, style: '1px solid rgba(216,168,120,.55), inset 0 0 0 2px rgba(216,168,120,.06)' },
+  { id: 'yaprak', name: 'Yaprak', desc: 'Yeşil, kesikli bir kenar', price: 160, style: '1px dashed rgba(188,217,168,.55)' },
+  { id: 'noktali', name: 'Noktalı', desc: 'Küçük noktalar, hafif bir ritim', price: 140, style: '1px dotted rgba(239,226,200,.5)' },
+  { id: 'kagit-cift', name: 'Kâğıt Çift', desc: 'İki kat eskitilmiş kenar', price: 200, style: '1px dashed rgba(220,201,166,.45), inset 0 0 0 3px rgba(220,201,166,.05)' },
+  { id: 'mercan-cerceve', name: 'Mercan Kenar', desc: 'Sıcak bir turuncu çizgi', price: 230, style: '1px solid rgba(255,176,138,.55), 0 0 16px rgba(255,176,138,.1)' },
+  { id: 'buz-cerceve', name: 'Buz Kenarı', desc: 'Soğuk mavi, ince bir parıltı', price: 220, style: '1px solid rgba(184,224,245,.55), 0 0 18px rgba(143,200,224,.1)' },
+  { id: 'leylak-cerceve', name: 'Leylak Halka', desc: 'Yumuşak mor, içten bir halka', price: 210, style: '1px solid rgba(216,192,240,.5), inset 0 0 0 3px rgba(216,192,240,.07)' },
+  { id: 'safran-cerceve', name: 'Safran Altın', desc: 'Ballı bir sarı, çift çizgi', price: 280, style: '1px solid rgba(240,200,120,.6), inset 0 0 0 4px rgba(240,200,120,.07)' },
+  { id: 'gece-cift', name: 'Gece Çift', desc: 'Koyu mavi, iki ince halka', price: 250, style: '1px solid rgba(159,184,232,.55), inset 0 0 0 3px rgba(159,184,232,.07)' },
 ];
 
 export interface AvatarDef {
@@ -220,6 +246,23 @@ export const AVATARS: AvatarDef[] = [
   { id: 'sincap', emoji: '🐿️', name: 'Sincap', price: 100 },
   { id: 'karaca', emoji: '🦌', name: 'Karaca', price: 140 },
   { id: 'ejder', emoji: '🐲', name: 'Ejder', price: 180 },
+
+  // 0.21.0 · Yeni avatarlar.
+  { id: 'penguen', emoji: '🐧', name: 'Penguen', price: 120 },
+  { id: 'flamingo', emoji: '🦩', name: 'Flamingo', price: 160 },
+  { id: 'su-samuru', emoji: '🦫', name: 'Su Samuru', price: 140 },
+  { id: 'kutup-ayisi', emoji: '🐻‍❄️', name: 'Kutup Ayısı', price: 180 },
+  { id: 'salyangoz', emoji: '🐌', name: 'Salyangoz', price: 80 },
+  { id: 'ari', emoji: '🐝', name: 'Arı', price: 100 },
+  { id: 'deniz-ati', emoji: '🐴', name: 'Deniz Atı', price: 140 },
+  { id: 'kanguru', emoji: '🦘', name: 'Kanguru', price: 160 },
+  { id: 'orangutan', emoji: '🦧', name: 'Orangutan', price: 180 },
+  { id: 'yaprak', emoji: '🍃', name: 'Yaprak', price: 80 },
+  { id: 'bulut', emoji: '☁️', name: 'Bulut', price: 100 },
+  { id: 'fener', emoji: '🏮', name: 'Fener', price: 120 },
+  { id: 'pusula', emoji: '🧭', name: 'Pusula', price: 200 },
+  { id: 'anahtar', emoji: '🗝️', name: 'Anahtar', price: 180 },
+  { id: 'defter', emoji: '📓', name: 'Defter', price: 120 },
 ];
 
 export function boxSparkReward(type: BoxType): number {

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CalendarPlus, Clock, Compass, Search, Shuffle, Sparkles, Star } from 'lucide-react';
 import { Button, Card, Chip, EmptyState, ScreenHeader, Segmented, Sheet } from '../components/ui';
 import { SuggestionSpotlight } from '../components/SuggestionSpotlight';
@@ -24,8 +24,9 @@ type DurationFilter = 'hepsi' | DurationBucket | 'mikro';
 
 export function ExploreScreen() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const state = useGame();
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(searchParams.get('q') ?? '');
   const [category, setCategory] = useState<CategoryId | 'hepsi'>('hepsi');
   const [duration, setDuration] = useState<DurationFilter>('hepsi');
   const [onlyFavorites, setOnlyFavorites] = useState(false);

@@ -43,6 +43,59 @@ describe('uygulama açılışı', () => {
     expect(await screen.findByLabelText('Önceki ay')).toBeTruthy();
   });
 
+  it('yollar ekranı rehberli programları listeler', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/yollar');
+    render(<App />);
+    expect(await screen.findByText('Tek bir görevden fazlası')).toBeTruthy();
+    expect(await screen.findByText('İlk Yedi Gün')).toBeTruthy();
+    expect(await screen.findByText('Sakin Zihin')).toBeTruthy();
+  });
+
+  it('yol detayında adım ve görev görünür, adım kaydedilir', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/yol/ilk-yedi-gun');
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: /Bu yola başla/ }));
+    expect(await screen.findByText('Bugünün adımı')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Adımı tamamla/ }));
+    expect(useGame.getState().paths.active?.completed).toHaveLength(1);
+  });
+
+  it('hafta kapanışı üç soruyu ve haftanın grafiğini gösterir', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/haftalik');
+    render(<App />);
+    expect(await screen.findByText('Yedi günün ritmi')).toBeTruthy();
+    expect(await screen.findByText('Bu hafta seni en çok ne iyi getirdi?')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Haftayı kaydet/ })).toBeTruthy();
+  });
+
+  it('odak geçmişi boş durumda yönlendirir', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/odak');
+    render(<App />);
+    expect(await screen.findByText('Henüz bir odak oturumu yok.')).toBeTruthy();
+  });
+
+  it('keşfet arama parametresini devralır', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/kesfet?q=kahve');
+    render(<App />);
+    const search = await screen.findByPlaceholderText(/Ne yapmak istersin/);
+    expect((search as HTMLInputElement).value).toBe('kahve');
+  });
+
   it('günlük ekranı bugünün sorusunu gösterir', async () => {
     useGame.setState((state) => ({
       profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },

@@ -24,6 +24,9 @@ import {
   UserPlus,
   Users,
   Archive,
+  Route,
+  Timer,
+  ClipboardCheck,
 } from 'lucide-react';
 import { Button, Card, Chip, Progress, SectionTitle, Sheet, Stat, Toggle } from '../components/ui';
 import { AVATARS, THEMES, THEME_BY_ID } from '../data/boxes';
@@ -244,6 +247,25 @@ export function ProfileScreen() {
             <Sprout size={18} color="var(--good)" />
             <div className="small strong" style={{ marginTop: 8 }}>Ritüel</div>
             <div className="tiny">{state.ritualClaims.length} tamamlanan · üç adım</div>
+          </Card>
+          <Card tight onClick={() => navigate('/yollar')} style={{ textAlign: 'left' }}>
+            <Route size={18} color="var(--accent)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Yollar</div>
+            <div className="tiny">
+              {state.paths?.active
+                ? `${state.paths.active.completed.length} adım · devam ediyor`
+                : `${state.paths?.history.length ?? 0} tamamlanan yol`}
+            </div>
+          </Card>
+          <Card tight onClick={() => navigate('/haftalik')} style={{ textAlign: 'left' }}>
+            <ClipboardCheck size={18} color="var(--good)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Hafta kapanışı</div>
+            <div className="tiny">{state.reviews?.length ?? 0} değerlendirme · üç cümle</div>
+          </Card>
+          <Card tight onClick={() => navigate('/odak')} style={{ textAlign: 'left' }}>
+            <Timer size={18} color="var(--accent)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Odak geçmişi</div>
+            <div className="tiny">{state.focusLog?.length ?? 0} oturum · {state.focus.minutes} dk</div>
           </Card>
           <Card tight onClick={() => navigate('/yolculuk')} style={{ textAlign: 'left' }}>
             <Compass size={18} color="var(--accent)" />

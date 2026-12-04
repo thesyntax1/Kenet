@@ -501,10 +501,10 @@ describe('günlük soruları ve içerik havuzu', () => {
     expect(ids.size).toBeGreaterThan(10);
   });
 
-  it('görev havuzu 360’ın üzerinde ve her kategoride en az 55 görev var', () => {
-    expect(TASK_STATS.total).toBeGreaterThanOrEqual(360);
+  it('görev havuzu 780’in üzerinde ve her kategoride en az 125 görev var', () => {
+    expect(TASK_STATS.total).toBeGreaterThanOrEqual(780);
     for (const count of Object.values(TASK_STATS.byCategory)) {
-      expect(count).toBeGreaterThanOrEqual(55);
+      expect(count).toBeGreaterThanOrEqual(125);
     }
   });
 });
@@ -789,7 +789,7 @@ describe('0.15.0 · gizli kutu, mikro mod ve sezonlar', () => {
     expect(TASKS.filter(isMicroTask).length).toBeGreaterThanOrEqual(12);
     expect(TASKS.filter(isSecretTask).length).toBeGreaterThanOrEqual(8);
     expect(TASKS.filter(isMicroTask).every((task) => task.duration === 'kisa')).toBe(true);
-    expect(TASK_STATS.total).toBeGreaterThanOrEqual(380);
+    expect(TASK_STATS.total).toBeGreaterThanOrEqual(780);
   });
 
   it('gizli kutu ve sezon kutusu kendi özel havuzundan görev seçer', () => {

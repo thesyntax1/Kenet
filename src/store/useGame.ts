@@ -13,6 +13,7 @@ import { healthVerifiesTask } from '../engine/health';
 import { randomId } from '../engine/rng';
 import { addDays, dayKey, daysBetween, weekStartKey } from '../lib/date';
 import { RITUAL_BY_ID } from '../data/rituals';
+import { PATH_BY_ID } from '../data/paths';
 import { SEASON_BY_ID, activeSeason, seasonClaimKey } from '../data/seasons';
 import {
   STORY_ARC_BY_ID,
@@ -36,6 +37,7 @@ import type {
   BreathSession,
   Energy,
   HealthState,
+  FocusSession,
   JournalEntry,
   LocationState,
   MoodId,
@@ -43,6 +45,7 @@ import type {
   Profile,
   Rarity,
   RitualRun,
+  WeeklyReview,
   SocialMeta,
 } from '../types';
 
@@ -105,6 +108,9 @@ function defaultState(): AppState {
     weeklyGoalClaims: [],
     breaths: [],
     focus: { minutes: 0, sessions: 0 },
+    focusLog: [],
+    paths: { active: null, history: [] },
+    reviews: [],
     socialMeta: { friends: 0, clan: false, clanOwner: false },
     spins: {},
     moodsByDay: {},
@@ -173,7 +179,12 @@ interface GameActions {
   setWeeklyGoal: (goal: number) => void;
   claimWeeklyGoal: () => { ok: boolean; reward: number };
   logBreath: (seconds: number) => void;
-  addFocus: (minutes: number) => void;
+  addFocus: (minutes: number, taskText?: string, taskId?: string) => void;
+  startPath: (pathId: string) => { ok: boolean; message: string };
+  completePathStep: (step: number, note?: string) => { ok: boolean; message: string; reward?: number };
+  leavePath: () => void;
+  syncBadges: () => string[];
+  saveWeeklyReview: (input: { wins: string; friction: string; intention: string; mood?: MoodId | null }) => { ok: boolean; message: string; reward: number };
   setSocialMeta: (meta: Partial<SocialMeta>) => void;
   spinWheel: () => { ok: boolean; reward: number };
   setDayMood: (mood: MoodId | null) => void;
@@ -869,6 +880,7 @@ export const useGame = create<AppState & GameActions>()(
           mood: input.mood,
         };
         set((s) => ({ journal: [entry, ...s.journal].slice(0, 500) }));
+        get().syncBadges();
         return entry;
       },
 
@@ -1186,14 +1198,157 @@ export const useGame = create<AppState & GameActions>()(
         set({ ritual: null, toast: { id: randomId('toast'), text: 'Ritüel bırakıldı. Yarın tekrar denersin.', tone: 'soft' } });
       },
 
-      addFocus: (minutes) => {
+      addFocus: (minutes, taskText = '', taskId) => {
         const state = get();
+        const safeMinutes = Math.max(0, Math.round(minutes));
+        if (!safeMinutes) return;
+        const now = new Date();
+        const entry: FocusSession = {
+          id: randomId('odak'),
+          at: now.toISOString(),
+          day: dayKey(now),
+          minutes: safeMinutes,
+          taskText: taskText.trim().slice(0, 140) || 'Küçük bir odak',
+          taskId,
+        };
         set({
           focus: {
-            minutes: state.focus.minutes + Math.max(0, Math.round(minutes)),
+            minutes: state.focus.minutes + safeMinutes,
             sessions: state.focus.sessions + 1,
           },
+          focusLog: [...(state.focusLog ?? []), entry].slice(-500),
         });
+        get().syncBadges();
+      },
+
+      startPath: (pathId) => {
+        const state = get();
+        const path = PATH_BY_ID[pathId];
+        if (!path) return { ok: false, message: 'Yol bulunamadı.' };
+        if (state.paths?.active) return { ok: false, message: 'Önce devam eden yolu tamamla ya da bırak.' };
+        set({
+          paths: {
+            active: { pathId, startedAt: new Date().toISOString(), completed: [] },
+            history: state.paths?.history ?? [],
+          },
+          toast: { id: randomId('toast'), text: `${path.name} başladı. İlk adım seni bekliyor.`, tone: 'success' },
+        });
+        return { ok: true, message: 'Yol başladı.' };
+      },
+
+      completePathStep: (step, note) => {
+        const state = get();
+        const active = state.paths?.active;
+        if (!active) return { ok: false, message: 'Önce bir yol başlat.' };
+        const path = PATH_BY_ID[active.pathId];
+        if (!path) return { ok: false, message: 'Yol bulunamadı.' };
+        if (step !== active.completed.length) return { ok: false, message: 'Sıradaki adımdan devam et.' };
+        const text = note?.trim().slice(0, 500);
+        const now = new Date().toISOString();
+        const completed = [...active.completed, { step, day: dayKey(), at: now, note: text || undefined }];
+        const finished = completed.length >= path.days.length;
+        const finishedAt = finished ? now : undefined;
+        const nextRun = { ...active, completed, finishedAt };
+        const reward = finished ? 100 : 15;
+        const nextEconomy = {
+          ...state.economy,
+          sparks: state.economy.sparks + reward,
+          lifetimeSparks: state.economy.lifetimeSparks + reward,
+          xp: state.economy.xp + (finished ? 120 : 20),
+        };
+        const toast = finished
+          ? `${path.name} tamamlandı. +${reward} kıvılcım.`
+          : `Adım kaydedildi. +${reward} kıvılcım.`;
+        set({
+          paths: {
+            active: finished ? null : nextRun,
+            history: finished ? [...(state.paths?.history ?? []), nextRun].slice(-25) : (state.paths?.history ?? []),
+          },
+          economy: nextEconomy,
+          inbox: finished
+            ? [
+                {
+                  id: randomId('in'),
+                  at: now,
+                  title: `${path.name} tamamlandı`,
+                  body: `${path.days.length} günlük yol bitti. +${reward} kıvılcım ve yeni bir rozet seni bekliyor.`,
+                  kind: 'sistem' as const,
+                  read: false,
+                },
+                ...state.inbox,
+              ].slice(0, 40)
+            : state.inbox,
+          toast: { id: randomId('toast'), text: toast, tone: 'success' },
+        });
+        get().syncBadges();
+        return { ok: true, message: toast, reward };
+      },
+
+      leavePath: () => {
+        const state = get();
+        if (!state.paths?.active) return;
+        set({
+          paths: { ...state.paths, active: null },
+          toast: { id: randomId('toast'), text: 'Yol bırakıldı. İstediğin zaman yeniden başlayabilirsin.', tone: 'soft' },
+        });
+      },
+
+      saveWeeklyReview: (input) => {
+        const state = get();
+        const text = {
+          wins: input.wins.trim().slice(0, 900),
+          friction: input.friction.trim().slice(0, 900),
+          intention: input.intention.trim().slice(0, 300),
+        };
+        if (!text.wins && !text.friction && !text.intention) {
+          return { ok: false, message: 'En az bir cümle yaz.', reward: 0 };
+        }
+        const weekKey = weekStartKey(dayKey());
+        const existing = (state.reviews ?? []).find((review) => review.weekKey === weekKey);
+        const review: WeeklyReview = {
+          id: existing?.id ?? randomId('hafta'),
+          weekKey,
+          at: new Date().toISOString(),
+          ...text,
+          mood: input.mood ?? undefined,
+        };
+        const reward = existing ? 0 : 25;
+        set({
+          reviews: [review, ...(state.reviews ?? []).filter((item) => item.weekKey !== weekKey)].slice(0, 60),
+          economy: reward
+            ? {
+                ...state.economy,
+                sparks: state.economy.sparks + reward,
+                lifetimeSparks: state.economy.lifetimeSparks + reward,
+                xp: state.economy.xp + 30,
+              }
+            : state.economy,
+          toast: {
+            id: randomId('toast'),
+            text: existing ? 'Haftalık değerlendirme güncellendi.' : `Hafta kapandı. +${reward} kıvılcım.`,
+            tone: 'success',
+          },
+        });
+        get().syncBadges();
+        return { ok: true, message: existing ? 'Güncellendi.' : 'Hafta kaydedildi.', reward };
+      },
+
+      syncBadges: () => {
+        const state = get();
+        const stats = badgeStats(state);
+        const ids = evaluateBadges(stats, state.badges);
+        if (!ids.length) return ids;
+        const now = new Date().toISOString();
+        const badges = { ...state.badges };
+        for (const id of ids) badges[id] = now;
+        const items: InboxItem[] = ids.flatMap((id) => {
+          const badge = BADGE_BY_ID[id];
+          return badge
+            ? [{ id: randomId('in'), at: now, title: `Yeni rozet: ${badge.name}`, body: badge.desc, kind: 'rozet' as const, read: false }]
+            : [];
+        });
+        set({ badges, inbox: [...items, ...state.inbox].slice(0, 40) });
+        return ids;
       },
 
       setCompletionMood: (completionId, mood) =>
@@ -1407,10 +1562,17 @@ export const useGame = create<AppState & GameActions>()(
           if (!parsed || typeof parsed !== 'object') return { ok: false, message: 'Dosya okunamadı.' };
           const incoming = (parsed.state ?? parsed) as Partial<AppState>;
           if (!incoming.profile || !incoming.economy) return { ok: false, message: 'Bu bir Kutucuk yedeği değil.' };
+          const current = get();
           set({
-            ...get(),
+            ...current,
             ...incoming,
-            story: normalizeStoryState(incoming.story ?? get().story),
+            focusLog: Array.isArray(incoming.focusLog) ? incoming.focusLog.slice(-500) : current.focusLog,
+            paths:
+              incoming.paths && Array.isArray(incoming.paths.history)
+                ? incoming.paths
+                : current.paths,
+            reviews: Array.isArray(incoming.reviews) ? incoming.reviews.slice(0, 60) : current.reviews,
+            story: normalizeStoryState(incoming.story ?? current.story),
             toast: { id: randomId('toast'), text: 'Yedek geri yüklendi.', tone: 'success' },
           });
           return { ok: true, message: 'Yedek geri yüklendi.' };
@@ -1451,6 +1613,21 @@ export const useGame = create<AppState & GameActions>()(
           weeklyGoalClaims: Array.isArray(p.weeklyGoalClaims) ? p.weeklyGoalClaims : current.weeklyGoalClaims,
           breaths: Array.isArray(p.breaths) ? p.breaths : current.breaths,
           focus: p.focus && typeof p.focus.minutes === 'number' ? p.focus : current.focus,
+          focusLog: Array.isArray(p.focusLog)
+            ? p.focusLog.filter((item): item is FocusSession => Boolean(item && typeof item.minutes === 'number' && typeof item.at === 'string')).slice(-500)
+            : current.focusLog,
+          paths: {
+            active:
+              p.paths?.active && typeof p.paths.active.pathId === 'string' && Array.isArray(p.paths.active.completed)
+                ? p.paths.active
+                : null,
+            history: Array.isArray(p.paths?.history)
+              ? p.paths.history.filter((run) => run && typeof run.pathId === 'string' && Array.isArray(run.completed)).slice(-25)
+              : [],
+          },
+          reviews: Array.isArray(p.reviews)
+            ? p.reviews.filter((review): review is WeeklyReview => Boolean(review && typeof review.weekKey === 'string')).slice(0, 60)
+            : current.reviews,
           socialMeta: p.socialMeta && typeof p.socialMeta.friends === 'number' ? p.socialMeta : current.socialMeta,
           spins: p.spins && typeof p.spins === 'object' ? p.spins : current.spins,
           moodsByDay: p.moodsByDay && typeof p.moodsByDay === 'object' ? p.moodsByDay : current.moodsByDay,
