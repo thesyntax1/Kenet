@@ -679,6 +679,10 @@ describe('0.15.0 · gizli kutu, mikro mod ve sezonlar', () => {
     expect(sezon.task.flags).toContain('sezon:yilbasi');
     const mikro = recommendTask({ ...base, boxType: 'gunluk', micro: true });
     expect(isMicroTask(mikro.task)).toBe(true);
+    // İlgi listesi dar olsa bile gizli ve sezon kutusu kendi havuzunu korur.
+    const dar = { ...base, profile: { ...profile, categories: ['sosyal'] as Profile['categories'] } };
+    expect(isSecretTask(recommendTask({ ...dar, boxType: 'gizli' }).task)).toBe(true);
+    expect(recommendTask({ ...dar, boxType: 'hediye', season: 'yilbasi' }).task.flags).toContain('sezon:yilbasi');
   });
 
   it('sezon pencereleri takvime göre açılır', () => {

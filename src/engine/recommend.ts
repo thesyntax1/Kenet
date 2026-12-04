@@ -211,13 +211,21 @@ export function recommendTask(input: RecommendationInput): Recommendation {
     ? { ...input, profile: { ...input.profile, categories: [] } }
     : input;
   let pool = eligibleTasks(effective);
+  const relaxed = { ...effective, exclude: [], profile: { ...effective.profile, categories: [] as CategoryId[] } };
   // Gizli kutu her zaman sürpriz havuzundan, sezon kutusu her zaman sezon görevinden seçilir.
+  // İlgi listesi daralsa bile bu iki kutu kendi özel görevini garanti eder.
   if (input.boxType === 'gizli') {
-    const secretPool = pool.filter((task) => task.flags.includes('gizli'));
+    const secretPool =
+      pool.filter((task) => task.flags.includes('gizli')).length > 0
+        ? pool.filter((task) => task.flags.includes('gizli'))
+        : TASKS.filter((task) => task.flags.includes('gizli') && isTaskEligible(task, relaxed));
     if (secretPool.length) pool = secretPool;
   }
   if (input.season) {
-    const seasonalPool = pool.filter((task) => seasonOfTaskFlags(task.flags) === input.season);
+    const seasonalPool =
+      pool.filter((task) => seasonOfTaskFlags(task.flags) === input.season).length > 0
+        ? pool.filter((task) => seasonOfTaskFlags(task.flags) === input.season)
+        : TASKS.filter((task) => seasonOfTaskFlags(task.flags) === input.season && isTaskEligible(task, relaxed));
     if (seasonalPool.length) pool = seasonalPool;
   }
   const scored = pool.map((task) => ({ task, ...scoreTask(task, effective) }));
