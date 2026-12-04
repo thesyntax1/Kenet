@@ -89,7 +89,7 @@ export function TaskScreen() {
     if (!isNative() || !task) return;
     let active = true;
     readFocusLive().then((saved) => {
-      if (!active || !saved.active) return;
+      if (!active || !saved.active || timerRunningRef.current) return;
       if (saved.task !== task.text || saved.remaining <= 0) {
         void stopFocusLive();
         return;
