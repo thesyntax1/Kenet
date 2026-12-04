@@ -94,7 +94,8 @@ await page.waitForTimeout(500);
 await shot('16-home-unopened');
 
 // Masaüstü çerçevesi.
-const desktop = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, colorScheme: 'dark', locale: 'tr-TR' });
+const savedState = await context.storageState();
+const desktop = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, colorScheme: 'dark', locale: 'tr-TR', storageState: savedState });
 const desktopPage = await desktop.newPage();
 await desktopPage.goto(`${base}/`, { waitUntil: 'networkidle' });
 await desktopPage.evaluate(() => document.fonts.ready);

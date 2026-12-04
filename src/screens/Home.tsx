@@ -405,7 +405,6 @@ export function HomeScreen() {
             </button>
           )}
           {isDone && <span className="tiny mono">Yeni kutuya {countdown}</span>}
-          {!opened && !isDone && <span className="tiny">Kutuyu açmak için dokun</span>}
         </div>
       </section>
 

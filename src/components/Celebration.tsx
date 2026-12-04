@@ -80,12 +80,16 @@ export function Celebration({ result }: { result: CompletionResult }) {
           <span className="pill pill--accent"><Sparkles size={14} /> {state.economy.sparks}</span>
         </div>
 
-        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '34px 0 22px' }}>
-          <div style={{ fontSize: 54, textAlign: 'center', marginBottom: 10 }}>{completion.partial ? '🌱' : '🎉'}</div>
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', padding: '30px 0 20px' }}>
+          <div className={`celebrate-mark ${completion.partial ? 'celebrate-mark--soft' : ''}`} aria-hidden>
+            <span className="celebrate-mark__ring" />
+            {completion.partial ? <span className="celebrate-mark__emoji">🌱</span> : <Sparkles size={27} />}
+          </div>
           <div className="center">
             <Chip tone="live"><Check size={12} /> {completion.partial ? 'Kısmen tamamlandı' : 'Tamamlandı'}</Chip>
           </div>
-          <h1 className="display center-text" style={{ fontSize: '2.1rem', margin: '16px 0 8px' }}>
+          <div className="celebrate-kicker">Bugünün küçük zaferi</div>
+          <h1 className="display center-text" style={{ fontSize: '2.45rem', margin: '8px 0 8px' }}>
             {completion.partial ? 'Yarım da bir başlangıç.' : 'İşte bu.'}
           </h1>
           <p className="small muted center-text" style={{ margin: '0 auto 20px', maxWidth: 320 }}>{message}</p>

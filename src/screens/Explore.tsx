@@ -185,8 +185,8 @@ export function ExploreScreen() {
             const favorite = state.favorites.includes(task.id);
             const isToday = day?.taskId === task.id;
             return (
-              <Card key={task.id} tight>
-                <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+              <Card key={task.id} tight className="explore-card">
+                <div className="explore-card__row">
                   <span
                     className="explore-dot"
                     style={{ background: meta.soft, color: meta.color }}
@@ -195,33 +195,36 @@ export function ExploreScreen() {
                     {CATEGORY_EMOJI[task.category]}
                   </span>
                   <div className="grow" style={{ minWidth: 0 }}>
-                    <div className="small strong" style={{ lineHeight: 1.4 }}>{task.text}</div>
-                    <div className="row" style={{ gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                      <Chip tone="soft">{meta.name}</Chip>
-                      <span className="tiny row" style={{ gap: 3 }}>
-                        <Clock size={11} /> {taskTimeLabel(task)}
-                      </span>
-                      <span className="tiny">{difficultyLabel(task.difficulty)}</span>
+                    <div className="explore-card__title">{task.text}</div>
+                    <div className="explore-card__meta">
+                      <span className="explore-cat" style={{ color: meta.color }}>{meta.name}</span>
+                      <span className="row" style={{ gap: 3 }}><Clock size={11} /> {taskTimeLabel(task)}</span>
+                      <span>{difficultyLabel(task.difficulty)}</span>
                       {isToday && <Chip tone="live">bugün</Chip>}
                     </div>
                   </div>
-                  <button
-                    type="button"
-                    className="btn btn--icon btn--ghost"
-                    aria-label={favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
-                    aria-pressed={favorite}
-                    onClick={() => {
-                      const added = state.toggleFavorite(task.id);
-                      state.notify(added ? 'Favorilere eklendi.' : 'Favorilerden çıkarıldı.', 'soft');
-                    }}
-                  >
-                    <Star size={16} fill={favorite ? 'var(--accent)' : 'none'} color={favorite ? 'var(--accent)' : 'currentColor'} />
-                  </button>
-                </div>
-                <div className="row" style={{ gap: 8, marginTop: 10 }}>
-                  <Button variant="soft" block onClick={() => setPicked(task)} disabled={dayDone && !isToday}>
-                    <CalendarPlus size={14} /> Bugüne al
-                  </Button>
+                  <div className="explore-card__actions">
+                    <button
+                      type="button"
+                      className={`explore-star ${favorite ? 'explore-star--on' : ''}`}
+                      aria-label={favorite ? 'Favorilerden çıkar' : 'Favorilere ekle'}
+                      aria-pressed={favorite}
+                      onClick={() => {
+                        const added = state.toggleFavorite(task.id);
+                        state.notify(added ? 'Favorilere eklendi.' : 'Favorilerden çıkarıldı.', 'soft');
+                      }}
+                    >
+                      <Star size={15} fill={favorite ? 'var(--accent)' : 'none'} color={favorite ? 'var(--accent)' : 'currentColor'} />
+                    </button>
+                    <button
+                      type="button"
+                      className="explore-add"
+                      onClick={() => setPicked(task)}
+                      disabled={dayDone && !isToday}
+                    >
+                      <CalendarPlus size={14} /> Bugüne al
+                    </button>
+                  </div>
                 </div>
               </Card>
             );
