@@ -1,25 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Copy, Crown, DoorOpen, LogIn, Plus, RefreshCw, Send, Share2, ShieldCheck, Trash2, Trophy, Users, X } from 'lucide-react';
+import { Copy, Crown, DoorOpen, LogIn, Megaphone, Pencil, Plus, RefreshCw, Send, Share2, ShieldCheck, Target, Trash2, Trophy, Users, X } from 'lucide-react';
 import { Button, Card, Chip, EmptyState, Progress, ScreenHeader, SectionTitle, Sheet, Stat } from '../components/ui';
 import { Segmented } from '../components/ui';
 import { copyText } from '../lib/diagnostics';
 import { shareOrCopy } from '../lib/share';
 import {
+  claimClanQuest,
   claimClanReward,
   createClan,
   deleteClanMessage,
   fetchClanLeaderboard,
   fetchClanMessages,
+  fetchClanQuestStatus,
   fetchMyClan,
   joinClan,
   kickClanMember,
   leaveClan,
   sendClanMessage,
+  setClanAnnouncement,
   type ClanBoardRow,
   type ClanInfo,
   type ClanMember,
   type ClanMessage,
+  type ClanQuestStatus,
 } from '../lib/clans';
 import { SOCIAL_ENABLED } from '../lib/friends';
 import { chatTime } from '../lib/chat';
@@ -48,6 +52,11 @@ export function ClanScreen() {
   const [leaveOpen, setLeaveOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<ClanMessage | null>(null);
   const [kickTarget, setKickTarget] = useState<ClanMember | null>(null);
+  const [quest, setQuest] = useState<ClanQuestStatus | null>(null);
+  const [questBusy, setQuestBusy] = useState(false);
+  const [announceOpen, setAnnounceOpen] = useState(false);
+  const [announceText, setAnnounceText] = useState('');
+  const [announceBusy, setAnnounceBusy] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
 
   const load = useCallback(async () => {
@@ -62,10 +71,12 @@ export function ClanScreen() {
     setBoard(rows);
     state.setSocialMeta({ clan: Boolean(mine.clan), clanOwner: Boolean(mine.clan?.is_owner) });
     if (mine.clan) {
-      const items = await fetchClanMessages(device);
+      const [items, questStatus] = await Promise.all([fetchClanMessages(device), fetchClanQuestStatus(device)]);
       setMessages(items);
+      setQuest(questStatus.quest);
     } else {
       setMessages([]);
+      setQuest(null);
     }
     setLoading(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -328,6 +339,80 @@ export function ClanScreen() {
         </div>
       </Card>
 
+      {(clan.announcement || clan.is_owner) && (
+        <Card tight style={{ marginTop: 12 }} className={clan.announcement ? 'clan-announce' : ''}>
+          <div className="row" style={{ gap: 9, alignItems: 'flex-start' }}>
+            <Megaphone size={15} color="var(--accent)" style={{ flex: 'none', marginTop: 2 }} />
+            <div className="grow" style={{ minWidth: 0 }}>
+              <div className="tiny" style={{ letterSpacing: '0.12em', textTransform: 'uppercase', color: 'var(--muted-2)' }}>
+                Kulüp duyurusu
+              </div>
+              <p className="small" style={{ margin: '3px 0 0', lineHeight: 1.45 }}>
+                {clan.announcement || 'Henüz duyuru yok. Kısa bir cümleyle haftanın havasını belirle.'}
+              </p>
+            </div>
+            {clan.is_owner && (
+              <button
+                type="button"
+                className="btn btn--icon btn--ghost"
+                aria-label="Duyuruyu düzenle"
+                onClick={() => {
+                  setAnnounceText(clan.announcement ?? '');
+                  setAnnounceOpen(true);
+                }}
+              >
+                <Pencil size={15} />
+              </button>
+            )}
+          </div>
+        </Card>
+      )}
+
+      {quest && (
+        <Card tight style={{ marginTop: 12 }} className={quest.claimed ? '' : 'card--glow'}>
+          <div className="row row--between" style={{ marginBottom: 8 }}>
+            <div className="row" style={{ gap: 8 }}>
+              <Target size={15} color="var(--good)" />
+              <span className="small strong">Haftalık kulüp görevi</span>
+            </div>
+            <span className="tiny">{quest.weekly}/{quest.target}</span>
+          </div>
+          <Progress value={Math.min(1, quest.weekly / Math.max(1, quest.target))} />
+          <div className="row row--between" style={{ marginTop: 8 }}>
+            <span className="tiny">
+              {quest.claimed
+                ? 'Bu haftanın görev ödülünü aldın.'
+                : quest.weekly >= quest.target
+                  ? 'Hedef tamam! Ödülünü alabilirsin.'
+                  : `Hedefe ${quest.target - quest.weekly} görev kaldı.`}
+            </span>
+            {!quest.claimed && quest.weekly >= quest.target && (
+              <Button
+                variant="soft"
+                disabled={questBusy}
+                onClick={async () => {
+                  if (questBusy) return;
+                  setQuestBusy(true);
+                  const result = await claimClanQuest(device);
+                  setQuestBusy(false);
+                  if (result.ok) {
+                    state.grantSparks(result.reward, 'Haftalık kulüp görevi');
+                    setQuest({ ...quest, claimed: true });
+                  } else {
+                    state.notify(result.message, 'soft');
+                  }
+                }}
+              >
+                Ödülü al (+{quest.reward})
+              </Button>
+            )}
+          </div>
+          <p className="tiny" style={{ margin: '6px 0 0' }}>
+            Kulüpteki her üye haftada bir kez alabilir. Hedef, üyelerin haftalık görev toplamıdır.
+          </p>
+        </Card>
+      )}
+
       <div className="stats-row" style={{ marginTop: 12 }}>
         <Stat value={clan.member_count} label="üye" />
         <Stat value={clan.weekly_total} label="haftalık" />
@@ -455,6 +540,46 @@ export function ClanScreen() {
       <Button variant="quiet" block style={{ marginTop: 18 }} onClick={() => setLeaveOpen(true)}>
         <DoorOpen size={15} /> Kulüpten ayrıl
       </Button>
+
+      <Sheet open={announceOpen} onClose={() => setAnnounceOpen(false)} title="Kulüp duyurusu" eyebrow="Kurucu işlemi">
+        <div className="stack gap-12">
+          <p className="small" style={{ margin: 0 }}>
+            Sohbetin üstünde görünen kısa bir not. Bağlantı, telefon veya kişisel bilgi yazma.
+          </p>
+          <textarea
+            className="textarea"
+            value={announceText}
+            onChange={(event) => setAnnounceText(event.target.value.slice(0, 180))}
+            maxLength={180}
+            rows={3}
+            placeholder="Bu hafta birlikte neye odaklanıyoruz?"
+            aria-label="Kulüp duyurusu metni"
+          />
+          <div className="row row--between">
+            <span className="tiny">{announceText.length}/180</span>
+            <span className="tiny">Boş bırakırsan duyuru kalkar.</span>
+          </div>
+          <Button
+            variant="primary"
+            block
+            disabled={announceBusy}
+            onClick={async () => {
+              if (announceBusy) return;
+              setAnnounceBusy(true);
+              const result = await setClanAnnouncement(device, announceText.trim());
+              setAnnounceBusy(false);
+              state.notify(result.message, result.ok ? 'success' : 'soft');
+              if (result.ok) {
+                setAnnounceOpen(false);
+                await load();
+              }
+            }}
+          >
+            <Megaphone size={15} /> {announceBusy ? 'kaydediliyor…' : 'Duyuruyu kaydet'}
+          </Button>
+          <Button variant="quiet" block onClick={() => setAnnounceOpen(false)}>Vazgeç</Button>
+        </div>
+      </Sheet>
 
       <Sheet open={leaveOpen} onClose={() => setLeaveOpen(false)} title="Kulüpten ayrıl" eyebrow="Emin misin?">
         <div className="stack gap-12">

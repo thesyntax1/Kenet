@@ -151,6 +151,9 @@ export const THEMES: ThemeDef[] = [
   { id: 'col', name: 'Çöl', desc: 'Kum, bal ve uzun bir ufuk.', price: 280, accent: '#E8C48A', paper: '#221B12', boxGradient: 'linear-gradient(155deg,#F5DDB0,#C79A5E 55%,#7A5326)', ribbon: '#3D2810', glow: 'rgba(232,196,138,.32)' },
   { id: 'limon', name: 'Limon Bahçesi', desc: 'Taze, yeşil ve bir tutam sarı.', price: 260, accent: '#D8E87A', paper: '#1A2012', boxGradient: 'linear-gradient(155deg,#EFF5B8,#B4C95E 55%,#6C7F2E)', ribbon: '#35400F', glow: 'rgba(216,232,122,.32)' },
   { id: 'murekkep', name: 'Mürekkep', desc: 'Koyu lacivert, ince bir çizgi.', price: 340, accent: '#9FB8E8', paper: '#101426', boxGradient: 'linear-gradient(155deg,#C8D8FF,#5E7BC4 55%,#2A3C7A)', ribbon: '#111C40', glow: 'rgba(159,184,232,.34)' },
+  { id: 'gokyuzu', name: 'Gökyüzü', desc: 'Açık mavi, uzun bir öğleden sonra.', price: 300, accent: '#9CC8FF', paper: '#111A26', boxGradient: 'linear-gradient(155deg,#CFE6FF,#6FA8E0 55%,#2F5A8C)', ribbon: '#14324F', glow: 'rgba(156,200,255,.34)' },
+  { id: 'zumrut', name: 'Zümrüt', desc: 'Derin yeşil, parlak bir taş gibi.', price: 320, accent: '#7BE0B0', paper: '#0F1F1B', boxGradient: 'linear-gradient(155deg,#C2F5DA,#3FAF84 55%,#14614A)', ribbon: '#073328', glow: 'rgba(123,224,176,.36)' },
+  { id: 'visne', name: 'Vişne', desc: 'Koyu kırmızı, tatlı bir serinlik.', price: 300, accent: '#F08AA8', paper: '#221319', boxGradient: 'linear-gradient(155deg,#FFC0D2,#C84A70 55%,#6E1C36)', ribbon: '#3B0C1B', glow: 'rgba(240,138,168,.34)' },
 ];
 
 export const THEME_BY_ID: Record<string, ThemeDef> = Object.fromEntries(THEMES.map((t) => [t.id, t]));
@@ -171,6 +174,10 @@ export const FRAMES: FrameDef[] = [
   { id: 'efsane', name: 'Efsane', desc: 'Efsane kutusu açanlara', price: 0, style: '1px solid rgba(255,217,160,.6)' },
   { id: 'cift-cizgi', name: 'Çift Çizgi', desc: 'İnce iki halka, sakin bir kenar', price: 160, style: '1px solid rgba(201,182,245,.45), inset 0 0 0 4px rgba(201,182,245,.08)' },
   { id: 'yildiz-tozu', name: 'Yıldız Tozu', desc: 'Köşelerde küçük parıltılar', price: 220, style: '1px solid rgba(255,217,138,.5), 0 0 18px rgba(255,217,138,.12)' },
+  { id: 'zumrut-cerceve', name: 'Zümrüt Kenar', desc: 'Sakin, yeşil bir çerçeve', price: 180, style: '1px solid rgba(123,224,176,.48), inset 0 0 0 3px rgba(123,224,176,.06)' },
+  { id: 'cicek', name: 'Çiçek', desc: 'Kesikli, pembe bir kenar', price: 140, style: '1px dashed rgba(255,194,214,.5)' },
+  { id: 'cift-altin', name: 'Çift Altın', desc: 'İki ince altın halka', price: 260, style: '1px solid rgba(255,217,138,.55), inset 0 0 0 4px rgba(255,217,138,.08)' },
+  { id: 'gece-cerceve', name: 'Gece Mavisi', desc: 'Koyu mavi, yumuşak bir ışıltı', price: 240, style: '1px solid rgba(159,184,232,.5), 0 0 20px rgba(94,123,196,.14)' },
 ];
 
 export interface AvatarDef {
@@ -203,6 +210,9 @@ export const AVATARS: AvatarDef[] = [
   { id: 'yunus', emoji: '🐬', name: 'Yunus', price: 140 },
   { id: 'agac', emoji: '🌳', name: 'Ağaç', price: 100 },
   { id: 'kartanesi', emoji: '❄️', name: 'Kar Tanesi', price: 120 },
+  { id: 'sincap', emoji: '🐿️', name: 'Sincap', price: 100 },
+  { id: 'karaca', emoji: '🦌', name: 'Karaca', price: 140 },
+  { id: 'ejder', emoji: '🐲', name: 'Ejder', price: 180 },
 ];
 
 export function boxSparkReward(type: BoxType): number {

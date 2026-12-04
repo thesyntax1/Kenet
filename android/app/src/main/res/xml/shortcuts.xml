@@ -39,4 +39,17 @@
             android:targetClass="com.kutucuk.app.MainActivity"
             android:targetPackage="com.kutucuk.app" />
     </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/shortcut_ritual"
+        android:shortcutId="ritual"
+        android:shortcutLongLabel="@string/shortcut_ritual_long"
+        android:shortcutShortLabel="@string/shortcut_ritual">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="kutucuk://ritual"
+            android:targetClass="com.kutucuk.app.MainActivity"
+            android:targetPackage="com.kutucuk.app" />
+    </shortcut>
 </shortcuts>

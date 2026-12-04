@@ -9,6 +9,7 @@ import {
   Pause,
   Play,
   RefreshCw,
+  Search,
   ShieldCheck,
   Sparkles,
   Square,
@@ -251,6 +252,14 @@ export function TaskScreen() {
               <RefreshCw size={16} /> Değiştir
             </Button>
           </div>
+          <button
+            type="button"
+            className="btn btn--quiet"
+            style={{ marginTop: 6 }}
+            onClick={() => navigate('/kesfet')}
+          >
+            <Search size={14} /> Başka bir görev seç · Keşfet
+          </button>
 
           {secondsLeft !== null && (
             <Card tight style={{ marginTop: 10, textAlign: 'center' }}>

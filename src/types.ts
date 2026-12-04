@@ -157,6 +157,20 @@ export interface FocusState {
   sessions: number;
 }
 
+export interface RitualStepState {
+  taskId: string;
+  done: boolean;
+}
+
+/** Bugün süren ritüel: adımlar işaretlendikçe ilerler, gün sonunda sıfırlanır. */
+export interface RitualRun {
+  id: string;
+  /** YYYY-MM-DD */
+  day: string;
+  startedAt: string;
+  steps: RitualStepState[];
+}
+
 export interface AppState {
   version: number;
   profile: Profile;
@@ -185,6 +199,8 @@ export interface AppState {
   socialMeta: SocialMeta;
   spins: Record<string, number>;
   moodsByDay: Record<string, MoodId>;
+  ritual: RitualRun | null;
+  ritualClaims: string[];
   failures: { at: string; category: CategoryId; day: string }[];
   lastResult: CompletionResult | null;
   toast: { id: string; text: string; tone?: 'default' | 'success' | 'soft' } | null;

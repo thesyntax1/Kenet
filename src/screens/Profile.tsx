@@ -18,6 +18,8 @@ import {
   Compass,
   BarChart3,
   BookHeart,
+  Search,
+  Sprout,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -25,7 +27,7 @@ import { Button, Card, Chip, Progress, SectionTitle, Sheet, Stat, Toggle } from 
 import { AVATARS, THEMES, THEME_BY_ID } from '../data/boxes';
 import { BADGES, BADGE_BY_ID } from '../data/badges';
 import { levelInfo } from '../data/levels';
-import { CATEGORIES, CATEGORY_ORDER } from '../data/tasks';
+import { CATEGORIES, CATEGORY_ORDER, TASKS } from '../data/tasks';
 import { formatDateTR } from '../lib/date';
 import { badgeStats } from '../engine/stats';
 import { Heatmap } from '../components/Heatmap';
@@ -176,6 +178,16 @@ export function ProfileScreen() {
             <Wind size={18} color="var(--good)" />
             <div className="small strong" style={{ marginTop: 8 }}>Nefes molası</div>
             <div className="tiny">{state.breaths.length} mola · 4-4-6</div>
+          </Card>
+          <Card tight onClick={() => navigate('/kesfet')} style={{ textAlign: 'left' }}>
+            <Search size={18} color="var(--accent)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Keşfet</div>
+            <div className="tiny">{TASKS.length} görev ara · bugüne al</div>
+          </Card>
+          <Card tight onClick={() => navigate('/ritual')} style={{ textAlign: 'left' }}>
+            <Sprout size={18} color="var(--good)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Ritüel</div>
+            <div className="tiny">{state.ritualClaims.length} tamamlanan · üç adım</div>
           </Card>
           <Card tight onClick={() => navigate('/yolculuk')} style={{ textAlign: 'left' }}>
             <Compass size={18} color="var(--accent)" />

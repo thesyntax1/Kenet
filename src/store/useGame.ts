@@ -11,6 +11,7 @@ import { completionReward, rewardsBetween } from '../engine/progression';
 import { recommendTask, chooseBoxType } from '../engine/recommend';
 import { randomId } from '../engine/rng';
 import { addDays, dayKey, daysBetween, weekStartKey } from '../lib/date';
+import { RITUAL_BY_ID } from '../data/rituals';
 import type {
   AppState,
   BoxType,
@@ -26,6 +27,7 @@ import type {
   Preferences,
   Profile,
   Rarity,
+  RitualRun,
   SocialMeta,
 } from '../types';
 
@@ -91,6 +93,8 @@ function defaultState(): AppState {
     socialMeta: { friends: 0, clan: false, clanOwner: false },
     spins: {},
     moodsByDay: {},
+    ritual: null,
+    ritualClaims: [],
     failures: [],
     lastResult: null,
     toast: null,
@@ -150,6 +154,11 @@ interface GameActions {
   spinWheel: () => { ok: boolean; reward: number };
   setDayMood: (mood: MoodId | null) => void;
   grantSparks: (amount: number, title: string, body?: string) => void;
+  chooseTask: (taskId: string) => { ok: boolean; message: string };
+  startRitual: (ritualId: string, taskIds: string[]) => { ok: boolean; message: string };
+  toggleRitualStep: (taskId: string) => void;
+  finishRitual: () => { ok: boolean; reward: number; message: string };
+  cancelRitual: () => void;
   setCompletionMood: (completionId: string, mood: MoodId | null) => void;
   importState: (data: unknown) => { ok: boolean; message: string };
   exportState: () => string;
@@ -795,6 +804,121 @@ export const useGame = create<AppState & GameActions>()(
         set({ moodsByDay: next });
       },
 
+      /** Keşfet ekranından görev seçimi: bugünün kutusunu kullanıcı belirler. */
+      chooseTask: (taskId) => {
+        const state = get();
+        const task = getTask(taskId);
+        if (!task) return { ok: false, message: 'Görev bulunamadı.' };
+        if (!state.profile.onboardingDone) return { ok: false, message: 'Önce ilk kutunu aç.' };
+        const today = dayKey();
+        const day = state.days[today];
+        if (day && (day.status === 'tamamlandi' || day.status === 'kismen')) {
+          return { ok: false, message: 'Bugünün görevini tamamladın. Yarın yeni bir kutu var.' };
+        }
+        if (day?.taskId === task.id && day.status !== 'yeni') {
+          return { ok: false, message: 'Bu görev zaten bugünün kutusunda.' };
+        }
+        const nextDay: DayState = {
+          date: today,
+          taskId: task.id,
+          boxType: 'gunluk',
+          status: 'acildi',
+          openedAt: day?.openedAt ?? new Date().toISOString(),
+          rerolls: day?.rerolls ?? 0,
+          assignedAt: new Date().toISOString(),
+          rerolledIds: day?.rerolledIds ?? [],
+          reasons: ['sen seçtin'],
+          rarity: 'yaygin',
+        };
+        set({
+          days: { ...state.days, [today]: nextDay },
+          seen: { ...state.seen, [task.id]: today },
+          toast: { id: randomId('toast'), text: 'Görev bugünün kutusuna alındı.', tone: 'success' },
+        });
+        return { ok: true, message: 'Görev bugünün kutusuna alındı.' };
+      },
+
+      startRitual: (ritualId, taskIds) => {
+        const state = get();
+        const today = dayKey();
+        if (state.ritual && state.ritual.day === today) {
+          return { ok: false, message: 'Bugünkü ritüelin sürüyor. Önce onu bitir.' };
+        }
+        const steps = taskIds.map((id) => getTask(id)).filter((task): task is NonNullable<typeof task> => Boolean(task)).slice(0, 4);
+        if (steps.length < 2) return { ok: false, message: 'Ritüel için en az iki adım gerekli.' };
+        const run: RitualRun = {
+          id: ritualId,
+          day: today,
+          startedAt: new Date().toISOString(),
+          steps: steps.map((task) => ({ taskId: task.id, done: false })),
+        };
+        set({
+          ritual: run,
+          toast: {
+            id: randomId('toast'),
+            text: `${RITUAL_BY_ID[ritualId]?.name ?? 'Ritüel'} başladı. Acele yok.`,
+            tone: 'soft',
+          },
+        });
+        return { ok: true, message: 'Ritüel başladı.' };
+      },
+
+      toggleRitualStep: (taskId) => {
+        const state = get();
+        const today = dayKey();
+        const run = state.ritual;
+        if (!run || run.day !== today) return;
+        const exists = run.steps.some((step) => step.taskId === taskId);
+        if (!exists) return;
+        set({
+          ritual: {
+            ...run,
+            steps: run.steps.map((step) => (step.taskId === taskId ? { ...step, done: !step.done } : step)),
+          },
+        });
+      },
+
+      finishRitual: () => {
+        const state = get();
+        const today = dayKey();
+        const run = state.ritual;
+        if (!run || run.day !== today) return { ok: false, reward: 0, message: 'Süren bir ritüel yok.' };
+        if (run.steps.some((step) => !step.done)) {
+          return { ok: false, reward: 0, message: 'Önce üç adımı da işaretle.' };
+        }
+        const claimKey = `${run.day}:${run.id}`;
+        if (state.ritualClaims.includes(claimKey)) {
+          return { ok: false, reward: 0, message: 'Bugünkü ritüel ödülünü zaten aldın.' };
+        }
+        const ritual = RITUAL_BY_ID[run.id];
+        const reward = ritual?.reward ?? 18;
+        set({
+          economy: { ...state.economy, sparks: state.economy.sparks + reward },
+          ritualClaims: [...state.ritualClaims, claimKey].slice(-400),
+          ritual: null,
+          toast: { id: randomId('toast'), text: `Ritüel tamam! +${reward} kıvılcım`, tone: 'success' },
+          inbox: [
+            {
+              id: randomId('in'),
+              at: new Date().toISOString(),
+              title: `${ritual?.name ?? 'Ritüel'} tamamlandı`,
+              body: `${run.steps.length} adımı bitirdin, +${reward} kıvılcım hesabına eklendi.`,
+              kind: 'sistem' as const,
+              read: false,
+            },
+            ...state.inbox,
+          ].slice(0, 100),
+        });
+        return { ok: true, reward, message: `Ritüel tamam! +${reward} kıvılcım` };
+      },
+
+      cancelRitual: () => {
+        const today = dayKey();
+        const run = get().ritual;
+        if (!run || run.day !== today) return;
+        set({ ritual: null, toast: { id: randomId('toast'), text: 'Ritüel bırakıldı. Yarın tekrar denersin.', tone: 'soft' } });
+      },
+
       addFocus: (minutes) => {
         const state = get();
         set({
@@ -868,6 +992,11 @@ export const useGame = create<AppState & GameActions>()(
           socialMeta: p.socialMeta && typeof p.socialMeta.friends === 'number' ? p.socialMeta : current.socialMeta,
           spins: p.spins && typeof p.spins === 'object' ? p.spins : current.spins,
           moodsByDay: p.moodsByDay && typeof p.moodsByDay === 'object' ? p.moodsByDay : current.moodsByDay,
+          ritual:
+            p.ritual && typeof p.ritual === 'object' && Array.isArray((p.ritual as RitualRun).steps) && typeof (p.ritual as RitualRun).day === 'string'
+              ? (p.ritual as RitualRun)
+              : current.ritual,
+          ritualClaims: Array.isArray(p.ritualClaims) ? p.ritualClaims : current.ritualClaims,
           inbox: Array.isArray(p.inbox) ? p.inbox : current.inbox,
           toast: null,
           lastResult: null,

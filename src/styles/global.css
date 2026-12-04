@@ -1975,3 +1975,175 @@ img {
   padding-left: 6px;
   padding-right: 6px;
 }
+
+/* ---- 0.13.0: Keşfet, Ritüel, meydan okuma, kulüp görevi ---- */
+.explore-filters {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 12px 0 2px;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.explore-filters::-webkit-scrollbar { display: none; }
+.explore-filters .chip { flex: none; }
+.explore-dot {
+  width: 38px;
+  height: 38px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  font-size: 1.05rem;
+  flex: none;
+  border: 1px solid var(--line);
+}
+
+.ritual-badge {
+  width: 40px;
+  height: 40px;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  font-size: 1.2rem;
+  flex: none;
+  border: 1px solid var(--line);
+}
+.ritual-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+}
+.ritual-step {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card) 45%, transparent);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease;
+}
+.ritual-step:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+.ritual-step--preview {
+  cursor: default;
+  padding: 7px 10px;
+  background: transparent;
+  border-style: dashed;
+  opacity: 0.92;
+}
+.ritual-step--preview:hover { border-color: var(--line); }
+.ritual-step--done {
+  border-color: color-mix(in srgb, var(--good) 55%, transparent);
+  background: color-mix(in srgb, var(--good) 10%, transparent);
+}
+.ritual-step--done .small { opacity: 0.72; }
+.ritual-step__index {
+  width: 22px;
+  height: 22px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: rgba(255, 255, 255, 0.06);
+}
+.ritual-step--done .ritual-step__index {
+  color: var(--good);
+  background: color-mix(in srgb, var(--good) 18%, transparent);
+}
+
+.duel-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.duel-row .grow { min-width: 120px; }
+.duel-row__note { font-style: italic; opacity: 0.85; }
+.duel-task {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 10px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card) 45%, transparent);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.duel-task--on {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.duel-profile-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.duel-profile-grid__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 6px;
+  border-radius: 13px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card) 45%, transparent);
+}
+.duel-profile-grid__cell strong { font-size: 1.15rem; font-family: var(--font-display); }
+
+.friend-row__open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  min-width: 0;
+  cursor: pointer;
+}
+.friend-row__open:hover .small { color: var(--accent); }
+
+.clan-announce {
+  border-color: color-mix(in srgb, var(--accent) 32%, transparent);
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--accent) 8%, transparent), transparent 65%),
+    var(--card);
+}
+.mood-strip {
+  display: grid;
+  grid-template-columns: repeat(14, minmax(0, 1fr));
+  gap: 4px;
+}
+.mood-strip__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 0 3px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--card) 40%, transparent);
+  opacity: 0.6;
+}
+.mood-strip__cell--on {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--accent) 34%, transparent);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.mood-strip__cell span:first-child { font-size: 0.9rem; line-height: 1.15; }
+.mood-strip__cell .tiny { font-size: 0.55rem; opacity: 0.7; }

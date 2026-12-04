@@ -20,6 +20,8 @@ const KNOWN_ROUTES = new Set([
   'anilar',
   'arkadaslar',
   'klan',
+  'kesfet',
+  'ritual',
 ]);
 
 export function routeForUrl(url: string | null | undefined): string | null {

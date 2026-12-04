@@ -25,6 +25,7 @@ export interface BadgeStats {
   freezesUsed: number;
   returnedAfterBreak: boolean;
   perfectWeeks: number;
+  rituals: number;
 }
 
 export interface Badge {
@@ -78,6 +79,8 @@ export const BADGES: Badge[] = [
   { id: 'nefes-ustasi', name: 'Nefes Ustası', desc: '10 nefes molası tamamla', icon: '🧘', tier: 'gümüş', check: (s) => s.breaths >= 10 },
   { id: 'odak-30', name: 'Yarım Saat', desc: 'Toplam 30 dakika odaklan', icon: '⏳', tier: 'bronz', check: (s) => s.focusMinutes >= 30 },
   { id: 'odak-120', name: 'Derin Odak', desc: 'Toplam 120 dakika odaklan', icon: '🎯', tier: 'altın', check: (s) => s.focusMinutes >= 120 },
+  { id: 'ilk-rituel', name: 'İlk Ritüel', desc: 'İlk üç adımlık ritüelini tamamla', icon: '🌿', tier: 'bronz', check: (s) => s.rituals >= 1 },
+  { id: 'rituel-usta', name: 'Ritüel Ustası', desc: '10 ritüel tamamla', icon: '🕯️', tier: 'altın', check: (s) => s.rituals >= 10 },
   { id: 'hedef-tutan', name: 'Hedef Tutturan', desc: 'Bir haftalık hedefi tamamla', icon: '🎯', tier: 'bronz', check: (s) => s.weeklyGoals >= 1 },
   { id: 'hedef-usta', name: 'Hedef Ustası', desc: '4 haftalık hedefi tamamla', icon: '📈', tier: 'altın', check: (s) => s.weeklyGoals >= 4 },
   { id: 'ani-biriktiren', name: 'Anı Biriktiren', desc: '10 kartpostala not veya duygu ekle', icon: '💭', tier: 'gümüş', check: (s) => s.memories >= 10 },

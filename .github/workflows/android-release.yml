@@ -34,22 +34,22 @@ jobs:
       - name: APK'yı yeniden adlandır
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.12.0-debug.apk
-          sha256sum artifacts/kutucuk-0.12.0-debug.apk | tee artifacts/SHA256SUMS.txt
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.13.0-debug.apk
+          sha256sum artifacts/kutucuk-0.13.0-debug.apk | tee artifacts/SHA256SUMS.txt
       - name: Sürüme ekle
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/kutucuk-0.12.0-debug.apk
+            artifacts/kutucuk-0.13.0-debug.apk
             artifacts/SHA256SUMS.txt
           name: Kutucuk ${{ github.ref_name }}
           body: |
-            **Kutucuk 0.12.0 — Android APK**
+            **Kutucuk 0.13.0 — Android APK**
 
             Her gün küçük bir kutu. İçinde bir görev değil, bir davet var.
 
             ### Kurulum
-            1. `kutucuk-0.12.0-debug.apk` dosyasını indir.
+            1. `kutucuk-0.13.0-debug.apk` dosyasını indir.
             2. Telefonda dosyayı aç; Android "bilinmeyen kaynaklardan yüklemeye izin ver" derse onayla.
             3. Kur → aç. İlk açılışta bildirim izni isteğe bağlıdır.
 

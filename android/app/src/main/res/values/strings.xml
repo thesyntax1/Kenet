@@ -21,4 +21,7 @@
     <string name="shortcut_meydan_long">Canlı sohbete git</string>
     <string name="shortcut_journal">Günlük</string>
     <string name="shortcut_journal_long">Bugünün günlüğünü yaz</string>
+    <string name="shortcut_ritual">Ritüel</string>
+    <string name="shortcut_ritual_long">Üç adımlık ritüele başla</string>
+    <string name="tile_label">Kutucuk</string>
 </resources>

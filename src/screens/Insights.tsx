@@ -14,6 +14,8 @@ import {
   weeklySeries,
 } from '../engine/insights';
 import { completionRate, moodAverage, moodCounts } from '../engine/stats';
+import { moodStrip, moodStripSummary } from '../engine/rhythm';
+import { formatDateTR } from '../lib/date';
 import { useGame } from '../store/useGame';
 import { shareOrCopy } from '../lib/share';
 import type { MoodId } from '../types';
@@ -51,6 +53,8 @@ export function InsightsScreen() {
     .join(' ');
 
   const moodEntries = Object.entries(moods) as [MoodId, number][];
+  const strip = moodStrip(state.moodsByDay, 14);
+  const stripSummary = moodStripSummary(strip);
   const dailyMoodDays = Object.values(state.moodsByDay);
   const dailyMoodTop = dailyMoodDays.length
     ? (Object.entries(
@@ -208,6 +212,38 @@ export function InsightsScreen() {
           {dailyMoodDays.length === 0 && (
             <p className="tiny" style={{ margin: '8px 0 0' }}>Ana ekranda “Bugün nasılsın?” sorusuna dokun; burada birikir.</p>
           )}
+        </Card>
+      </section>
+
+      <section style={{ marginTop: 20 }}>
+        <SectionTitle title="Son 14 günün havası" action={<span className="tiny">{stripSummary.marked}/14</span>} />
+        <Card tight>
+          <div
+            className="mood-strip"
+            role="img"
+            aria-label={`Son 14 günün ruh hali şeridi: ${stripSummary.marked} gün işaretli${stripSummary.top && MOOD_BY_ID[stripSummary.top] ? `, en sık ${MOOD_BY_ID[stripSummary.top].label}` : ''}.`}
+          >
+            {strip.map((entry) => {
+              const mood = entry.mood ? MOOD_BY_ID[entry.mood] : null;
+              return (
+                <div
+                  key={entry.day}
+                  className={`mood-strip__cell ${mood ? 'mood-strip__cell--on' : ''}`}
+                  title={`${formatDateTR(entry.day)}: ${mood ? mood.label : 'işaret yok'}`}
+                >
+                  <span aria-hidden>{mood ? mood.emoji : '·'}</span>
+                  <span className="tiny">{entry.day.slice(8)}</span>
+                </div>
+              );
+            })}
+          </div>
+          <p className="tiny" style={{ margin: '8px 0 0' }}>
+            {stripSummary.marked === 0
+              ? 'Ana ekrandaki “Bugün nasılsın?” sorusuna dokundukça burası renklenir.'
+              : stripSummary.top && MOOD_BY_ID[stripSummary.top]
+                ? `Son iki haftada en sık “${MOOD_BY_ID[stripSummary.top].label}” dedin. Boş günler eksiklik değil.`
+                : 'Şerit doluyor. Boş günler eksiklik değil.'}
+          </p>
         </Card>
       </section>
 

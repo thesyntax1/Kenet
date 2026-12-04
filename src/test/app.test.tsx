@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import App from '../App';
 import { dayKey, weekStartKey } from '../lib/date';
 import { useGame } from '../store/useGame';
-import { TASK_BY_ID } from '../data/tasks';
+import { TASKS, TASK_BY_ID } from '../data/tasks';
 
 function resetStore() {
   useGame.setState(useGame.getInitialState(), true);
@@ -270,5 +270,65 @@ describe('günlük kutu akışı', () => {
     expect(state.days[dayKey()].taskId).toBeTruthy();
     expect(state.days[dayKey()].taskId).not.toBe(firstId);
     expect(state.days[dayKey()].rerolls).toBe(1);
+  });
+});
+
+describe('keşfet ve ritüel', () => {
+  beforeEach(() => {
+    resetStore();
+    window.history.replaceState({}, '', '/');
+  });
+
+  it('keşfet ekranı arama ve bugüne alma düğmesi sunar', async () => {
+    useGame.setState((state) => ({ profile: { ...state.profile, onboardingDone: true, name: 'Deniz' } }));
+    useGame.getState().ensureToday();
+    window.history.replaceState({}, '', '/kesfet');
+    render(<App />);
+    expect(await screen.findByLabelText('Görev ara')).toBeTruthy();
+    expect((await screen.findAllByText(/Bugüne al/)).length).toBeGreaterThan(0);
+  });
+
+  it('keşfetten seçilen görev bugünün kutusuna yerleşir', () => {
+    useGame.setState((state) => ({ profile: { ...state.profile, onboardingDone: true, name: 'Deniz' } }));
+    useGame.getState().ensureToday();
+    const today = dayKey();
+    const current = useGame.getState().days[today].taskId;
+    const target = TASKS.find((task) => task.id !== current);
+    expect(target).toBeTruthy();
+    const result = useGame.getState().chooseTask(target!.id);
+    expect(result.ok).toBe(true);
+    const day = useGame.getState().days[today];
+    expect(day.taskId).toBe(target!.id);
+    expect(day.status).toBe('acildi');
+    expect(day.openedAt).toBeTruthy();
+  });
+
+  it('ritüel adımları tamamlanınca günde bir kez ödül verir', () => {
+    useGame.setState((state) => ({ profile: { ...state.profile, onboardingDone: true, name: 'Deniz' } }));
+    useGame.getState().ensureToday();
+    const ids = TASKS.slice(0, 3).map((task) => task.id);
+    const started = useGame.getState().startRitual('sabah', ids);
+    expect(started.ok).toBe(true);
+    expect(useGame.getState().finishRitual().ok).toBe(false);
+    ids.forEach((id) => useGame.getState().toggleRitualStep(id));
+    const before = useGame.getState().economy.sparks;
+    const first = useGame.getState().finishRitual();
+    expect(first.ok).toBe(true);
+    expect(first.reward).toBe(18);
+    expect(useGame.getState().economy.sparks).toBe(before + 18);
+    expect(useGame.getState().ritual).toBeNull();
+    expect(useGame.getState().finishRitual().ok).toBe(false);
+
+    useGame.getState().startRitual('sabah', ids);
+    ids.forEach((id) => useGame.getState().toggleRitualStep(id));
+    expect(useGame.getState().finishRitual().ok).toBe(false);
+  });
+
+  it('ritüel ekranı öneriyi ve başlatma düğmesini gösterir', async () => {
+    useGame.setState((state) => ({ profile: { ...state.profile, onboardingDone: true, name: 'Deniz' } }));
+    window.history.replaceState({}, '', '/ritual');
+    render(<App />);
+    expect(await screen.findByText('Üç küçük adım, tek bir sıra')).toBeTruthy();
+    expect(await screen.findByText('Ritüeli başlat')).toBeTruthy();
   });
 });

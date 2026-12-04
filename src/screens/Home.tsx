@@ -13,8 +13,10 @@ import {
   Wind,
   Target,
   RefreshCw,
+  Search,
   Share2,
   Sparkles,
+  Sprout,
   Timer,
   Trash2,
 } from 'lucide-react';
@@ -22,6 +24,8 @@ import { BoxVisual } from '../components/BoxVisual';
 import { Button, Card, Chip, Progress, SectionTitle, Sheet, Stat } from '../components/ui';
 import { AVATARS, BOXES, FRAMES, THEMES, THEME_BY_ID } from '../data/boxes';
 import { DAILY_MISSIONS, weeklyChallengeFor } from '../data/meta';
+import { RITUAL_BY_ID, suggestedRitual } from '../data/rituals';
+import { ritualProgress } from '../engine/rhythm';
 import { CATEGORIES, difficultyLabel, durationLabel, getTask } from '../data/tasks';
 import { MOODS, moodById } from '../data/moods';
 import { quoteForDay } from '../data/quotes';
@@ -437,6 +441,46 @@ export function HomeScreen() {
           )}
         </div>
       </Card>
+
+      {(() => {
+        const run = state.ritual && state.ritual.day === today ? state.ritual : null;
+        const ritual = run ? RITUAL_BY_ID[run.id] : suggestedRitual(new Date().getHours());
+        if (!ritual) return null;
+        const claimed = state.ritualClaims.some((key) => key.startsWith(`${today}:`));
+        const progress = run ? ritualProgress(run.steps) : null;
+        return (
+          <Card tight style={{ marginTop: 12 }} onClick={() => navigate('/ritual')} role="button" tabIndex={0}>
+            <div className="row" style={{ gap: 10 }}>
+              <span className="ritual-badge" style={{ background: `${ritual.accent}1f`, color: ritual.accent }} aria-hidden>
+                {ritual.emoji}
+              </span>
+              <div className="grow" style={{ minWidth: 0 }}>
+                <div className="row row--between">
+                  <span className="small strong">{run ? 'Ritüel sürüyor' : claimed ? 'Bugünün ritüeli tamam' : 'Bugünün ritüeli'}</span>
+                  <span className="tiny">{progress ? `${progress.done}/${progress.total}` : `~${ritual.minutes} dk`}</span>
+                </div>
+                <div className="tiny" style={{ marginTop: 2 }}>
+                  {run ? ritual.name : claimed ? 'Yarın yeni bir sıra var.' : `${ritual.name} · ${ritual.desc}`}
+                </div>
+                {progress && <Progress value={progress.ratio} />}
+              </div>
+              <ChevronRight size={16} color="var(--muted)" />
+            </div>
+          </Card>
+        );
+      })()}
+
+      <div className="row" style={{ gap: 8, marginTop: 12 }}>
+        <button type="button" className="chip" style={{ flex: 1, justifyContent: 'center', minHeight: 40 }} onClick={() => navigate('/kesfet')}>
+          <Search size={13} /> Keşfet
+        </button>
+        <button type="button" className="chip" style={{ flex: 1, justifyContent: 'center', minHeight: 40 }} onClick={() => navigate('/ritual')}>
+          <Sprout size={13} /> Ritüel
+        </button>
+        <button type="button" className="chip" style={{ flex: 1, justifyContent: 'center', minHeight: 40 }} onClick={() => navigate('/arkadaslar')}>
+          <Sparkles size={13} /> Arkadaş
+        </button>
+      </div>
 
       <Card tight style={{ marginTop: 12 }}>
         <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>

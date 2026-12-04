@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Check, Copy, Flame, RefreshCw, Share2, Trophy, UserPlus, Users, X } from 'lucide-react';
+import { Bell, Check, Copy, Flame, RefreshCw, Share2, Swords, Target, Trophy, UserPlus, UserRound, Users, X } from 'lucide-react';
 import { Button, Card, Chip, EmptyState, ScreenHeader, SectionTitle, Sheet } from '../components/ui';
 import { copyText } from '../lib/diagnostics';
 import { shareOrCopy } from '../lib/share';
@@ -14,10 +14,16 @@ import {
   nudgeFriend,
   removeFriend,
   respondFriendRequest,
+  fetchDuels,
+  respondDuel,
+  sendDuel,
+  type DuelRow,
   type FriendRow,
   type NudgeRow,
 } from '../lib/friends';
 import { AVATARS } from '../data/boxes';
+import { TASKS, difficultyLabel, durationLabel, getTask } from '../data/tasks';
+import type { Task } from '../types';
 import { useGame } from '../store/useGame';
 import { dayKey, weekStartKey } from '../lib/date';
 
@@ -31,6 +37,12 @@ export function FriendsScreen() {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(SOCIAL_ENABLED);
   const [removeTarget, setRemoveTarget] = useState<FriendRow | null>(null);
+  const [duels, setDuels] = useState<DuelRow[]>([]);
+  const [profileTarget, setProfileTarget] = useState<FriendRow | null>(null);
+  const [duelTarget, setDuelTarget] = useState<FriendRow | null>(null);
+  const [duelTaskId, setDuelTaskId] = useState<string>('');
+  const [duelNote, setDuelNote] = useState('');
+  const [duelBusy, setDuelBusy] = useState(false);
 
   const load = useCallback(async () => {
     if (!SOCIAL_ENABLED) {
@@ -44,13 +56,15 @@ export function FriendsScreen() {
       await new Promise((resolve) => window.setTimeout(resolve, 1200));
       myCode = await fetchFriendCode(state.social.deviceId);
     }
-    const [list, nudgeList] = await Promise.all([
+    const [list, nudgeList, duelList] = await Promise.all([
       fetchFriends(state.social.deviceId),
       fetchNudges(state.social.deviceId),
+      fetchDuels(state.social.deviceId),
     ]);
     setCode(myCode);
     setFriends(list);
     setNudges(nudgeList);
+    setDuels(duelList);
     state.setSocialMeta({ friends: list.filter((f) => f.status === 'kabul').length });
     if (nudgeList.length) await markNudgesSeen(state.social.deviceId);
     setLoading(false);
@@ -74,6 +88,51 @@ export function FriendsScreen() {
     .slice(0, 6);
   const incoming = friends.filter((f) => f.status === 'bekliyor' && f.direction === 'gelen');
   const outgoing = friends.filter((f) => f.status === 'bekliyor' && f.direction === 'giden');
+  const incomingDuels = duels.filter((duel) => duel.direction === 'gelen' && duel.status === 'bekliyor');
+  const sentDuels = duels.filter((duel) => duel.direction === 'giden' && duel.status !== 'red').slice(0, 4);
+
+  /** Meydan okuma için öneri listesi: önce favoriler, sonra kısa görevler. */
+  const duelSuggestions = (() => {
+    const favorites = state.favorites
+      .map((id) => getTask(id))
+      .filter((task): task is Task => Boolean(task));
+    const pool = [...favorites, ...TASKS.filter((task) => task.duration !== 'uzun' && !state.favorites.includes(task.id))];
+    return pool.slice(0, 6);
+  })();
+
+  const openDuel = (friend: FriendRow) => {
+    setDuelTarget(friend);
+    setDuelTaskId(duelSuggestions[0]?.id ?? '');
+    setDuelNote('');
+  };
+
+  const submitDuel = async () => {
+    if (!duelTarget || !duelTaskId || duelBusy) return;
+    setDuelBusy(true);
+    const result = await sendDuel(state.social.deviceId, duelTarget.device_id, duelTaskId, duelNote.trim() || undefined);
+    setDuelBusy(false);
+    state.notify(result.message, result.ok ? 'success' : 'soft');
+    if (result.ok) {
+      setDuelTarget(null);
+      await load();
+    }
+  };
+
+  const acceptDuel = async (duel: DuelRow) => {
+    const result = await respondDuel(state.social.deviceId, duel.id, true);
+    if (!result.ok) {
+      state.notify(result.message, 'soft');
+      return;
+    }
+    state.receiveFriendTask({
+      taskId: duel.task_id,
+      from: duel.display_name,
+      note: duel.note ?? 'Meydan okuma',
+    });
+    state.notify(`${duel.display_name} ile anlaştın. Görev bugünün kutusunda.`, 'success');
+    await load();
+    navigate('/gorev');
+  };
 
   const add = async () => {
     if (busy) return;
@@ -225,6 +284,64 @@ export function FriendsScreen() {
         </Card>
       )}
 
+      {incomingDuels.length > 0 && (
+        <Card tight style={{ marginTop: 12, borderColor: 'color-mix(in srgb, var(--accent) 30%, transparent)' }}>
+          <div className="row row--between" style={{ marginBottom: 8 }}>
+            <div className="row" style={{ gap: 8 }}>
+              <Swords size={15} color="var(--accent)" />
+              <span className="small strong">Meydan okumalar</span>
+            </div>
+            <Chip tone="accent">{incomingDuels.length}</Chip>
+          </div>
+          <div className="stack gap-8">
+            {incomingDuels.map((duel) => {
+              const task = getTask(duel.task_id);
+              return (
+                <div key={duel.id} className="duel-row">
+                  <span className="friend-row__avatar">{duel.avatar || '🎁'}</span>
+                  <div className="grow">
+                    <div className="small strong">{duel.display_name} meydan okudu</div>
+                    <div className="tiny">{task ? `“${task.text}”` : 'Bir görev seçti.'}</div>
+                    {duel.note && <div className="tiny duel-row__note">“{duel.note}”</div>}
+                  </div>
+                  <Button variant="soft" onClick={() => void acceptDuel(duel)}>Kabul</Button>
+                  <button
+                    type="button"
+                    className="btn btn--icon btn--ghost"
+                    aria-label="Meydan okumayı reddet"
+                    onClick={async () => {
+                      const result = await respondDuel(state.social.deviceId, duel.id, false);
+                      state.notify(result.message, result.ok ? 'soft' : 'default');
+                      await load();
+                    }}
+                  >
+                    <X size={15} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+          <p className="tiny" style={{ margin: '8px 0 0' }}>
+            Kabul edersen görev bugünün kutusuna yerleşir. Kimseye karşı kaybetmezsin; yalnızca birlikte denersiniz.
+          </p>
+        </Card>
+      )}
+
+      {sentDuels.length > 0 && (
+        <Card tight style={{ marginTop: 12 }}>
+          <div className="row" style={{ gap: 8, marginBottom: 6 }}>
+            <Swords size={14} color="var(--muted)" />
+            <span className="tiny strong">Gönderdiğin meydan okumalar</span>
+          </div>
+          {sentDuels.map((duel) => (
+            <div key={duel.id} className="row row--between" style={{ padding: '5px 0' }}>
+              <span className="tiny ellipsis">{duel.display_name} · {getTask(duel.task_id)?.text ?? 'görev'}</span>
+              <Chip tone="soft">{duel.status === 'kabul' ? 'kabul etti' : 'bekliyor'}</Chip>
+            </div>
+          ))}
+        </Card>
+      )}
+
       {incoming.length > 0 && (
         <section style={{ marginTop: 18 }}>
           <SectionTitle title="Gelen istekler" action={<span className="tiny">{incoming.length}</span>} />
@@ -285,12 +402,25 @@ export function FriendsScreen() {
               <Card key={row.friendship_id} tight>
                 <div className="friend-row">
                   <span className="friend-row__avatar">{row.avatar || '🎁'}</span>
-                  <div className="grow">
-                    <div className="small strong">{row.display_name}</div>
-                    <div className="tiny">
+                  <button
+                    type="button"
+                    className="grow friend-row__open"
+                    onClick={() => setProfileTarget(row)}
+                    aria-label={`${row.display_name} profilini gör`}
+                  >
+                    <span className="small strong">{row.display_name}</span>
+                    <span className="tiny">
                       Sv. {row.level} · <Flame size={10} style={{ verticalAlign: '-1px' }} /> {row.streak} · bu hafta {row.weekly}
-                    </div>
-                  </div>
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--icon btn--ghost"
+                    aria-label={`${row.display_name} kişisine meydan oku`}
+                    onClick={() => openDuel(row)}
+                  >
+                    <Swords size={15} />
+                  </button>
                   <Button
                     variant="ghost"
                     onClick={async () => {
@@ -355,6 +485,91 @@ export function FriendsScreen() {
           </div>
         </div>
       </Card>
+
+      <Sheet open={Boolean(profileTarget)} onClose={() => setProfileTarget(null)} title="Arkadaş profili" eyebrow="Sadece görünenler">
+        {profileTarget && (
+          <div className="stack gap-12">
+            <div className="row" style={{ gap: 12 }}>
+              <span className="avatar avatar--lg">{profileTarget.avatar || '🎁'}</span>
+              <div className="grow">
+                <div className="h3" style={{ margin: 0 }}>{profileTarget.display_name}</div>
+                <div className="tiny">Seviye {profileTarget.level} · {profileTarget.streak} günlük seri</div>
+                <div className="row" style={{ gap: 6, marginTop: 6 }}>
+                  <Chip tone="accent">{profileTarget.weekly} bu hafta</Chip>
+                  <Chip tone="soft">{profileTarget.total} toplam</Chip>
+                </div>
+              </div>
+            </div>
+            <div className="duel-profile-grid">
+              <div className="duel-profile-grid__cell">
+                <span className="tiny">Bu hafta</span>
+                <strong>{profileTarget.weekly}</strong>
+              </div>
+              <div className="duel-profile-grid__cell">
+                <span className="tiny">Seri</span>
+                <strong>{profileTarget.streak}</strong>
+              </div>
+              <div className="duel-profile-grid__cell">
+                <span className="tiny">Toplam</span>
+                <strong>{profileTarget.total}</strong>
+              </div>
+            </div>
+            <Button
+              variant="soft"
+              block
+              onClick={async () => {
+                const result = await nudgeFriend(state.social.deviceId, profileTarget.device_id);
+                state.notify(result.message, result.ok ? 'success' : 'soft');
+              }}
+            >
+              <Bell size={15} /> Dürt
+            </Button>
+            <Button variant="primary" block onClick={() => { const friend = profileTarget; setProfileTarget(null); openDuel(friend); }}>
+              <Swords size={15} /> Meydan oku
+            </Button>
+            <Button variant="quiet" block onClick={() => setProfileTarget(null)}>Kapat</Button>
+          </div>
+        )}
+      </Sheet>
+
+      <Sheet open={Boolean(duelTarget)} onClose={() => setDuelTarget(null)} title="Meydan oku" eyebrow={duelTarget ? duelTarget.display_name : ''}>
+        {duelTarget && (
+          <div className="stack gap-12">
+            <p className="small" style={{ margin: 0 }}>
+              Bir görev seç. Kabul ederse görev bugünün kutusuna düşer; ikiniz de aynı şeyi denersiniz.
+            </p>
+            <div className="stack gap-8">
+              {duelSuggestions.map((task) => (
+                <button
+                  key={task.id}
+                  type="button"
+                  className={`duel-task ${duelTaskId === task.id ? 'duel-task--on' : ''}`}
+                  aria-pressed={duelTaskId === task.id}
+                  onClick={() => setDuelTaskId(task.id)}
+                >
+                  <Target size={14} />
+                  <span className="grow" style={{ textAlign: 'left' }}>
+                    <span className="small strong" style={{ display: 'block', lineHeight: 1.35 }}>{task.text}</span>
+                    <span className="tiny">{durationLabel(task.duration)} · {difficultyLabel(task.difficulty)}</span>
+                  </span>
+                  {duelTaskId === task.id && <Check size={15} color="var(--accent)" />}
+                </button>
+              ))}
+            </div>
+            <input
+              className="input"
+              value={duelNote}
+              onChange={(event) => setDuelNote(event.target.value.slice(0, 90))}
+              placeholder="Kısa bir not (isteğe bağlı)"
+              aria-label="Meydan okuma notu"
+            />
+            <Button variant="primary" block onClick={() => void submitDuel()} disabled={!duelTaskId || duelBusy}>
+              <Swords size={15} /> {duelBusy ? 'gönderiliyor…' : 'Meydan okumayı gönder'}
+            </Button>
+            <Button variant="quiet" block onClick={() => setDuelTarget(null)}>Vazgeç</Button>
+          </div>
+        )}
+      </Sheet>
 
       <Sheet open={Boolean(removeTarget)} onClose={() => setRemoveTarget(null)} title="Arkadaşlıktan çıkar" eyebrow="Emin misin?">
         {removeTarget && (

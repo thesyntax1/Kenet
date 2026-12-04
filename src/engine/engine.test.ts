@@ -17,6 +17,8 @@ import { quoteForDay } from '../data/quotes';
 import { journeyMilestones, journeyProgress } from './journey';
 import { categoryRadar, momentum, weeklySeries, weekdayProfile } from './insights';
 import { completionsToCsv } from '../lib/csv';
+import { moodStrip, moodStripSummary, ritualProgress } from './rhythm';
+import { RITUALS, ritualSteps, suggestedRitual } from '../data/rituals';
 import type { AppState } from '../types';
 import { TASK_STATS } from '../data/tasks';
 
@@ -529,5 +531,51 @@ describe('CSV dışa aktarma', () => {
     expect(header).toContain('tarih');
     expect(row).toContain('"virgül, ""tırnak"""');
     expect(row).toContain('İyi geldi');
+  });
+});
+
+describe('ritim ve ritüel yardımcıları', () => {
+  it('ruh hali şeridi son günleri sırayla döner', () => {
+    const strip = moodStrip({ '2026-03-10': 'iyi', '2026-03-08': 'sakin' }, 14, '2026-03-10');
+    expect(strip).toHaveLength(14);
+    expect(strip[0].day).toBe('2026-02-25');
+    expect(strip[13]).toEqual({ day: '2026-03-10', mood: 'iyi' });
+    expect(strip[11]).toEqual({ day: '2026-03-08', mood: 'sakin' });
+    expect(strip[5].mood).toBeNull();
+  });
+
+  it('şerit özeti en sık ruh halini ve oranı bulur', () => {
+    const summary = moodStripSummary([
+      { day: '2026-03-08', mood: 'iyi' },
+      { day: '2026-03-09', mood: 'iyi' },
+      { day: '2026-03-10', mood: 'zor' },
+      { day: '2026-03-11', mood: null },
+    ]);
+    expect(summary.marked).toBe(3);
+    expect(summary.total).toBe(4);
+    expect(summary.top).toBe('iyi');
+    expect(summary.ratio).toBeCloseTo(0.75, 5);
+  });
+
+  it('ritüel ilerlemesi tamamlanmayı hesaplar', () => {
+    expect(ritualProgress([])).toEqual({ done: 0, total: 0, ratio: 0, complete: false });
+    expect(ritualProgress([{ done: true }, { done: false }]).complete).toBe(false);
+    expect(ritualProgress([{ done: true }, { done: true }]).complete).toBe(true);
+  });
+
+  it('ritüel adımları güne göre sabit ve tekil üç görev döner', () => {
+    const ritual = RITUALS[0];
+    const first = ritualSteps(ritual, '2026-12-10');
+    const second = ritualSteps(ritual, '2026-12-10');
+    expect(first).toHaveLength(3);
+    expect(first.map((task) => task.id)).toEqual(second.map((task) => task.id));
+    expect(new Set(first.map((task) => task.id)).size).toBe(3);
+    expect(first.every((task) => ritual.categories.includes(task.category))).toBe(true);
+  });
+
+  it('saate göre ritüel önerir', () => {
+    expect(suggestedRitual(8).id).toBe('sabah');
+    expect(suggestedRitual(21).id).toBe('aksam');
+    expect(suggestedRitual(14).id).toBe('yaratici');
   });
 });

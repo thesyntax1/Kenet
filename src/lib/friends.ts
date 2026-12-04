@@ -17,6 +17,19 @@ export interface FriendRow {
   created_at: string;
 }
 
+export interface DuelRow {
+  id: string;
+  task_id: string;
+  note: string | null;
+  status: 'bekliyor' | 'kabul' | 'red';
+  direction: 'gelen' | 'giden';
+  device_id: string;
+  display_name: string;
+  avatar: string;
+  created_at: string;
+  seen: boolean;
+}
+
 export interface NudgeRow {
   id: string;
   from_device: string;
@@ -119,4 +132,43 @@ export async function fetchNudges(deviceId: string): Promise<NudgeRow[]> {
 
 export async function markNudgesSeen(deviceId: string): Promise<void> {
   await rpc<{ ok?: boolean }>('mark_nudges_seen', { p_device: deviceId });
+}
+
+/** Arkadaşına belirli bir görevle meydan oku: kabul ederse bugünün kutusuna düşer. */
+export async function sendDuel(
+  deviceId: string,
+  other: string,
+  taskId: string,
+  note?: string,
+): Promise<{ ok: boolean; message: string }> {
+  if (!SOCIAL_ENABLED) return { ok: false, message: 'Meydan okuma için internet gerekir.' };
+  const result = await rpc<{ ok?: boolean; message?: string }>('send_duel', {
+    p_device: deviceId,
+    p_other: other,
+    p_task: taskId,
+    p_note: note ?? null,
+  });
+  return { ok: Boolean(result?.ok), message: result?.message ?? 'Meydan okuma gönderilemedi.' };
+}
+
+export async function fetchDuels(deviceId: string): Promise<DuelRow[]> {
+  const result = await rpc<{ ok?: boolean; items?: DuelRow[] }>('list_duels', { p_device: deviceId });
+  return Array.isArray(result?.items) ? result.items : [];
+}
+
+export async function respondDuel(
+  deviceId: string,
+  id: string,
+  accept: boolean,
+): Promise<{ ok: boolean; message: string }> {
+  const result = await rpc<{ ok?: boolean; message?: string }>('respond_duel', {
+    p_device: deviceId,
+    p_id: id,
+    p_accept: accept,
+  });
+  return { ok: Boolean(result?.ok), message: result?.message ?? 'Meydan okuma yanıtlanamadı.' };
+}
+
+export async function markDuelsSeen(deviceId: string): Promise<void> {
+  await rpc<{ ok?: boolean }>('mark_duels_seen', { p_device: deviceId });
 }

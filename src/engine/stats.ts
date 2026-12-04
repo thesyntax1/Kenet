@@ -73,6 +73,7 @@ export function badgeStats(state: AppState): BadgeStats {
     freezesUsed: 0,
     returnedAfterBreak: returnedAfterBreak(completions),
     perfectWeeks: perfectWeeks(completions),
+    rituals: state.ritualClaims?.length ?? 0,
   };
 }
 

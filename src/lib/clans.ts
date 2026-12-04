@@ -13,6 +13,7 @@ export interface ClanInfo {
   weekly_total: number;
   rank: number;
   member_count: number;
+  announcement?: string | null;
 }
 
 export interface ClanMember {
@@ -34,6 +35,13 @@ export interface ClanMessage {
   display_name: string;
   body: string;
   created_at: string;
+}
+
+export interface ClanQuestStatus {
+  weekly: number;
+  target: number;
+  reward: number;
+  claimed: boolean;
 }
 
 export interface ClanBoardRow {
@@ -148,4 +156,47 @@ export async function deleteClanMessage(deviceId: string, id: string): Promise<{
     p_id: id,
   });
   return { ok: Boolean(result?.ok), message: result?.message ?? 'Silinemedi.' };
+}
+
+/** Kulübün haftalık ortak görevi: 120 görev toplanınca her üye bir kez ödül alır. */
+export async function fetchClanQuestStatus(
+  deviceId: string,
+): Promise<{ ok: boolean; quest: ClanQuestStatus | null; message?: string }> {
+  const result = await rpc<{ ok?: boolean; weekly?: number; target?: number; reward?: number; claimed?: boolean; message?: string }>(
+    'clan_quest_status',
+    { p_device: deviceId },
+  );
+  if (!result || result.ok === false) {
+    return { ok: false, quest: null, message: result?.message };
+  }
+  return {
+    ok: true,
+    quest: {
+      weekly: result.weekly ?? 0,
+      target: result.target ?? 120,
+      reward: result.reward ?? 25,
+      claimed: Boolean(result.claimed),
+    },
+  };
+}
+
+export async function claimClanQuest(
+  deviceId: string,
+): Promise<{ ok: boolean; reward: number; message: string }> {
+  const result = await rpc<{ ok?: boolean; reward?: number; message?: string }>('claim_clan_quest', {
+    p_device: deviceId,
+  });
+  return { ok: Boolean(result?.ok), reward: result?.reward ?? 0, message: result?.message ?? 'Ödül alınamadı.' };
+}
+
+/** Kurucu, kulübün sohbetinin üstünde görünen kısa duyuruyu günceller. */
+export async function setClanAnnouncement(
+  ownerId: string,
+  text: string,
+): Promise<{ ok: boolean; message: string }> {
+  const result = await rpc<{ ok?: boolean; message?: string }>('set_clan_announcement', {
+    p_owner: ownerId,
+    p_text: text,
+  });
+  return { ok: Boolean(result?.ok), message: result?.message ?? 'Duyuru güncellenemedi.' };
 }
