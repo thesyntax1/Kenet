@@ -102,7 +102,7 @@ object KutucukFocusNotification {
     private fun notify(context: Context, notification: Notification) {
         try {
             NotificationManagerCompat.from(context).notify(NOTIFICATION_ID, notification)
-        } catch {
+        } catch (_: SecurityException) {
             /* izin yarışı: sessizce yoksay */
         }
     }
