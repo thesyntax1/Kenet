@@ -4,12 +4,15 @@ export interface HealthReading {
   steps: number;
   sleepMinutes: number;
   syncedAt: string;
+  /** Uyku izni verilmediyse false; adım yine de okunur. */
+  sleepGranted?: boolean;
 }
 
 interface HealthPlugin {
   available(): Promise<{ available: boolean; reason?: string }>;
-  connect(): Promise<{ granted: boolean }>;
+  connect(): Promise<{ granted: boolean; sleepGranted?: boolean }>;
   readToday(): Promise<HealthReading>;
+  openSettings(): Promise<void>;
 }
 
 const HealthNative = registerPlugin<HealthPlugin>('Health');
@@ -30,20 +33,39 @@ export async function healthAvailable(): Promise<{ available: boolean; reason?: 
   }
 }
 
-export async function connectHealth(): Promise<{ ok: boolean; message: string }> {
+export async function connectHealth(): Promise<{ ok: boolean; message: string; sleepGranted?: boolean }> {
   if (!healthPlatformSupported()) {
     return { ok: false, message: 'Bu özellik Android uygulamasında çalışır.' };
   }
   try {
     const result = await HealthNative.connect();
-    return result.granted
-      ? { ok: true, message: 'Health Connect bağlandı. Adım ve uyku verisi cihazında okunur.' }
-      : { ok: false, message: 'Sağlık izni verilmedi. İstediğin zaman tekrar deneyebilirsin.' };
+    if (!result.granted) {
+      return { ok: false, message: 'Adım izni verilmedi. İstediğin zaman tekrar deneyebilirsin.' };
+    }
+    return {
+      ok: true,
+      sleepGranted: Boolean(result.sleepGranted),
+      message: result.sleepGranted
+        ? 'Health Connect bağlandı. Adım ve uyku verisi cihazında okunur.'
+        : 'Adım izni bağlandı. Uyku izni verilmedi; yalnızca adım okunacak.',
+    };
   } catch (error) {
     return {
       ok: false,
       message: error instanceof Error && error.message ? error.message : 'Health Connect bağlanamadı.',
     };
+  }
+}
+
+export async function openHealthSettings(): Promise<{ ok: boolean; message: string }> {
+  if (!healthPlatformSupported()) {
+    return { ok: false, message: 'Health Connect ayarları yalnızca Android uygulamasında açılır.' };
+  }
+  try {
+    await HealthNative.openSettings();
+    return { ok: true, message: 'Health Connect ayarları açıldı.' };
+  } catch {
+    return { ok: false, message: 'Ayarlar açılamadı. Health Connect uygulamasından izinleri yönetebilirsin.' };
   }
 }
 

@@ -38,6 +38,7 @@ export function HealthCard() {
       connected: true,
       steps: result.reading.steps,
       sleepMinutes: result.reading.sleepMinutes,
+      sleepGranted: result.reading.sleepGranted ?? state.health.sleepGranted,
       syncedAt: result.reading.syncedAt,
     });
     setMessage('Adım ve uyku verisi cihazında okundu.');
@@ -49,7 +50,7 @@ export function HealthCard() {
     setBusy(false);
     setMessage(result.message);
     if (!result.ok) return;
-    state.setHealth({ connected: true });
+    state.setHealth({ connected: true, sleepGranted: Boolean(result.sleepGranted) });
     await sync();
   };
 
@@ -92,7 +93,7 @@ export function HealthCard() {
               <Moon size={12} color="var(--accent)" />
               <span className="tiny">uyku</span>
             </div>
-            <div className="h3" style={{ margin: '2px 0 0', fontSize: '1.15rem' }}>{sleepLabel(health.sleepMinutes)}</div>
+            <div className="h3" style={{ margin: '2px 0 0', fontSize: '1.15rem' }}>{health.sleepGranted ? sleepLabel(health.sleepMinutes) : 'izin yok'}</div>
           </div>
         </div>
       ) : null}

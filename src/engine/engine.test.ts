@@ -391,11 +391,12 @@ describe('0.16.0 · Health Connect doğrulaması', () => {
           rerolledIds: [],
         },
       },
-      health: { ...initial.health, connected: true, steps: HEALTH_STEP_TARGET },
+      health: { ...initial.health, connected: true, sleepGranted: false, steps: HEALTH_STEP_TARGET },
     });
     useGame.getState().setHealth({ steps: HEALTH_STEP_TARGET + 200 });
     const day = useGame.getState().days[today];
     expect(day.healthVerified).toBe(true);
+    expect(useGame.getState().health.sleepGranted).toBe(false);
   });
 });
 

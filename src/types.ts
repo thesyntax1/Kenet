@@ -194,6 +194,8 @@ export interface HealthState {
   connected: boolean;
   steps: number | null;
   sleepMinutes: number | null;
+  /** Uyku izni verildi mi? Adım izni tek başına yeterli. */
+  sleepGranted: boolean;
   syncedAt: string | null;
   lastVerifiedDay: string | null;
 }

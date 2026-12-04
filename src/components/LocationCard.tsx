@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Home, MapPin, Navigation, ShieldCheck, Trash2 } from 'lucide-react';
 import { Button, Card, Chip } from './ui';
 import { useGame } from '../store/useGame';
@@ -14,6 +14,16 @@ export function LocationCard() {
   const [message, setMessage] = useState('');
   const [anchored, setAnchored] = useState(hasHomeAnchor());
   const location = state.location;
+
+  // Sayfa/uygulama kapanırken ev noktası bellekte kalmasın.
+  useEffect(() => {
+    const forget = () => {
+      clearHomeAnchor();
+      setAnchored(false);
+    };
+    window.addEventListener('pagehide', forget);
+    return () => window.removeEventListener('pagehide', forget);
+  }, []);
 
   const markHome = async () => {
     setBusy(true);

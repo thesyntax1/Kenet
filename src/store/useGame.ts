@@ -107,7 +107,7 @@ function defaultState(): AppState {
     pendingSeasonal: null,
     communitySteps: {},
     location: { enabled: false, outside: null, checkedAt: null, method: null },
-    health: { connected: false, steps: null, sleepMinutes: null, syncedAt: null, lastVerifiedDay: null },
+    health: { connected: false, steps: null, sleepMinutes: null, sleepGranted: false, syncedAt: null, lastVerifiedDay: null },
     suggestionVotes: [],
   };
 }
@@ -1315,7 +1315,7 @@ export const useGame = create<AppState & GameActions>()(
               : current.location,
           health:
             p.health && typeof p.health === 'object'
-              ? { ...current.health, ...p.health, connected: Boolean(p.health.connected) }
+              ? { ...current.health, ...p.health, connected: Boolean(p.health.connected), sleepGranted: Boolean(p.health.sleepGranted) }
               : current.health,
           suggestionVotes: Array.isArray(p.suggestionVotes)
             ? p.suggestionVotes.filter((id): id is number => typeof id === 'number')

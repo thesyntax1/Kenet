@@ -96,17 +96,28 @@ Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.16.0-debug.apk` (~9,3 MB, SHA-256 dosyası yanında).
+`kutucuk-0.16.1-debug.apk` (~9,3 MB, SHA-256 dosyası yanında).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.16.0-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.16.1-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.16.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
+Etiketli sürümler (`android-v0.16.1`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
 Android 14+ veya Health Connect uygulaması gerekir; izin verilmezse özellik sessizce kapalı kalır.
+
+### Health Connect cihaz testi
+
+1. APK'yı Android 14+ bir telefona kur, Kutucuk → **Sağlık** ekranını aç.
+2. **Health Connect'e bağlan** → yalnızca adım iznini ver. Ekran “yalnızca adım okunuyor” demeli.
+3. İzni Health Connect ayarlarından kaldır; **Yenile** “adım izni verilmedi” demeli, uygulama kilitlenmemeli.
+4. Tekrar bağlan, adım izni + uyku izni ver; **Yenile** adım ve uyku değerlerini göstermeli.
+5. Keşfet'ten bir **beden / hareket** görevini bugüne al, 1.200 adım yürü, Sağlık ekranında **Yenile**'ye bas.
+   Görev ekranında “Health Connect doğruladı” görünmeli.
+6. **Health Connect ayarlarını aç** düğmesi sistem ayarlarını açmalı.
+7. Sağlık izinlerini tamamen kaldırıp uygulamayı yeniden aç; çökme olmamalı, bağlantı “kapalı” görünmeli.
 
 ### Yerelde derleme
 
@@ -200,6 +211,8 @@ favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, m
 - [x] **0.16.0:** 7 sahneli Yıllık Kutu Raporu (geçen yıl + yılın kelimeleri), 5–10 kişilik Kutu Kulübü ve
       üye sayısına göre ortak haftalık hedef, öneri oylama vitrini, cihazda kalan dışarı modu,
       Health Connect ile adım/uyku okuma ve hareket görevi doğrulaması
+- [x] **0.16.1:** Health Connect'te adım izni tek başına yeterli; uyku izni ayrı, ayarlar kısayolu,
+      konum ev noktası sayfa kapanınca siliniyor, cihaz testi kontrol listesi
 - [x] Canlı sohbet (Meydan), uygulama içi bildirim merkezi
 - [x] Enerji modu, haftalık hedef, nefes molası, yolculuk, analiz, anılar, CSV
 - [x] Arkadaşlar (kod, istek, dürtme) ve kulüpler (sıralama, üyeler, kulüp sohbeti)

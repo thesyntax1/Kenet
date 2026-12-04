@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Footprints, HeartPulse, Moon, RefreshCw, ShieldCheck, Smartphone } from 'lucide-react';
 import { Button, Card, Chip, Progress, ScreenHeader, Stat } from '../components/ui';
 import { useGame } from '../store/useGame';
-import { connectHealth, healthAvailable, healthPlatformSupported, readHealthToday } from '../lib/health';
+import { connectHealth, healthAvailable, healthPlatformSupported, openHealthSettings, readHealthToday } from '../lib/health';
 import { HEALTH_STEP_TARGET, healthVerifiesTask, isHealthVerifiableTask, sleepLabel, stepProgress } from '../engine/health';
 import { TASK_BY_ID } from '../data/tasks';
 import { dayKey } from '../lib/date';
@@ -44,6 +44,7 @@ export function HealthScreen() {
       connected: true,
       steps: result.reading.steps,
       sleepMinutes: result.reading.sleepMinutes,
+      sleepGranted: result.reading.sleepGranted ?? state.health.sleepGranted,
       syncedAt: result.reading.syncedAt,
     });
     setMessage('Okundu. Veri cihazında kaldı.');
@@ -55,7 +56,7 @@ export function HealthScreen() {
     setBusy(false);
     setMessage(result.message);
     if (result.ok) {
-      state.setHealth({ connected: true });
+      state.setHealth({ connected: true, sleepGranted: Boolean(result.sleepGranted) });
       await sync();
     }
   };
@@ -79,7 +80,11 @@ export function HealthScreen() {
                 {health.steps === null ? 'Henüz okunmadı' : `${health.steps.toLocaleString('tr-TR')} adım`}
               </div>
               <div className="tiny">
-                {health.connected ? `Uyku: ${sleepLabel(health.sleepMinutes)}` : 'Adım ve uyku, izin verirsen okunur.'}
+                {health.connected
+                  ? health.sleepGranted
+                    ? `Uyku: ${sleepLabel(health.sleepMinutes)}`
+                    : 'Uyku izni verilmedi; yalnızca adım okunuyor.'
+                  : 'Adım ve uyku, izin verirsen okunur.'}
               </div>
             </div>
           </div>
@@ -115,7 +120,7 @@ export function HealthScreen() {
 
       <div className="stats-row" style={{ marginTop: 12 }}>
         <Stat value={health.steps === null ? '—' : health.steps.toLocaleString('tr-TR')} label="adım" />
-        <Stat value={sleepLabel(health.sleepMinutes)} label="uyku" />
+        <Stat value={health.sleepGranted ? sleepLabel(health.sleepMinutes) : 'izin yok'} label="uyku" />
         <Stat value={verified ? 'evet' : verifiable ? 'bekliyor' : '—'} label="doğrulama" />
       </div>
 
@@ -138,9 +143,12 @@ export function HealthScreen() {
       </Card>
 
       <Card tight style={{ marginTop: 12 }}>
-        <div className="row" style={{ gap: 7, marginBottom: 4 }}>
-          <Moon size={15} color="var(--accent)" />
-          <span className="small strong">Uykuya saygı</span>
+        <div className="row row--between" style={{ marginBottom: 4 }}>
+          <div className="row" style={{ gap: 7 }}>
+            <Moon size={15} color="var(--accent)" />
+            <span className="small strong">Uykuya saygı</span>
+          </div>
+          {health.connected && !health.sleepGranted && <Chip>izin yok</Chip>}
         </div>
         <p className="small" style={{ margin: 0, lineHeight: 1.5 }}>
           {health.sleepMinutes !== null && health.sleepMinutes < 360
@@ -164,6 +172,19 @@ export function HealthScreen() {
           <li>Uyku: yalnızca son oturumun süresi.</li>
           <li>Doğrulama: 10 dakikalık yürüyüş ≈ {HEALTH_STEP_TARGET} adım.</li>
         </ul>
+        {supported && (
+          <Button
+            variant="ghost"
+            block
+            style={{ marginTop: 10 }}
+            onClick={async () => {
+              const result = await openHealthSettings();
+              state.notify(result.message, result.ok ? 'success' : 'soft');
+            }}
+          >
+            Health Connect ayarlarını aç
+          </Button>
+        )}
         {health.connected && (
           <Button
             variant="ghost"

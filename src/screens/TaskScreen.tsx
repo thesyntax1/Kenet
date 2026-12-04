@@ -325,6 +325,7 @@ export function TaskScreen() {
                         connected: true,
                         steps: result.reading.steps,
                         sleepMinutes: result.reading.sleepMinutes,
+                        sleepGranted: result.reading.sleepGranted ?? state.health.sleepGranted,
                         syncedAt: result.reading.syncedAt,
                       });
                     }}

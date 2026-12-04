@@ -1,5 +1,7 @@
 package com.kutucuk.app
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
@@ -35,10 +37,9 @@ import java.time.temporal.ChronoUnit
 @CapacitorPlugin(name = "Health")
 class HealthPlugin : Plugin() {
     companion object {
-        private val PERMISSIONS = setOf(
-            HealthPermission.getReadPermission(StepsRecord::class),
-            HealthPermission.getReadPermission(SleepSessionRecord::class),
-        )
+        private val STEPS_PERMISSION = HealthPermission.getReadPermission(StepsRecord::class)
+        private val SLEEP_PERMISSION = HealthPermission.getReadPermission(SleepSessionRecord::class)
+        private val PERMISSIONS = setOf(STEPS_PERMISSION, SLEEP_PERMISSION)
     }
 
     private var permissionLauncher: ActivityResultLauncher<Set<String>>? = null
@@ -53,7 +54,12 @@ class HealthPlugin : Plugin() {
                 val call = pendingCall
                 pendingCall = null
                 if (call != null) {
-                    call.resolve(JSObject().put("granted", granted.containsAll(PERMISSIONS)))
+                    // Adım izni yeterli; uyku izni verilmezse yalnızca uyku okunmaz.
+                    call.resolve(
+                        JSObject()
+                            .put("granted", granted.contains(STEPS_PERMISSION))
+                            .put("sleepGranted", granted.contains(SLEEP_PERMISSION)),
+                    )
                 }
             }
         }
@@ -90,6 +96,28 @@ class HealthPlugin : Plugin() {
         launcher.launch(PERMISSIONS)
     }
 
+    /** Android 14 ayarları veya Health Connect uygulaması mağaza sayfası. */
+    @PluginMethod
+    fun openSettings(call: PluginCall) {
+        try {
+            val intent = Intent("androidx.health.ACTION_HEALTH_CONNECT_SETTINGS")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            call.resolve()
+        } catch (_: Exception) {
+            try {
+                val market = Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("market://details?id=com.google.android.apps.healthdata"),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(market)
+                call.resolve()
+            } catch (error: Exception) {
+                call.reject(error.message ?: "Health Connect ayarları açılamadı.")
+            }
+        }
+    }
+
     @PluginMethod
     fun readToday(call: PluginCall) {
         val reason = unavailableReason()
@@ -101,10 +129,11 @@ class HealthPlugin : Plugin() {
             try {
                 val client = HealthConnectClient.getOrCreate(context)
                 val granted = client.permissionController.getGrantedPermissions()
-                if (!granted.containsAll(PERMISSIONS)) {
-                    call.reject("Önce Health Connect'e bağlan ve adım/uyku iznini ver.")
+                if (!granted.contains(STEPS_PERMISSION)) {
+                    call.reject("Önce Health Connect'e bağlan ve adım iznini ver.")
                     return@launch
                 }
+                val sleepGranted = granted.contains(SLEEP_PERMISSION)
 
                 val now = Instant.now()
                 val start = LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant()
@@ -116,22 +145,27 @@ class HealthPlugin : Plugin() {
                 )
                 val steps = aggregate[StepsRecord.COUNT_TOTAL] ?: 0L
 
-                val sleepRecords = client.readRecords(
-                    ReadRecordsRequest(
-                        recordType = SleepSessionRecord::class,
-                        timeRangeFilter = TimeRangeFilter.between(start.minus(1, ChronoUnit.DAYS), now),
-                        ascendingOrder = false,
-                    ),
-                ).records
-                val lastSleep = sleepRecords.maxByOrNull { it.endTime }
-                val sleepMinutes = lastSleep?.let {
-                    Duration.between(it.startTime, it.endTime).toMinutes().coerceAtLeast(0)
-                } ?: 0L
+                val sleepMinutes = if (sleepGranted) {
+                    val sleepRecords = client.readRecords(
+                        ReadRecordsRequest(
+                            recordType = SleepSessionRecord::class,
+                            timeRangeFilter = TimeRangeFilter.between(start.minus(1, ChronoUnit.DAYS), now),
+                            ascendingOrder = false,
+                        ),
+                    ).records
+                    val lastSleep = sleepRecords.maxByOrNull { it.endTime }
+                    lastSleep?.let {
+                        Duration.between(it.startTime, it.endTime).toMinutes().coerceAtLeast(0)
+                    } ?: 0L
+                } else {
+                    0L
+                }
 
                 call.resolve(
                     JSObject()
                         .put("steps", steps)
                         .put("sleepMinutes", sleepMinutes)
+                        .put("sleepGranted", sleepGranted)
                         .put("syncedAt", now.toString()),
                 )
             } catch (error: Exception) {
