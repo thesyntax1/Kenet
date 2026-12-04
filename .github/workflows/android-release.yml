@@ -44,18 +44,23 @@ jobs:
             artifacts/SHA256SUMS.txt
           name: Kutucuk ${{ github.ref_name }}
           body: |
-            **Kutucuk 0.20.0 — Android APK**
+            **Kutucuk 0.20.0 — Arayüz yeniden tasarımı**
 
             Her gün küçük bir kutu. İçinde bir görev değil, bir davet var.
 
             ### Bu sürümde
-            - Odak sayacı artık kilit ekranında: yalnızca sayacı başlatınca görünen, sessiz ve sürekli bir bildirim.
-            - Ana ekran widget'ı odak sırasında canlı chronometer gösterir; duraklatınca kalan süre sabit kalır.
-            - Günlük hatırlatma kuralı korunuyor: odak bildirimi ses çıkarmaz, rozet üretmez ve yalnızca kullanıcı başlatınca açılır.
-            - Odak süresi bitince tek seferlik alarm bildirimi “süre doldu” durumuna geçirir; pil için saniye saniye uyanmaz.
-            - iOS Live Activity ve Apple Watch komplikasyonu Swift kaynakları eklendi; Xcode hedefleri ve imzalama macOS'ta tamamlanmalı.
-            - Sezonluk Hikâye Yayları (0.18.0): dört temalı yay, 18 bölüm ve 36 editör görevi.
-            - Kutu Kitabı (0.17.0): üç şablon, A6 kartpostal destesi ve 300 DPI Android baskısı; tümü cihazda.
+            - **Editoryal ana ekran:** selamlama, bugünün kutusu ve tek ana eylem; ritüel, ruh hali ve diğer araçlar katlanır bölümlerde.
+            - **Sade görev ekranı:** davet başlığı, görev metni, odak sayacı ve “Yaptım / Bugün olmadı” akışı; günlük, fotoğraf, ses ve ruh hali tek bir bölümde.
+            - **Yoğun Keşfet:** 402 görev daha kısa, taranabilir satırlarda; kategori ve süre filtreleri tek kaydırmalı şeritte.
+            - **Manrope + Fraunces:** Türkçe karakterleri kapsayan, uygulamayla paketlenen iki font; 8 pt boşluk ve 28/20/17/15/13 tipografi ölçeği.
+            - **Sıcak palet:** amber vurgu, sıcak mürekkep zemini ve yumuşatılmış kutu renkleri; emoji mühürler yerine tipografik işaretler.
+            - **Daha iyi onboarding:** marka kutusu, tek kaydırmalı tema şeridi ve daha az seçim yorgunluğu.
+            - **Erişilebilirlik:** hareket azaltma, yüksek kontrast, yazı ölçeği, 44 px hedefler ve odak halkaları korunuyor.
+
+            ### Korunanlar
+            - 402 görev, 7 kutu, günlük, takvim, Kutu Kitabı, sezonluk hikâyeler, odak sayacı ve kilit ekranı bildirimi.
+            - Günlük hatırlatma kuralı: günde en fazla bir bildirim; odak bildirimi sessizdir ve yalnızca kullanıcı başlatınca görünür.
+            - Tüm veriler cihazda kalır; bulut yedeği isteğe bağlıdır.
 
             ### Kurulum
             1. `kutucuk-0.20.0-debug.apk` dosyasını indir.
@@ -63,8 +68,8 @@ jobs:
             3. Kur → aç. İlk açılışta bildirim izni isteğe bağlıdır.
 
             ### Notlar
-            - Bu bir **debug imzalı** APK'dır; doğrudan kurulur, Play Store gerektirmez. Mağaza dağıtımı için ayrı imzalı AAB üretilecek.
-            - Uygulama çevrimiçi çalışır (Supabase) ama internet yokken de açılır; durum cihazda saklanır.
+            - Bu bir **debug imzalı** APK'dır; doğrudan kurulur, Play Store gerektirmez.
             - Android 8.0 (API 26) ve üzeri. Health Connect için Android 14 veya Health Connect uygulaması gerekir.
+            - iOS Live Activity ve widget kaynakları `ios/` altında; Xcode hedefleri ve imzalama macOS'ta tamamlanmalı.
             - SHA-256: `SHA256SUMS.txt` içinde.
           generate_release_notes: false

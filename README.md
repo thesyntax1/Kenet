@@ -113,6 +113,19 @@ zemini, tek vurgu rengi (varsayılan amber) ve içerikten gelen renk.
 - **Hareket ve erişilebilirlik:** `prefers-reduced-motion`, yüksek kontrast, yazı ölçeği ve odak halkaları desteklenir;
   animasyonlar 300 ms altında tutulur.
 
+### Ekranlar (0.20.0)
+
+<p>
+  <img src="docs/ekranlar/ana-ekran.png" width="240" alt="Ana ekran: selamlama, hediye kutusu ve tek ana eylem" />
+  <img src="docs/ekranlar/gorev.png" width="240" alt="Görev ekranı: davet, odak sayacı ve günlük" />
+  <img src="docs/ekranlar/kesfet.png" width="240" alt="Keşfet: yoğun görev listesi ve filtreler" />
+</p>
+
+<p>
+  <img src="docs/ekranlar/onboarding.png" width="240" alt="Onboarding: tema seçimi" />
+  <img src="docs/ekranlar/tamamlama.png" width="240" alt="Tamamlama: kutlama ve özet" />
+</p>
+
 ## Hızlı başlangıç (web)
 
 ```bash
