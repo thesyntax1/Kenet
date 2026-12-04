@@ -206,7 +206,7 @@ içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kal�
 npm test
 ```
 
-124 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
+125 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
 görev uygunluğu/bekleme süresi, duygu sinyali, ısı haritası, takvim ızgarası, yıllık özet matematiği, günlük
 sorularının deterministikliği, sohbet moderasyonu (bağlantı, telefon, hakaret, spam), yerel kısayol adresleri, radar/haftalık seri,
 yolculuk eşikleri, CSV kaçışları, içerik havuzu büyüklüğü, haftalık rapor, ruh hali şeridi, ritüel adım seçimi

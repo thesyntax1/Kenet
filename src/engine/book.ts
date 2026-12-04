@@ -1,6 +1,6 @@
 import type { AppState, CategoryId, Completion, MoodId } from '../types';
 import { CATEGORIES } from '../data/tasks';
-import { yearlyWrap } from './stats';
+import { topYearWords, yearlyWrap } from './stats';
 
 /** 0.17.0 · Kutu Kitabı: yılın kartpostallarını cihazda A5 bir anı kitabına çevirir. */
 export const MAX_BOOK_MEMORIES = 48;
@@ -166,6 +166,8 @@ export function buildBook(
   })).filter((chapter) => chapter.memories.length > 0);
 
   const wrap = yearlyWrap(state, year);
+  // Günlük yazıları kitaba girmez: kelimeler yalnızca kartpostal notlarından.
+  const noteWords = topYearWords(yearItems.map((completion) => completion.note ?? ''));
   const pages: BookPage[] = [{ kind: 'cover' }];
   if (yearItems.length > 0) {
     pages.push({ kind: 'intro' });
@@ -188,7 +190,7 @@ export function buildBook(
       audio: yearItems.filter((completion) => completion.hasAudio).length,
       selected: selected.length,
       topCategory: wrap.topCategory,
-      topWords: wrap.topWords.map((item) => item.word),
+      topWords: noteWords.map((item) => item.word),
     },
     chapters,
     memories: selected,

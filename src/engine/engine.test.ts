@@ -908,6 +908,26 @@ describe('0.17.0 · Kutu Kitabı', () => {
     expect(book.omitted).toBe(12);
   });
 
+  it('günlük yazıları kitabın kelimelerine sızmaz', () => {
+    const completions = [makeBookCompletion('not', '2026-02-02', { note: 'yürüyüş iyi geldi' })];
+    const state = bookState(completions);
+    const withJournal = {
+      ...state,
+      journal: [
+        {
+          id: 'j1',
+          day: '2026-02-02',
+          at: '2026-02-02T20:00:00.000Z',
+          promptId: 'p1',
+          text: 'gizligunlukkelimesi burada',
+        },
+      ],
+    };
+    const book = buildBook(withJournal, 2026);
+    expect(book.stats.topWords).toContain('yürüyüş');
+    expect(book.stats.topWords).not.toContain('gizligunlukkelimesi');
+  });
+
   it('boş yıl için yalnızca kapak üretir', () => {
     const book = buildBook(bookState([]), 2019);
     expect(book.stats.total).toBe(0);

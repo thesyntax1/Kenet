@@ -306,6 +306,18 @@ h1, h2, .task, .closing-line { font-family: "Iowan Old Style", "Palatino Linotyp
 .memory-body .task { font-size: 1.32em; line-height: 1.28; margin: .55em 0 .42em; letter-spacing: -.01em; }
 .page--with-photo .memory-body .task { font-size: 1.12em; }
 .page--with-photo.has-audio .memory-body .note { -webkit-line-clamp: 4; }
+.page--memory:not(.page--with-photo)::before {
+  content: '“';
+  position: absolute;
+  top: 5%;
+  left: 7%;
+  font-family: Georgia, serif;
+  font-size: 3.8em;
+  line-height: 1;
+  color: var(--accent-soft);
+  pointer-events: none;
+}
+.page--memory:not(.page--with-photo) .memory-body { padding-top: 12%; }
 .memory-body .note { font-size: .76em; line-height: 1.55; color: var(--soft); margin: 0; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 7; -webkit-box-orient: vertical; overflow: hidden; }
 .memory-foot { margin-top: auto; display: flex; justify-content: space-between; gap: 1em; border-top: 1px solid var(--line); padding-top: .6em; font-size: .58em; color: var(--soft); letter-spacing: .04em; }
 .audio-player { margin-top: .7em; display: flex; flex-direction: column; gap: .25em; }
