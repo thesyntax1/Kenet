@@ -26,7 +26,7 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | --- | --- |
 | Günlük döngü | 7 kutu türü (Günlük, Nadir, Efsane, Gizli, Arkadaş, Hediye, Geri Dönüş), nadirlik ve kıvılcım ödülü |
 | Görev havuzu | 368 Türkçe görev, 6 kategori, 22 alt kategori, süre/yer/risk etiketleri, güvenlik filtresi |
-| İlerleme | 50 seviye, 47 rozet, 16 tema, 7 çerçeve, 18 avatar, günlük meta hedefler |
+| İlerleme | 50 seviye, 46 rozet, 16 tema, 7 çerçeve, 18 avatar, günlük meta hedefler |
 | Seri | Dondurma hakkı, esnek mod, geri dönüş kutusu; kaçırılan gün cezası yok |
 | Koleksiyon | Arama, kategori/favori filtreleri, kartpostallar, duygu etiketleri, aylık ve yıllık özet |
 | Günlük | 24 soruluk özel günlük; duygu etiketi, aylık geçmiş, silme; hiçbir yere gönderilmez |
@@ -169,7 +169,7 @@ etiketi, günlük, takvim, bildirim kutusu ve yıllık özet ekranı) kapsanır.
 
 ## Yol haritası
 
-- [x] Günlük kutu döngüsü, 368 görev, 50 seviye, 47 rozet
+- [x] Günlük kutu döngüsü, 368 görev, 50 seviye, 46 rozet
 - [x] Koleksiyon, özet, paylaşım kartı, sosyal katman
 - [x] Supabase şeması ve RLS, isteğe bağlı bulut yedeği
 - [x] Android (Capacitor) sarmalayıcı, ikonlar, bildirimler, CI ile APK
