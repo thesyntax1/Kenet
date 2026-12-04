@@ -61,7 +61,18 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          set +e
+          ./gradlew assembleDebug --no-daemon --stacktrace > gradle-build.log 2>&1
+          status=$?
+          if [ "$status" -ne 0 ]; then
+            echo "Gradle çıktısının son satırları:"
+            tail -n 80 gradle-build.log
+            # Log indirme kısıtlı ortamlarda hatayı annotation olarak görünür yap.
+            tail -n 30 gradle-build.log | while IFS= read -r line; do
+              echo "::error::${line//'%'/'%25'}"
+            done
+          fi
+          exit "$status"
 
       - name: APK'yı yeniden adlandır
         run: |
