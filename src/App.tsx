@@ -310,6 +310,7 @@ function Shell() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>
+        {showTabs && <div className="tab-scrim" aria-hidden />}
         {showTabs && <TabBar />}
       </div>
       <ToastHost />

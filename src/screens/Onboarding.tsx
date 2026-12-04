@@ -297,7 +297,10 @@ export function OnboardingScreen() {
             </Card>
 
             <div className="field">
-              <span className="label">Kutu teması</span>
+              <div className="row row--between">
+                <span className="label">Kutu teması</span>
+                <span className="tiny">kaydır →</span>
+              </div>
               <div className="onboarding-themes">
                 {THEMES.filter((t) => t.price === 0).map((t) => (
                   <button

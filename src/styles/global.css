@@ -3467,17 +3467,6 @@ img {
 }
 
 
-/* Yüzen sekme çubuğunun üstünde içerik yumuşakça bitsin. */
-.tabbar::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 100%;
-  height: 44px;
-  pointer-events: none;
-  background: linear-gradient(to top, color-mix(in srgb, var(--ink) 92%, transparent), transparent);
-}
 
 /* Onboarding: içerik nefes alsın, CTA ekranın altına otursun. */
 .onboarding-slides {
@@ -3596,4 +3585,23 @@ img {
 .onboarding-theme {
   flex: 0 0 112px;
   scroll-snap-align: start;
+}
+
+/* Sekme çubuğunun arkasında içerik sert kesilmesin. */
+.tab-scrim {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: min(100%, 500px);
+  height: 136px;
+  z-index: 35;
+  pointer-events: none;
+  background: linear-gradient(
+    to top,
+    var(--ink) 0%,
+    color-mix(in srgb, var(--ink) 92%, transparent) 42%,
+    color-mix(in srgb, var(--ink) 55%, transparent) 74%,
+    transparent 100%
+  );
 }
