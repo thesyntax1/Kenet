@@ -87,7 +87,8 @@ export async function shareBookFile(
  */
 export async function printBookHtml(html: string, pageSize: 'A5' | 'A6' = 'A5'): Promise<boolean> {
   if (isNative()) {
-    if (await nativePrintBook(html, pageSize)) return true;
+    // Android'de WebView'ın window.print() desteği güvenilir değil: sistem yazdırma servisini kullan.
+    return nativePrintBook(html, pageSize);
   }
   if (typeof document === 'undefined') return false;
   try {

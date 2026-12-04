@@ -345,6 +345,7 @@ export function BookScreen() {
               <p className="tiny">
                 Kitap oluşturulurken hiçbir fotoğraf, ses veya not sunucuya gönderilmez. Yalnızca sen
                 “paylaş” ya da “yazdır” dediğinde dosya cihazdan çıkar; o zaman da seçtiğin uygulamaya gider.
+                Günlük yazıların bu kitaba otomatik girmez; ayrı ve özel kalır. Seçimde yapay zekâ kullanılmaz.
               </p>
             </div>
           </Card>

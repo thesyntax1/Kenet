@@ -60,7 +60,7 @@ class BookPrintPlugin : Plugin() {
                             } catch (error: Exception) {
                                 call.reject("Yazdırma açılamadı: ${error.message}")
                             }
-                        }, 700)
+                        }, 1000)
                     }
                 }
                 webView.loadDataWithBaseURL(null, html, "text/html", "UTF-8", null)
