@@ -34,31 +34,30 @@ jobs:
       - name: APK'yı yeniden adlandır
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.16.1-debug.apk
-          sha256sum artifacts/kutucuk-0.16.1-debug.apk | tee artifacts/SHA256SUMS.txt
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.17.0-debug.apk
+          sha256sum artifacts/kutucuk-0.17.0-debug.apk | tee artifacts/SHA256SUMS.txt
       - name: Sürüme ekle
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/kutucuk-0.16.1-debug.apk
+            artifacts/kutucuk-0.17.0-debug.apk
             artifacts/SHA256SUMS.txt
           name: Kutucuk ${{ github.ref_name }}
           body: |
-            **Kutucuk 0.16.1 — Android APK**
+            **Kutucuk 0.17.0 — Android APK**
 
             Her gün küçük bir kutu. İçinde bir görev değil, bir davet var.
 
             ### Bu sürümde
-            - Yıllık Kutu Raporu: 7 sahne, geçen yıl karşılaştırması, cihazda kalan “yılın üç kelimesi” ve 1080×1350 paylaşım kartı.
-            - Kutu Kulübü: 5–10 kişilik küçük takım, üye sayısına göre büyüyen ortak haftalık hedef, katkı çubukları.
-            - Topluluk önerileri: oy sıralaması, “en çok oy” vitrini, Keşfet’te hızlı oylama; editör onayı görünür.
-            - Dışarı modu: isteğe bağlı, cihazda kalan ev/dışarıda kontrolü; koordinatlar sunucuya gitmez.
-            - Health Connect: gerçek adım ve uyku okuma, hareket görevini 1.200 adımda doğrulama.
-            - Konum ve sağlık izinleri için ayrı açıklama ekranı; izin kapatınca veri okunmaz.
-            - 0.16.1: adım izni tek başına yeterli; uyku izni ayrı yönetilir. Health Connect ayarlarına kısayol.
+            - Kutu Kitabı: yılın kartpostalları, fotoğrafları, notları ve sesli anları otomatik olarak A5 bir anı kitabına dönüşür.
+            - Üç şablon (Gece, Sade, Sıcak), bölüm kapakları, yılın sayıları ve sakin bir kapanış sayfası.
+            - Dijital kitap: fotoğraf ve sesleri içine gömen tek HTML; Android paylaşım sayfası veya tarayıcı indirmesi.
+            - Baskı: A5 kitap ya da A6 kartpostal destesi. Android yazdırma ekranı 300 DPI, kenar boşluksuz; PDF olarak kaydedilebilir.
+            - Gizlilik: kitap cihazda üretilir. Sen paylaşmadan hiçbir fotoğraf, not veya ses yüklenmez.
+            - 0.16.1 temeli korunuyor: Health Connect'te adım/uyku izni ayrımı ve konum ev noktası temizliği.
 
             ### Kurulum
-            1. `kutucuk-0.16.1-debug.apk` dosyasını indir.
+            1. `kutucuk-0.17.0-debug.apk` dosyasını indir.
             2. Telefonda dosyayı aç; Android "bilinmeyen kaynaklardan yüklemeye izin ver" derse onayla.
             3. Kur → aç. İlk açılışta bildirim izni isteğe bağlıdır.
 

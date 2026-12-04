@@ -11,6 +11,7 @@ class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(KutucukWidgetPlugin::class.java)
         registerPlugin(HealthPlugin::class.java)
+        registerPlugin(BookPrintPlugin::class.java)
         super.onCreate(savedInstanceState)
     }
 }

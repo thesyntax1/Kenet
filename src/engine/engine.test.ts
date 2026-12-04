@@ -27,6 +27,8 @@ import { communitySentence, demoPulse } from '../lib/community';
 import { THEMES } from '../data/boxes';
 import { HEALTH_STEP_TARGET, healthVerifiesTask, isHealthVerifiableTask } from './health';
 import { clanGoalTarget } from '../lib/clans';
+import { MAX_BOOK_MEMORIES, buildBook, bookDate } from './book';
+import { renderBookHtml } from '../lib/bookHtml';
 
 const baseStreak: StreakState = {
   current: 4,
@@ -825,5 +827,169 @@ describe('0.15.0 · gizli kutu, mikro mod ve sezonlar', () => {
     expect(demoPulse('2026-12-03', 'beden-01')).toEqual(pulse);
     expect(communitySentence(pulse, true)).toContain('bu görevi');
     expect(communitySentence(pulse)).toContain('küçük bir adım attı');
+  });
+});
+
+describe('0.17.0 · Kutu Kitabı', () => {
+  const makeBookCompletion = (
+    id: string,
+    day: string,
+    extra: Partial<Completion> = {},
+  ): Completion => ({
+    id,
+    taskId: `gorev-${id}`,
+    day,
+    sub: '',
+    rarity: 'yaygin',
+    at: `${day}T12:00:00.000Z`,
+    text: `küçük bir deneme ${id}`,
+    category: 'beden',
+    sparks: 10,
+    xp: 20,
+    shared: false,
+    hasPhoto: false,
+    hasAudio: false,
+    partial: false,
+    ...extra,
+  });
+
+  const bookState = (completions: Completion[]) => {
+    const initial = useGame.getInitialState();
+    return { ...initial, profile: { ...initial.profile, name: 'Deniz' }, completions };
+  };
+
+  it('yılın anlarını bölümlere ayırır ve sırayı bozmaz', () => {
+    const completions = [
+      makeBookCompletion('nisan', '2026-04-12', { hasPhoto: true }),
+      makeBookCompletion('ocak', '2026-01-04', { note: 'ilk not' }),
+      makeBookCompletion('ekim', '2026-10-01', { hasAudio: true }),
+      makeBookCompletion('temmuz', '2026-07-20', { mood: 'sakin' }),
+      { ...makeBookCompletion('eski', '2025-12-31'), id: 'eski', note: 'geçen yıl' },
+    ];
+    const book = buildBook(bookState(completions), 2026);
+    expect(book.stats.total).toBe(4);
+    expect(book.chapters.length).toBe(4);
+    expect(book.memories.map((memory) => memory.day)).toEqual([
+      '2026-01-04',
+      '2026-04-12',
+      '2026-07-20',
+      '2026-10-01',
+    ]);
+    expect(book.pages[0].kind).toBe('cover');
+    expect(book.pages[1].kind).toBe('intro');
+    expect(book.pages[book.pages.length - 1]?.kind).toBe('closing');
+    expect(book.author).toBe('Deniz');
+    expect(book.title).toBe('2026 Kutucuk Kitabım');
+    expect(book.oneLine.length).toBeGreaterThan(5);
+  });
+
+  it('seçenekler kapandığında not, fotoğraf ve ses sayfadan çıkar', () => {
+    const completions = [makeBookCompletion('bir', '2026-02-02', { note: 'gizli not', hasPhoto: true, hasAudio: true })];
+    const book = buildBook(bookState(completions), 2026, { photos: false, notes: false, audio: false });
+    expect(book.memories[0].photo).toBe(false);
+    expect(book.memories[0].note).toBeNull();
+    expect(book.memories[0].audio).toBe(false);
+    expect(book.stats.photos).toBe(1);
+    expect(book.stats.notes).toBe(1);
+    expect(book.memories.length).toBe(1);
+    expect(buildBook(bookState(completions), 2026).memories.map((memory) => memory.completionId)).toEqual(
+      book.memories.map((memory) => memory.completionId),
+    );
+  });
+
+  it('en fazla 48 anı seçer ve kalanı bildirir', () => {
+    const completions = Array.from({ length: 60 }, (_, index) => {
+      const day = `2026-${String((index % 12) + 1).padStart(2, '0')}-${String((index % 27) + 1).padStart(2, '0')}`;
+      return makeBookCompletion(`an-${index}`, day, { hasPhoto: true });
+    });
+    const book = buildBook(bookState(completions), 2026);
+    expect(book.memories.length).toBe(MAX_BOOK_MEMORIES);
+    expect(book.stats.selected).toBe(MAX_BOOK_MEMORIES);
+    expect(book.omitted).toBe(12);
+  });
+
+  it('boş yıl için yalnızca kapak üretir', () => {
+    const book = buildBook(bookState([]), 2019);
+    expect(book.stats.total).toBe(0);
+    expect(book.pages).toEqual([{ kind: 'cover' }]);
+    expect(book.memories).toEqual([]);
+  });
+
+  it('tarihi Türkçe ve okunaklı yazar', () => {
+    expect(bookDate('2026-03-12')).toContain('2026');
+    expect(bookDate('bozuk')).toBe('bozuk');
+  });
+});
+
+describe('0.17.0 · Kutu Kitabı sayfa üretimi', () => {
+  const completion: Completion = {
+    id: 'an-1',
+    taskId: 'gorev-1',
+    sub: '',
+    rarity: 'yaygin',
+    day: '2026-03-12',
+    at: '2026-03-12T12:00:00.000Z',
+    text: 'bugün küçük bir yürüyüş yaptım',
+    note: 'hava soğuktu ama iyi geldi',
+    category: 'beden',
+    mood: 'iyi',
+    sparks: 12,
+    xp: 24,
+    shared: false,
+    hasPhoto: true,
+    hasAudio: true,
+    partial: false,
+  };
+  const initial = useGame.getInitialState();
+  const book = buildBook({ ...initial, profile: { ...initial.profile, name: 'Deniz' }, completions: [completion] }, 2026);
+  const assets = {
+    photos: { 'an-1': 'data:image/png;base64,AAAA' },
+    audios: { 'an-1': 'data:audio/webm;base64,BBBB' },
+    bytes: 12_000,
+  };
+
+  it('A5 kitap HTML’i kapak, an ve kapanışı içerir', () => {
+    const html = renderBookHtml(book, assets, 'sade', { embed: true });
+    expect(html).toContain('<html lang="tr">');
+    expect(html).toContain('2026 Kutucuk Kitabım');
+    expect(html).toContain('data:image/png;base64,AAAA');
+    expect(html).toContain('data:audio/webm;base64,BBBB');
+    expect(html).toContain('@page { size: A5; margin: 0; }');
+    expect(html).toContain("default-src 'none'");
+  });
+
+  it('metinleri ve notları XSS’e karşı kaçırır', () => {
+    const dangerous = buildBook(
+      {
+        ...initial,
+        completions: [{ ...completion, note: '<script>alert(1)</script>', text: '<img src=x onerror=alert(2)>' }],
+      },
+      2026,
+    );
+    const html = renderBookHtml(dangerous, assets, 'gece');
+    expect(html).not.toContain('<script>alert(1)</script>');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).not.toContain('<img src=x onerror=alert(2)>');
+  });
+
+  it('baskı sürümünde ses gömülmez, yalnızca rozet kalır', () => {
+    const html = renderBookHtml(book, assets, 'gece', { print: true });
+    expect(html).not.toContain('data:audio/');
+    expect(html).toContain('sesli an');
+  });
+
+  it('A6 kartpostal destesini ayrı sayfa boyutuyla üretir', () => {
+    const html = renderBookHtml(book, assets, 'sicak', { format: 'postcard', print: true });
+    expect(html).toContain('format-postcard');
+    expect(html).toContain('@page { size: A6; margin: 0; }');
+    expect(html).toContain('2026 Kutucuk Kartpostalları');
+    expect(html).toContain('data:image/png;base64,AAAA');
+  });
+
+  it('boş yılda utanç vermeyen bir kapak üretir', () => {
+    const emptyBook = buildBook({ ...initial, completions: [] }, 2019);
+    const html = renderBookHtml(emptyBook, { photos: {}, audios: {} }, 'sade');
+    expect(html).toContain('2019');
+    expect(html).toContain('Kutucuk');
   });
 });

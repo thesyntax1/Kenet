@@ -1,4 +1,4 @@
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Share } from '@capacitor/share';
@@ -109,9 +109,14 @@ export async function scheduleDailyReminder(hour: number, enabled: boolean, requ
   }
 }
 
-/** PNG'yi önbelleğe yazar ve Android paylaşım sayfasına dosya olarak verir. */
-export async function nativeShareImage(base64: string, filename: string, title: string): Promise<boolean> {
-  if (!isNative()) return false;
+/** Base64 dosyayı önbelleğe yazar ve Android paylaşım sayfasına verir. */
+export async function nativeShareFile(
+  base64: string,
+  filename: string,
+  title: string,
+  dialogTitle = 'Kutucuk’u paylaş',
+): Promise<'shared' | 'cancelled' | 'failed'> {
+  if (!isNative()) return 'failed';
   try {
     const written = await Filesystem.writeFile({
       path: `kutucuk/${filename}`,
@@ -122,9 +127,33 @@ export async function nativeShareImage(base64: string, filename: string, title: 
     await Share.share({
       title,
       files: [written.uri],
-      dialogTitle: 'Kutucuk’u paylaş',
+      dialogTitle,
     });
-    return true;
+    return 'shared';
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    return /cancel|iptal/i.test(message) ? 'cancelled' : 'failed';
+  }
+}
+
+/** PNG'yi önbelleğe yazar ve Android paylaşım sayfasına dosya olarak verir. */
+export async function nativeShareImage(base64: string, filename: string, title: string): Promise<boolean> {
+  const outcome = await nativeShareFile(base64, filename, title, 'Kutucuk’u paylaş');
+  return outcome === 'shared';
+}
+
+interface BookPrintBridge {
+  printHtml(options: { html: string; pageSize: 'A5' | 'A6' }): Promise<{ ok?: boolean }>;
+}
+
+const BookPrint = registerPlugin<BookPrintBridge>('BookPrint');
+
+/** Android yazdırma servisi: A5/A6, 300 DPI, kenar boşluksuz. */
+export async function nativePrintBook(html: string, pageSize: 'A5' | 'A6' = 'A5'): Promise<boolean> {
+  if (!isNative()) return false;
+  try {
+    const result = await BookPrint.printHtml({ html, pageSize });
+    return result?.ok !== false;
   } catch {
     return false;
   }

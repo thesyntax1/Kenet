@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Camera, ChevronRight, Download, Heart, Search, Share2, Sparkles } from 'lucide-react';
+import { Camera, ChevronRight, Download, Heart, Search, Share2, Sparkles, BookOpen} from 'lucide-react';
 import { Postcard, frameLabel } from '../components/Postcard';
 import { PostcardShareActions } from '../components/PostcardSheet';
 import { Button, Card, Chip, EmptyState, Progress, SectionTitle, Sheet, Stat } from '../components/ui';
@@ -224,6 +224,11 @@ export function CollectionScreen() {
             {yearCount > 0 ? 'Yıllık hikâyemi aç' : 'Yıl özetini gör'}
             <ChevronRight size={16} />
           </Button>
+          {yearCount > 0 && (
+            <Button variant="soft" block style={{ marginTop: 8 }} onClick={() => navigate(`/kitap?yil=${year}`)}>
+              <BookOpen size={16} /> Kutu Kitabım
+            </Button>
+          )}
         </Card>
       )}
 

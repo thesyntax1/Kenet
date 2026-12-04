@@ -85,8 +85,8 @@ export async function mediaUrl(key: string): Promise<string | null> {
   return URL.createObjectURL(value);
 }
 
-/** Fotoğrafı cihazda küçültüp sıkıştırır — buluta gitmez. */
-export async function compressImage(file: File, maxEdge = 900, quality = 0.72): Promise<Blob> {
+/** Fotoğrafı cihazda küçültüp sıkıştırır — buluta gitmez. 1400 px, A5 kitapta ~240 DPI. */
+export async function compressImage(file: File, maxEdge = 1400, quality = 0.78): Promise<Blob> {
   try {
     const bitmap = await createImageBitmap(file);
     const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));

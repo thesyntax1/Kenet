@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, Download, Share2, Sparkles } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Download, Share2, Sparkles } from 'lucide-react';
 import { Button, Card, Chip, ScreenHeader } from '../components/ui';
 import { CATEGORIES, CATEGORY_ORDER } from '../data/tasks';
 import { MOODS, moodById } from '../data/moods';
@@ -331,6 +331,9 @@ export function WrapScreen() {
                 </div>
               </Card>
             )}
+            <Button variant="soft" block style={{ marginTop: 14 }} onClick={() => navigate(`/kitap?yil=${wrap.year}`)}>
+              <BookOpen size={16} /> Kutu Kitabımı aç
+            </Button>
             <div className="wrap__final-note">
               <Sparkles size={14} />
               <span>Bu hikâye cihazında kaldı. Paylaşmak istersen yalnızca kartı sen seçersin.</span>

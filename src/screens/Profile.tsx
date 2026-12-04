@@ -18,6 +18,7 @@ import {
   Compass,
   BarChart3,
   BookHeart,
+  BookOpen,
   Search,
   Sprout,
   UserPlus,
@@ -259,6 +260,11 @@ export function ProfileScreen() {
             <Users size={18} color="var(--accent)" />
             <div className="small strong" style={{ marginTop: 8 }}>Kulüp</div>
             <div className="tiny">{state.socialMeta.clan ? 'Kulübünü gör' : 'Kur veya katıl'}</div>
+          </Card>
+          <Card tight onClick={() => navigate('/kitap')} style={{ textAlign: 'left' }}>
+            <BookOpen size={18} color="var(--accent)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Kutu Kitabı</div>
+            <div className="tiny">{state.completions.length} an · cihazda</div>
           </Card>
           <Card tight onClick={() => navigate('/anilar')} style={{ textAlign: 'left' }}>
             <BookHeart size={18} color="var(--accent)" />

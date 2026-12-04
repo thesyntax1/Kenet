@@ -502,3 +502,55 @@ describe('0.15.0 · mikro mod, sezon kutusu ve müze', () => {
     expect(await screen.findByText('Rozet duvarı')).toBeTruthy();
   });
 });
+
+describe('0.17.0 · Kutu Kitabı ekranı', () => {
+  beforeEach(() => {
+    resetStore();
+    const completion: Completion = {
+      id: 'kitap-an-1',
+      taskId: 'gorev-kitap-1',
+      sub: '',
+      rarity: 'yaygin',
+      day: '2026-03-12',
+      at: '2026-03-12T12:00:00.000Z',
+      text: 'bugün küçük bir yürüyüş yaptım',
+      note: 'hava soğuktu ama iyi geldi',
+      category: 'beden',
+      mood: 'iyi',
+      sparks: 12,
+      xp: 24,
+      shared: false,
+      hasPhoto: false,
+      hasAudio: false,
+      partial: false,
+    };
+    useGame.setState((state) => ({
+      ...state,
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+      completions: [completion],
+    }));
+  });
+
+  it('kitabı otomatik sayfalara böler ve cihazda kaldığını yazar', async () => {
+    window.history.replaceState({}, '', '/kitap');
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Kutu Kitabı' })).toBeTruthy();
+    expect(await screen.findByText('2026 Kutucuk Kitabım')).toBeTruthy();
+    expect(screen.getByText(/Varsayılan cihazda/)).toBeTruthy();
+    expect(await screen.findByText('Tasarım')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Sade/ })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: /A6 kartpostal/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Dijital kitabı paylaş/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Yazdır \/ PDF/ })).toBeTruthy();
+  });
+
+  it('kartpostal biçimine geçince dışa aktarma metni değişir', async () => {
+    window.history.replaceState({}, '', '/kitap');
+    render(<App />);
+    await screen.findByText('2026 Kutucuk Kitabım');
+    fireEvent.click(screen.getByRole('tab', { name: /A6 kartpostal/i }));
+    expect(await screen.findByRole('button', { name: /Kartpostalları paylaş/ })).toBeTruthy();
+    expect(screen.getByText('Matbaaya hazır sayfalar')).toBeTruthy();
+    expect(screen.getByText(/300 gr mat kartpostal/)).toBeTruthy();
+  });
+});

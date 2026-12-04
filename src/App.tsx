@@ -28,6 +28,7 @@ const ShopScreen = lazy(() => import('./screens/Shop').then((m) => ({ default: m
 const SummaryScreen = lazy(() => import('./screens/Summary').then((m) => ({ default: m.SummaryScreen })));
 const PremiumScreen = lazy(() => import('./screens/Premium').then((m) => ({ default: m.PremiumScreen })));
 const WrapScreen = lazy(() => import('./screens/Wrap').then((m) => ({ default: m.WrapScreen })));
+const BookScreen = lazy(() => import('./screens/Book').then((m) => ({ default: m.BookScreen })));
 const CalendarScreen = lazy(() => import('./screens/Calendar').then((m) => ({ default: m.CalendarScreen })));
 const JournalScreen = lazy(() => import('./screens/Journal').then((m) => ({ default: m.JournalScreen })));
 const MeydanScreen = lazy(() => import('./screens/Meydan').then((m) => ({ default: m.MeydanScreen })));
@@ -290,6 +291,7 @@ function Shell() {
           <Route path="/ozet" element={<SummaryScreen />} />
           <Route path="/premium" element={<PremiumScreen />} />
           <Route path="/yil" element={<WrapScreen />} />
+          <Route path="/kitap" element={<BookScreen />} />
           <Route path="/takvim" element={<CalendarScreen />} />
           <Route path="/gunluk" element={<JournalScreen />} />
           <Route path="/meydan" element={<MeydanScreen />} />

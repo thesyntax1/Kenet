@@ -41,12 +41,13 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | Değiştir / Sonra | Günde **1 ücretsiz değiştirme** (premium 3), sonrası 20 kıvılcım onayı; “Sonra” kutu silmez, yarın da açılabilir |
 | Müze | Kartpostal vitrini, rozet duvarı, tema koleksiyonu, sezon köşesi ve duygu arşivi tek ekranda |
 | Koleksiyon | Arama, kategori/favori filtreleri, fotoğraflı kartpostallar (not + nadirlik + filigran), **PNG olarak paylaşma**, duygu etiketleri, aylık ve yıllık özet |
+| Kutu Kitabı | Yılın kartpostallarını, fotoğraflarını, notlarını ve seslerini otomatik A5 anı kitabına çevirir; 3 şablon, bölüm kapakları, A6 kartpostal destesi, 300 DPI baskı, cihazda kalan dışa aktarma |
 | Günlük | 24 soruluk özel günlük; duygu etiketi, aylık geçmiş, silme; hiçbir yere gönderilmez |
 | Takvim | Ay ızgarası, gün detayı, duygu renkleri, günlük ruh hali işaretleri, günlük bağlantısı |
 | Paylaşım | **Anonim “bugünün küçük zaferi” kartı** (4:5, filigranlı, fotoğrafsız) ve PNG olarak dışa aktarma |
 | Duygu & ritim | Görev sonrası “nasıl hissettin?” etiketi, 12 haftalık ısı haritası, öneri motoruna duygu sinyali |
 | Haftalık & aylık | “Bu hafta 4 sosyal, 2 beden görevi yaptın.” cümlesi, gün gün çubuklar, aylık 1080×1350 PNG kart |
-| Yıllık hikâye | 5 sahnelik wrap ekranı (kategori, aylar, duygular, anılar), 1080×1350 paylaşım kartı |
+| Yıllık hikâye | 7 sahnelik wrap ekranı (kategori, aylar, duygular, anılar), 1080×1350 paylaşım kartı |
 | Sosyal | Anonim akış, tepkiler, arkadaş kutusu, haftalık topluluk hedefi, liderlik tablosu |
 | Meydan | Canlı sohbet (Supabase Realtime): 3 oda, çevrimiçi sayısı, emoji tepkileri, kendi mesajını silme, 12 sn / 5 dk 8 mesaj hız limiti, bağlantı–telefon yasağı, mesaj bildirme, 7 günlük saklama |
 | Bildirimler | Uygulama içi kutu: rozet, seviye ve topluluk hedefi bildirimleri, okundu işaretleme, temizleme |
@@ -58,7 +59,7 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | Anılar | Not, duygu veya **fotoğraf** eklenen kartpostallar; arama, filtre, ay gruplu görünüm |
 | Dışa aktarma | JSON yedeğine ek olarak kaçışlı CSV (Excel/Sheets uyumlu) |
 | Arkadaşlar | 6 haneli kod, kodla ekleme, istek kabul/iptal, dürtme (saatte 1), kaldırma, mini haftalık sıralama, **görevle meydan okuma**, **arkadaşa kutu gönderme** (haftada 5, aynı arkadaşa günde 1), arkadaş profil kartı |
-| Kulüpler | 30 kişilik kulüp kur/katıl, davet kodu, haftalık puan & hedef, **+40 kıvılcım ödülü**, **haftalık kulüp görevi (+25)**, **kurucu duyurusu**, üye çıkarma (kurucu), sıralama, kulüp sohbeti |
+| Kulüpler | 10 kişilik kulüp kur/katıl, davet kodu, haftalık puan & hedef, **+40 kıvılcım ödülü**, **haftalık kulüp görevi (+25)**, **kurucu duyurusu**, üye çıkarma (kurucu), sıralama, kulüp sohbeti |
 | Günün şansı | Günde bir çevirme; 5–30 kıvılcım, ağırlıklı ödül tablosu |
 | Ruh hali | Ana ekranda günlük “bugün nasılsın?” check-in’i, cihazda saklanır |
 | Android widget | **Kotlin** ile yazılmış ana ekran widget'ı: bugünün görevi, seri, kıvılcım; dokununca uygulama açılır |
@@ -77,6 +78,21 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 - Donanım geri tuşu: her ekrandan ana kutuya döner, ana ekranda uygulamayı küçültür
 - **Hızlı Ayarlar kutucuğu (Kotlin `TileService`)**: bildirim panelinden tek dokunuşla bugünün kutusu
 - Kartpostal ve zafer kartı PNG'leri Capacitor **Filesystem + Share** ile Android paylaşım sayfasına dosya olarak verilir
+- **Kutu Kitabı baskısı** (Kotlin `BookPrintPlugin`): A5 kitap veya A6 kartpostal, 300 DPI, kenar boşluksuz Android yazdırma servisi
+
+### Kutu Kitabı
+
+Yılın kartpostalları, fotoğrafları, kısa notları ve sesli anları tek bir anı kitabında birleşir. Kitap
+otomatik seçilir: önce fotoğraf, not ve ses olan anlar; sonra duygu ve kıvılcım. Sıra kronolojiktir,
+bölümler üç aylık dönemlere ayrılır. En fazla 48 an sayfa olur; kalanlar silinmez, müzede kalır.
+
+- **Üç şablon:** Gece (tam sayfa fotoğraf, altın), Sade (çerçeveli fotoğraf, krem), Sıcak (sıcak ton, italik yıl).
+- **Dijital kitap:** Fotoğraf ve sesleri içine gömen tek HTML dosyası; Android paylaşım sayfası veya tarayıcı indirmesi.
+- **Baskı:** A5 kitap (148 × 210 mm) ya da A6 kartpostal (105 × 148 mm). Android yazdırma ekranı 300 DPI,
+  A5/A6 ve kenar boşluksuz açılır; sistem penceresinden PDF olarak kaydedilir.
+- **Kâğıt önerisi:** Kapak 300 gr mat kuşe, iç 120 gr mat, sırt yapıştırmalı. Kartpostal 300 gr mat, arka yüz boş.
+- **Gizlilik:** Kitap cihazda üretilir. Hiçbir fotoğraf, not veya ses sunucuya yüklenmez; yalnızca kullanıcı
+  “paylaş” ya da “yazdır” dediğinde dosya cihazdan çıkar. Dışa aktarılan HTML'in CSP'si dış ağ isteğini kapatır.
 
 ## Hızlı başlangıç (web)
 
@@ -96,16 +112,16 @@ Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.16.1-debug.apk` (~9,3 MB, SHA-256 dosyası yanında).
+`kutucuk-0.17.0-debug.apk` (~9,4 MB, SHA-256 dosyası yanında).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.16.1-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.17.0-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.16.1`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
+Etiketli sürümler (`android-v0.17.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
 Android 14+ veya Health Connect uygulaması gerekir; izin verilmezse özellik sessizce kapalı kalır.
 
 ### Health Connect cihaz testi
@@ -181,6 +197,7 @@ içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kal�
 - Anonim topluluk sayacında cihaz kimliği gün tuzuyla özetlenir; sunucuda isim, metin veya görev notu tutulmaz.
 - Görev havuzu; alkol, su, yükseklik, araç ve riskli etiketli içerikleri öneri motorunda eler.
 - 13 yaş altı için hesap açılmaz; uygulama terapi değildir ve bunu açıkça söyler.
+- Kutu Kitabı cihazda üretilir; kullanıcı dışa aktarmadan fotoğraf, not veya ses yüklenmez.
 - Android'de `usesCleartextTraffic=false`; tüm trafik HTTPS.
 
 ## Testler
@@ -189,12 +206,12 @@ içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kal�
 npm test
 ```
 
-98 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
+124 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
 görev uygunluğu/bekleme süresi, duygu sinyali, ısı haritası, takvim ızgarası, yıllık özet matematiği, günlük
 sorularının deterministikliği, sohbet moderasyonu (bağlantı, telefon, hakaret, spam), yerel kısayol adresleri, radar/haftalık seri,
 yolculuk eşikleri, CSV kaçışları, içerik havuzu büyüklüğü, haftalık rapor, ruh hali şeridi, ritüel adım seçimi
 gizli kutu olasılığı, mikro/sezon görev filtreleri, anonim sayaç, sezon pencereleri ve **uygulamanın gerçekten açılışı** (jsdom + Testing Library: onboarding, ana ekran, kutu açma, tamamlama,
-favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, müze ve yıllık özet ekranı) kapsanır.
+favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, müze, yıllık özet ve Kutu Kitabı ekranı) kapsanır. Kitap için sayfa seçimi, XSS kaçışı, A5/A6 çıktısı, dosya adı ve paylaşım iptali ayrıca test edilir.
 
 ## Yol haritası
 
@@ -213,6 +230,8 @@ favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, m
       Health Connect ile adım/uyku okuma ve hareket görevi doğrulaması
 - [x] **0.16.1:** Health Connect'te adım izni tek başına yeterli; uyku izni ayrı, ayarlar kısayolu,
       konum ev noktası sayfa kapanınca siliniyor, cihaz testi kontrol listesi
+- [x] **0.17.0:** Kutu Kitabı: otomatik A5 anı kitabı, üç şablon, A6 kartpostal destesi, 300 DPI
+      Android baskısı, HTML dışa aktarma; tümü cihazda
 - [x] Canlı sohbet (Meydan), uygulama içi bildirim merkezi
 - [x] Enerji modu, haftalık hedef, nefes molası, yolculuk, analiz, anılar, CSV
 - [x] Arkadaşlar (kod, istek, dürtme) ve kulüpler (sıralama, üyeler, kulüp sohbeti)
