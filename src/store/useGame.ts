@@ -14,6 +14,17 @@ import { randomId } from '../engine/rng';
 import { addDays, dayKey, daysBetween, weekStartKey } from '../lib/date';
 import { RITUAL_BY_ID } from '../data/rituals';
 import { SEASON_BY_ID, activeSeason, seasonClaimKey } from '../data/seasons';
+import {
+  STORY_ARC_BY_ID,
+  advanceStory,
+  isChapterUnlocked,
+  isStoryArcOpen,
+  isStoryCompletedThisYear,
+  isStoryTask,
+  normalizeStoryState,
+  startStoryRun,
+  type StoryArcId,
+} from '../data/story';
 import type {
   AppState,
   BoxType,
@@ -109,6 +120,7 @@ function defaultState(): AppState {
     location: { enabled: false, outside: null, checkedAt: null, method: null },
     health: { connected: false, steps: null, sleepMinutes: null, sleepGranted: false, syncedAt: null, lastVerifiedDay: null },
     suggestionVotes: [],
+    story: { active: null, history: [] },
   };
 }
 
@@ -167,6 +179,8 @@ interface GameActions {
   setDayMood: (mood: MoodId | null) => void;
   grantSparks: (amount: number, title: string, body?: string) => void;
   chooseTask: (taskId: string) => { ok: boolean; message: string };
+  startStory: (arcId: string) => { ok: boolean; message: string };
+  chooseStoryTask: (arcId: string, chapterId: string, taskId: string) => { ok: boolean; message: string };
   startRitual: (ritualId: string, taskIds: string[]) => { ok: boolean; message: string };
   toggleRitualStep: (taskId: string) => void;
   finishRitual: () => { ok: boolean; reward: number; message: string };
@@ -379,6 +393,10 @@ export const useGame = create<AppState & GameActions>()(
         const day = state.days[today];
         if (!day) return false;
         if (day.rerolledIds.length > 0) return false;
+        if (day.story) {
+          set({ toast: { id: randomId('toast'), text: 'Hikâye görevini tamamla; sonra ikinci kutuyu açabilirsin.', tone: 'soft' } });
+          return false;
+        }
         const next = buildDay(state, 'nadir', [day.taskId as string], 1, { season: day.season, micro: false });
         next.isWelcome = day.isWelcome;
         next.gentle = day.gentle;
@@ -401,6 +419,35 @@ export const useGame = create<AppState & GameActions>()(
           return { ok: false, message: `Değiştirme hakkın bitti. ${REROLL_COST} kıvılcım gerekiyor.` };
         }
         const exclude = [...day.rerolledIds, day.taskId];
+        if (day.story) {
+          const storyArc = STORY_ARC_BY_ID[day.story.arcId as StoryArcId];
+          const storyChapter = storyArc?.chapters.find((chapter) => chapter.id === day.story?.chapterId);
+          const alternative = storyChapter?.tasks.find((task) => task.id !== day.taskId && !exclude.includes(task.id));
+          if (!storyArc || !storyChapter || !alternative) {
+            return { ok: false, message: 'Bu bölümde başka bir görev yok. Bugünkü görevi tamamlayabilirsin.' };
+          }
+          const nextDay: DayState = {
+            ...day,
+            taskId: alternative.id,
+            status: day.openedAt ? 'acildi' : 'yeni',
+            rerolls: day.rerolls + 1,
+            rerolledIds: exclude,
+            assignedAt: new Date().toISOString(),
+            healthVerified: undefined,
+            story: day.story,
+          };
+          set({
+            days: { ...state.days, [today]: nextDay },
+            seen: { ...state.seen, [alternative.id]: today },
+            economy: free ? state.economy : { ...state.economy, sparks: state.economy.sparks - REROLL_COST },
+            toast: {
+              id: randomId('toast'),
+              text: free ? 'Bölümün diğer görevi seçildi.' : `${REROLL_COST} kıvılcım harcandı, diğer görev hazır.`,
+              tone: 'soft',
+            },
+          });
+          return { ok: true, message: 'Yeni görev hazır.' };
+        }
         const next = buildDay(state, day.boxType, exclude, day.rerolls + 1, {
           season: day.season,
           micro: day.micro,
@@ -430,6 +477,9 @@ export const useGame = create<AppState & GameActions>()(
         const task = getTask(day?.taskId);
         if (!day || !task) return null;
         if (day.status === 'tamamlandi' || day.status === 'kismen') return null;
+        const nowIso = new Date().toISOString();
+        const storyUpdate = advanceStory(state.story, day.story, task.id, nowIso);
+        const storyReward = storyUpdate.arcCompleted ? 40 : 0;
         const rarity = day.rarity ?? rarityForBox(day.boxType);
         const streakUpdate = applyCompletion(state.streak, today, {
           flexible: state.profile.flexibleStreak,
@@ -484,12 +534,13 @@ export const useGame = create<AppState & GameActions>()(
           streak: finalStreak,
           economy: {
             ...state.economy,
-            sparks: state.economy.sparks + reward.sparks + levelSparks,
-            lifetimeSparks: state.economy.lifetimeSparks + reward.sparks,
+            sparks: state.economy.sparks + reward.sparks + levelSparks + storyReward,
+            lifetimeSparks: state.economy.lifetimeSparks + reward.sparks + storyReward,
             xp: newXp,
           },
           inventory: { ...state.inventory, owned },
           challenges,
+          story: storyUpdate.story,
         };
         const stats = badgeStats(nextState);
         const newBadgeIds = evaluateBadges(stats, state.badges);
@@ -502,6 +553,18 @@ export const useGame = create<AppState & GameActions>()(
             ? [{ id: randomId('in'), at: now, title: `Yeni rozet: ${badge.name}`, body: badge.desc, kind: 'rozet' as const, read: false }]
             : [];
         });
+        if (storyUpdate.arc && storyUpdate.chapter) {
+          inboxItems.push({
+            id: randomId('in'),
+            at: now,
+            title: storyUpdate.arcCompleted ? `${storyUpdate.arc.title} tamamlandı` : `${storyUpdate.chapter.title} tamamlandı`,
+            body: storyUpdate.arcCompleted
+              ? `${storyUpdate.arc.closing} +${storyReward} kıvılcım hesabına eklendi.`
+              : `${storyUpdate.arc.title} · ${storyUpdate.chapter.number}. bölüm tamamlandı. Sıradaki bölüm 7 gün sonra açılır.`,
+            kind: 'sistem' as const,
+            read: false,
+          });
+        }
         if (levelInfo.levels.length > 0) {
           inboxItems.push({
             id: randomId('in'),
@@ -535,9 +598,19 @@ export const useGame = create<AppState & GameActions>()(
           economy: withBadges.economy,
           inventory: withBadges.inventory,
           challenges: withBadges.challenges,
+          story: withBadges.story,
           badges,
           inbox: [...inboxItems, ...state.inbox].slice(0, 100),
           lastResult: result,
+          toast: storyUpdate.chapter
+            ? {
+                id: randomId('toast'),
+                text: storyUpdate.arcCompleted
+                  ? `${storyUpdate.arc?.title ?? 'Hikâye'} tamamlandı! +${storyReward} kıvılcım`
+                  : `${storyUpdate.chapter.title} tamamlandı. Sıradaki bölüm 7 gün sonra.`,
+                tone: 'success' as const,
+              }
+            : state.toast,
         });
         return result;
       },
@@ -812,7 +885,7 @@ export const useGame = create<AppState & GameActions>()(
         const state = get();
         const today = dayKey();
         const day = state.days[today];
-        if (day && !day.openedAt) {
+        if (day && !day.openedAt && !day.story) {
           const rebuilt = buildDay({ ...state, energy }, day.boxType, [], 0, {
             season: day.season,
             micro: day.micro,
@@ -919,6 +992,7 @@ export const useGame = create<AppState & GameActions>()(
         const state = get();
         const task = getTask(taskId);
         if (!task) return { ok: false, message: 'Görev bulunamadı.' };
+        if (isStoryTask(task)) return { ok: false, message: 'Hikâye görevini Sezon Hikâyesi ekranından seç.' };
         if (!state.profile.onboardingDone) return { ok: false, message: 'Önce ilk kutunu aç.' };
         const today = dayKey();
         const day = state.days[today];
@@ -946,6 +1020,89 @@ export const useGame = create<AppState & GameActions>()(
           toast: { id: randomId('toast'), text: 'Görev bugünün kutusuna alındı.', tone: 'success' },
         });
         return { ok: true, message: 'Görev bugünün kutusuna alındı.' };
+      },
+
+      startStory: (arcId) => {
+        const state = get();
+        const arc = STORY_ARC_BY_ID[arcId as StoryArcId];
+        if (!arc) return { ok: false, message: 'Hikâye bulunamadı.' };
+        if (!state.profile.onboardingDone) return { ok: false, message: 'Önce ilk kutunu aç.' };
+        const story = normalizeStoryState(state.story);
+        if (story.active && !story.active.completedAt) {
+          if (story.active.arcId === arc.id) return { ok: true, message: 'Hikâye zaten başladı.' };
+          return { ok: false, message: 'Önce süren hikâyeyi tamamla; sonra yeni bir hikâye başlayabilirsin.' };
+        }
+        if (isStoryCompletedThisYear(story, arc.id)) {
+          return { ok: false, message: 'Bu hikâyeyi bu yıl tamamladın. Yeni yılda tekrar açılacak.' };
+        }
+        if (!isStoryArcOpen(arc)) {
+          return { ok: false, message: `Bu hikâyenin penceresi şu an açık değil. ${arc.windowLabel}` };
+        }
+        const active = startStoryRun(arc);
+        set({
+          story: { ...story, active },
+          toast: { id: randomId('toast'), text: `${arc.title} başladı. İlk bölüm seni bekliyor.`, tone: 'soft' },
+        });
+        return { ok: true, message: `${arc.title} başladı.` };
+      },
+
+      chooseStoryTask: (arcId, chapterId, taskId) => {
+        const state = get();
+        const arc = STORY_ARC_BY_ID[arcId as StoryArcId];
+        const chapter = arc?.chapters.find((item) => item.id === chapterId);
+        const task = chapter?.tasks.find((item) => item.id === taskId);
+        if (!arc || !chapter || !task) return { ok: false, message: 'Hikâye görevi bulunamadı.' };
+        if (!state.profile.onboardingDone) return { ok: false, message: 'Önce ilk kutunu aç.' };
+        const story = normalizeStoryState(state.story);
+        let active = story.active;
+        if (!active || active.arcId !== arc.id) {
+          if (active && !active.completedAt) {
+            return { ok: false, message: 'Önce süren hikâyeyi tamamla.' };
+          }
+          if (isStoryCompletedThisYear(story, arc.id)) {
+            return { ok: false, message: 'Bu hikâyeyi bu yıl tamamladın.' };
+          }
+          if (!isStoryArcOpen(arc)) {
+            return { ok: false, message: `Bu hikâyenin penceresi şu an açık değil. ${arc.windowLabel}` };
+          }
+          active = startStoryRun(arc);
+        }
+        if (active.completedAt) return { ok: false, message: 'Bu hikâye tamamlandı.' };
+        if (active.completedChapters.includes(chapter.id)) {
+          return { ok: false, message: 'Bu bölümü zaten tamamladın.' };
+        }
+        const firstOpen = arc.chapters.find((item) => !active?.completedChapters.includes(item.id));
+        if (firstOpen?.id !== chapter.id) {
+          return { ok: false, message: 'Bölümler sırayla açılır. Önce süren bölümü tamamla.' };
+        }
+        if (!isChapterUnlocked(active, chapter.number)) {
+          return { ok: false, message: `Bu bölüm henüz açılmadı. ${chapter.number}. bölüm 7 gün sonra açılır.` };
+        }
+        const today = dayKey();
+        const day = state.days[today];
+        if (day && (day.status === 'tamamlandi' || day.status === 'kismen')) {
+          return { ok: false, message: 'Bugünün görevini tamamladın. Yarın bu bölüme devam edebilirsin.' };
+        }
+        const nextDay: DayState = {
+          date: today,
+          taskId: task.id,
+          boxType: 'gunluk',
+          status: 'acildi',
+          openedAt: day?.openedAt ?? new Date().toISOString(),
+          rerolls: day?.rerolls ?? 0,
+          assignedAt: new Date().toISOString(),
+          rerolledIds: day?.rerolledIds ?? [],
+          reasons: [`${arc.title} · ${chapter.title}`, chapter.prompt],
+          rarity: 'yaygin',
+          story: { arcId: arc.id, chapterId: chapter.id },
+        };
+        set({
+          story: { ...story, active },
+          days: { ...state.days, [today]: nextDay },
+          seen: { ...state.seen, [task.id]: today },
+          toast: { id: randomId('toast'), text: `${chapter.title} bugünün kutusunda.`, tone: 'success' },
+        });
+        return { ok: true, message: 'Hikâye görevi bugünün kutusuna alındı.' };
       },
 
       startRitual: (ritualId, taskIds) => {
@@ -1053,7 +1210,7 @@ export const useGame = create<AppState & GameActions>()(
         const today = dayKey();
         const day = state.days[today];
         if (!value) {
-          if (day?.micro && !day.openedAt && !day.season) {
+          if (day?.micro && !day.openedAt && !day.season && !day.story) {
             const rebuilt = buildDay(state, 'gunluk', [], 0, { micro: false, gentle: day.gentle });
             set({
               microMode: false,
@@ -1186,7 +1343,7 @@ export const useGame = create<AppState & GameActions>()(
         const location: LocationState = { enabled: true, outside, checkedAt, method };
         let days = state.days;
         let seen = state.seen;
-        if (outside !== null && day && !day.openedAt && !day.season) {
+        if (outside !== null && day && !day.openedAt && !day.season && !day.story) {
           const rebuilt = {
             ...buildDay({ ...state, location }, day.boxType, day.rerolledIds ?? [], 0, {
               micro: day.micro,
@@ -1253,6 +1410,7 @@ export const useGame = create<AppState & GameActions>()(
           set({
             ...get(),
             ...incoming,
+            story: normalizeStoryState(incoming.story ?? get().story),
             toast: { id: randomId('toast'), text: 'Yedek geri yüklendi.', tone: 'success' },
           });
           return { ok: true, message: 'Yedek geri yüklendi.' };
@@ -1320,6 +1478,7 @@ export const useGame = create<AppState & GameActions>()(
           suggestionVotes: Array.isArray(p.suggestionVotes)
             ? p.suggestionVotes.filter((id): id is number => typeof id === 'number')
             : current.suggestionVotes,
+          story: p.story ? normalizeStoryState(p.story) : current.story,
           toast: null,
           lastResult: null,
         };

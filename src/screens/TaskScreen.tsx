@@ -16,6 +16,7 @@ import {
   Square,
   Users,
   Timer,
+  ArrowRight,
 } from 'lucide-react';
 import { BoxVisual } from '../components/BoxVisual';
 import { Celebration } from '../components/Celebration';
@@ -30,6 +31,7 @@ import { compressImage, audioKey, photoKey, saveMedia } from '../lib/media';
 import { rerollRights, useGame } from '../store/useGame';
 import { fetchCommunityPulse, recordCommunityStep, type CommunityPulse } from '../lib/community';
 import { SEASON_BY_ID } from '../data/seasons';
+import { STORY_ARC_BY_ID, type StoryArcId } from '../data/story';
 import { HEALTH_STEP_TARGET, healthVerifiesTask, isHealthVerifiableTask, stepProgress } from '../engine/health';
 import { readHealthToday } from '../lib/health';
 
@@ -142,6 +144,8 @@ export function TaskScreen() {
   const timerBase = isMicroTask(task) ? 60 : TIMER_SECONDS[task.duration];
   const rights = rerollRights(state);
   const season = day.season ? SEASON_BY_ID[day.season as keyof typeof SEASON_BY_ID] : null;
+  const storyArc = day.story ? STORY_ARC_BY_ID[day.story.arcId as StoryArcId] ?? null : null;
+  const storyChapter = storyArc?.chapters.find((chapter) => chapter.id === day.story?.chapterId) ?? null;
   const rarity = RARITY_META[day.rarity ?? 'yaygin'];
   const opened = Boolean(day.openedAt) && !revealing;
   const isDone = day.status === 'tamamlandi' || day.status === 'kismen';
@@ -259,6 +263,17 @@ export function TaskScreen() {
         }
       />
 
+      {storyArc && storyChapter && !isDone && (
+        <button type="button" className="story-banner" onClick={() => navigate('/hikaye')}>
+          <span className="story-banner__emoji" style={{ background: storyArc.soft }} aria-hidden>{storyArc.emoji}</span>
+          <span className="grow">
+            <span className="eyebrow">Sezon Hikâyesi · {storyChapter.number}. bölüm</span>
+            <span className="story-banner__title">{storyChapter.title}</span>
+          </span>
+          <ArrowRight size={15} />
+        </button>
+      )}
+
       {isDone ? (
         <Card className="center" style={{ padding: 28, flexDirection: 'column', gap: 12, textAlign: 'center' }}>
           <div style={{ fontSize: 40 }}>✅</div>
@@ -285,6 +300,7 @@ export function TaskScreen() {
               <Chip>{SUBCATEGORY_LABELS[task.sub] ?? cat.short}</Chip>
               {isMicroTask(task) && <Chip tone="accent">⏱️ mikro görev</Chip>}
               {season && <Chip tone="accent">{season.emoji} {season.name}</Chip>}
+              {storyArc && <Chip tone="accent">{storyArc.emoji} {storyArc.title}</Chip>}
               {isSecretTask(task) && <Chip tone="accent">🔮 gizli kutu sürprizi</Chip>}
               {task.photo && <Chip tone="accent"><Camera size={12} /> fotoğraf önerilir</Chip>}
             </div>

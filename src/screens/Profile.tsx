@@ -31,6 +31,7 @@ import { BADGES, BADGE_BY_ID } from '../data/badges';
 import { levelInfo } from '../data/levels';
 import { CATEGORIES, CATEGORY_ORDER, TASKS } from '../data/tasks';
 import { dayKey, formatDateTR, weekStartKey } from '../lib/date';
+import { STORY_ARC_BY_ID, activeStoryArc, storyDoneCount, type StoryArcId } from '../data/story';
 import { badgeStats } from '../engine/stats';
 import { Heatmap } from '../components/Heatmap';
 import { useGame } from '../store/useGame';
@@ -46,6 +47,9 @@ export function ProfileScreen() {
   const theme = THEME_BY_ID[state.inventory.equipped.theme] ?? THEMES[0];
   const earned = BADGES.filter((b) => state.badges[b.id]);
   const preview = earned.slice(-6).reverse();
+  const storyRun = state.story?.active ?? null;
+  const storyArc = storyRun ? STORY_ARC_BY_ID[storyRun.arcId as StoryArcId] ?? null : activeStoryArc();
+  const storyDone = storyDoneCount(storyRun);
 
   return (
     <div className="screen">
@@ -265,6 +269,17 @@ export function ProfileScreen() {
             <BookOpen size={18} color="var(--accent)" />
             <div className="small strong" style={{ marginTop: 8 }}>Kutu Kitabı</div>
             <div className="tiny">{state.completions.length} an · cihazda</div>
+          </Card>
+          <Card tight onClick={() => navigate('/hikaye')} style={{ textAlign: 'left' }}>
+            <Sparkles size={18} color="var(--accent)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Sezon Hikâyesi</div>
+            <div className="tiny">
+              {storyArc
+                ? storyRun
+                  ? `${storyArc.title} · ${storyDone}/${storyArc.chapters.length}`
+                  : `${storyArc.title} · başlamadı`
+                : 'Yeni bir yay yakında'}
+            </div>
           </Card>
           <Card tight onClick={() => navigate('/anilar')} style={{ textAlign: 'left' }}>
             <BookHeart size={18} color="var(--accent)" />

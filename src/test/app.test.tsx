@@ -65,6 +65,17 @@ describe('uygulama açılışı', () => {
     expect(await screen.findByText('Yılın üç kelimesi')).toBeTruthy();
   });
 
+  it('sezon hikâyesi ekranı dört yayı ve bölüm akışını gösterir', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/hikaye');
+    render(<App />);
+    expect(await screen.findByText('Yılın hikâyeleri')).toBeTruthy();
+    expect(await screen.findByText('Cesaret Haftaları')).toBeTruthy();
+    expect(await screen.findByText(/Hikâye ilerlemesi cihazında saklanır/)).toBeTruthy();
+  });
+
   it('sağlık ekranı web’de sahte veri üretmediğini açıklar', async () => {
     useGame.setState((state) => ({
       profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },

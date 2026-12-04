@@ -29,6 +29,7 @@ import { Button, Card, Chip, Progress, SectionTitle, Sheet, Stat } from '../comp
 import { LocationCard } from '../components/LocationCard';
 import { HealthCard } from '../components/HealthCard';
 import { ClanHomeCard } from '../components/ClanHomeCard';
+import { StoryHomeCard } from '../components/StoryHomeCard';
 import { AVATARS, BOXES, FRAMES, THEMES, THEME_BY_ID } from '../data/boxes';
 import { DAILY_MISSIONS, weeklyChallengeFor } from '../data/meta';
 import { RITUAL_BY_ID, suggestedRitual } from '../data/rituals';
@@ -357,6 +358,8 @@ export function HomeScreen() {
           </div>
         </Card>
       )}
+
+      <StoryHomeCard />
 
       <div className="card card--glow" style={{ padding: '18px 18px 16px', textAlign: 'center' }}>
         <div className="row row--between" style={{ marginBottom: 2 }}>

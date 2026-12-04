@@ -1,5 +1,6 @@
 import type { CategoryId, Difficulty, DurationBucket, Hours, Place, SocialLevel, Task } from '../types';
 import type { SeasonId } from './seasons';
+import { STORY_TASKS } from './story';
 
 export interface CategoryMeta {
   id: CategoryId;
@@ -692,7 +693,7 @@ function categoryOfSeed(index: number): CategoryId {
 }
 
 export const TASKS: Task[] = buildTasks();
-export const TASK_BY_ID: Record<string, Task> = Object.fromEntries(TASKS.map((t) => [t.id, t]));
+export const TASK_BY_ID: Record<string, Task> = Object.fromEntries([...TASKS, ...STORY_TASKS].map((t) => [t.id, t]));
 
 export const TASK_STATS = {
   total: TASKS.length,

@@ -1,5 +1,6 @@
 import type { CategoryId } from '../types';
 import { CATEGORIES } from './tasks';
+import { inSeasonWindow } from '../lib/seasonWindow';
 
 export type SeasonId = 'yilbasi' | 'sinav' | 'bahar' | 'bayram';
 
@@ -96,14 +97,17 @@ export const SEASON_BY_ID: Record<SeasonId, SeasonDef> = Object.fromEntries(
 ) as Record<SeasonId, SeasonDef>;
 
 function inWindow(date: Date, window: SeasonWindow): boolean {
-  const month = date.getMonth();
-  const day = date.getDate();
-  const value = month * 100 + day;
-  const start = window.startMonth * 100 + window.startDay;
-  const end = window.endMonth * 100 + window.endDay;
-  if (start <= end) return value >= start && value <= end;
-  // Yıl sınırını geçen pencere (ör. 1 Aralık – 6 Ocak)
-  return value >= start || value <= end;
+  return inSeasonWindow(date, window);
+}
+
+/** Bir tarihin verilen pencereye girip girmediği. */
+export function isWindowActive(window: SeasonWindow, date: Date = new Date()): boolean {
+  return inWindow(date, window);
+}
+
+/** Bir tarihin verilen sezon penceresinde olup olmadığı. */
+export function isSeasonWindowActive(season: SeasonDef, date: Date = new Date()): boolean {
+  return season.windows.some((window) => inWindow(date, window));
 }
 
 /** Bugün aktif olan sezon. Öncelik sırası SEASONS dizisidir. */

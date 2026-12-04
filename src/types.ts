@@ -117,6 +117,8 @@ export interface DayState {
   micro?: boolean;
   /** "Sonra" dendiyse zaman damgası; kutu silinmez, yarın da burada kalır. */
   postponedAt?: string;
+  /** Bu görev bir sezon hikâyesi bölümünden seçildiyse. */
+  story?: { arcId: string; chapterId: string };
   /** Health Connect adım verisi bugünkü hareket görevini doğruladı. */
   healthVerified?: boolean;
 }
@@ -200,6 +202,27 @@ export interface HealthState {
   lastVerifiedDay: string | null;
 }
 
+/** 0.18.0 · Sezonluk hikâye yayı: bir koşu, haftalık bölümler. */
+export interface StoryRun {
+  arcId: string;
+  /** Yerel günün başlangıcı; bölümler buradan 7 günde bir açılır. */
+  startedAt: string;
+  completedChapters: string[];
+  /** chapterId → tamamlanan görev kimliği. */
+  chapterTasks: Record<string, string>;
+  completedAt?: string;
+}
+
+export interface StoryHistoryEntry {
+  arcId: string;
+  completedAt: string;
+}
+
+export interface StoryState {
+  active: StoryRun | null;
+  history: StoryHistoryEntry[];
+}
+
 export interface AppState {
   version: number;
   profile: Profile;
@@ -245,6 +268,8 @@ export interface AppState {
   location: LocationState;
   /** 0.16.0 · Health Connect özeti (adım/uyku). */
   health: HealthState;
+  /** 0.18.0 · Sezonluk hikâye yayı ilerlemesi. */
+  story: StoryState;
   /** Oy verilen topluluk önerileri; aynı öneriye iki kez oy sayılmaz. */
   suggestionVotes: number[];
 }
