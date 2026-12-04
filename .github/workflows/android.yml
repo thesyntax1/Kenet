@@ -73,6 +73,10 @@ jobs:
             sed -n '/^FAILURE:/,/^\* Try:/p' gradle-build.log | head -20 | while IFS= read -r line; do
               echo "::error::${line//'%'/'%25'}"
             done
+            # Kotlin derleyici satırlarını da annotation yap; log indirme kapalı olsa da görünür.
+            grep -E '^e: ' gradle-build.log | head -20 | while IFS= read -r line; do
+              echo "::error::${line//'%'/'%25'}"
+            done
           fi
           exit "$status"
 
