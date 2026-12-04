@@ -61,6 +61,47 @@ await page.goto(`${base}/profil`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(500);
 await shot('06-profile');
 
+for (const [route, name] of [
+  ['/kesfet', '10-explore'],
+  ['/hikaye', '11-story'],
+  ['/kitap', '12-book'],
+  ['/ayarlar', '13-settings'],
+  ['/muze', '14-museum'],
+  ['/ozet', '15-summary'],
+]) {
+  await page.goto(`${base}${route}`, { waitUntil: 'networkidle' });
+  await page.waitForTimeout(450);
+  await shot(name);
+}
+
+// Açılmamış kutu: CTA ve hero'nun ilk bakıştaki dengesi.
+await page.goto(`${base}/`, { waitUntil: 'networkidle' });
+await page.evaluate(() => {
+  const raw = localStorage.getItem('kutucuk-state-v1');
+  if (!raw) return;
+  const parsed = JSON.parse(raw);
+  const state = parsed.state ?? parsed;
+  const days = Object.keys(state.days ?? {}).sort();
+  const today = days[days.length - 1];
+  if (today && state.days[today]) {
+    state.days[today].status = 'yeni';
+    delete state.days[today].openedAt;
+  }
+  localStorage.setItem('kutucuk-state-v1', JSON.stringify(parsed));
+});
+await page.reload({ waitUntil: 'networkidle' });
+await page.waitForTimeout(500);
+await shot('16-home-unopened');
+
+// Masaüstü çerçevesi.
+const desktop = await browser.newContext({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1, colorScheme: 'dark', locale: 'tr-TR' });
+const desktopPage = await desktop.newPage();
+await desktopPage.goto(`${base}/`, { waitUntil: 'networkidle' });
+await desktopPage.evaluate(() => document.fonts.ready);
+await desktopPage.waitForTimeout(500);
+await desktopPage.screenshot({ path: `${out}/17-desktop-home.png`, fullPage: false });
+await desktop.close();
+
 // Uzun sayfanın tamamı, taşma ve ritmi kontrol etmek için.
 await page.goto(`${base}/`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(400);
