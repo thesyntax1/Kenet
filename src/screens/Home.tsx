@@ -847,8 +847,6 @@ export function HomeScreen() {
         </div>
       </Sheet>
 
-      <div className="home-fade" aria-hidden />
-
       <Sheet
         open={inboxOpen}
         onClose={() => {
