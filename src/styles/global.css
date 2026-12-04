@@ -1055,12 +1055,12 @@ img {
   z-index: 70;
   background:
     radial-gradient(70% 50% at 50% 10%, color-mix(in srgb, var(--accent) 22%, transparent), transparent 70%),
-    #080705;
+    var(--ink);
   overflow-y: auto;
   padding: calc(24px + var(--safe-top)) 20px calc(28px + var(--safe-bottom));
   animation: fade 0.3s ease both;
 }
-.celebrate__inner { max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; min-height: 100%; }
+.celebrate__inner { position: relative; z-index: 2; max-width: 460px; margin: 0 auto; display: flex; flex-direction: column; min-height: 100%; }
 .result-spark {
   font-family: var(--font-display);
   font-size: 2rem;
@@ -1071,7 +1071,7 @@ img {
   position: fixed;
   inset: 0;
   pointer-events: none;
-  z-index: 71;
+  z-index: 1;
   overflow: hidden;
 }
 .confetti span {
