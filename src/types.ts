@@ -117,6 +117,8 @@ export interface DayState {
   micro?: boolean;
   /** "Sonra" dendiyse zaman damgası; kutu silinmez, yarın da burada kalır. */
   postponedAt?: string;
+  /** Health Connect adım verisi bugünkü hareket görevini doğruladı. */
+  healthVerified?: boolean;
 }
 
 export interface DailyMetaState {
@@ -179,6 +181,23 @@ export interface RitualRun {
   steps: RitualStepState[];
 }
 
+/** Konum tercihi; koordinatlar burada tutulmaz, yalnızca "evde/dışarıda" sonucu. */
+export interface LocationState {
+  enabled: boolean;
+  outside: boolean | null;
+  checkedAt: string | null;
+  method: 'manual' | 'device' | null;
+}
+
+/** Health Connect'ten okunan son değerler; yalnızca cihazda saklanır. */
+export interface HealthState {
+  connected: boolean;
+  steps: number | null;
+  sleepMinutes: number | null;
+  syncedAt: string | null;
+  lastVerifiedDay: string | null;
+}
+
 export interface AppState {
   version: number;
   profile: Profile;
@@ -220,6 +239,12 @@ export interface AppState {
   pendingSeasonal: string | null;
   /** Gün → görev kimliği: anonim topluluk sayacına katıldığın günler. */
   communitySteps: Record<string, string>;
+  /** 0.16.0 · Konum yalnızca cihazda: evde/dışarıda tercihi. */
+  location: LocationState;
+  /** 0.16.0 · Health Connect özeti (adım/uyku). */
+  health: HealthState;
+  /** Oy verilen topluluk önerileri; aynı öneriye iki kez oy sayılmaz. */
+  suggestionVotes: number[];
 }
 
 export type InboxKind = 'rozet' | 'seviye' | 'meydan' | 'sistem' | 'seri';

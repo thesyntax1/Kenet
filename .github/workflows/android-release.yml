@@ -34,37 +34,36 @@ jobs:
       - name: APK'yı yeniden adlandır
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.15.0-debug.apk
-          sha256sum artifacts/kutucuk-0.15.0-debug.apk | tee artifacts/SHA256SUMS.txt
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.16.0-debug.apk
+          sha256sum artifacts/kutucuk-0.16.0-debug.apk | tee artifacts/SHA256SUMS.txt
       - name: Sürüme ekle
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/kutucuk-0.15.0-debug.apk
+            artifacts/kutucuk-0.16.0-debug.apk
             artifacts/SHA256SUMS.txt
           name: Kutucuk ${{ github.ref_name }}
           body: |
-            **Kutucuk 0.15.0 — Android APK**
+            **Kutucuk 0.16.0 — Android APK**
 
             Her gün küçük bir kutu. İçinde bir görev değil, bir davet var.
 
             ### Bu sürümde
-            - Anonim topluluk sayacı: “Bugün 1.248 kişi küçük bir adım attı.” İsim, yorum ve sıralama yok.
-            - Haftalık özet cümlesi ve aylık 1080×1350 PNG kart.
-            - Kutucuk Müzesi: kartpostal vitrini, rozet duvarı, tema koleksiyonu, sezon köşesi.
-            - %5 gizli kutu ve yalnızca orada çıkan 8 özel görev.
-            - “Seni özledik” geri dönüş kutusu ve mikro mod (1 dakikalık görevler).
-            - Yılbaşı, sınav, bahar ve bayram sezon kutuları; dört sezonluk tema.
-            - Günde 1 ücretsiz “Değiştir” hakkı ve kutu silmeyen “Sonra” seçeneği.
+            - Yıllık Kutu Raporu: 7 sahne, geçen yıl karşılaştırması, cihazda kalan “yılın üç kelimesi” ve 1080×1350 paylaşım kartı.
+            - Kutu Kulübü: 5–10 kişilik küçük takım, üye sayısına göre büyüyen ortak haftalık hedef, katkı çubukları.
+            - Topluluk önerileri: oy sıralaması, “en çok oy” vitrini, Keşfet’te hızlı oylama; editör onayı görünür.
+            - Dışarı modu: isteğe bağlı, cihazda kalan ev/dışarıda kontrolü; koordinatlar sunucuya gitmez.
+            - Health Connect: gerçek adım ve uyku okuma, hareket görevini 1.200 adımda doğrulama.
+            - Konum ve sağlık izinleri için ayrı açıklama ekranı; izin kapatınca veri okunmaz.
 
             ### Kurulum
-            1. `kutucuk-0.15.0-debug.apk` dosyasını indir.
+            1. `kutucuk-0.16.0-debug.apk` dosyasını indir.
             2. Telefonda dosyayı aç; Android "bilinmeyen kaynaklardan yüklemeye izin ver" derse onayla.
             3. Kur → aç. İlk açılışta bildirim izni isteğe bağlıdır.
 
             ### Notlar
             - Bu bir **debug imzalı** APK'dır; doğrudan kurulur, Play Store gerektirmez. Mağaza dağıtımı için ayrı imzalı AAB üretilecek.
             - Uygulama çevrimiçi çalışır (Supabase) ama internet yokken de açılır; durum cihazda saklanır.
-            - Android 6.0 (API 23) ve üzeri.
+            - Android 8.0 (API 26) ve üzeri. Health Connect için Android 14 veya Health Connect uygulaması gerekir.
             - SHA-256: `SHA256SUMS.txt` içinde.
           generate_release_notes: false

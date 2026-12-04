@@ -39,6 +39,7 @@ const FriendsScreen = lazy(() => import('./screens/Friends').then((m) => ({ defa
 const ClanScreen = lazy(() => import('./screens/Clan').then((m) => ({ default: m.ClanScreen })));
 const ExploreScreen = lazy(() => import('./screens/Explore').then((m) => ({ default: m.ExploreScreen })));
 const RitualScreen = lazy(() => import('./screens/Ritual').then((m) => ({ default: m.RitualScreen })));
+const HealthScreen = lazy(() => import('./screens/Health').then((m) => ({ default: m.HealthScreen })));
 
 function RouteFallback() {
   return (
@@ -300,6 +301,7 @@ function Shell() {
           <Route path="/klan" element={<ClanScreen />} />
           <Route path="/kesfet" element={<ExploreScreen />} />
           <Route path="/ritual" element={<RitualScreen />} />
+          <Route path="/saglik" element={<HealthScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>

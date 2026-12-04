@@ -19,6 +19,8 @@ export interface RecommendationInput {
   season?: string;
   /** Mikro mod: yalnızca bir dakikalık görevler. */
   micro?: boolean;
+  /** Cihazdaki ev/dışarıda sonucu; koordinat içermez. null = bilinmiyor. */
+  outside?: boolean | null;
 }
 
 export interface Recommendation {
@@ -158,7 +160,19 @@ export function scoreTask(task: Task, input: RecommendationInput): { score: numb
     reasons.unshift('Gizli kutudan çıkan sürpriz bir görev');
   }
 
-  // 8) Fotoğraf önerisi — koleksiyon değeri
+  // 8) Konum sinyali — yalnızca "evde/dışarıda" bilgisi, koordinat yok.
+  if (input.outside === true) {
+    if (task.place === 'ev') score -= 2.6;
+    if (task.place === 'disari') {
+      score += 2.1;
+      reasons.unshift('Şu an dışarıdasın; bu davet oraya uygun');
+    }
+  } else if (input.outside === false) {
+    if (task.place === 'disari') score -= 0.9;
+    if (task.place === 'ev') score += 0.6;
+  }
+
+  // 9) Fotoğraf önerisi — koleksiyon değeri
   if (task.photo) score += 0.4;
 
   // Cezalar
@@ -169,7 +183,7 @@ export function scoreTask(task: Task, input: RecommendationInput): { score: numb
   const sameSubRecently = history.slice(-5).some((c) => c.sub === task.sub);
   if (sameSubRecently) score -= 0.7;
 
-  // 9) Duygu sinyali — görev sonrası işaretlenen hisler gerçek bir geri bildirim.
+  // 10) Duygu sinyali — görev sonrası işaretlenen hisler gerçek bir geri bildirim.
   const moodHistory = history.filter((c) => c.mood && daysAgo(c.at, now) <= 14);
   const hardHere = moodHistory.filter((c) => c.category === task.category && c.mood === 'zor').length;
   const goodHere = moodHistory.filter(

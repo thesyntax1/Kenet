@@ -26,6 +26,9 @@ import {
 } from 'lucide-react';
 import { BoxVisual } from '../components/BoxVisual';
 import { Button, Card, Chip, Progress, SectionTitle, Sheet, Stat } from '../components/ui';
+import { LocationCard } from '../components/LocationCard';
+import { HealthCard } from '../components/HealthCard';
+import { ClanHomeCard } from '../components/ClanHomeCard';
 import { AVATARS, BOXES, FRAMES, THEMES, THEME_BY_ID } from '../data/boxes';
 import { DAILY_MISSIONS, weeklyChallengeFor } from '../data/meta';
 import { RITUAL_BY_ID, suggestedRitual } from '../data/rituals';
@@ -511,6 +514,12 @@ export function HomeScreen() {
           Mikro görevler gerçekten ~1 dakika sürer. Kutu açıldıysa mod yarına geçer; bugünkü görev değişmez.
         </p>
       </Card>
+
+      <LocationCard />
+
+      <HealthCard />
+
+      <ClanHomeCard />
 
       <Card tight style={{ marginTop: 12 }}>
         <div className="row row--between" style={{ marginBottom: 8 }}>

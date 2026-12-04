@@ -506,12 +506,17 @@ export function SettingsScreen() {
             <div className="checklist">
               <div className="checklist__item"><ShieldCheck size={14} /><span>Fotoğraflar ve ses kayıtları cihazda kalır (IndexedDB).</span></div>
               <div className="checklist__item"><ShieldCheck size={14} /><span>Toplulukta yalnızca görev metni ve takma ad görünür.</span></div>
-              <div className="checklist__item"><ShieldCheck size={14} /><span>Yorum yok, konum yok, reklam takibi yok.</span></div>
+              <div className="checklist__item"><ShieldCheck size={14} /><span>Yorum yok, reklam takibi yok.</span></div>
+              <div className="checklist__item"><ShieldCheck size={14} /><span>Konum kapalıyken hiçbir konum okunmaz. Açarsan koordinatlar cihazında kalır; Kutucuk görmez, saklamaz, satmaz.</span></div>
+              <div className="checklist__item"><ShieldCheck size={14} /><span>Health Connect verisi cihazda okunur; sunucuya gönderilmez.</span></div>
               <div className="checklist__item"><ShieldCheck size={14} /><span>KVKK: veri indirme, düzeltme ve silme hakkın var.</span></div>
               <div className="checklist__item"><Cloud size={14} /><span>Oturum açıksa tamamlamalar sessizce yedeklenir (en fazla 5 dakikada bir).</span></div>
             </div>
             <div className="divider" />
             <div className="stack gap-8">
+              <Button variant="ghost" block onClick={() => navigate('/saglik')}>
+                <ShieldCheck size={16} /> Sağlık ve konum izinleri
+              </Button>
               <Button variant="ghost" block onClick={exportData}>
                 <Download size={16} /> Verilerimi indir (JSON)
               </Button>

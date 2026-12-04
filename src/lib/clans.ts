@@ -11,6 +11,8 @@ export interface ClanInfo {
   created_at: string;
   is_owner: boolean;
   weekly_total: number;
+  /** Üye sayısına göre ortak haftalık hedef (5–10 kişi). */
+  weekly_target?: number;
   rank: number;
   member_count: number;
   announcement?: string | null;
@@ -50,6 +52,12 @@ export interface ClanBoardRow {
   description: string;
   members: number;
   weekly: number;
+}
+
+/** Sunucudaki hedefle aynı kural: kişi başı 5 görev, 20–50 arası. */
+export function clanGoalTarget(memberCount: number, weeklyTarget?: number | null): number {
+  if (typeof weeklyTarget === 'number' && Number.isFinite(weeklyTarget)) return weeklyTarget;
+  return Math.max(20, Math.min(50, Math.round(memberCount) * 5));
 }
 
 async function rpc<T>(name: string, args: Record<string, unknown>): Promise<T | null> {
@@ -173,7 +181,7 @@ export async function fetchClanQuestStatus(
     ok: true,
     quest: {
       weekly: result.weekly ?? 0,
-      target: result.target ?? 120,
+      target: result.target ?? 25,
       reward: result.reward ?? 25,
       claimed: Boolean(result.claimed),
     },

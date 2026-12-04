@@ -10,7 +10,7 @@ import { shareOrCopy } from '../lib/share';
 import { yearlyWrap } from '../engine/stats';
 import { useGame } from '../store/useGame';
 
-const TOTAL_SLIDES = 5;
+const TOTAL_SLIDES = 7;
 
 export function WrapScreen() {
   const navigate = useNavigate();
@@ -100,7 +100,7 @@ export function WrapScreen() {
               ))}
             </select>
           ) : (
-            <Chip tone="accent"><Sparkles size={11} /> {wrap.total} kartpostal</Chip>
+            <Chip tone="accent"><Sparkles size={11} /> {wrap.total} küçük cesaret</Chip>
           )
         }
       />
@@ -113,8 +113,14 @@ export function WrapScreen() {
             <p className="small muted" style={{ maxWidth: 300, margin: '0 auto 20px' }}>{wrap.oneLine}</p>
             <div className="wrap__big">
               <span className="wrap__big-num">{wrap.total}</span>
-              <span className="wrap__big-label">kartpostal</span>
+              <span className="wrap__big-label">küçük cesaret</span>
             </div>
+            {wrap.change !== null && (
+              <div className="wrap__compare">
+                <strong>{wrap.change >= 0 ? '+' : ''}{wrap.change}%</strong>
+                <span>{wrap.year - 1} yılına göre · {wrap.previousTotal} kartpostal</span>
+              </div>
+            )}
             <div className="wrap__mini-stats">
               <div><strong>{wrap.activeDays}</strong><span>aktif gün</span></div>
               <div><strong>{wrap.longestStreak}</strong><span>en uzun seri</span></div>
@@ -189,6 +195,40 @@ export function WrapScreen() {
 
         {slide === 3 && (
           <section className="wrap__slide">
+            <div className="eyebrow">Senin kelimelerin</div>
+            <h2 className="h1" style={{ margin: '6px 0 14px' }}>Yılın üç kelimesi</h2>
+            {wrap.topWords.length === 0 ? (
+              <p className="small muted">
+                Bu yıl not ya da günlük yazmamışsın. Bir cümle bile yeter; kelimelerin burada birikir.
+              </p>
+            ) : (
+              <>
+                <div className="wrap__words">
+                  {wrap.topWords.map((item, index) => (
+                    <div key={item.word} className={`wrap__word wrap__word--${index + 1}`}>
+                      <strong>{item.word}</strong>
+                      <span>{item.count} kez</span>
+                    </div>
+                  ))}
+                </div>
+                <Card tight style={{ marginTop: 18 }}>
+                  <div className="tiny">
+                    Bu kelimeler yalnızca cihazındaki {wrap.notes} not ve {wrap.journalEntries} günlük yazısından çıkarıldı.
+                    Hiçbiri sunucuya gitmedi.
+                  </div>
+                </Card>
+              </>
+            )}
+            <p className="tiny" style={{ marginTop: 14, opacity: 0.8 }}>
+              {wrap.notes + wrap.journalEntries > 0
+                ? `${wrap.notes + wrap.journalEntries} yazıda en çok tekrar ettiğin kelimeler.`
+                : 'Kelime analizi için tek bir not yeterli.'}
+            </p>
+          </section>
+        )}
+
+        {slide === 4 && (
+          <section className="wrap__slide">
             <div className="eyebrow">Nasıl hissettin</div>
             <h2 className="h1" style={{ margin: '6px 0 14px' }}>Duyguların izi</h2>
             {moodTotal === 0 ? (
@@ -227,7 +267,7 @@ export function WrapScreen() {
           </section>
         )}
 
-        {slide === 4 && (
+        {slide === 5 && (
           <section className="wrap__slide">
             <div className="eyebrow">Küçük anlar</div>
             <h2 className="h1" style={{ margin: '6px 0 14px' }}>Aklında kalanlar</h2>
@@ -267,6 +307,34 @@ export function WrapScreen() {
             <p className="tiny" style={{ marginTop: 14, opacity: 0.8 }}>
               {wrap.sparks} kıvılcım · {wrap.xp} XP · {wrap.favoritesCount} favori kartpostal
             </p>
+          </section>
+        )}
+
+        {slide === 6 && (
+          <section className="wrap__slide wrap__slide--final">
+            <div className="eyebrow">Kapanış</div>
+            <h2 className="h1" style={{ margin: '6px 0 10px' }}>{wrap.year} senin için neydi?</h2>
+            <p className="small muted" style={{ maxWidth: 320, margin: '0 auto 18px' }}>{wrap.oneLine}</p>
+            <div className="wrap__final-grid">
+              <div><strong>{wrap.total}</strong><span>küçük cesaret</span></div>
+              <div><strong>{wrap.activeDays}</strong><span>gün</span></div>
+              <div><strong>{wrap.longestStreak}</strong><span>en uzun seri</span></div>
+              <div><strong>{wrap.topWords[0]?.word ?? '—'}</strong><span>yılın kelimesi</span></div>
+            </div>
+            {wrap.previousTotal > 0 && (
+              <Card tight style={{ marginTop: 16 }}>
+                <div className="tiny">
+                  {wrap.year - 1} yılında {wrap.previousTotal}, bu yıl {wrap.total} küçük cesaret.
+                  {wrap.change !== null
+                    ? ` ${wrap.change >= 0 ? 'Daha fazla' : 'Daha az'} görünse de önemli olan durmamış olman.`
+                    : ''}
+                </div>
+              </Card>
+            )}
+            <div className="wrap__final-note">
+              <Sparkles size={14} />
+              <span>Bu hikâye cihazında kaldı. Paylaşmak istersen yalnızca kartı sen seçersin.</span>
+            </div>
           </section>
         )}
       </div>
@@ -345,7 +413,7 @@ async function renderCard(wrap: ReturnType<typeof yearlyWrap>): Promise<Blob | n
   ctx.fillText(String(wrap.total), 86, 540);
   ctx.fillStyle = '#a9a3b8';
   ctx.font = '400 34px Arial, sans-serif';
-  ctx.fillText('kartpostal', 300, 540);
+  ctx.fillText('küçük cesaret', 300, 540);
 
   ctx.fillStyle = '#EDE7DC';
   ctx.font = '400 34px Georgia, serif';
@@ -355,7 +423,7 @@ async function renderCard(wrap: ReturnType<typeof yearlyWrap>): Promise<Blob | n
     ['Aktif gün', String(wrap.activeDays)],
     ['En uzun seri', `${wrap.longestStreak} gün`],
     ['Farklı görev', String(wrap.distinctTasks)],
-    ['Kıvılcım', String(wrap.sparks)],
+    ['Yılın kelimesi', wrap.topWords[0]?.word ?? '—'],
   ];
   rows.forEach(([label, value], index) => {
     const x = 90 + (index % 2) * 460;
@@ -385,7 +453,12 @@ async function renderCard(wrap: ReturnType<typeof yearlyWrap>): Promise<Blob | n
 
   ctx.fillStyle = '#6d6779';
   ctx.font = '400 24px Arial, sans-serif';
-  ctx.fillText('her gün küçük bir cesaret · kutucuk.app', 90, 1280);
+  ctx.fillText(
+    wrap.change !== null ? `${wrap.change >= 0 ? '+' : ''}${wrap.change}% · ${wrap.year - 1} yılına göre` : 'her gün küçük bir cesaret',
+    90,
+    1250,
+  );
+  ctx.fillText('kutucuk.app', 90, 1290);
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png', 0.95);

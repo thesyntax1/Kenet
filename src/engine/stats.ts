@@ -211,7 +211,33 @@ export interface YearlyWrap {
   lastDay: string | null;
   activeWeeks: number;
   oneLine: string;
+  /** Yalnızca cihazdaki not ve günlüklerden çıkarılan yılın kelimeleri. */
+  topWords: { word: string; count: number }[];
+  previousTotal: number;
+  change: number | null;
 }
+
+const STOP_WORDS = new Set([
+  'ama','ancak','artık','aslında','az','bazen','bazı','belki','ben','beni','benim','bir','biraz','birçok','bu','buna','bunu','bunun','çok','çünkü','da','daha','de','değil','diye','en','gibi','hem','her','hiç','için','ile','ise','kadar','ki','kim','mi','mu','nasıl','ne','neden','nerede','o','olarak','olan','oldu','olduğu','onu','onun','öyle','şey','şeyi','şu','ve','veya','ya','yani','yine','zaten','birşey','kendi','sadece','hep','bile','üzerine','sonra','önce','bugün','dün','yarın','görev','kutu','kutucuk','küçük','yaptım','oldı','oldu','ettim','çok'
+]);
+
+/** Türkçe harfleri koruyarak yılın en sık kelimelerini çıkarır; ağ yok, yalnızca cihaz. */
+export function topYearWords(texts: string[], limit = 3): { word: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const text of texts) {
+    for (const raw of text.toLocaleLowerCase('tr-TR').split(/[^a-zçğıöşüâîû]+/i)) {
+      const word = raw.trim();
+      if (word.length < 4 || STOP_WORDS.has(word)) continue;
+      counts.set(word, (counts.get(word) ?? 0) + 1);
+    }
+  }
+  return [...counts.entries()]
+    .filter(([, count]) => count >= 1)
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'tr'))
+    .slice(0, limit)
+    .map(([word, count]) => ({ word, count }));
+}
+
 
 export function yearlyWrap(state: AppState, year = new Date().getFullYear()): YearlyWrap {
   const prefix = String(year);
@@ -243,6 +269,13 @@ export function yearlyWrap(state: AppState, year = new Date().getFullYear()): Ye
   const journalEntries = state.journal.filter((entry) => entry.day.startsWith(prefix)).length;
   const challenges = Object.values(state.challenges).filter((c) => c.done && (c.at ?? '').startsWith(prefix)).length;
   const topCategoryName = topCategory ? CATEGORIES[topCategory].name : null;
+  const yearTexts = [
+    ...items.map((item) => item.note ?? ''),
+    ...state.journal.filter((entry) => entry.day.startsWith(prefix)).map((entry) => entry.text),
+  ].filter(Boolean);
+  const topWords = topYearWords(yearTexts);
+  const previousTotal = state.completions.filter((c) => c.day.startsWith(String(year - 1))).length;
+  const change = previousTotal > 0 ? Math.round(((items.length - previousTotal) / previousTotal) * 100) : null;
 
   let oneLine: string;
   if (!items.length) {
@@ -281,6 +314,9 @@ export function yearlyWrap(state: AppState, year = new Date().getFullYear()): Ye
     lastDay: items[items.length - 1]?.day ?? null,
     activeWeeks: weeksActive,
     oneLine,
+    topWords,
+    previousTotal,
+    change,
   };
 }
 

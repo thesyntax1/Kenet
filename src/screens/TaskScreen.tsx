@@ -9,6 +9,7 @@ import {
   Pause,
   Play,
   RefreshCw,
+  Footprints,
   Search,
   ShieldCheck,
   Sparkles,
@@ -29,6 +30,8 @@ import { compressImage, audioKey, photoKey, saveMedia } from '../lib/media';
 import { rerollRights, useGame } from '../store/useGame';
 import { fetchCommunityPulse, recordCommunityStep, type CommunityPulse } from '../lib/community';
 import { SEASON_BY_ID } from '../data/seasons';
+import { HEALTH_STEP_TARGET, healthVerifiesTask, isHealthVerifiableTask, stepProgress } from '../engine/health';
+import { readHealthToday } from '../lib/health';
 
 const TIMER_SECONDS = { kisa: 120, orta: 600, uzun: 1800 } as const;
 
@@ -67,6 +70,7 @@ export function TaskScreen() {
   const [rerollConfirm, setRerollConfirm] = useState(false);
   const [pulse, setPulse] = useState<CommunityPulse | null>(null);
   const [busy, setBusy] = useState(false);
+  const [healthBusy, setHealthBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
@@ -284,6 +288,52 @@ export function TaskScreen() {
               {isSecretTask(task) && <Chip tone="accent">🔮 gizli kutu sürprizi</Chip>}
               {task.photo && <Chip tone="accent"><Camera size={12} /> fotoğraf önerilir</Chip>}
             </div>
+            {isHealthVerifiableTask(task) && (state.health.connected || day?.healthVerified) && (
+              <div className="health-verify" style={{ marginTop: 10, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--card)' }}>
+                <div className="row row--between">
+                  <div className="row" style={{ gap: 6 }}>
+                    <Footprints size={14} color={day?.healthVerified ? 'var(--good)' : 'var(--accent)'} />
+                    <span className="tiny strong">
+                      {day?.healthVerified ? 'Health Connect doğruladı' : 'Adımla doğrulanabilir'}
+                    </span>
+                  </div>
+                  <span className="tiny">{Math.min(state.health.steps ?? 0, HEALTH_STEP_TARGET)}/{HEALTH_STEP_TARGET} adım</span>
+                </div>
+                <Progress value={stepProgress(state.health.steps)} />
+                <div className="row row--between" style={{ marginTop: 7, gap: 8 }}>
+                  <span className="tiny">
+                    {day?.healthVerified
+                      ? 'Bu görev bugün adımınla doğrulandı. Yine de kendi ritminde tamamla.'
+                      : healthVerifiesTask(task, state.health.steps)
+                        ? 'Adımın yeterli; yenile de doğrulansın.'
+                        : '10 dakikalık yürüyüş yaklaşık 1.200 adım.'}
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn--quiet"
+                    disabled={healthBusy}
+                    style={{ fontSize: '0.68rem', padding: '3px 0', flex: 'none' }}
+                    onClick={async () => {
+                      setHealthBusy(true);
+                      const result = await readHealthToday();
+                      setHealthBusy(false);
+                      if (!result.ok) {
+                        state.notify(result.message, 'soft');
+                        return;
+                      }
+                      state.setHealth({
+                        connected: true,
+                        steps: result.reading.steps,
+                        sleepMinutes: result.reading.sleepMinutes,
+                        syncedAt: result.reading.syncedAt,
+                      });
+                    }}
+                  >
+                    {healthBusy ? 'Okunuyor…' : 'Yenile'}
+                  </button>
+                </div>
+              </div>
+            )}
             <button type="button" className="why-link" onClick={() => setWhyOpen(true)}>
               <Info size={13} /> Neden bu görev? · kural tabanlı, reklam yok
             </button>

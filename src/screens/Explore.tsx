@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CalendarPlus, Clock, Compass, Search, Shuffle, Sparkles, Star } from 'lucide-react';
 import { Button, Card, Chip, EmptyState, ScreenHeader, Segmented, Sheet } from '../components/ui';
+import { SuggestionSpotlight } from '../components/SuggestionSpotlight';
 import {
   CATEGORIES,
   CATEGORY_ORDER,
@@ -227,6 +228,8 @@ export function ExploreScreen() {
           })}
         </div>
       )}
+
+      <SuggestionSpotlight />
 
       <Card tight style={{ marginTop: 18 }}>
         <div className="row" style={{ gap: 9 }}>

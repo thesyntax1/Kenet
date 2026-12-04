@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import App from '../App';
 import { dayKey, weekStartKey } from '../lib/date';
 import { rerollRights, useGame } from '../store/useGame';
@@ -60,7 +60,28 @@ describe('uygulama açılışı', () => {
     window.history.replaceState({}, '', '/yil');
     render(<App />);
     expect((await screen.findAllByText(/Yıllık hikâye/)).length).toBeGreaterThan(0);
-    expect(await screen.findByText('kartpostal')).toBeTruthy();
+    expect(await screen.findByText('küçük cesaret')).toBeTruthy();
+    for (let i = 0; i < 3; i += 1) fireEvent.click(screen.getByRole('button', { name: /Devam/ }));
+    expect(await screen.findByText('Yılın üç kelimesi')).toBeTruthy();
+  });
+
+  it('sağlık ekranı web’de sahte veri üretmediğini açıklar', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/saglik');
+    render(<App />);
+    expect(await screen.findByText('Health Connect · yalnızca cihazda')).toBeTruthy();
+    expect(await screen.findByText(/tarayıcıda gerçek sağlık verisi okumaz/i)).toBeTruthy();
+  });
+
+  it('ana ekranda konumun cihazda kaldığı yazar', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/');
+    render(<App />);
+    expect((await screen.findAllByText(/Konumun cihazında kalır/)).length).toBeGreaterThan(0);
   });
 
   it('bozuk yerel veri uygulamayı kilitlemez', async () => {

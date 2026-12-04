@@ -7,7 +7,7 @@ import { copyText } from '../lib/diagnostics';
 import { shareOrCopy } from '../lib/share';
 import {
   claimClanQuest,
-  claimClanReward,
+  clanGoalTarget,
   createClan,
   deleteClanMessage,
   fetchClanLeaderboard,
@@ -191,8 +191,8 @@ export function ClanScreen() {
           <div className="row" style={{ gap: 10 }}>
             <span style={{ fontSize: 30 }}>🏕️</span>
             <div className="grow">
-              <div className="h3" style={{ fontSize: '1.1rem' }}>Kendi kulübünü kur</div>
-              <div className="tiny">Bir isim, kısa bir etiket ve davet kodu. 30 kişiye kadar.</div>
+              <div className="h3" style={{ fontSize: '1.1rem' }}>Kendi Kutu Kulübünü kur</div>
+              <div className="tiny">5–10 kişilik küçük bir takım. Ortak haftalık hedef, baskı yok.</div>
             </div>
           </div>
           <div className="stack gap-8" style={{ marginTop: 14 }}>
@@ -229,7 +229,9 @@ export function ClanScreen() {
               <LogIn size={16} /> Katıl
             </Button>
           </div>
-          <p className="tiny" style={{ margin: '8px 0 0' }}>Herkes aynı anda yalnızca bir kulüpte olabilir.</p>
+          <p className="tiny" style={{ margin: '8px 0 0', lineHeight: 1.45 }}>
+            Herkes aynı anda yalnızca bir kulüpte olabilir. Kulüpler 10 kişiyle sınırlı; küçük takımda herkes görünür.
+          </p>
         </Card>
 
         <section style={{ marginTop: 22 }}>
@@ -263,12 +265,17 @@ export function ClanScreen() {
   }
 
   const sortedMembers = members.slice().sort((a, b) => (a.role === b.role ? b.weekly - a.weekly : a.role === 'kurucu' ? -1 : 1));
+  const goalTarget = quest?.target ?? clanGoalTarget(clan.member_count, clan.weekly_target);
+  const goalWeekly = quest?.weekly ?? clan.weekly_total;
+  const maxMemberWeekly = Math.max(1, ...members.map((member) => member.weekly));
+  const myWeekly = members.find((member) => member.me)?.weekly ?? 0;
+  const myShare = goalWeekly > 0 ? Math.round((myWeekly / goalWeekly) * 100) : 0;
 
   return (
     <div className="screen screen--no-tabs">
       <ScreenHeader
         title={clan.name}
-        subtitle={`[${clan.tag}] · ${clan.member_count} üye`}
+        subtitle={`Kutu Kulübü · [${clan.tag}] · ${clan.member_count}/10 üye`}
         back={() => navigate('/sosyal')}
         right={<Chip tone="accent"><Trophy size={11} /> #{clan.rank}</Chip>}
       />
@@ -276,8 +283,8 @@ export function ClanScreen() {
       <Card glow style={{ padding: 18 }}>
         <div className="row row--between" style={{ alignItems: 'flex-start' }}>
           <div className="grow" style={{ minWidth: 0 }}>
-            <div className="eyebrow">Haftalık kulüp puanı</div>
-            <div className="h1" style={{ fontSize: '2.1rem', margin: '2px 0' }}>{clan.weekly_total}</div>
+            <div className="eyebrow">Haftalık ortak hedef</div>
+            <div className="h1" style={{ fontSize: '2.1rem', margin: '2px 0' }}>{goalWeekly}<span style={{ fontSize: '1rem', color: 'var(--muted-2)' }}>/{goalTarget}</span></div>
             <div className="tiny">{clan.description || 'Küçük adımlar, birlikte.'}</div>
           </div>
           <div className="stack gap-6">
@@ -287,28 +294,17 @@ export function ClanScreen() {
         </div>
         <div style={{ marginTop: 10 }}>
           <div className="row row--between" style={{ marginBottom: 5 }}>
-            <span className="tiny">Haftalık kulüp hedefi</span>
-            <span className="tiny">{clan.weekly_total}/50</span>
+            <span className="tiny">Bu hafta birlikte</span>
+            <span className="tiny">{goalWeekly}/{goalTarget} görev</span>
           </div>
-          <Progress value={Math.min(1, clan.weekly_total / 50)} />
+          <Progress value={Math.min(1, goalWeekly / Math.max(1, goalTarget))} />
           <div className="row row--between" style={{ marginTop: 4 }}>
             <span className="tiny">
-              {clan.weekly_total >= 50 ? 'Hedef tamam, kulüp bu hafta güçlü.' : `Hedefe ${50 - clan.weekly_total} görev kaldı.`}
+              {goalWeekly >= goalTarget
+                ? 'Hedef tamam. Kutlama büyük değil, sadece birlikte.'
+                : `Hedefe ${goalTarget - goalWeekly} görev kaldı. Kimse tek başına yetişmek zorunda değil.`}
             </span>
-            {clan.weekly_total >= 50 && (
-              <button
-                type="button"
-                className="btn btn--soft"
-                style={{ fontSize: '0.7rem', padding: '5px 9px' }}
-                onClick={async () => {
-                  const result = await claimClanReward(device);
-                  if (result.ok) state.grantSparks(result.reward, 'Kulüp haftalık ödülü');
-                  else state.notify(result.message, 'soft');
-                }}
-              >
-                Ödülü al (+40)
-              </button>
-            )}
+            <span className="tiny">senin katkın %{myShare}</span>
           </div>
         </div>
         <div className="row" style={{ gap: 8, marginTop: 12 }}>
@@ -373,20 +369,20 @@ export function ClanScreen() {
           <div className="row row--between" style={{ marginBottom: 8 }}>
             <div className="row" style={{ gap: 8 }}>
               <Target size={15} color="var(--good)" />
-              <span className="small strong">Haftalık kulüp görevi</span>
+              <span className="small strong">Ortak haftalık görev</span>
             </div>
-            <span className="tiny">{quest.weekly}/{quest.target}</span>
+            <span className="tiny">{quest.weekly}/{goalTarget}</span>
           </div>
-          <Progress value={Math.min(1, quest.weekly / Math.max(1, quest.target))} />
+          <Progress value={Math.min(1, quest.weekly / Math.max(1, goalTarget))} />
           <div className="row row--between" style={{ marginTop: 8 }}>
             <span className="tiny">
               {quest.claimed
-                ? 'Bu haftanın görev ödülünü aldın.'
-                : quest.weekly >= quest.target
+                ? 'Bu haftanın ortak ödülünü aldın.'
+                : quest.weekly >= goalTarget
                   ? 'Hedef tamam! Ödülünü alabilirsin.'
-                  : `Hedefe ${quest.target - quest.weekly} görev kaldı.`}
+                  : `Hedefe ${goalTarget - quest.weekly} görev kaldı.`}
             </span>
-            {!quest.claimed && quest.weekly >= quest.target && (
+            {!quest.claimed && quest.weekly >= goalTarget && (
               <Button
                 variant="soft"
                 disabled={questBusy}
@@ -407,16 +403,17 @@ export function ClanScreen() {
               </Button>
             )}
           </div>
-          <p className="tiny" style={{ margin: '6px 0 0' }}>
-            Kulüpteki her üye haftada bir kez alabilir. Hedef, üyelerin haftalık görev toplamıdır.
+          <p className="tiny" style={{ margin: '6px 0 0', lineHeight: 1.45 }}>
+            Hedef üye sayısına göre büyür (kişi başı 5 görev, en az 20 en çok 50). Kulüpteki her üye haftada bir kez
+            +25 kıvılcım alır. Kimseye “hedefe ulaşmadın” denmez; küçük takım, küçük adımlar.
           </p>
         </Card>
       )}
 
       <div className="stats-row" style={{ marginTop: 12 }}>
-        <Stat value={clan.member_count} label="üye" />
-        <Stat value={clan.weekly_total} label="haftalık" />
-        <Stat value={`#${clan.rank}`} label="sıra" />
+        <Stat value={`${clan.member_count}/10`} label="üye" />
+        <Stat value={goalWeekly} label="haftalık" />
+        <Stat value={`%${myShare}`} label="senin katkın" />
       </div>
 
       <Segmented
@@ -498,6 +495,9 @@ export function ClanScreen() {
                     {member.me ? ' (sen)' : ''}
                   </div>
                   <div className="tiny">Seviye {member.level} · {member.streak} gün seri · toplam {member.total}</div>
+                  <div className="clan-contrib" aria-hidden="true">
+                    <span style={{ width: `${Math.max(member.weekly ? 6 : 0, (member.weekly / maxMemberWeekly) * 100)}%` }} />
+                  </div>
                 </div>
                 {member.role === 'kurucu' && <Chip tone="accent"><Crown size={11} /> kurucu</Chip>}
                 <span className="pill">{member.weekly}</span>

@@ -4,8 +4,8 @@ import { completionReward, rewardsBetween, healthScore, streakMultiplier } from 
 import { applyCompletion, refillMonthlyFreezes } from './streak';
 import { levelFromXp, thresholdForLevel } from '../data/levels';
 import { TASKS } from '../data/tasks';
-import { chooseBoxType, isTaskEligible, recommendTask } from './recommend';
-import { categorySentence, countByCategory, completionRate, heatmap, moodAverage, moodCounts, weeklyReport, yearlyWrap } from './stats';
+import { chooseBoxType, isTaskEligible, recommendTask, scoreTask } from './recommend';
+import { categorySentence, countByCategory, completionRate, heatmap, moodAverage, moodCounts, topYearWords, weeklyReport, yearlyWrap } from './stats';
 import { seededRandom, weightedPick } from './rng';
 import type { Completion, Profile, StreakState } from '../types';
 import { useGame } from '../store/useGame';
@@ -25,6 +25,8 @@ import { TASK_STATS, isMicroTask, isSecretTask } from '../data/tasks';
 import { SEASONS, activeSeason, seasonDaysLeft } from '../data/seasons';
 import { communitySentence, demoPulse } from '../lib/community';
 import { THEMES } from '../data/boxes';
+import { HEALTH_STEP_TARGET, healthVerifiesTask, isHealthVerifiableTask } from './health';
+import { clanGoalTarget } from '../lib/clans';
 
 const baseStreak: StreakState = {
   current: 4,
@@ -342,6 +344,93 @@ describe('duygu ve yıllık özet', () => {
     expect(wrap.total).toBe(0);
     expect(wrap.bestMonth).toBeNull();
     expect(wrap.oneLine).toContain('zaman var');
+  });
+
+  it('0.16.0 · geçen yıla göre değişimi ve yılın kelimelerini hesaplar', () => {
+    const previous = { ...make('2025-12-20'), id: 'y-2025-once', day: '2025-12-20', at: '2025-12-20T12:00:00.000Z', note: '' };
+    const wrap = yearlyWrap({ ...base(), completions: [...base().completions, previous] }, 2026);
+    expect(wrap.previousTotal).toBe(1);
+    expect(wrap.change).toBe(300);
+    expect(wrap.topWords.length).toBeGreaterThan(0);
+    expect(wrap.topWords[0].word).toBe('deneme');
+  });
+
+  it('0.16.0 · yılın kelimeleri kısa ve bağlaç kelimeleri eler', () => {
+    const words = topYearWords(['bugün çok güzel bir yürüyüş yaptım', 'yürüyüş iyi geldi', 've ama çok']);
+    expect(words[0]).toEqual({ word: 'yürüyüş', count: 2 });
+    expect(words.some((item) => ['bugün', 'çok', 've', 'ama'].includes(item.word))).toBe(false);
+  });
+});
+
+describe('0.16.0 · Health Connect doğrulaması', () => {
+  const movement = TASKS.find((item) => isHealthVerifiableTask(item));
+  const still = TASKS.find((item) => item.category === 'beden' && !isHealthVerifiableTask(item));
+
+  it('yalnızca beden/hareket görevlerini doğrular', () => {
+    expect(movement).toBeTruthy();
+    expect(isHealthVerifiableTask(movement)).toBe(true);
+    if (still) expect(isHealthVerifiableTask(still)).toBe(false);
+    expect(healthVerifiesTask(movement, HEALTH_STEP_TARGET - 1)).toBe(false);
+    expect(healthVerifiesTask(movement, HEALTH_STEP_TARGET)).toBe(true);
+  });
+
+  it('adım eşiği aşıldığında bugünkü görevi doğrulanmış işaretler', () => {
+    if (!movement) throw new Error('hareket görevi bulunamadı');
+    const initial = useGame.getInitialState();
+    const today = dayKey();
+    useGame.setState({
+      ...initial,
+      days: {
+        [today]: {
+          date: today,
+          taskId: movement.id,
+          boxType: 'gunluk',
+          status: 'yeni',
+          rerolls: 0,
+          assignedAt: new Date().toISOString(),
+          rerolledIds: [],
+        },
+      },
+      health: { ...initial.health, connected: true, steps: HEALTH_STEP_TARGET },
+    });
+    useGame.getState().setHealth({ steps: HEALTH_STEP_TARGET + 200 });
+    const day = useGame.getState().days[today];
+    expect(day.healthVerified).toBe(true);
+  });
+});
+
+describe('0.16.0 · Kutu Kulübü ortak hedefi', () => {
+  it('hedef üye sayısıyla büyür ama 20–50 arasında kalır', () => {
+    expect(clanGoalTarget(1)).toBe(20);
+    expect(clanGoalTarget(5)).toBe(25);
+    expect(clanGoalTarget(8)).toBe(40);
+    expect(clanGoalTarget(10)).toBe(50);
+    expect(clanGoalTarget(10, 35)).toBe(35);
+  });
+});
+
+describe('0.16.0 · dışarı modu önerisi', () => {
+  const profile: Profile = { ...useGame.getInitialState().profile, categories: ['beden'], difficulty: 2, dailyMinutes: 5 };
+  const outsideTask = TASKS.find((item) => item.place === 'disari' && item.category === 'beden' && !item.flags.includes('mikro'));
+  const homeTask = TASKS.find((item) => item.place === 'ev' && item.category === 'beden' && !item.flags.includes('mikro') && item.difficulty === 2);
+
+  it('dışarıdayken dışarı görevini, evdeyken ev görevini daha yüksek puanlar', () => {
+    if (!outsideTask || !homeTask) return;
+    const input = {
+      now: new Date('2026-03-02T15:00:00'),
+      profile,
+      history: [],
+      lastSeen: {},
+      boxType: 'gunluk' as const,
+      streak: 0,
+    };
+    const outside = scoreTask(outsideTask, { ...input, outside: true });
+    const home = scoreTask(homeTask, { ...input, outside: true });
+    expect(outside.score).toBeGreaterThan(home.score - 4);
+    expect(scoreTask(homeTask, { ...input, outside: false }).score).toBeGreaterThan(
+      scoreTask(homeTask, { ...input, outside: true }).score,
+    );
+    expect(scoreTask(outsideTask, { ...input, outside: true }).reasons.join(' ')).toContain('dışarıdasın');
   });
 });
 

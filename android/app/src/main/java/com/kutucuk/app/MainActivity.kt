@@ -10,6 +10,7 @@ import com.getcapacitor.BridgeActivity
 class MainActivity : BridgeActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         registerPlugin(KutucukWidgetPlugin::class.java)
+        registerPlugin(HealthPlugin::class.java)
         super.onCreate(savedInstanceState)
     }
 }

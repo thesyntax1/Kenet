@@ -9,6 +9,7 @@ import { applyCompletion, refillMonthlyFreezes } from '../engine/streak';
 import { badgeStats } from '../engine/stats';
 import { completionReward, rewardsBetween } from '../engine/progression';
 import { recommendTask, chooseBoxType } from '../engine/recommend';
+import { healthVerifiesTask } from '../engine/health';
 import { randomId } from '../engine/rng';
 import { addDays, dayKey, daysBetween, weekStartKey } from '../lib/date';
 import { RITUAL_BY_ID } from '../data/rituals';
@@ -23,7 +24,9 @@ import type {
   InboxItem,
   BreathSession,
   Energy,
+  HealthState,
   JournalEntry,
+  LocationState,
   MoodId,
   Preferences,
   Profile,
@@ -103,6 +106,9 @@ function defaultState(): AppState {
     seasonClaims: [],
     pendingSeasonal: null,
     communitySteps: {},
+    location: { enabled: false, outside: null, checkedAt: null, method: null },
+    health: { connected: false, steps: null, sleepMinutes: null, syncedAt: null, lastVerifiedDay: null },
+    suggestionVotes: [],
   };
 }
 
@@ -175,6 +181,14 @@ interface GameActions {
   /** Sezon kutusunu al: tema + kıvılcım + sezonluk görev. */
   claimSeasonalBox: () => { ok: boolean; message: string; sparks?: number; themeId?: string };
   markCommunityStep: (day: string, taskId: string) => void;
+  /** Konum özelliğini aç/kapat; kapalıyken hiçbir konum okunmaz. */
+  setLocationEnabled: (enabled: boolean) => void;
+  /** "Evdeyim/dışarıdayım" sonucunu uygula; açılmamış kutuyu yeniden seçer. */
+  setOutsideMode: (outside: boolean | null, method?: 'manual' | 'device') => void;
+  /** Health Connect özetini yaz; hareket görevini otomatik doğrular. */
+  setHealth: (patch: Partial<HealthState>) => void;
+  /** Aynı öneriye ikinci oy verilmesini engeller. */
+  markSuggestionVote: (id: number) => void;
 }
 
 export function rarityForBox(box: BoxType): Rarity {
@@ -200,12 +214,13 @@ function buildDay(
   boxType: BoxType,
   exclude: string[],
   attempt = 0,
-  opts: { gentle?: boolean; season?: string; micro?: boolean; date?: string } = {},
+  opts: { gentle?: boolean; season?: string; micro?: boolean; date?: string; outside?: boolean | null } = {},
 ): DayState {
   const gentle = Boolean(opts.gentle);
   const season = opts.season;
   // Sezon kutusu her zaman önceliklidir; mikro bayrağı yalnızca açıkça verilirse ya da yeni gün kurulurken uygulanır.
   const micro = !season && ('micro' in opts ? Boolean(opts.micro) : state.microMode);
+  const outside = 'outside' in opts ? opts.outside : state.location.enabled ? state.location.outside : null;
   const today = opts.date ?? dayKey();
   const lastSeen = state.seen;
   const recentFailures = state.failures
@@ -221,9 +236,10 @@ function buildDay(
     boxType,
     streak: state.streak.current,
     energy: gentle ? 'nazik' : state.energy,
-    seedKey: `${today}:${boxType}:${attempt}${gentle ? ':gentle' : ''}${micro ? ':mikro' : ''}${season ? `:${season}` : ''}`,
+    seedKey: `${today}:${boxType}:${attempt}${gentle ? ':gentle' : ''}${micro ? ':mikro' : ''}${outside === true ? ':disari' : outside === false ? ':ev' : ''}${season ? `:${season}` : ''}`,
     season,
     micro,
+    outside,
   });
   return {
     date: today,
@@ -1149,6 +1165,80 @@ export const useGame = create<AppState & GameActions>()(
         set({ communitySteps: Object.fromEntries(entries) });
       },
 
+      setLocationEnabled: (enabled) => {
+        set((state) => ({
+          location: { ...state.location, enabled, outside: enabled ? state.location.outside : null, method: enabled ? state.location.method : null },
+          toast: {
+            id: randomId('toast'),
+            text: enabled
+              ? 'Konum tercihi açık. Koordinatların cihazında kalır; Kutucuk görmez.'
+              : 'Konum tercihi kapandı. Konumun artık okunmaz.',
+            tone: 'soft',
+          },
+        }));
+      },
+
+      setOutsideMode: (outside, method = 'manual') => {
+        const state = get();
+        const today = dayKey();
+        const day = state.days[today];
+        const checkedAt = new Date().toISOString();
+        const location: LocationState = { enabled: true, outside, checkedAt, method };
+        let days = state.days;
+        let seen = state.seen;
+        if (outside !== null && day && !day.openedAt && !day.season) {
+          const rebuilt = buildDay({ ...state, location }, day.boxType, [], 0, {
+            micro: day.micro,
+            gentle: day.gentle,
+            outside,
+          });
+          days = { ...state.days, [today]: rebuilt };
+          seen = { ...state.seen, [rebuilt.taskId as string]: today };
+        }
+        const label = outside === true ? 'Dışarı modu açık' : outside === false ? 'Ev modu açık' : 'Konum belirsiz';
+        set({
+          location,
+          days,
+          seen,
+          toast: {
+            id: randomId('toast'),
+            text: day?.openedAt
+              ? `${label}. Bugünün kutusu açıldı; yarın bu tercih uygulanır.`
+              : `${label}. Öneriler buna göre seçildi.`,
+            tone: 'soft',
+          },
+        });
+      },
+
+      setHealth: (patch) => {
+        const state = get();
+        const health: HealthState = { ...state.health, ...patch };
+        const today = dayKey();
+        const day = state.days[today];
+        const task = day?.taskId ? TASK_BY_ID[day.taskId] : null;
+        const nowVerified = health.connected && healthVerifiesTask(task, health.steps);
+        let days = state.days;
+        let lastVerifiedDay = health.lastVerifiedDay;
+        if (nowVerified && day && !day.healthVerified) {
+          days = { ...state.days, [today]: { ...day, healthVerified: true } };
+          lastVerifiedDay = today;
+          health.lastVerifiedDay = today;
+        }
+        set({
+          health,
+          days,
+          toast: nowVerified && !day?.healthVerified
+            ? { id: randomId('toast'), text: `Health Connect doğruladı: bugün ${health.steps} adım.`, tone: 'success' }
+            : state.toast,
+        });
+      },
+
+      markSuggestionVote: (id) => {
+        set((state) => ({
+          suggestionVotes: state.suggestionVotes.includes(id) ? state.suggestionVotes : [...state.suggestionVotes, id].slice(-200),
+        }));
+      },
+
       exportState: () => JSON.stringify(get(), null, 2),
 
       importState: (data) => {
@@ -1216,6 +1306,17 @@ export const useGame = create<AppState & GameActions>()(
             p.communitySteps && typeof p.communitySteps === 'object' && !Array.isArray(p.communitySteps)
               ? p.communitySteps
               : current.communitySteps,
+          location:
+            p.location && typeof p.location === 'object'
+              ? { ...current.location, ...p.location, enabled: Boolean(p.location.enabled) }
+              : current.location,
+          health:
+            p.health && typeof p.health === 'object'
+              ? { ...current.health, ...p.health, connected: Boolean(p.health.connected) }
+              : current.health,
+          suggestionVotes: Array.isArray(p.suggestionVotes)
+            ? p.suggestionVotes.filter((id): id is number => typeof id === 'number')
+            : current.suggestionVotes,
           toast: null,
           lastResult: null,
         };

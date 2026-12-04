@@ -96,16 +96,16 @@ Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.15.0-debug.apk` (~6,7 MB, SHA-256 dosyası yanında).
+`kutucuk-0.16.0-debug.apk` (~6,7 MB, SHA-256 dosyası yanında).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.15.0-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.16.0-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.15.0`) otomatik olarak GitHub Release'e APK ekler.
+Etiketli sürümler (`android-v0.16.0`) otomatik olarak GitHub Release'e APK ekler.
 
 ### Yerelde derleme
 
@@ -196,6 +196,9 @@ favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, m
       ruh hali şeridi, 3 tema + 4 çerçeve + 3 avatar, Kotlin Hızlı Ayarlar kutucuğu
 - [x] **0.15.0:** açılış töreni (ses + haptik + animasyon), nazik kutu, dondurucu düğmesi, şeffaf “neden bu görev?” kartı,
       fotoğraflı kartpostalların PNG paylaşımı, arkadaşa kutu gönderme, anonim zafer kartı
+- [x] **0.16.0:** 7 sahneli Yıllık Kutu Raporu (geçen yıl + yılın kelimeleri), 5–10 kişilik Kutu Kulübü ve
+      üye sayısına göre ortak haftalık hedef, öneri oylama vitrini, cihazda kalan dışarı modu,
+      Health Connect ile adım/uyku okuma ve hareket görevi doğrulaması
 - [x] Canlı sohbet (Meydan), uygulama içi bildirim merkezi
 - [x] Enerji modu, haftalık hedef, nefes molası, yolculuk, analiz, anılar, CSV
 - [x] Arkadaşlar (kod, istek, dürtme) ve kulüpler (sıralama, üyeler, kulüp sohbeti)

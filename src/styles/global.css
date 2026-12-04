@@ -1037,6 +1037,7 @@ img {
   flex: none;
 }
 .avatar--sm { width: 34px; height: 34px; font-size: 16px; }
+.avatar--xs { width: 24px; height: 24px; font-size: 12px; flex: none; }
 .avatar--lg { width: 64px; height: 64px; font-size: 30px; }
 .feed-card { padding: 15px; }
 .feed-card__text {
@@ -1468,6 +1469,71 @@ img {
 .wrap__memory > span:first-child { font-size: 1.3rem; }
 .wrap__memory strong { font-family: var(--font-display); font-size: 1.5rem; }
 .wrap__memory span:last-child { font-size: 0.68rem; color: var(--muted-2); }
+
+.wrap__compare {
+  margin: 2px auto 16px;
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.wrap__compare strong { color: var(--good); font-size: 1rem; }
+.wrap__compare span { font-size: 0.66rem; color: var(--muted-2); }
+
+.wrap__words { display: flex; flex-direction: column; gap: 9px; }
+.wrap__word {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.wrap__word strong { font-family: var(--font-display); font-size: 1.45rem; }
+.wrap__word span { font-size: 0.68rem; color: var(--muted-2); }
+.wrap__word--1 { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); background: color-mix(in srgb, var(--accent) 8%, var(--card)); }
+.wrap__word--1 strong { color: var(--accent); font-size: 1.8rem; }
+.wrap__word--2 strong { font-size: 1.65rem; }
+
+.wrap__slide--final { justify-content: center; text-align: center; }
+.wrap__final-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.wrap__final-grid div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--line);
+  background: var(--card);
+}
+.wrap__final-grid strong {
+  font-family: var(--font-display);
+  font-size: 1.45rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.wrap__final-grid span { font-size: 0.66rem; color: var(--muted-2); }
+.wrap__final-note {
+  margin-top: 18px;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  text-align: left;
+  font-size: 0.72rem;
+  color: var(--muted-2);
+  line-height: 1.45;
+}
+.wrap__final-note svg { flex: none; margin-top: 2px; color: var(--accent); }
 
 .wrap__dots { display: flex; justify-content: center; gap: 6px; margin: 16px 0 12px; }
 .wrap__dot {
@@ -2544,4 +2610,20 @@ img {
 }
 @media (prefers-reduced-motion: reduce) {
   .museum-vitrin__avatar { animation: none; }
+}
+
+/* 0.16.0 · Kutu Kulübü katkı çubuğu */
+.clan-contrib {
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.06);
+  overflow: hidden;
+}
+.clan-contrib span {
+  display: block;
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--accent) 45%, transparent));
+  transition: width 0.35s ease;
 }

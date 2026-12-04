@@ -145,11 +145,22 @@ export function SocialScreen() {
   };
 
   const vote = async (item: Suggestion) => {
+    if (state.suggestionVotes.includes(item.id)) {
+      state.notify('Bu öneriye zaten oy verdin. Oy bir kez sayılır.', 'soft');
+      return;
+    }
+    state.markSuggestionVote(item.id);
     setSuggestions((prev) => prev.map((s) => (s.id === item.id ? { ...s, votes: s.votes + 1 } : s)));
     if (item.id > 0) {
       const votes = await voteSuggestion(item.id);
-      if (votes !== null) setSuggestions((prev) => prev.map((s) => (s.id === item.id ? { ...s, votes } : s)));
+      if (votes === null) {
+        setSuggestions((prev) => prev.map((s) => (s.id === item.id ? { ...s, votes: item.votes } : s)));
+        state.notify('Oy kaydedilemedi; birazdan tekrar dene.', 'soft');
+        return;
+      }
+      setSuggestions((prev) => prev.map((s) => (s.id === item.id ? { ...s, votes } : s)));
     }
+    state.notify('Oyun eklendi. Editör onayından sonra görev havuzuna girebilir.', 'success');
   };
 
   const topCategories = useMemo(
@@ -481,24 +492,54 @@ export function SocialScreen() {
             </div>
           </Card>
 
-          {suggestions.map((item) => (
-            <Card key={item.id} tight>
-              <div className="row" style={{ gap: 10 }}>
-                <div className="avatar avatar--sm" style={{ background: CATEGORIES[item.category].soft }}>
-                  {item.name.slice(0, 1)}
-                </div>
-                <div className="grow">
-                  <div className="small" style={{ fontWeight: 650 }}>{item.text}</div>
-                  <div className="tiny" style={{ marginTop: 3 }}>
-                    {item.name} · {CATEGORIES[item.category].short} · {item.status === 'yayinda' ? 'yayında' : 'inceleniyor'}
-                  </div>
-                </div>
-                <button type="button" className="reaction" onClick={() => vote(item)} aria-label="Oy ver">
-                  <ArrowUp size={13} /> {item.votes}
-                </button>
-              </div>
+          <div className="row row--between" style={{ marginTop: 2 }}>
+            <span className="label">Editör onayındaki öneriler</span>
+            <span className="tiny">oy sırasına göre</span>
+          </div>
+
+          {suggestions.length === 0 && (
+            <Card tight>
+              <p className="small" style={{ margin: 0, lineHeight: 1.5 }}>
+                Henüz öneri yok. İlk küçük fikri sen yaz; editör ekibi güvenli olanları yayınlar.
+              </p>
             </Card>
-          ))}
+          )}
+
+          {suggestions
+            .slice()
+            .sort((a, b) => b.votes - a.votes)
+            .map((item, index) => {
+              const voted = state.suggestionVotes.includes(item.id);
+              return (
+                <Card key={item.id} tight className={index === 0 && item.votes > 0 ? 'card--glow' : ''}>
+                  <div className="row" style={{ gap: 10 }}>
+                    <div className="avatar avatar--sm" style={{ background: CATEGORIES[item.category].soft }}>
+                      {item.name.slice(0, 1)}
+                    </div>
+                    <div className="grow">
+                      <div className="row" style={{ gap: 6, marginBottom: 2 }}>
+                        {index === 0 && item.votes > 0 && <Chip tone="accent">en çok oy</Chip>}
+                        <Chip>{item.status === 'yayinda' ? 'yayında' : 'editör inceliyor'}</Chip>
+                      </div>
+                      <div className="small" style={{ fontWeight: 650, lineHeight: 1.4 }}>{item.text}</div>
+                      <div className="tiny" style={{ marginTop: 3 }}>
+                        {item.name} · {CATEGORIES[item.category].short} · {voted ? 'oyun kaydedildi' : 'henüz oy vermedin'}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="reaction"
+                      onClick={() => vote(item)}
+                      aria-label={voted ? 'Oy verildi' : 'Oy ver'}
+                      aria-pressed={voted}
+                      style={voted ? { borderColor: 'var(--accent)', color: 'var(--accent)' } : undefined}
+                    >
+                      <ArrowUp size={13} /> {item.votes}
+                    </button>
+                  </div>
+                </Card>
+              );
+            })}
           <p className="legal center-text">
             Öneriler editör ekibi tarafından incelenir. Küfür, siyaset, din, alkol, kumar veya para harcatma içeren
             metinler yayınlanmaz.
