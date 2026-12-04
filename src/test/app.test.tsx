@@ -418,6 +418,11 @@ describe('0.15.0 · mikro mod, sezon kutusu ve müze', () => {
     expect(useGame.getState().microMode).toBe(true);
     expect(day.micro).toBe(true);
     expect(isMicroTask(TASK_BY_ID[day.taskId as string])).toBe(true);
+    useGame.getState().setMicroMode(false);
+    const normal = useGame.getState().days[dayKey()];
+    expect(useGame.getState().microMode).toBe(false);
+    expect(normal.micro).toBeFalsy();
+    expect(isMicroTask(TASK_BY_ID[normal.taskId as string])).toBe(false);
   });
 
   it('sezon kutusu bir kez alınır; tema ve kıvılcım verir', () => {

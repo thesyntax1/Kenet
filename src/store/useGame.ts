@@ -1037,6 +1037,16 @@ export const useGame = create<AppState & GameActions>()(
         const today = dayKey();
         const day = state.days[today];
         if (!value) {
+          if (day?.micro && !day.openedAt && !day.season) {
+            const rebuilt = buildDay(state, 'gunluk', [], 0, { micro: false, gentle: day.gentle });
+            set({
+              microMode: false,
+              days: { ...state.days, [today]: rebuilt },
+              seen: { ...state.seen, [rebuilt.taskId as string]: today },
+              toast: { id: randomId('toast'), text: 'Mikro mod kapandı; bugünün kutusu normale döndü.', tone: 'soft' },
+            });
+            return;
+          }
           set({ microMode: false, toast: { id: randomId('toast'), text: 'Mikro mod kapandı. Yarın normal kutuya dönersin.', tone: 'soft' } });
           return;
         }
