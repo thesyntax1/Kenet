@@ -40,12 +40,18 @@ await page.getByRole('button', { name: 'Devam' }).click();
 await page.waitForTimeout(250);
 await shot('02-onboarding-final');
 await page.getByRole('button', { name: 'İlk kutumu aç' }).click();
-await page.waitForTimeout(1800);
+await page.waitForTimeout(4200);
 await shot('03-task');
+await page.locator('.task-journal__summary').click();
+await page.waitForTimeout(350);
+await shot('08-task-journal');
 
 await page.goto(`${base}/`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(500);
 await shot('04-home');
+await page.locator('.more-tools__summary').click();
+await page.waitForTimeout(350);
+await shot('09-home-tools');
 
 await page.goto(`${base}/koleksiyon`, { waitUntil: 'networkidle' });
 await page.waitForTimeout(500);
