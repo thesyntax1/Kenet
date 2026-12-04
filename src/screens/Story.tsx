@@ -27,7 +27,6 @@ import {
 import { CATEGORIES, taskTimeLabel } from '../data/tasks';
 import { dayKey } from '../lib/date';
 import { useGame } from '../store/useGame';
-import '../styles/story.css';
 
 function unlockLabel(run: Parameters<typeof chapterUnlockAt>[0], chapterNumber: number): string {
   return chapterUnlockAt(run, chapterNumber).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' });
