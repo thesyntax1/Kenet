@@ -9,8 +9,8 @@
   "display": "standalone",
   "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait",
-  "background_color": "#08060c",
-  "theme_color": "#0b0a10",
+  "background_color": "#0b0906",
+  "theme_color": "#0b0906",
   "categories": ["lifestyle", "health", "productivity"],
   "icons": [
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },

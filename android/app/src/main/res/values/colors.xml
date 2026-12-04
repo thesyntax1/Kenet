@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="colorPrimary">#F5B942</color>
-    <color name="colorPrimaryDark">#08060C</color>
-    <color name="colorAccent">#F5B942</color>
-    <color name="kutucukBackground">#08060C</color>
-    <color name="kutucukAmber">#F5B942</color>
+    <color name="colorPrimary">#E9B76B</color>
+    <color name="colorPrimaryDark">#0B0906</color>
+    <color name="colorAccent">#E9B76B</color>
+    <color name="kutucukBackground">#0B0906</color>
+    <color name="kutucukAmber">#E9B76B</color>
 </resources>

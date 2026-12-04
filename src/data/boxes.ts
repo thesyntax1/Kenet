@@ -133,9 +133,9 @@ export interface ThemeDef {
 }
 
 export const THEMES: ThemeDef[] = [
-  { id: 'gece', name: 'Gece Yarısı', desc: 'Varsayılan. Sıcak bir lamba, karanlık bir oda.', price: 0, accent: '#F5B942', paper: '#171422', boxGradient: 'linear-gradient(155deg,#F5B942,#E9824B 55%,#B34A28)', ribbon: '#7C2D12', glow: 'rgba(245,185,66,.35)', free: true },
-  { id: 'seftali', name: 'Şeftali Şafağı', desc: 'Yumuşak pembe, sabahın ilk ışığı.', price: 0, accent: '#FFB08A', paper: '#241A1C', boxGradient: 'linear-gradient(155deg,#FFC9A8,#F08A6C 55%,#B4523D)', ribbon: '#7A2E22', glow: 'rgba(255,176,138,.35)', free: true },
-  { id: 'orman', name: 'Orman', desc: 'Yosun, çam ve derin yeşil.', price: 0, accent: '#8FE3B0', paper: '#141F1A', boxGradient: 'linear-gradient(155deg,#B7F0C8,#4FAF7C 55%,#22664A)', ribbon: '#0E3B29', glow: 'rgba(143,227,176,.32)', free: true },
+  { id: 'gece', name: 'Gece Yarısı', desc: 'Varsayılan. Sıcak bir lamba, karanlık bir oda.', price: 0, accent: '#E9B76B', paper: '#17130E', boxGradient: 'linear-gradient(155deg,#E9B76B,#D98D57 55%,#A34A2C)', ribbon: '#6E2A14', glow: 'rgba(233,183,107,.35)', free: true },
+  { id: 'seftali', name: 'Şeftali Şafağı', desc: 'Yumuşak pembe, sabahın ilk ışığı.', price: 0, accent: '#EDB49C', paper: '#211815', boxGradient: 'linear-gradient(155deg,#F2C9AE,#DC9277 55%,#A45A45)', ribbon: '#6A2E24', glow: 'rgba(237,180,156,.32)', free: true },
+  { id: 'orman', name: 'Orman', desc: 'Yosun, çam ve derin yeşil.', price: 0, accent: '#A9C6A8', paper: '#151F19', boxGradient: 'linear-gradient(155deg,#C6D8BB,#729675 55%,#3A5844)', ribbon: '#1C3326', glow: 'rgba(169,198,168,.3)', free: true },
   { id: 'okyanus', name: 'Okyanus', desc: 'Serin bir mavi, uzun bir nefes.', price: 180, accent: '#7FD4F0', paper: '#101C26', boxGradient: 'linear-gradient(155deg,#A8E6F7,#3E9CC4 55%,#185571)', ribbon: '#083243', glow: 'rgba(127,212,240,.32)' },
   { id: 'altin', name: 'Altın Toz', desc: 'Küçük bir kutlama gibi parlayan kutu.', price: 240, accent: '#FFD98A', paper: '#211C12', boxGradient: 'linear-gradient(155deg,#FFE7B0,#D9A441 55%,#8A5A17)', ribbon: '#4A2E08', glow: 'rgba(255,217,138,.4)' },
   { id: 'polaroid', name: 'Polaroid', desc: 'Krem kâğıt, nostaljik bir kutu.', price: 200, accent: '#EADFC8', paper: '#1E1B18', boxGradient: 'linear-gradient(155deg,#F7EEDC,#D9C7A3 55%,#8F7B57)', ribbon: '#4A3E28', glow: 'rgba(234,223,200,.3)' },
@@ -157,10 +157,10 @@ export const THEMES: ThemeDef[] = [
   { id: 'zumrut', name: 'Zümrüt', desc: 'Derin yeşil, parlak bir taş gibi.', price: 320, accent: '#7BE0B0', paper: '#0F1F1B', boxGradient: 'linear-gradient(155deg,#C2F5DA,#3FAF84 55%,#14614A)', ribbon: '#073328', glow: 'rgba(123,224,176,.36)' },
   { id: 'visne', name: 'Vişne', desc: 'Koyu kırmızı, tatlı bir serinlik.', price: 300, accent: '#F08AA8', paper: '#221319', boxGradient: 'linear-gradient(155deg,#FFC0D2,#C84A70 55%,#6E1C36)', ribbon: '#3B0C1B', glow: 'rgba(240,138,168,.34)' },
   // 0.15.0 · Sezonluk temalar: yalnızca sezon kutusundan kazanılır, satın alınamaz.
-  { id: 'yilbasi-isiklari', name: 'Yılbaşı Işıkları', desc: 'Sıcak sarı ışıklar, kırmızı bir kurdele.', price: 0, accent: '#FFD98A', paper: '#1A1410', boxGradient: 'linear-gradient(155deg,#FFE7B0,#D9A441 55%,#7A2E2E)', ribbon: '#4A1616', glow: 'rgba(255,217,138,.42)', seasonal: 'yilbasi' },
-  { id: 'sinav-gecesi', name: 'Sınav Gecesi', desc: 'Mavi bir masa lambası, açık bir defter.', price: 0, accent: '#A8C8F0', paper: '#101827', boxGradient: 'linear-gradient(155deg,#CFE0FF,#6F8FC8 55%,#2E3F6B)', ribbon: '#14213F', glow: 'rgba(168,200,240,.38)', seasonal: 'sinav' },
-  { id: 'bahar-cicegi', name: 'Bahar Çiçeği', desc: 'Pembe bir çiçek, yeşil bir dal.', price: 0, accent: '#FFC2D6', paper: '#1B1F18', boxGradient: 'linear-gradient(155deg,#FFD9E5,#F0A0B8 55%,#5E8A5A)', ribbon: '#2F4A2C', glow: 'rgba(255,194,214,.36)', seasonal: 'bahar' },
-  { id: 'bayram-sekeri', name: 'Bayram Şekeri', desc: 'Renkli bir tabak, tarçınlı bir koku.', price: 0, accent: '#FFC09A', paper: '#211812', boxGradient: 'linear-gradient(155deg,#FFE1C0,#E89A63 55%,#8A3D2A)', ribbon: '#4A2318', glow: 'rgba(255,192,154,.36)', seasonal: 'bayram' },
+  { id: 'yilbasi-isiklari', name: 'Yılbaşı Işıkları', desc: 'Sıcak sarı ışıklar, kırmızı bir kurdele.', price: 0, accent: '#E8C894', paper: '#1A1410', boxGradient: 'linear-gradient(155deg,#F0D6A6,#C99A58 55%,#7C4238)', ribbon: '#45201A', glow: 'rgba(232,200,148,.36)', seasonal: 'yilbasi' },
+  { id: 'sinav-gecesi', name: 'Sınav Gecesi', desc: 'Mavi bir masa lambası, açık bir defter.', price: 0, accent: '#AFC3D8', paper: '#121821', boxGradient: 'linear-gradient(155deg,#D3DFEC,#8298B4 55%,#485A70)', ribbon: '#202C3A', glow: 'rgba(175,195,216,.32)', seasonal: 'sinav' },
+  { id: 'bahar-cicegi', name: 'Bahar Çiçeği', desc: 'Pembe bir çiçek, yeşil bir dal.', price: 0, accent: '#E4B6BA', paper: '#1B1B18', boxGradient: 'linear-gradient(155deg,#F0D2D2,#D39A9E 55%,#6E7F63)', ribbon: '#3A2C2C', glow: 'rgba(228,182,186,.3)', seasonal: 'bahar' },
+  { id: 'bayram-sekeri', name: 'Bayram Şekeri', desc: 'Renkli bir tabak, tarçınlı bir koku.', price: 0, accent: '#E4B694', paper: '#211812', boxGradient: 'linear-gradient(155deg,#F0D6B8,#D2A077 55%,#8A5A42)', ribbon: '#40281B', glow: 'rgba(228,182,148,.3)', seasonal: 'bayram' },
 ];
 
 export const THEME_BY_ID: Record<string, ThemeDef> = Object.fromEntries(THEMES.map((t) => [t.id, t]));
