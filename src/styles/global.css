@@ -850,8 +850,8 @@ img {
 }
 @media (min-width: 900px) {
   .tabbar {
-    position: absolute;
-    bottom: 10px;
+    position: fixed;
+    bottom: 14px;
   }
 }
 .tab {
