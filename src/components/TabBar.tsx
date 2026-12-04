@@ -11,13 +11,14 @@ const TABS = [
 export function TabBar() {
   return (
     <nav className="tabbar" aria-label="Ana gezinme">
-      {TABS.map(({ to, label, icon: Icon }) => (
-        <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `tab ${isActive ? 'tab--active' : ''}`}>
-          <Icon size={21} strokeWidth={1.9} />
-          <span>{label}</span>
-          <span className="tab__dot" />
-        </NavLink>
-      ))}
+      <div className="tabbar__inner">
+        {TABS.map(({ to, label, icon: Icon }) => (
+          <NavLink key={to} to={to} end={to === '/'} className={({ isActive }) => `tab ${isActive ? 'tab--active' : ''}`}>
+            <Icon size={20} strokeWidth={1.85} />
+            <span>{label}</span>
+          </NavLink>
+        ))}
+      </div>
     </nav>
   );
 }

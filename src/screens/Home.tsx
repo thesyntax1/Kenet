@@ -6,6 +6,7 @@ import {
   Bell,
   BookOpen,
   CalendarDays,
+  ChevronDown,
   ChevronRight,
   Clock,
   Flame,
@@ -25,7 +26,7 @@ import {
   Users,
 } from 'lucide-react';
 import { BoxVisual } from '../components/BoxVisual';
-import { Button, Card, Chip, Progress, SectionTitle, Sheet, Stat } from '../components/ui';
+import { Button, Card, Chip, Progress, Sheet } from '../components/ui';
 import { LocationCard } from '../components/LocationCard';
 import { HealthCard } from '../components/HealthCard';
 import { ClanHomeCard } from '../components/ClanHomeCard';
@@ -161,6 +162,11 @@ export function HomeScreen() {
     ? `Bugün ${pulse.total.toLocaleString('tr-TR')} kişi küçük bir adım attı`
     : 'Topluluk sayacı hazırlanıyor…';
   const joinedCommunity = Boolean(task && state.communitySteps[today] === task.id);
+  const ritualRun = state.ritual && state.ritual.day === today ? state.ritual : null;
+  const suggested = ritualRun ? RITUAL_BY_ID[ritualRun.id] : suggestedRitual(new Date().getHours());
+  const ritualClaimedToday = state.ritualClaims.some((key) => key.startsWith(`${today}:`));
+  const ritualDone = ritualRun ? ritualProgress(ritualRun.steps) : null;
+  const journalToday = state.journal.some((entry) => entry.at.slice(0, 10) === today);
 
   /** Kutu açılış töreni: güne özel dört nota + titreşim + 1,1–1,5 sn'lik animasyon. */
   const open = () => {
@@ -247,163 +253,136 @@ export function HomeScreen() {
   })();
 
   return (
-    <div className="screen">
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark">◈</span> Kutucuk
-        </div>
-        <div className="row" style={{ gap: 8 }}>
-          <span className="pill pill--warm" title={`${streak.current} günlük seri`}>
-            <Flame size={15} /> {streak.current}
-          </span>
-          <span className="pill pill--accent" title="Kıvılcım">
-            <Sparkles size={15} /> {economy.sparks}
-          </span>
-          <button
-            type="button"
-            className="btn btn--icon btn--ghost notif-btn"
-            onClick={() => setInboxOpen(true)}
-            aria-label={unread ? `Bildirimler, ${unread} okunmamış` : 'Bildirimler'}
-          >
-            <Bell size={18} />
-            {unread > 0 && <span className="notif-dot">{unread > 9 ? '9+' : unread}</span>}
-          </button>
-          <button type="button" className="avatar avatar--sm" onClick={() => navigate('/profil')} aria-label="Profil">
-            {avatar.emoji}
-          </button>
+    <div className="screen home">
+      <header className="home-head">
+        <div className="home-head__row">
+          <div className="brand">
+            <span className="brand-mark">◈</span>
+            <span className="brand__word">Kutucuk</span>
+          </div>
+          <div className="home-head__tools">
+            <div className="head-counters" aria-label="Seri ve kıvılcım">
+              <span className="head-counter" title={`${streak.current} günlük seri`}>
+                <Flame size={14} /> {streak.current}
+              </span>
+              <span className="head-counter" title="Kıvılcım">
+                <Sparkles size={14} /> {economy.sparks}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn btn--icon btn--ghost notif-btn"
+              onClick={() => setInboxOpen(true)}
+              aria-label={unread ? `Bildirimler, ${unread} okunmamış` : 'Bildirimler'}
+            >
+              <Bell size={17} />
+              {unread > 0 && <span className="notif-dot">{unread > 9 ? '9+' : unread}</span>}
+            </button>
+            <button type="button" className="avatar avatar--xs avatar--head" onClick={() => navigate('/profil')} aria-label="Profil">
+              {avatar.emoji}
+            </button>
+          </div>
         </div>
       </header>
 
-      <div className="row row--between" style={{ alignItems: 'flex-end', marginTop: 4 }}>
-        <div>
+      <section className="home-intro">
+        <div className="home-intro__copy">
           <div className="eyebrow">{formatDateTR(today, { weekday: true })}</div>
-          <h1 className="h1" style={{ marginTop: 6 }}>
+          <h1 className="home-title">
             {greetingFor()}
-            {profile.name ? `, ${profile.name}` : ''}.
+            {profile.name ? (
+              <>
+                ,<br />
+                <span className="home-title__name">{profile.name}.</span>
+              </>
+            ) : (
+              '.'
+            )}
           </h1>
+          <p className="home-lead">Bugün küçük bir şey yeter. Kutu seni bekliyor.</p>
         </div>
         <div className="ring" style={{ ['--p' as string]: Math.round(level.progress * 100) }} title={`Seviye ${level.level}`}>
           <span className="ring__label">{level.level}</span>
+          <span className="ring__sub">seviye</span>
         </div>
-      </div>
-      <p className="small muted" style={{ margin: '8px 0 16px' }}>
-        Bugün küçük bir şey yeter. Kutu seni bekliyor.
-      </p>
+      </section>
 
       {day?.gentle && (
-        <Card tight className="gentle-card" style={{ marginBottom: 12 }}>
-          <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
-            <span style={{ fontSize: 22 }} aria-hidden>🌱</span>
-            <div className="grow">
-              <div className="small strong">Dün olmadı. Sorun değil.</div>
-              <p className="tiny" style={{ margin: '3px 0 0' }}>
-                Bugün senin için daha yumuşak bir kutu seçtik. Serin olduğu yerde duruyor; ceza yok, gecikme yok.
-              </p>
-            </div>
+        <div className="note-strip">
+          <span className="note-strip__mark" aria-hidden>🌱</span>
+          <div>
+            <strong>Dün olmadı. Sorun değil.</strong>
+            <p>Bugün senin için daha yumuşak bir kutu seçtik. Serin olduğu yerde duruyor; ceza yok, gecikme yok.</p>
           </div>
-        </Card>
+        </div>
       )}
 
       {day?.boxType === 'donus' && !isDone && (
-        <Card tight className="comeback-card" style={{ marginBottom: 12 }}>
-          <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
-            <span style={{ fontSize: 22 }} aria-hidden>🕊️</span>
-            <div className="grow">
-              <div className="small strong">Seni özledik.</div>
-              <p className="tiny" style={{ margin: '3px 0 0' }}>
-                Aradan zaman geçti. Ceza yok, geri sayım yok: bu kutu yumuşak bir “merhaba” için burada. Açtığında küçük bir
-                geri dönüş hediyesi de seni bekliyor.
-              </p>
-            </div>
+        <div className="note-strip note-strip--dove">
+          <span className="note-strip__mark" aria-hidden>🕊️</span>
+          <div>
+            <strong>Seni özledik.</strong>
+            <p>Aradan zaman geçti. Ceza yok, geri sayım yok: bu kutu yumuşak bir “merhaba” için burada.</p>
           </div>
-        </Card>
+        </div>
       )}
 
-      {season && seasonTheme && (
-        <Card tight className="season-card" style={{ marginBottom: 12, borderColor: `${season.accent}55` }}>
-          <div className="row" style={{ gap: 11, alignItems: 'flex-start' }}>
+      <section className={`today ${isDone ? 'today--done' : ''} ${opening ? 'today--opening' : ''}`} aria-labelledby="today-title">
+        <div className="today__top">
+          <span className="today__kicker">
             <span
-              className="season-card__emoji"
-              style={{ background: season.soft, color: season.accent, borderColor: `${season.accent}44` }}
-              aria-hidden
-            >
-              {season.emoji}
-            </span>
-            <div className="grow" style={{ minWidth: 0 }}>
-              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
-                <span className="small strong">{season.name}</span>
-                <Chip tone="accent">{seasonLeft} gün</Chip>
-                {state.pendingSeasonal === season.id && <Chip>yarın</Chip>}
-              </div>
-              <div className="tiny" style={{ marginTop: 3 }}>{season.greeting}</div>
-              <div className="tiny" style={{ marginTop: 4, opacity: 0.85 }}>
-                {seasonClaimed
-                  ? `${season.themeId === inventory.equipped.theme ? 'Teman takılı' : 'Tema sende'} · müzede saklı`
-                  : 'Sezon kutusu: özel tema + 25 kıvılcım + sezonluk görev.'}
-              </div>
-            </div>
-            {seasonClaimed ? (
-              <Button variant="ghost" onClick={() => navigate('/muze')}>Müze</Button>
-            ) : (
-              <Button
-                variant="soft"
-                onClick={() => {
-                  const result = state.claimSeasonalBox();
-                  state.notify(result.message, result.ok ? 'success' : 'soft');
-                }}
-              >
-                Kutuyu al
-              </Button>
-            )}
-          </div>
-        </Card>
-      )}
-
-      <StoryHomeCard />
-
-      <div className="card card--glow" style={{ padding: '18px 18px 16px', textAlign: 'center' }}>
-        <div className="row row--between" style={{ marginBottom: 2 }}>
-          <span className="rarity" style={{ color: 'var(--accent)', background: 'color-mix(in srgb, var(--accent) 12%, transparent)' }}>
+              className="dot"
+              style={{ background: isDone ? 'var(--good)' : opened ? 'var(--accent)' : 'var(--muted-2)' }}
+            />
             {day?.season
               ? `${SEASON_BY_ID[day.season as keyof typeof SEASON_BY_ID]?.emoji ?? '🎁'} ${SEASON_BY_ID[day.season as keyof typeof SEASON_BY_ID]?.name ?? 'Sezon Kutusu'}`
               : day
                 ? BOXES[day.boxType].name
                 : 'Hediye Kutusu'}
           </span>
-          <span className="tiny row" style={{ gap: 5 }}>
-            <Clock size={12} /> {day?.micro ? '1 dk' : isDone ? 'Yarın yeni kutu' : opened ? 'Açıldı' : 'Hazır'}
+          <span className="today__state">
+            <Clock size={12} />
+            {day?.micro ? '1 dk' : isDone ? 'Yarın yeni kutu' : opened ? 'Açıldı' : 'Hazır'}
           </span>
         </div>
-        <BoxVisual
-          theme={theme}
-          boxType={day?.boxType ?? 'hediye'}
-          opened={opened}
-          opening={opening}
-          onClick={day?.status === 'yeni' ? open : undefined}
-          animated={!preferences.reduceMotion}
-        />
-        {opening && <div className="box-opening-label">{openingLabel(today)}</div>}
-        {task && cat ? (
-          <div style={{ marginTop: 4 }}>
-            <div className="row center" style={{ gap: 6, marginBottom: 8 }}>
-              <span className="dot" style={{ background: cat.color }} />
-              <span className="tiny">{cat.name}</span>
-              <span className="tiny">·</span>
-              <span className="tiny">{minutes}</span>
-              <span className="tiny">·</span>
-              <span className="tiny">{difficultyLabel(task.difficulty)}</span>
-            </div>
-            <div className="h3" style={{ lineHeight: 1.35, marginBottom: 14, fontFamily: 'var(--font-display)', fontSize: '1.22rem' }}>
-              {opened || isDone ? `“${task.text}”` : 'Bugünün görevi kutunun içinde.'}
-            </div>
-          </div>
-        ) : (
-          <div className="h3" style={{ margin: '4px 0 14px', color: 'var(--muted)' }}>
-            Kutu hazırlanıyor…
-          </div>
-        )}
-        {primary}
-        <div className="row center" style={{ gap: 10, marginTop: 12 }}>
+
+        <div className="today__stage">
+          <BoxVisual
+            theme={theme}
+            boxType={day?.boxType ?? 'hediye'}
+            opened={opened}
+            opening={opening}
+            onClick={day?.status === 'yeni' ? open : undefined}
+            animated={!preferences.reduceMotion}
+          />
+          {opening && <div className="box-opening-label">{openingLabel(today)}</div>}
+        </div>
+
+        <div className="today__copy">
+          {task && cat ? (
+            <>
+              <div className="today__meta">
+                <span><span className="dot" style={{ background: cat.color }} />{cat.name}</span>
+                <span>{minutes}</span>
+                <span>{difficultyLabel(task.difficulty)}</span>
+              </div>
+              <h2 className="today__title" id="today-title">
+                {opened || isDone ? task.text : 'Küçük bir davet seni bekliyor.'}
+              </h2>
+              <p className="today__hint">
+                {opened || isDone
+                  ? 'Hazır olduğunda tamamla. Acele yok, ölçek yok.'
+                  : 'Bugünün görevi kutunun içinde.'}
+              </p>
+            </>
+          ) : (
+            <h2 className="today__title" id="today-title">Kutun hazırlanıyor…</h2>
+          )}
+        </div>
+
+        <div className="today__actions">{primary}</div>
+
+        <div className="today__foot">
           {opened && !isDone && day?.status !== 'yeni' && (
             <button
               type="button"
@@ -425,221 +404,110 @@ export function HomeScreen() {
               <Gift size={14} /> İkinci kutu
             </button>
           )}
-          {isDone && (
-            <span className="tiny mono">Yeni kutuya {countdown}</span>
-          )}
+          {isDone && <span className="tiny mono">Yeni kutuya {countdown}</span>}
+          {!opened && !isDone && <span className="tiny">Kutuyu açmak için dokun</span>}
+        </div>
+      </section>
+
+      {giftBoxes.length > 0 && (
+        <button type="button" className="gift-banner" onClick={() => navigate('/arkadaslar')}>
+          <span className="friend-row__avatar" style={{ fontSize: '1.15rem' }}>{giftBoxes[0].avatar || '🎁'}</span>
+          <span className="grow">
+            <span className="gift-banner__title">
+              {giftBoxes[0].display_name} sana {giftBoxes.length > 1 ? `${giftBoxes.length} kutu` : 'bir kutu'} gönderdi
+            </span>
+            <span className="tiny">“{giftBoxes[0].note ?? 'Bugün için seçtim.'}” · açmak için dokun</span>
+          </span>
+          <ChevronRight size={16} color="var(--muted)" />
+        </button>
+      )}
+
+      <div className="day-stats">
+        <div className="day-stat">
+          <span className="day-stat__num">{streak.current}</span>
+          <span className="day-stat__label">günlük seri</span>
+        </div>
+        <div className="day-stat">
+          <span className="day-stat__num">{weekCompletions}</span>
+          <span className="day-stat__label">bu hafta görev</span>
+        </div>
+        <div className="day-stat">
+          <span className="day-stat__num">{Object.keys(badges).length}</span>
+          <span className="day-stat__label">rozet</span>
         </div>
       </div>
 
-      {giftBoxes.length > 0 && (
-        <Card
-          tight
-          className="gift-inbox-card"
-          style={{ marginTop: 12 }}
-          onClick={() => navigate('/arkadaslar')}
-          role="button"
-          tabIndex={0}
-        >
-          <div className="row" style={{ gap: 10 }}>
-            <span className="friend-row__avatar" style={{ fontSize: '1.2rem' }}>{giftBoxes[0].avatar || '🎁'}</span>
-            <div className="grow">
-              <div className="small strong">
-                {giftBoxes[0].display_name} sana {giftBoxes.length > 1 ? `${giftBoxes.length} kutu` : 'bir kutu'} gönderdi
-              </div>
-              <div className="tiny">“{giftBoxes[0].note ?? 'Bugün için seçtim.'}” · açmak için dokun</div>
-            </div>
-            <ChevronRight size={16} color="var(--muted)" />
-          </div>
-        </Card>
-      )}
-
-      <Card tight style={{ marginTop: 12 }}>
-        <div className="row row--between" style={{ marginBottom: 8 }}>
-          <div className="row" style={{ gap: 8 }}>
-            <Target size={15} color="var(--accent)" />
-            <span className="small strong">Bugün enerjim</span>
-          </div>
-          <span className="tiny">{opened ? 'yarınki kutuya' : 'bugünkü kutuya'}</span>
-        </div>
-        <div className="row" style={{ gap: 6 }}>
-          {([
-            ['nazik', '🌙', 'Nazik'],
-            ['denge', '⚖️', 'Denge'],
-            ['cesur', '🔥', 'Cesur'],
-          ] as const).map(([id, emoji, label]) => (
-            <button
-              key={id}
-              type="button"
-              className={`chip ${state.energy === id ? 'chip--accent' : ''}`}
-              style={{ flex: 1, justifyContent: 'center', minHeight: 38 }}
-              aria-pressed={state.energy === id}
-              onClick={() => {
-                state.setEnergy(id);
-                state.notify(
-                  id === 'nazik' ? 'Nazik mod: yumuşak görevler öne çıkar.' : id === 'cesur' ? 'Cesur mod: biraz daha zorlu görevler.' : 'Denge modu: alışıldık ritim.',
-                  'soft',
-                );
-              }}
-            >
-              <span aria-hidden>{emoji}</span> {label}
-            </button>
-          ))}
-        </div>
-        <p className="tiny" style={{ margin: '8px 0 0' }}>
-          Enerjini seç; kutu açılmadıysa görev buna göre yeniden seçilir. Zorlanmak zorunda değilsin.
-        </p>
-      </Card>
-
-      <Card tight style={{ marginTop: 12 }} className={state.microMode ? 'card--glow' : ''}>
-        <div className="row row--between">
-          <div className="row" style={{ gap: 9 }}>
-            <span style={{ fontSize: 19 }} aria-hidden>⏱️</span>
-            <div>
-              <div className="small strong">Mikro mod · 1 dakika</div>
-              <div className="tiny">
-                {state.microMode
-                  ? day?.micro
-                    ? 'Bugünün kutusu bir dakikalık. Sadece bu kadar vaktin varsa yeter.'
-                    : 'Açık. Sıradaki kutun bir dakikalık olacak.'
-                  : 'Bugün sadece bir dakikan varsa bu modu aç.'}
-              </div>
-            </div>
-          </div>
-          <Button
-            variant={state.microMode ? 'soft' : 'ghost'}
-            onClick={() => state.setMicroMode(!state.microMode)}
-            aria-pressed={state.microMode}
-          >
-            {state.microMode ? 'Açık' : 'Aç'}
-          </Button>
-        </div>
-        <p className="tiny" style={{ margin: '8px 0 0' }}>
-          Mikro görevler gerçekten ~1 dakika sürer. Kutu açıldıysa mod yarına geçer; bugünkü görev değişmez.
-        </p>
-      </Card>
-
-      <LocationCard />
-
-      <HealthCard />
-
-      <ClanHomeCard />
-
-      <Card tight style={{ marginTop: 12 }}>
-        <div className="row row--between" style={{ marginBottom: 8 }}>
-          <span className="small strong">Bugün nasılsın?</span>
-          <span className="tiny">isteğe bağlı</span>
-        </div>
-        <div className="mood-grid" role="group" aria-label="Günlük ruh hali">
-          {MOODS.map((mood) => {
-            const selected = state.moodsByDay[today] === mood.id;
-            return (
-              <button
-                key={mood.id}
-                type="button"
-                className={`mood-chip ${selected ? 'mood-chip--on' : ''}`}
-                aria-pressed={selected}
-                onClick={() => {
-                  state.setDayMood(selected ? null : mood.id);
-                  state.notify(selected ? 'İşaret kaldırıldı.' : `${mood.emoji} ${mood.label} olarak işaretlendi.`, 'soft');
-                }}
-              >
-                <span>{mood.emoji}</span>
-                <span className="tiny">{mood.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      </Card>
-
-      <Card tight style={{ marginTop: 12 }}>
-        <div className="row row--between">
-          <div className="row" style={{ gap: 9 }}>
-            <span style={{ fontSize: 19 }} aria-hidden>{spinning ? '🎡' : '🎁'}</span>
-            <div>
-              <div className="small strong">Günün şansı</div>
-              <div className="tiny">
-                {state.spins[today] ? `Bugün +${state.spins[today]} kıvılcım kazandın.` : 'Günde bir kez çarkı çevir.'}
-              </div>
-            </div>
+      {risk && !isDone && (
+        <div className="risk-strip">
+          <Timer size={17} color="var(--warn)" />
+          <div className="grow">
+            <strong>Serin bugün henüz güvende değil.</strong>
+            <span>Küçük bir görev yeter. İstersen dondurma hakkınla serini koru.</span>
           </div>
           <Button
             variant="soft"
-            disabled={Boolean(state.spins[today]) || spinning}
+            disabled={state.streak.freezes <= 0}
             onClick={() => {
-              if (spinning) return;
-              setSpinning(true);
-              window.setTimeout(() => {
-                const result = state.spinWheel();
-                setSpinning(false);
-                if (!result.ok) state.notify('Bugünkü şansını zaten kullandın.', 'soft');
-              }, 900);
+              const outcome = state.protectStreak();
+              state.notify(outcome.message, outcome.ok ? 'success' : 'soft');
             }}
           >
-            {state.spins[today] ? 'alındı' : spinning ? 'çevriliyor…' : 'Çevir'}
+            <ShieldCheck size={14} /> Koru
           </Button>
         </div>
-      </Card>
-
-      {risk && !isDone && (
-        <Card tight className="card--glow" style={{ marginTop: 12, borderColor: 'rgba(252,211,77,.28)' }}>
-          <div className="row" style={{ gap: 10 }}>
-            <Timer size={18} color="var(--warn)" />
-            <div className="grow">
-              <div style={{ fontSize: '0.86rem', fontWeight: 650 }}>Serin bugün henüz güvende değil.</div>
-              <div className="tiny">Küçük bir görev yeter. İstersen dondurma hakkınla serini koru.</div>
-            </div>
-          </div>
-          <div className="row row--between" style={{ marginTop: 10, gap: 8 }}>
-            <span className="tiny">Dondurma hakkın: {state.streak.freezes}</span>
-            <Button
-              variant="soft"
-              disabled={state.streak.freezes <= 0}
-              onClick={() => {
-                const outcome = state.protectStreak();
-                state.notify(outcome.message, outcome.ok ? 'success' : 'soft');
-              }}
-            >
-              <ShieldCheck size={14} /> Dondurucu kullan
-            </Button>
-          </div>
-        </Card>
       )}
 
-      <div className="stats-row" style={{ marginTop: 14 }}>
-        <Stat value={`${streak.current}`} label="günlük seri" />
-        <Stat value={`${weekCompletions}`} label="bu hafta görev" />
-        <Stat value={`${Object.keys(badges).length}`} label="rozet" />
-      </div>
-
-      <Card
-        tight
-        style={{ marginTop: 12 }}
-        onClick={() => navigate('/ozet')}
-        role="button"
-        tabIndex={0}
-      >
-        <div className="row" style={{ gap: 10 }}>
-          <span className="mission__icon" style={{ background: 'color-mix(in srgb, var(--good) 14%, transparent)' }}>
-            <CalendarDays size={16} color="var(--good)" />
-          </span>
-          <div className="grow" style={{ minWidth: 0 }}>
-            <div className="small strong" style={{ lineHeight: 1.4 }}>{weekSentence}</div>
-            <div className="tiny" style={{ marginTop: 3 }}>Haftalık özet · aylık kart ve paylaşılabilir rapor</div>
-          </div>
-          <ChevronRight size={16} color="var(--muted)" />
+      <section className="home-section">
+        <div className="home-section__head">
+          <h2 className="home-section__title">Bugünün ritmi</h2>
+          <span className="tiny">isteğe bağlı</span>
         </div>
-      </Card>
+        <div className="rhythm-grid">
+          <button type="button" className="rhythm-tile" onClick={() => navigate('/ritual')}>
+            <span className="rhythm-tile__icon" style={{ color: suggested?.accent ?? 'var(--accent)' }}>
+              <Sprout size={17} />
+            </span>
+            <ChevronRight size={14} className="rhythm-tile__chev" />
+            <span className="rhythm-tile__title">Ritüel</span>
+            <span className="rhythm-tile__sub">
+              {ritualDone ? `${ritualDone.done}/${ritualDone.total} adım` : ritualClaimedToday ? 'bugün tamam' : suggested?.name ?? 'üç küçük adım'}
+            </span>
+          </button>
+          <button type="button" className="rhythm-tile" onClick={() => navigate('/nefes')}>
+            <span className="rhythm-tile__icon" style={{ color: 'var(--good)' }}>
+              <Wind size={17} />
+            </span>
+            <ChevronRight size={14} className="rhythm-tile__chev" />
+            <span className="rhythm-tile__title">Nefes</span>
+            <span className="rhythm-tile__sub">{state.breaths.length ? `${state.breaths.length} mola` : '1–5 dakika'}</span>
+          </button>
+          <button type="button" className="rhythm-tile" onClick={() => navigate('/gunluk')}>
+            <span className="rhythm-tile__icon" style={{ color: 'var(--accent)' }}>
+              <BookOpen size={17} />
+            </span>
+            <ChevronRight size={14} className="rhythm-tile__chev" />
+            <span className="rhythm-tile__title">Günlük</span>
+            <span className="rhythm-tile__sub">{journalToday ? 'bugün yazıldı' : 'bugünün sorusu'}</span>
+          </button>
+          <button type="button" className="rhythm-tile" onClick={() => navigate('/analiz')}>
+            <span className="rhythm-tile__icon" style={{ color: '#c7b6df' }}>
+              <Target size={17} />
+            </span>
+            <ChevronRight size={14} className="rhythm-tile__chev" />
+            <span className="rhythm-tile__title">Haftalık hedef</span>
+            <span className="rhythm-tile__sub">{weekDone}/{state.weeklyGoal} görev</span>
+          </button>
+        </div>
+      </section>
 
       <Card tight style={{ marginTop: 12 }}>
         <div className="row row--between" style={{ marginBottom: 8 }}>
-          <div className="row" style={{ gap: 8 }}>
-            <Target size={15} color="var(--good)" />
-            <span className="small strong">Haftalık hedef</span>
-          </div>
+          <span className="small strong">Haftanın izi</span>
           <span className="tiny">{weekDone}/{state.weeklyGoal}</span>
         </div>
         <Progress value={weekDone / Math.max(1, state.weeklyGoal)} />
-        <div className="row row--between" style={{ marginTop: 10 }}>
+        <p className="tiny week-sentence">{weekSentence}</p>
+        <div className="row row--between" style={{ marginTop: 8, gap: 8 }}>
           <span className="tiny">
             {goalClaimed ? 'Bu haftanın ödülü alındı.' : goalDone ? 'Hedefe ulaştın, ödül seni bekliyor.' : `${state.weeklyGoal - weekDone} görev daha.`}
           </span>
@@ -669,185 +537,287 @@ export function HomeScreen() {
         </div>
       </Card>
 
-      {(() => {
-        const run = state.ritual && state.ritual.day === today ? state.ritual : null;
-        const ritual = run ? RITUAL_BY_ID[run.id] : suggestedRitual(new Date().getHours());
-        if (!ritual) return null;
-        const claimed = state.ritualClaims.some((key) => key.startsWith(`${today}:`));
-        const progress = run ? ritualProgress(run.steps) : null;
-        return (
-          <Card tight style={{ marginTop: 12 }} onClick={() => navigate('/ritual')} role="button" tabIndex={0}>
-            <div className="row" style={{ gap: 10 }}>
-              <span className="ritual-badge" style={{ background: `${ritual.accent}1f`, color: ritual.accent }} aria-hidden>
-                {ritual.emoji}
-              </span>
-              <div className="grow" style={{ minWidth: 0 }}>
-                <div className="row row--between">
-                  <span className="small strong">{run ? 'Ritüel sürüyor' : claimed ? 'Bugünün ritüeli tamam' : 'Bugünün ritüeli'}</span>
-                  <span className="tiny">{progress ? `${progress.done}/${progress.total}` : `~${ritual.minutes} dk`}</span>
-                </div>
-                <div className="tiny" style={{ marginTop: 2 }}>
-                  {run ? ritual.name : claimed ? 'Yarın yeni bir sıra var.' : `${ritual.name} · ${ritual.desc}`}
-                </div>
-                {progress && <Progress value={progress.ratio} />}
+      {season && seasonTheme && (
+        <Card tight className="season-card season-card--compact" style={{ marginTop: 12, borderColor: `${season.accent}4d` }}>
+          <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+            <span
+              className="season-card__emoji"
+              style={{ background: season.soft, color: season.accent, borderColor: `${season.accent}44` }}
+              aria-hidden
+            >
+              {season.emoji}
+            </span>
+            <div className="grow" style={{ minWidth: 0 }}>
+              <div className="row" style={{ gap: 6, flexWrap: 'wrap' }}>
+                <span className="small strong">{season.name}</span>
+                <Chip tone="accent">{seasonLeft} gün</Chip>
               </div>
-              <ChevronRight size={16} color="var(--muted)" />
+              <div className="tiny season-card__copy">
+                {seasonClaimed
+                  ? `${season.themeId === inventory.equipped.theme ? 'Teman takılı' : 'Tema sende'} · müzede saklı`
+                  : `${season.greeting} Sezon kutusu: özel tema + 25 kıvılcım.`}
+              </div>
             </div>
-          </Card>
-        );
-      })()}
-
-      <div className="row" style={{ gap: 8, marginTop: 12 }}>
-        <button type="button" className="chip" style={{ flex: 1, justifyContent: 'center', minHeight: 40 }} onClick={() => navigate('/kesfet')}>
-          <Search size={13} /> Keşfet
-        </button>
-        <button type="button" className="chip" style={{ flex: 1, justifyContent: 'center', minHeight: 40 }} onClick={() => navigate('/ritual')}>
-          <Sprout size={13} /> Ritüel
-        </button>
-        <button type="button" className="chip" style={{ flex: 1, justifyContent: 'center', minHeight: 40 }} onClick={() => navigate('/arkadaslar')}>
-          <Sparkles size={13} /> Arkadaş
-        </button>
-      </div>
-
-      <Card tight style={{ marginTop: 12 }}>
-        <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
-          <span style={{ fontSize: 20 }} aria-hidden>💬</span>
-          <div className="grow">
-            <div className="tiny" style={{ textTransform: 'uppercase', letterSpacing: '0.14em', color: 'var(--muted-2)', marginBottom: 3 }}>
-              Günün cümlesi
-            </div>
-            <p className="small" style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '0.98rem', lineHeight: 1.45 }}>
-              “{quote.text}”
-            </p>
-            <div className="tiny" style={{ marginTop: 4 }}>— {quote.author}</div>
-          </div>
-        </div>
-      </Card>
-
-      <div className="row" style={{ gap: 8, marginTop: 12 }}>
-        <button type="button" className="chip" style={{ flex: 1, justifyContent: 'center', minHeight: 40 }} onClick={() => navigate('/nefes')}>
-          <Wind size={13} /> Nefes
-        </button>
-        <button type="button" className="chip" style={{ flex: 1, justifyContent: 'center', minHeight: 40 }} onClick={() => navigate('/yolculuk')}>
-          <Compass size={13} /> Yolculuk
-        </button>
-        <button type="button" className="chip" style={{ flex: 1, justifyContent: 'center', minHeight: 40 }} onClick={() => navigate('/analiz')}>
-          <BarChart3 size={13} /> Analiz
-        </button>
-      </div>
-
-      <section style={{ marginTop: 22 }}>
-        <SectionTitle title="Bugünün üç küçük adımı" action={<span className="tiny">{missions.filter((m) => m.claimed).length}/3</span>} />
-        <Card tight>
-          {DAILY_MISSIONS.map((mission) => {
-            const m = missions.find((x) => x.id === mission.id)!;
-            return (
-              <button
-                key={mission.id}
-                type="button"
-                className={`mission ${m.done ? 'mission--done' : ''} ${m.claimed ? 'mission--claimed' : ''}`}
+            {seasonClaimed ? (
+              <button type="button" className="btn btn--quiet" onClick={() => navigate('/muze')}>Müze</button>
+            ) : (
+              <Button
+                variant="soft"
+                className="season-card__action"
                 onClick={() => {
-                  if (m.done && !m.claimed) claimMission(mission.id);
-                  else if (!m.done) notify(mission.hint, 'soft');
+                  const result = state.claimSeasonalBox();
+                  state.notify(result.message, result.ok ? 'success' : 'soft');
                 }}
               >
-                <span className="mission__icon">{m.claimed ? '✓' : mission.icon}</span>
-                <span className="grow">
-                  <span style={{ display: 'block', fontSize: '0.88rem', fontWeight: 650 }}>{mission.label}</span>
-                  <span className="tiny">{m.claimed ? 'Alındı' : m.done ? 'Ödülü al' : mission.hint}</span>
-                </span>
-                <span className="mission__reward">+{mission.reward}</span>
+                Kutuyu al
+              </Button>
+            )}
+          </div>
+        </Card>
+      )}
+
+      <StoryHomeCard />
+
+      <Card tight className="mood-card" style={{ marginTop: 12 }}>
+        <div className="row row--between" style={{ marginBottom: 9 }}>
+          <span className="small strong">Bugün nasılsın?</span>
+          <span className="tiny">isteğe bağlı</span>
+        </div>
+        <div className="mood-scroll" role="group" aria-label="Günlük ruh hali">
+          {MOODS.map((mood) => {
+            const selected = state.moodsByDay[today] === mood.id;
+            return (
+              <button
+                key={mood.id}
+                type="button"
+                className={`mood-chip mood-chip--compact ${selected ? 'mood-chip--on' : ''}`}
+                aria-pressed={selected}
+                onClick={() => {
+                  state.setDayMood(selected ? null : mood.id);
+                  state.notify(selected ? 'İşaret kaldırıldı.' : `${mood.emoji} ${mood.label} olarak işaretlendi.`, 'soft');
+                }}
+                style={selected ? { borderColor: mood.color, background: mood.soft } : undefined}
+              >
+                <span>{mood.emoji}</span>
+                <span className="tiny">{mood.label}</span>
               </button>
             );
           })}
-          <button
-            type="button"
-            className="btn btn--soft btn--block"
-            style={{ marginTop: 10 }}
-            disabled={missions.filter((m) => m.done).length < 3 || Boolean(state.meta?.bonusClaimed)}
-            onClick={claimBonus}
-          >
-            {state.meta?.bonusClaimed ? 'Günlük bonus alındı' : '3/3 tamamla, bonus kutu kazan (+25)'}
-          </button>
-        </Card>
-      </section>
+        </div>
+      </Card>
 
-      <section style={{ marginTop: 22 }}>
-        <SectionTitle
-          title="Haftanın meydan okuması"
-          action={
+      <figure className="pull-quote">
+        <blockquote>“{quote.text}”</blockquote>
+        <figcaption>— {quote.author}</figcaption>
+      </figure>
+
+      <details className="more-tools">
+        <summary className="more-tools__summary">
+          <span className="more-tools__icon"><Sparkles size={16} /></span>
+          <span className="grow">
+            <span className="more-tools__title">Daha fazla araç</span>
+            <span className="tiny">Enerji, beden, topluluk ve küçük oyunlar</span>
+          </span>
+          <ChevronDown size={18} className="more-tools__chev" />
+        </summary>
+        <div className="more-tools__body">
+          <Card tight>
+            <div className="row row--between" style={{ marginBottom: 8 }}>
+              <div className="row" style={{ gap: 8 }}>
+                <Target size={15} color="var(--accent)" />
+                <span className="small strong">Bugün enerjim</span>
+              </div>
+              <span className="tiny">{opened ? 'yarınki kutuya' : 'bugünkü kutuya'}</span>
+            </div>
+            <div className="row" style={{ gap: 6 }}>
+              {([
+                ['nazik', '🌙', 'Nazik'],
+                ['denge', '⚖️', 'Denge'],
+                ['cesur', '🔥', 'Cesur'],
+              ] as const).map(([id, emoji, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={`chip ${state.energy === id ? 'chip--accent' : ''}`}
+                  style={{ flex: 1, justifyContent: 'center', minHeight: 38 }}
+                  aria-pressed={state.energy === id}
+                  onClick={() => {
+                    state.setEnergy(id);
+                    state.notify(
+                      id === 'nazik' ? 'Nazik mod: yumuşak görevler öne çıkar.' : id === 'cesur' ? 'Cesur mod: biraz daha zorlu görevler.' : 'Denge modu: alışıldık ritim.',
+                      'soft',
+                    );
+                  }}
+                >
+                  <span aria-hidden>{emoji}</span> {label}
+                </button>
+              ))}
+            </div>
+            <p className="tiny" style={{ margin: '8px 0 0' }}>
+              Enerjini seç; kutu açılmadıysa görev buna göre yeniden seçilir. Zorlanmak zorunda değilsin.
+            </p>
+          </Card>
+
+          <Card tight className={state.microMode ? 'card--glow' : ''}>
+            <div className="row row--between">
+              <div className="row" style={{ gap: 9 }}>
+                <span style={{ fontSize: 19 }} aria-hidden>⏱️</span>
+                <div>
+                  <div className="small strong">Mikro mod · 1 dakika</div>
+                  <div className="tiny">
+                    {state.microMode
+                      ? day?.micro
+                        ? 'Bugünün kutusu bir dakikalık. Sadece bu kadar vaktin varsa yeter.'
+                        : 'Açık. Sıradaki kutun bir dakikalık olacak.'
+                      : 'Bugün sadece bir dakikan varsa bu modu aç.'}
+                  </div>
+                </div>
+              </div>
+              <Button
+                variant={state.microMode ? 'soft' : 'ghost'}
+                onClick={() => state.setMicroMode(!state.microMode)}
+                aria-pressed={state.microMode}
+              >
+                {state.microMode ? 'Açık' : 'Aç'}
+              </Button>
+            </div>
+            <p className="tiny" style={{ margin: '8px 0 0' }}>
+              Mikro görevler gerçekten ~1 dakika sürer. Kutu açıldıysa mod yarına geçer; bugünkü görev değişmez.
+            </p>
+          </Card>
+
+          <LocationCard />
+          <HealthCard />
+          <ClanHomeCard />
+
+          <Card tight>
+            <div className="row row--between">
+              <div className="row" style={{ gap: 9 }}>
+                <span style={{ fontSize: 19 }} aria-hidden>{spinning ? '🎡' : '🎁'}</span>
+                <div>
+                  <div className="small strong">Günün şansı</div>
+                  <div className="tiny">
+                    {state.spins[today] ? `Bugün +${state.spins[today]} kıvılcım kazandın.` : 'Günde bir kez çarkı çevir.'}
+                  </div>
+                </div>
+              </div>
+              <Button
+                variant="soft"
+                disabled={Boolean(state.spins[today]) || spinning}
+                onClick={() => {
+                  if (spinning) return;
+                  setSpinning(true);
+                  window.setTimeout(() => {
+                    const result = state.spinWheel();
+                    setSpinning(false);
+                    if (!result.ok) state.notify('Bugünkü şansını zaten kullandın.', 'soft');
+                  }, 900);
+                }}
+              >
+                {state.spins[today] ? 'alındı' : spinning ? 'çevriliyor…' : 'Çevir'}
+              </Button>
+            </div>
+          </Card>
+
+          <div className="home-section__head home-section__head--inner">
+            <h3 className="home-section__title home-section__title--small">Bugünün üç küçük adımı</h3>
+            <span className="tiny">{missions.filter((m) => m.claimed).length}/3</span>
+          </div>
+          <Card tight>
+            {DAILY_MISSIONS.map((mission) => {
+              const m = missions.find((x) => x.id === mission.id)!;
+              return (
+                <button
+                  key={mission.id}
+                  type="button"
+                  className={`mission ${m.done ? 'mission--done' : ''} ${m.claimed ? 'mission--claimed' : ''}`}
+                  onClick={() => {
+                    if (m.done && !m.claimed) claimMission(mission.id);
+                    else if (!m.done) notify(mission.hint, 'soft');
+                  }}
+                >
+                  <span className="mission__icon">{m.claimed ? '✓' : mission.icon}</span>
+                  <span className="grow">
+                    <span style={{ display: 'block', fontSize: '0.88rem', fontWeight: 650 }}>{mission.label}</span>
+                    <span className="tiny">{m.claimed ? 'Alındı' : m.done ? 'Ödülü al' : mission.hint}</span>
+                  </span>
+                  <span className="mission__reward">+{mission.reward}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              className="btn btn--soft btn--block"
+              style={{ marginTop: 10 }}
+              disabled={missions.filter((m) => m.done).length < 3 || Boolean(state.meta?.bonusClaimed)}
+              onClick={claimBonus}
+            >
+              {state.meta?.bonusClaimed ? 'Günlük bonus alındı' : '3/3 tamamla, bonus kutu kazan (+25)'}
+            </button>
+          </Card>
+
+          <div className="home-section__head home-section__head--inner">
+            <h3 className="home-section__title home-section__title--small">Haftanın meydan okuması</h3>
             <button type="button" className="btn btn--quiet" onClick={() => navigate('/sosyal?sekme=meydan')}>
               Katıl <ChevronRight size={14} />
             </button>
-          }
-        />
-        <Card tight glow>
-          <div className="row row--between" style={{ marginBottom: 8 }}>
-            <Chip tone="accent">{challenge.done ? 'Tamamlandı' : 'Bu hafta'}</Chip>
-            <span className="tiny row" style={{ gap: 5 }}>
-              <span className="dot dot--pulse" style={{ background: 'var(--good)' }} />
-              {formatNumber(challenge.participants)} kişi
-            </span>
           </div>
-          <div className="h3" style={{ fontFamily: 'var(--font-display)', fontSize: '1.12rem' }}>{challenge.title}</div>
-          <p className="tiny" style={{ margin: '4px 0 10px' }}>{challenge.description}</p>
-          <Progress value={challenge.participants / challenge.target} />
-        </Card>
-      </section>
-
-      <section style={{ marginTop: 22 }}>
-        <Card tight>
-          <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
-            <div className="mission__icon" style={{ background: 'color-mix(in srgb, var(--accent) 14%, transparent)' }}>
-              <Users size={16} color="var(--accent)" />
+          <Card tight glow>
+            <div className="row row--between" style={{ marginBottom: 8 }}>
+              <Chip tone="accent">{challenge.done ? 'Tamamlandı' : 'Bu hafta'}</Chip>
+              <span className="tiny row" style={{ gap: 5 }}>
+                <span className="dot dot--pulse" style={{ background: 'var(--good)' }} />
+                {formatNumber(challenge.participants)} kişi
+              </span>
             </div>
-            <div className="grow" style={{ minWidth: 0 }}>
-              <div className="small strong">{communitySentenceText}</div>
-              <div className="tiny" style={{ marginTop: 3 }}>
-                Anonim sayaç · isim yok, yorum yok, sıralama yok · {pulse?.live ? 'canlı' : 'örnek veri'}
-              </div>
-              <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                {Object.entries(pulse?.byCategory ?? {})
-                  .sort((a, b) => b[1] - a[1])
-                  .slice(0, 3)
-                  .map(([key, count]) => (
-                    <span key={key} className="pill">
-                      <span className="dot" style={{ background: CATEGORIES[key as keyof typeof CATEGORIES]?.color ?? 'var(--muted)' }} />
-                      {CATEGORIES[key as keyof typeof CATEGORIES]?.short.toLocaleLowerCase('tr') ?? key} · {formatNumber(count)}
-                    </span>
-                  ))}
-                {joinedCommunity && <Chip tone="live">sen de varsın</Chip>}
-              </div>
-            </div>
-            <button type="button" className="btn btn--icon btn--ghost" onClick={() => navigate('/sosyal')} aria-label="Topluluk">
-              <ArrowRight size={16} />
-            </button>
-          </div>
-        </Card>
-      </section>
+            <div className="h3" style={{ fontFamily: 'var(--font-display)', fontSize: '1.12rem' }}>{challenge.title}</div>
+            <p className="tiny" style={{ margin: '4px 0 10px' }}>{challenge.description}</p>
+            <Progress value={challenge.participants / challenge.target} />
+          </Card>
 
-      <div className="hr-glow" />
-      <p className="tiny center-text" style={{ paddingBottom: 6 }}>
-        En son {completions[0] ? relativeTimeTR(completions[0].at) : 'henüz'} bir görev tamamladın.
-        <br />
-        Fotoğrafların cihazında kalır; paylaşmak tamamen senin seçimin.
-      </p>
-      <div className="row center" style={{ gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" className="btn btn--quiet" onClick={() => navigate('/ozet')}>
-          <Share2 size={14} /> Haftalık özet
-        </button>
-        <span className="tiny">·</span>
-        <button type="button" className="btn btn--quiet" onClick={() => navigate('/ozet?donem=ay')}>
-          <CalendarDays size={14} /> Aylık kart
-        </button>
-        <span className="tiny">·</span>
-        <button type="button" className="btn btn--quiet" onClick={() => navigate('/muze')}>
-          <Archive size={14} /> Müze
-        </button>
+          <Card tight>
+            <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+              <div className="mission__icon" style={{ background: 'color-mix(in srgb, var(--accent) 14%, transparent)' }}>
+                <Users size={16} color="var(--accent)" />
+              </div>
+              <div className="grow" style={{ minWidth: 0 }}>
+                <div className="small strong">{communitySentenceText}</div>
+                <div className="tiny" style={{ marginTop: 3 }}>
+                  Anonim sayaç · isim yok, yorum yok, sıralama yok · {pulse?.live ? 'canlı' : 'örnek veri'}
+                </div>
+                <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                  {Object.entries(pulse?.byCategory ?? {})
+                    .sort((a, b) => b[1] - a[1])
+                    .slice(0, 3)
+                    .map(([key, count]) => (
+                      <span key={key} className="pill">
+                        <span className="dot" style={{ background: CATEGORIES[key as keyof typeof CATEGORIES]?.color ?? 'var(--muted)' }} />
+                        {CATEGORIES[key as keyof typeof CATEGORIES]?.short.toLocaleLowerCase('tr') ?? key} · {formatNumber(count)}
+                      </span>
+                    ))}
+                  {joinedCommunity && <Chip tone="live">sen de varsın</Chip>}
+                </div>
+              </div>
+              <button type="button" className="btn btn--icon btn--ghost" onClick={() => navigate('/sosyal')} aria-label="Topluluk">
+                <ArrowRight size={16} />
+              </button>
+            </div>
+          </Card>
+        </div>
+      </details>
+
+      <nav className="home-footer" aria-label="Kısa yollar">
+        <button type="button" onClick={() => navigate('/ozet')}><Share2 size={14} /> Haftalık özet</button>
+        <button type="button" onClick={() => navigate('/ozet?donem=ay')}><CalendarDays size={14} /> Aylık kart</button>
+        <button type="button" onClick={() => navigate('/muze')}><Archive size={14} /> Müze</button>
+        <button type="button" onClick={() => navigate('/kesfet')}><Search size={14} /> Keşfet</button>
+      </nav>
+
+      <div className="home-footnote">
+        <span>En son {completions[0] ? relativeTimeTR(completions[0].at) : 'henüz'} bir görev tamamladın.</span>
+        <span>Fotoğrafların cihazında kalır; paylaşmak senin seçimin.</span>
+        <span>{FRAMES.length} çerçeve · {weeklyChallengeFor(new Date()).reward} kıvılcım ödül · {preferences.reduceMotion ? 'sakin mod' : 'nazik animasyon'}</span>
       </div>
-      <span className="tiny center-text" style={{ opacity: 0.5 }}>
-        {FRAMES.length} çerçeve · {weeklyChallengeFor(new Date()).reward} kıvılcım ödül · {preferences.reduceMotion ? 'sakin mod açık' : 'animasyonlar açık'}
-      </span>
 
       <Sheet open={rerollConfirm} onClose={() => setRerollConfirm(false)} title="Görevi değiştir" eyebrow="Değiştirme hakkı">
         <div className="stack gap-16">
