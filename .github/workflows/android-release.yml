@@ -34,30 +34,31 @@ jobs:
       - name: APK'yı yeniden adlandır
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.18.0-debug.apk
-          sha256sum artifacts/kutucuk-0.18.0-debug.apk | tee artifacts/SHA256SUMS.txt
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.19.0-debug.apk
+          sha256sum artifacts/kutucuk-0.19.0-debug.apk | tee artifacts/SHA256SUMS.txt
       - name: Sürüme ekle
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/kutucuk-0.18.0-debug.apk
+            artifacts/kutucuk-0.19.0-debug.apk
             artifacts/SHA256SUMS.txt
           name: Kutucuk ${{ github.ref_name }}
           body: |
-            **Kutucuk 0.18.0 — Android APK**
+            **Kutucuk 0.19.0 — Android APK**
 
             Her gün küçük bir kutu. İçinde bir görev değil, bir davet var.
 
             ### Bu sürümde
-            - Sezonluk Hikâye Yayları: Cesaret, Sınav, Bayram ve Kış için dört temalı yay, 18 bölüm ve 36 editör görevi.
-            - Bölümler yedi günde bir açılır; kilit ekranı sıradaki bölümü ve kalan günü gösterir. Kaçırma cezası yok.
-            - Ana ekranda hikâye kartı, bölüm seçiminde tek dokunuşla “bugüne al” ve görev ekranında hikâye bağlamı.
-            - Kutu Kitabı (0.17.0): yılın kartpostalları, fotoğrafları, notları ve sesli anları otomatik A5 anı kitabına dönüşür.
-            - Üç şablon (Gece, Sade, Sıcak), A6 kartpostal destesi ve 300 DPI Android baskısı; tümü cihazda üretilir.
-            - 0.16.1 temeli korunuyor: Health Connect'te adım/uyku izni ayrımı ve konum ev noktası temizliği.
+            - Odak sayacı artık kilit ekranında: yalnızca sayacı başlatınca görünen, sessiz ve sürekli bir bildirim.
+            - Ana ekran widget'ı odak sırasında canlı chronometer gösterir; duraklatınca kalan süre sabit kalır.
+            - Günlük hatırlatma kuralı korunuyor: odak bildirimi ses çıkarmaz, rozet üretmez ve yalnızca kullanıcı başlatınca açılır.
+            - Odak süresi bitince tek seferlik alarm bildirimi “süre doldu” durumuna geçirir; pil için saniye saniye uyanmaz.
+            - iOS Live Activity ve Apple Watch komplikasyonu Swift kaynakları eklendi; Xcode hedefleri ve imzalama macOS'ta tamamlanmalı.
+            - Sezonluk Hikâye Yayları (0.18.0): dört temalı yay, 18 bölüm ve 36 editör görevi.
+            - Kutu Kitabı (0.17.0): üç şablon, A6 kartpostal destesi ve 300 DPI Android baskısı; tümü cihazda.
 
             ### Kurulum
-            1. `kutucuk-0.18.0-debug.apk` dosyasını indir.
+            1. `kutucuk-0.19.0-debug.apk` dosyasını indir.
             2. Telefonda dosyayı aç; Android "bilinmeyen kaynaklardan yüklemeye izin ver" derse onayla.
             3. Kur → aç. İlk açılışta bildirim izni isteğe bağlıdır.
 

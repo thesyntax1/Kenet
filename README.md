@@ -38,6 +38,7 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | Mikro mod | “Bugün sadece 1 dakikan varsa” anahtarı: ~1 dakikalık 12 görev, 60 saniyelik odak sayacı, Keşfet'te “1 dk” filtresi |
 | Sezon kutuları | Yılbaşı, sınav, bahar ve bayram pencereleri; sezonluk görev + **4 özel tema** + 25 kıvılcım, müzede arşiv |
 | Sezon hikâyeleri | 4 temalı yay (Cesaret, Sınav, Bayram, Kış), 18 bölüm ve 36 editör görevi; bölümler 7 günde bir açılır, kaçırma cezası yok |
+| Odak sayacı | Kullanıcı başlatınca kilit ekranında sessiz canlı süre, ana ekran widget'ında canlı chronometer; iOS Live Activity + Apple Watch komplikasyon kaynakları |
 | Anonim sayaç | “Bugün 1.248 kişi küçük bir adım attı”: isim, yorum ve sıralama olmadan yalnızca toplam sayılar |
 | Değiştir / Sonra | Günde **1 ücretsiz değiştirme** (premium 3), sonrası 20 kıvılcım onayı; “Sonra” kutu silmez, yarın da açılabilir |
 | Müze | Kartpostal vitrini, rozet duvarı, tema koleksiyonu, sezon köşesi ve duygu arşivi tek ekranda |
@@ -113,17 +114,28 @@ Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.18.0-debug.apk` (~9,4 MB, SHA-256 dosyası yanında).
+`kutucuk-0.19.0-debug.apk` (~9,4 MB, SHA-256 dosyası yanında).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.18.0-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.19.0-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.18.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
+Etiketli sürümler (`android-v0.19.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
 Android 14+ veya Health Connect uygulaması gerekir; izin verilmezse özellik sessizce kapalı kalır.
+
+### Kilit ekranı ve odak sayacı
+
+- **Android:** Odak sayacı başlatılınca yalnızca o sırada görünen, sessiz ve sürekli bir bildirim açılır.
+  Bildirim kilit ekranında canlı geri sayım gösterir; ana ekran widget'ı da aynı süreyi canlı `Chronometer`
+  ile takip eder. Duraklatınca süre sabit kalır, bitince tek seferlik alarm “süre doldu” durumuna geçirir.
+- **İzin:** Android 13+ için bildirim izni gerekir. İzin yoksa sayaç uygulamada çalışmaya devam eder;
+  kilit ekranı görünürlüğü sessizce kapalı kalır. Bu bildirim günlük hatırlatmadan ayrıdır ve ses/rozet üretmez.
+- **iOS:** `ios/` altında Live Activity ve Apple Watch komplikasyonu Swift kaynakları hazırlanmıştır; ancak
+  depoda Xcode projesi ve macOS imzalama ortamı olmadığı için bu hedefler derlenmemiştir. Kurulum adımları
+  `ios/README.md` içindedir.
 
 ### Health Connect cihaz testi
 
@@ -207,11 +219,11 @@ içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kal�
 npm test
 ```
 
-137 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
+139 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
 görev uygunluğu/bekleme süresi, duygu sinyali, ısı haritası, takvim ızgarası, yıllık özet matematiği, günlük
 sorularının deterministikliği, sohbet moderasyonu (bağlantı, telefon, hakaret, spam), yerel kısayol adresleri, radar/haftalık seri,
 yolculuk eşikleri, CSV kaçışları, içerik havuzu büyüklüğü, haftalık rapor, ruh hali şeridi, ritüel adım seçimi
-gizli kutu olasılığı, mikro/sezon görev filtreleri, anonim sayaç, sezon pencereleri, hikâye yayları (takvim, bölüm açılması, ilerleme ve bozuk yedek temizliği) ve **uygulamanın gerçekten açılışı** (jsdom + Testing Library: onboarding, ana ekran, kutu açma, tamamlama,
+gizli kutu olasılığı, mikro/sezon görev filtreleri, anonim sayaç, sezon pencereleri, hikâye yayları (takvim, bölüm açılması, ilerleme ve bozuk yedek temizliği), odak sayacı biçimi ve web sessiz köprüsü ve **uygulamanın gerçekten açılışı** (jsdom + Testing Library: onboarding, ana ekran, kutu açma, tamamlama,
 favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, müze, yıllık özet ve Kutu Kitabı ekranı) kapsanır. Kitap için sayfa seçimi, XSS kaçışı, A5/A6 çıktısı, dosya adı ve paylaşım iptali ayrıca test edilir.
 
 ## Yol haritası
@@ -235,6 +247,8 @@ favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, m
       Android baskısı, HTML dışa aktarma; tümü cihazda
 - [x] **0.18.0:** Sezonluk Hikâye Yayları: dört temalı yay, 18 bölüm ve 36 görev; yedi günde bir
       açılan bölümler, kilit/ilerleme ekranı, ana ekran kartı ve kaçırma cezası olmayan akış
+- [x] **0.19.0:** Odak sayacı kilit ekranı görünürlüğü: Android'de sessiz canlı bildirim +
+      canlı chronometer'li widget, iOS Live Activity ve Apple Watch komplikasyon kaynak iskeleti
 - [x] Canlı sohbet (Meydan), uygulama içi bildirim merkezi
 - [x] Enerji modu, haftalık hedef, nefes molası, yolculuk, analiz, anılar, CSV
 - [x] Arkadaşlar (kod, istek, dürtme) ve kulüpler (sıralama, üyeler, kulüp sohbeti)

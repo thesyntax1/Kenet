@@ -71,6 +71,7 @@ export function TaskScreen() {
   const [secondsLeft, setSecondsLeft] = useState<number | null>(null);
   const [timerRunning, setTimerRunning] = useState(false);
   const timerDeadlineRef = useRef<number | null>(null);
+  const timerRunningRef = useRef(false);
   const [failOpen, setFailOpen] = useState(false);
   const [rerollConfirm, setRerollConfirm] = useState(false);
   const [pulse, setPulse] = useState<CommunityPulse | null>(null);
@@ -128,6 +129,10 @@ export function TaskScreen() {
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    timerRunningRef.current = timerRunning;
+  }, [timerRunning]);
 
   useEffect(() => {
     if (!timerRunning || !task) return;
@@ -258,7 +263,7 @@ export function TaskScreen() {
     if (preferences.focusLive !== false) {
       void (async () => {
         const allowed = await ensureFocusNotificationPermission();
-        if (!allowed) return;
+        if (!allowed || !timerRunningRef.current) return;
         await startFocusLive(base, timerBase, task.text);
       })();
     }
