@@ -1413,7 +1413,8 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
   margin-top: 12px;
   padding-top: 10px;
   border-top: 1px solid var(--line);
@@ -1475,6 +1476,7 @@ body {
   align-items: center;
   gap: 12px;
   flex: none;
+  margin-left: auto;
 }
 .cloud-account__textlink {
   display: block;

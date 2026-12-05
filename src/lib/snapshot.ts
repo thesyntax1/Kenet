@@ -9,7 +9,13 @@ export function cloudSnapshot(): Partial<AppState> {
   void toast;
   void lastResult;
   void journal;
-  return { ...rest, appVersion: APP_VERSION } as Partial<AppState> & { appVersion: string };
+  // Medya dosyaları buluta gitmez; geri yüklenen kayıtlar fotoğraf/ses varmış gibi görünmesin.
+  const completions = state.completions.map((completion) => ({
+    ...completion,
+    hasPhoto: false,
+    hasAudio: false,
+  }));
+  return { ...rest, completions, appVersion: APP_VERSION } as Partial<AppState> & { appVersion: string };
 }
 
 /**

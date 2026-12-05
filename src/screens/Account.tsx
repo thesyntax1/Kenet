@@ -122,6 +122,10 @@ export function AccountScreen() {
         state.notify(cloud.message, 'soft');
         return;
       }
+      // Hesap henüz oyuncuya bağlanmamışsa cihazdaki sosyal satırı da temizle.
+      if (SOCIAL_ENABLED) {
+        await deleteRemoteAccount(state.social.deviceId, state.social.accountToken).catch(() => undefined);
+      }
       await signOutCloud().catch(() => undefined);
     } else {
       if (SOCIAL_ENABLED) {

@@ -50,8 +50,8 @@ export function PremiumScreen() {
         <div className="eyebrow">Yakında</div>
         <div className="small strong" style={{ marginTop: 4 }}>Kutucuk+ henüz satışta değil.</div>
         <p className="tiny" style={{ margin: '6px 0 0', lineHeight: 1.55 }}>
-          Ödeme altyapısı ve mağaza aboneliği hazır olduğunda bu ekran gerçek fiyatlarla açılacak. Şimdilik
-          ücretsiz sürümdeki her şey açık; hiçbir özellik kilitli değil.
+          Ödeme altyapısı ve mağaza aboneliği hazır olduğunda bu ekran gerçek fiyatlarla açılacak. Kutucuk+
+          satışa çıkana kadar premium ekstralar kapalı; ücretsiz deneyim eksiksiz çalışmaya devam ediyor.
         </p>
       </Card>
 

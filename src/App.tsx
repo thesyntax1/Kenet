@@ -196,7 +196,7 @@ function useAutoBackup(cloudReady: boolean) {
   const completed = useGame((s) => s.completions.length);
   const lastBackup = useRef(0);
   useEffect(() => {
-    if (!CLOUD_ENABLED || !cloudReady || completed === 0) return;
+    if (!CLOUD_ENABLED || !cloudReady || completed === 0 || !cloudAutosaveAllowed()) return;
     const now = Date.now();
     if (now - lastBackup.current < 5 * 60 * 1000) return;
     lastBackup.current = now;
@@ -231,9 +231,11 @@ function useAccountBootstrap(): boolean {
           void linkPlayerToAccount(next.social.deviceId, next.social.accountToken).catch(() => undefined);
           next.notify('Hesabındaki yedek bu cihaza yüklendi.', 'success');
         }
+      } else {
+        blockCloudAutosave(false);
       }
       setReady(true);
-    }).catch(() => { if (active) setReady(true); });
+    }).catch(() => { if (active) setReady(false); });
     return () => { active = false; };
   }, []);
   return ready;

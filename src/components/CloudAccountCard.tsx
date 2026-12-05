@@ -45,16 +45,22 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
   const [passOpen, setPassOpen] = useState(false);
   const [newPassword, setNewPassword] = useState('');
 
-  const refreshCloud = async () => {
-    const res = await loadCloudSnapshot<Partial<AppState>>();
-    if (res.ok) {
-      setCloudExists(Boolean(res.data));
-      setCloudAt(res.updatedAt ?? null);
-    } else {
+  const refreshCloud = async (): Promise<{ ok: boolean; data?: Partial<AppState> | null; message: string; updatedAt?: string }> => {
+    try {
+      const res = await loadCloudSnapshot<Partial<AppState>>();
+      if (res.ok) {
+        setCloudExists(Boolean(res.data));
+        setCloudAt(res.updatedAt ?? null);
+      } else {
+        setCloudExists(false);
+        setCloudAt(null);
+      }
+      return res;
+    } catch {
       setCloudExists(false);
       setCloudAt(null);
+      return { ok: false, data: null, message: 'Bulut bağlantısı kurulamadı.' };
     }
-    return res;
   };
 
   useEffect(() => {
@@ -129,55 +135,75 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
       return;
     }
     setBusy(true);
-    const result = mode === 'kayit'
-      ? await signUpWithPassword(cleanEmail, password)
-      : await signInWithPassword(cleanEmail, password);
-    setBusy(false);
-    if (!result.ok || !result.session) {
-      setError(result.message);
-      return;
+    try {
+      const result = mode === 'kayit'
+        ? await signUpWithPassword(cleanEmail, password)
+        : await signInWithPassword(cleanEmail, password);
+      if (!result.ok || !result.session) {
+        setError(result.message);
+        return;
+      }
+      await afterAuth(result.session);
+    } catch {
+      setError('Bağlantı kurulamadı. İnternetini kontrol edip tekrar dene.');
+    } finally {
+      setBusy(false);
     }
-    await afterAuth(result.session);
   };
 
   const backUp = async () => {
     setBusy(true);
-    const res = await saveCloudSnapshot(cloudSnapshot());
-    setBusy(false);
-    if (res.ok) {
-      blockCloudAutosave(false);
-      setAutosavePaused(false);
+    try {
+      const res = await saveCloudSnapshot(cloudSnapshot());
+      if (res.ok) {
+        blockCloudAutosave(false);
+        setAutosavePaused(false);
+      }
+      state.notify(res.message, res.ok ? 'success' : 'soft');
+      if (res.ok) await refreshCloud();
+    } catch {
+      state.notify('Yedek yazılamadı. Bağlantını kontrol edip tekrar dene.', 'soft');
+    } finally {
+      setBusy(false);
     }
-    state.notify(res.message, res.ok ? 'success' : 'soft');
-    if (res.ok) await refreshCloud();
   };
 
   const restore = async () => {
     setBusy(true);
     setRestoring(true);
-    const res = await loadCloudSnapshot<Partial<AppState>>();
-    setBusy(false);
-    setRestoring(false);
-    if (res.ok && res.data) {
-      const result = state.importState(res.data);
-      if (result.ok) {
-        blockCloudAutosave(false);
-        setAutosavePaused(false);
-        await linkCurrentPlayer().catch(() => undefined);
+    try {
+      const res = await loadCloudSnapshot<Partial<AppState>>();
+      if (res.ok && res.data) {
+        const result = state.importState(res.data);
+        if (result.ok) {
+          blockCloudAutosave(false);
+          setAutosavePaused(false);
+          await linkCurrentPlayer().catch(() => undefined);
+        }
+        state.notify(result.ok ? 'Bulut yedeği bu cihaza yüklendi.' : result.message, result.ok ? 'success' : 'soft');
+        if (result.ok) navigateHome();
+      } else {
+        state.notify(res.message, 'soft');
       }
-      state.notify(result.ok ? 'Bulut yedeği bu cihaza yüklendi.' : result.message, result.ok ? 'success' : 'soft');
-      if (result.ok) navigateHome();
-    } else {
-      state.notify(res.message, 'soft');
+    } catch {
+      state.notify('Bulut yedeği yüklenemedi. Bağlantını kontrol edip tekrar dene.', 'soft');
+    } finally {
+      setBusy(false);
+      setRestoring(false);
     }
   };
 
   const changePassword = async () => {
     setBusy(true);
-    const res = await updatePassword(newPassword);
-    setBusy(false);
-    state.notify(res.message, res.ok ? 'success' : 'soft');
-    if (res.ok) { setNewPassword(''); setPassOpen(false); }
+    try {
+      const res = await updatePassword(newPassword);
+      state.notify(res.message, res.ok ? 'success' : 'soft');
+      if (res.ok) { setNewPassword(''); setPassOpen(false); }
+    } catch {
+      state.notify('Şifre güncellenemedi. Bağlantını kontrol edip tekrar dene.', 'soft');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const forgotPassword = async () => {
@@ -187,19 +213,28 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
       return;
     }
     setBusy(true);
-    const res = await sendPasswordReset(cleanEmail);
-    setBusy(false);
-    setError(res.ok ? '' : res.message);
-    if (res.ok) state.notify(res.message, 'success');
+    try {
+      const res = await sendPasswordReset(cleanEmail);
+      setError(res.ok ? '' : res.message);
+      if (res.ok) state.notify(res.message, 'success');
+    } catch {
+      setError('Şifre yenileme e-postası gönderilemedi. Tekrar dene.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const signOut = async () => {
-    await signOutCloud();
-    setSession(null);
-    setCloudExists(false);
-    setCloudAt(null);
-    setPassword('');
-    state.notify('Çıkış yapıldı. Yerel ilerleme bu cihazda duruyor.', 'soft');
+    try {
+      await signOutCloud();
+      setSession(null);
+      setCloudExists(false);
+      setCloudAt(null);
+      setPassword('');
+      state.notify('Çıkış yapıldı. Yerel ilerleme bu cihazda duruyor.', 'soft');
+    } catch {
+      state.notify('Çıkış yapılamadı. Tekrar dene.', 'soft');
+    }
   };
 
   if (!CLOUD_ENABLED) {

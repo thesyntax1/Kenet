@@ -78,10 +78,48 @@ set search_path to 'public'
 as $function$
 declare
   v_uid uuid := auth.uid();
+  v_device text;
+  v_clan uuid;
+  v_next text;
 begin
   if v_uid is null then
     return json_build_object('ok', false, 'message', 'Oturum bulunamadı.');
   end if;
+
+  select device_id into v_device from public.players where user_id = v_uid limit 1;
+  if v_device is not null then
+    -- Kulüp sahibiyse kulüp en eski üyeye devredilir; tek kişiyse kulüp silinir.
+    for v_clan in select id from public.clans where owner = v_device loop
+      select device_id into v_next
+        from public.clan_members
+        where clan_id = v_clan and device_id <> v_device
+        order by joined_at asc
+        limit 1;
+      if v_next is null then
+        delete from public.clans where id = v_clan;
+      else
+        update public.clans set owner = v_next where id = v_clan;
+      end if;
+    end loop;
+
+    -- Oyuncu satırı silinmeden önce cihaza bağlı sosyal izleri temizle.
+    delete from public.clan_messages where device_id = v_device;
+    delete from public.clan_quest_claims where device_id = v_device;
+    delete from public.clan_reward_claims where device_id = v_device;
+    delete from public.chat_reactions where device_id = v_device;
+    delete from public.chat_reports where device_id = v_device;
+    delete from public.chat_messages where device_id = v_device;
+    delete from public.friend_nudges where from_device = v_device or to_device = v_device;
+    delete from public.friend_duels where from_device = v_device or to_device = v_device;
+    delete from public.friend_boxes where from_device = v_device or to_device = v_device;
+    delete from public.friendships where requester = v_device or addressee = v_device;
+    delete from public.community_steps where device_id = v_device;
+    delete from public.weekly_scores where device_id = v_device;
+    delete from public.task_suggestions where device_id = v_device;
+    delete from public.player_codes where device_id = v_device;
+    delete from public.snapshots where device_id = v_device;
+  end if;
+
   delete from public.snapshots where user_id = v_uid;
   delete from public.players where user_id = v_uid;
   delete from auth.users where id = v_uid;
@@ -90,6 +128,7 @@ exception when foreign_key_violation then
   return json_build_object('ok', false, 'message', 'Bağlı sosyal kayıtlar temizlenemedi. Tekrar dene.');
 end;
 $function$;
+
 
 grant execute on function public.link_player_to_account(text, text) to authenticated;
 grant execute on function public.delete_my_cloud_account() to authenticated;
