@@ -172,7 +172,7 @@ aktif kalmamasını garanti eder. Anahtar (`delete_token`) yalnızca istemciyle 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.27.0-debug.apk` (SHA-256 dosyası yanında).
+`kutucuk-0.27.0-debug.apk` (9.818.185 bayt, ~9,8 MB; SHA-256 `37779c06…795f96`).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
