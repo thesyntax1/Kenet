@@ -34,40 +34,31 @@ jobs:
       - name: APK'yı yeniden adlandır
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.28.0-debug.apk
-          sha256sum artifacts/kutucuk-0.28.0-debug.apk | tee artifacts/SHA256SUMS.txt
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.29.0-debug.apk
+          sha256sum artifacts/kutucuk-0.29.0-debug.apk | tee artifacts/SHA256SUMS.txt
       - name: Sürüme ekle
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/kutucuk-0.28.0-debug.apk
+            artifacts/kutucuk-0.29.0-debug.apk
             artifacts/SHA256SUMS.txt
           name: Kutucuk ${{ github.ref_name }}
           body: |
-            **Kutucuk 0.28.0 — Güncelleme**
+            **Kutucuk 0.29.0 — Kâğıt & Mürekkep + gerçek hesaplar**
 
             Her gün küçük bir kutu. İçinde bir görev değil, bir davet var.
 
             ### Bu sürümde
-            - **Uygulama içi güncelleme:** Uygulama GitHub'daki en son sürümü kontrol eder. Yeni sürüm varsa ana ekranda nazik bir kart görünür; “Daha sonra” dediğinde o sürüm için bir daha rahatsız etmez.
-            - **APK indirme:** Karttaki düğme Android tarayıcısında doğrudan APK indirmesini açar. Yeni sürüm yoksa hiçbir şey görünmez.
-            - **Web'den indirme:** Site açılır açılmaz, tanışma ve ana ekranın en üstünde “Android uygulaması · APK indir” şeridi var. Sürüm ve dosya boyutu GitHub'dan okunur; bağlantı en son yayına gider.
-            - **Ayarlar:** “Sürüm ve güncelleme” kartında mevcut sürüm, son sürüm, son kontrol saati ve elle “Kontrol et” düğmesi bulunur.
-            - **Çevrimdışı dostu:** Son sürüm yanıtı altı saat cihazda saklanır; ağ yoksa son bilinen sürüm ve indirme sayfası kullanılır.
-            - **Güvenli bağlantı:** Yalnızca `https://` APK adresleri kabul edilir; bilinmeyen veya bozuk yayın yanıtı yok sayılır.
-
-            ### Gizlilik
-            - Güncelleme kontrolü yalnızca GitHub Releases API'sine sürüm sorgusu yapar; görev, not, fotoğraf veya cihaz kimliği göndermez.
-            - APK indirme bağlantısı tarayıcıda açılır; uygulama içinde sessiz indirme veya otomatik kurulum yapılmaz.
-            - Profil kartı ve herkese açık profil gizlilik kuralları aynen korunur.
-
-            ### Korunanlar
-            - Tek kutu, nazik ekonomi, seri dondurma, geri dönüş kutusu ve kaçırılan gün cezasızlığı.
-            - Güncellememek hiçbir ilerlemeyi durdurmaz; kart yalnızca bir davettir.
-            - 0.20.0 arayüz dili: Manrope + Fraunces, amber vurgu, sıcak mürekkep zemini, tek token sistemi.
+            - **Yeni arayüz:** Sıcak kâğıt, kobalt vurgu, Instrument Serif + Public Sans. Onboarding, ana ekran, görev, profil, sosyal, koleksiyon ve hikâye ekranları aynı dile taşındı.
+            - **Gerçek hesap:** E-posta ve şifre ile hesap aç, giriş yap. Görevler, seri, rozetler, koleksiyon ve ayarlar hesabına yedeklenir.
+            - **Yeni cihazda devam:** Oturum açıksa ve yerelde profil yoksa hesaptaki yedek açılışta yüklenir. Yerelde veri varsa otomatik yazma durur; “Şimdi yedekle” veya “Buluttan yükle” seçeneği sunulur.
+            - **Gizlilik:** Günlük yazıları, fotoğraflar ve ses kayıtları buluta yüklenmez. Hesap silindiğinde bağlı sosyal kayıtlar da temizlenir; kulüp sahipliği en eski üyeye devredilir.
+            - **Dürüst topluluk:** Uydurma akış, sıralama, öneri ve katılımcı sayıları kaldırıldı. Veri yoksa boş durum gösterilir.
+            - **Şifre:** Giriş ekranından şifre yenileme ve hesap içinden şifre değiştirme.
+            - **Hata dayanıklılığı:** Bağlantı koptuğunda yedek yazma durur; yanlışlıkla eski bulut yedeği ezilmez.
 
             ### Kurulum
-            1. `kutucuk-0.28.0-debug.apk` dosyasını indir.
+            1. `kutucuk-0.29.0-debug.apk` dosyasını indir.
             2. Telefonda dosyayı aç; Android "bilinmeyen kaynaklardan yüklemeye izin ver" derse onayla.
             3. Kur → aç. İlk açılışta bildirim izni isteğe bağlıdır.
 

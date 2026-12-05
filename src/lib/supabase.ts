@@ -1,4 +1,5 @@
 import { createClient, type Session, type SupabaseClient, type User } from '@supabase/supabase-js';
+import { PUBLIC_SITE_URL } from './appInfo';
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
@@ -59,7 +60,7 @@ export async function signInWithPassword(email: string, password: string): Promi
 export async function sendPasswordReset(email: string): Promise<{ ok: boolean; message: string }> {
   if (!supabase) return { ok: false, message: 'Bulut bağlantısı yapılandırılmadı.' };
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-    redirectTo: `${window.location.origin}/hesap`,
+    redirectTo: `${PUBLIC_SITE_URL}/hesap`,
   });
   if (error) return { ok: false, message: authMessage(error.message) };
   return { ok: true, message: 'Şifre yenileme bağlantısı e-postana gitti.' };
