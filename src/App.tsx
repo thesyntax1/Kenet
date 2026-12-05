@@ -16,7 +16,7 @@ import { dailyReminderBody } from './lib/reminders';
 import { useGame } from './store/useGame';
 import { useOnline } from './lib/online';
 import { CLOUD_ENABLED, currentSession, loadCloudSnapshot, saveCloudSnapshot } from './lib/supabase';
-import { cloudSnapshot } from './lib/snapshot';
+import { blockCloudAutosave, cloudAutosaveAllowed, cloudSnapshot } from './lib/snapshot';
 import type { AppState } from './types';
 import { linkPlayerToAccount } from './lib/friends';
 import { HomeScreen } from './screens/Home';
@@ -224,6 +224,7 @@ function useAccountBootstrap(): boolean {
         return;
       }
       if (cloud.data) {
+        blockCloudAutosave(false);
         const result = useGame.getState().importState(cloud.data);
         if (result.ok) {
           const next = useGame.getState();
@@ -246,6 +247,7 @@ function useCloudAutosave(cloudReady: boolean) {
     const unsubscribe = useGame.subscribe(() => {
       if (timer) clearTimeout(timer);
       timer = setTimeout(() => {
+        if (!cloudAutosaveAllowed()) return;
         currentSession()
           .then((session) => (session ? saveCloudSnapshot(cloudSnapshot()) : null))
           .catch(() => undefined);

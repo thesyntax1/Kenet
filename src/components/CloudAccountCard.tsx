@@ -5,7 +5,7 @@ import type { Session } from '@supabase/supabase-js';
 import { Button, Card, Chip, Segmented } from './ui';
 import { useGame } from '../store/useGame';
 import { linkPlayerToAccount } from '../lib/friends';
-import { cloudSnapshot } from '../lib/snapshot';
+import { blockCloudAutosave, cloudAutosaveAllowed, cloudSnapshot } from '../lib/snapshot';
 import {
   CLOUD_ENABLED,
   currentSession,
@@ -39,6 +39,7 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
   const [cloudAt, setCloudAt] = useState<string | null>(null);
   const [cloudExists, setCloudExists] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  const [autosavePaused, setAutosavePaused] = useState(!cloudAutosaveAllowed());
 
   const refreshCloud = async () => {
     const res = await loadCloudSnapshot<Partial<AppState>>();
@@ -82,6 +83,8 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
       return;
     }
     if (cloud.data && !hasLocal) {
+      blockCloudAutosave(false);
+      setAutosavePaused(false);
       const result = state.importState(cloud.data);
       await linkCurrentPlayer().catch(() => undefined);
       state.notify(result.ok ? 'Hesabındaki yedek bu cihaza yüklendi.' : result.message, result.ok ? 'success' : 'soft');
@@ -89,10 +92,14 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
       return;
     }
     if (cloud.data) {
+      blockCloudAutosave(true);
+      setAutosavePaused(true);
       await linkCurrentPlayer().catch(() => undefined);
-      state.notify('Hesabına bağlandın. Bu cihazdaki veriler korunuyor; istersen buluttaki yedeği yükle.', 'success');
+      state.notify('Hesabına bağlandın. Bu cihazdaki veriler korunuyor; otomatik yazma, sen seçene kadar durduruldu.', 'success');
       return;
     }
+    blockCloudAutosave(false);
+    setAutosavePaused(false);
     const saved = await saveCloudSnapshot(cloudSnapshot());
     await linkCurrentPlayer().catch(() => undefined);
     state.notify(saved.ok ? 'Hesap açıldı ve bu cihazdaki ilerleme yedeklendi.' : saved.message, saved.ok ? 'success' : 'soft');
@@ -133,6 +140,10 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
     setBusy(true);
     const res = await saveCloudSnapshot(cloudSnapshot());
     setBusy(false);
+    if (res.ok) {
+      blockCloudAutosave(false);
+      setAutosavePaused(false);
+    }
     state.notify(res.message, res.ok ? 'success' : 'soft');
     if (res.ok) await refreshCloud();
   };
@@ -145,7 +156,11 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
     setRestoring(false);
     if (res.ok && res.data) {
       const result = state.importState(res.data);
-      if (result.ok) await linkCurrentPlayer().catch(() => undefined);
+      if (result.ok) {
+        blockCloudAutosave(false);
+        setAutosavePaused(false);
+        await linkCurrentPlayer().catch(() => undefined);
+      }
       state.notify(result.ok ? 'Bulut yedeği bu cihaza yüklendi.' : result.message, result.ok ? 'success' : 'soft');
       if (result.ok) navigateHome();
     } else {
@@ -199,7 +214,9 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
           <div className="grow" style={{ minWidth: 0 }}>
             <div className="eyebrow">Hesap · bağlı</div>
             <div className="small strong ellipsis">{session.user.email}</div>
-            <div className="tiny">İlerleme hesabına yedekleniyor.</div>
+            <div className="tiny">
+              {autosavePaused ? 'Otomatik yedek duraklatıldı — bu cihazı mı, bulutu mu kullanacağını seç.' : 'İlerleme hesabına yedekleniyor.'}
+            </div>
           </div>
           <Chip tone="live"><ShieldCheck size={11} /> açık</Chip>
         </div>
