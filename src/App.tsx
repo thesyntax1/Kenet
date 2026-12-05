@@ -300,10 +300,9 @@ function Shell() {
     <div
       className={`app ${preferences.highContrast ? 'app--contrast' : ''} ${preferences.reduceMotion ? 'app--calm' : ''}`}
       style={{
-        ['--accent' as string]: theme.accent,
-        ['--accent-ink' as string]: '#221607',
-        ['--glow' as string]: theme.glow,
-        ['--paper' as string]: theme.paper,
+        ['--theme-accent' as string]: theme.accent,
+        ['--theme-glow' as string]: theme.glow,
+        ['--theme-paper' as string]: theme.paper,
       }}
     >
       {!online && (

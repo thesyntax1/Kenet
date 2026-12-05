@@ -48,8 +48,8 @@ export async function haptic(kind: 'light' | 'medium' | 'heavy' | 'success' | 's
 export async function initNativeChrome(): Promise<void> {
   if (!isNative()) return;
   try {
-    await StatusBar.setStyle({ style: Style.Dark });
-    if (platformName() === 'android') await StatusBar.setBackgroundColor({ color: '#08060c' });
+    await StatusBar.setStyle({ style: Style.Light });
+    if (platformName() === 'android') await StatusBar.setBackgroundColor({ color: '#f7f3ea' });
   } catch {
     /* yoksay */
   }
@@ -80,7 +80,7 @@ export async function scheduleDailyReminder(hour: number, enabled: boolean, requ
           body: reminderBodyForHour(hour),
           schedule: { on: { hour, minute: 0 }, repeats: true, allowWhileIdle: true },
           smallIcon: 'ic_stat_kutucuk',
-          iconColor: '#F5B942',
+          iconColor: '#2146FF',
           extra: { kind: 'daily', route: '/' },
         },
       ],

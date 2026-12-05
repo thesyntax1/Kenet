@@ -1,10 +1,12 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '@fontsource-variable/manrope/wght.css';
-import '@fontsource-variable/fraunces/full.css';
+import '@fontsource-variable/public-sans/wght.css';
+import '@fontsource/instrument-serif/400.css';
+import '@fontsource/instrument-serif/400-italic.css';
 import App from './App';
 import './styles/global.css';
 import './styles/story.css';
+import './styles/redesign.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

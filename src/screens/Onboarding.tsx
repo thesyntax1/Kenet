@@ -379,34 +379,45 @@ export function OnboardingScreen() {
 function Slides({ onDone }: { onDone: () => void }) {
   const [index, setIndex] = useState(0);
   const slide = SLIDES[index];
+  const next = () => {
+    if (index < SLIDES.length - 1) setIndex(index + 1);
+    else onDone();
+  };
+
   return (
     <div className="onboarding-slides">
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', justifyContent: 'center', textAlign: 'center' }}>
-        {index === 0 ? (
-          <div className="onboarding-box">
-            <BoxVisual theme={THEMES[0]} size="md" animated={false} />
+      <div className="onboarding-poster">
+        <div className="onboarding-poster__top">
+          <span><strong>Kutucuk</strong> · günlük davet</span>
+          <span>No. 0{index + 1} / 03</span>
+        </div>
+
+        <div className="onboarding-poster__body">
+          <div className="eyebrow">{slide.eyebrow}</div>
+          <h1 className="h1">{slide.title}</h1>
+        </div>
+
+        <div className="onboarding-poster__art" aria-hidden>
+          <div className="onboarding-poster__mark">{['✳', '✦', '↺'][index]}</div>
+          <BoxVisual
+            theme={THEMES[index % THEMES.length]}
+            boxType={index === 2 ? 'donus' : index === 1 ? 'nadir' : 'gunluk'}
+            size="md"
+            animated={false}
+          />
+        </div>
+
+        <p className="onboarding-poster__text">{slide.text}</p>
+
+        <div className="onboarding-poster__foot">
+          <div className="onboarding-poster__dots" aria-hidden>
+            {SLIDES.map((_, i) => <span key={i} className={i === index ? 'is-on' : ''} />)}
           </div>
-        ) : (
-          <div className="onboarding-mark" aria-hidden>{index === 1 ? <Sparkles size={46} /> : <Leaf size={46} />}</div>
-        )}
-        <div className="eyebrow">{slide.eyebrow}</div>
-        <h1 className="h1" style={{ margin: '10px 0 14px' }}>{slide.title}</h1>
-        <p className="small muted" style={{ maxWidth: 320, margin: '0 auto', lineHeight: 1.6 }}>{slide.text}</p>
+          <span className="onboarding-poster__count">{String(index + 1).padStart(2, '0')} / 03</span>
+        </div>
       </div>
-      <div className="row center" style={{ gap: 6, margin: '18px 0' }}>
-        {SLIDES.map((_, i) => (
-          <span key={i} style={{ width: i === index ? 18 : 6, height: 6, borderRadius: 99, background: i === index ? 'var(--accent)' : 'var(--line-strong)', transition: 'all .25s' }} />
-        ))}
-      </div>
-      <Button
-        variant="primary"
-        size="lg"
-        block
-        onClick={() => {
-          if (index < SLIDES.length - 1) setIndex(index + 1);
-          else onDone();
-        }}
-      >
+
+      <Button variant="primary" size="lg" block onClick={next}>
         {index < SLIDES.length - 1 ? 'Devam' : 'Başlayalım'} <ArrowRight size={18} />
       </Button>
     </div>
