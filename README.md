@@ -174,7 +174,7 @@ mevcut oyuncu satırlarını silmez. 0.26.0 için sırasıyla
 aktif kalmamasını garanti eder. Anahtar (`delete_token`) yalnızca istemciyle aynı sürümde yazılır ve
 `players` tablosunda RLS açık olduğu için doğrudan okunamaz.
 
-### Hesap ve bulut yedeği (0.28.0+)
+### Hesap ve bulut yedeği (0.29.0+)
 
 Hesap sistemi Supabase Auth'un e-posta + şifre akışını kullanır. Göç dosyası
 `supabase/migrations/20261203213000_cloud_accounts.sql`; `snapshots` tablosunu, sahiplik RLS'ini,
@@ -196,16 +196,16 @@ kullanıcı üretilmez.
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.28.0-debug.apk` (9.909.295 bayt, ~9,9 MB; SHA-256 `30468214…f69c8`).
+`kutucuk-0.29.0-debug.apk` (7.652.947 bayt, ~7,7 MB; SHA-256 `c5813bb0…bfe26f`).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.28.0-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.29.0-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.28.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
+Etiketli sürümler (`android-v0.29.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
 Android 14+ veya Health Connect uygulaması gerekir; izin verilmezse özellik sessizce kapalı kalır.
 
 ### Web (Vercel)
@@ -360,6 +360,8 @@ favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, m
       tüm ekranlar için `kutucuk://` derin bağlantıları ve saate göre yumuşak hatırlatma cümleleri
 - [x] **0.28.0:** Uygulama içi güncelleme kontrolü, webde en üstte APK indirme şeridi, Ayarlar'da
       sürüm/indirme kartı, altı saatlik çevrimdışı önbellek ve güvenli APK bağlantısı
+- [x] **0.29.0:** Kâğıt & Mürekkep arayüzü; Supabase e-posta/şifre hesapları, hesaba otomatik yedek,
+      yeni cihazda geri yükleme, şifre yenileme, hesap silme ve uydurma topluluk verilerinin kaldırılması
 - [x] Canlı sohbet (Meydan), uygulama içi bildirim merkezi
 - [x] Enerji modu, haftalık hedef, nefes molası, yolculuk, analiz, anılar, CSV
 - [x] Arkadaşlar (kod, istek, dürtme) ve kulüpler (sıralama, üyeler, kulüp sohbeti)
