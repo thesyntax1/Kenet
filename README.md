@@ -175,7 +175,7 @@ aktif kalmamasını garanti eder. Anahtar (`delete_token`) yalnızca istemciyle 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.28.0-debug.apk` (SHA-256 dosyası yanında).
+`kutucuk-0.28.0-debug.apk` (9.909.295 bayt, ~9,9 MB; SHA-256 `30468214…f69c8`).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
@@ -186,6 +186,14 @@ APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 Etiketli sürümler (`android-v0.28.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
 Android 14+ veya Health Connect uygulaması gerekir; izin verilmezse özellik sessizce kapalı kalır.
+
+### Web (Vercel)
+
+Web sürümü Vercel'de yayınlanır. Proje `kutucuk` adıyla oluşturuldu; `vercel.json` framework'ü `vite`,
+çıktıyı `dist` ve SPA yönlendirmesini tanımlar. `VITE_SUPABASE_URL` ile `VITE_SUPABASE_ANON_KEY`
+ortam değişkenleri production/preview/development için eklidir. GitHub deposu Vercel projesine
+bağlandığında `main` dalına gelen her commit otomatik yayınlanır; site açılışında en üstteki
+“Android uygulaması · APK indir” şeridi en son GitHub sürümüne gider.
 
 ### Kilit ekranı ve odak sayacı
 
