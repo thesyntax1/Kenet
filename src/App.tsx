@@ -12,6 +12,7 @@ import { collectDiagnostics, copyText, diagnosticsText, logError } from './lib/d
 import { syncPlayer } from './lib/friends';
 import { careerStats } from './engine/career';
 import { activeStatus } from './lib/account';
+import { dailyReminderBody } from './lib/reminders';
 import { useGame } from './store/useGame';
 import { useOnline } from './lib/online';
 import { CLOUD_ENABLED, saveCloudSnapshot } from './lib/supabase';
@@ -56,6 +57,7 @@ const RadioScreen = lazy(() => import('./screens/Radio').then((m) => ({ default:
 const LanternScreen = lazy(() => import('./screens/Lantern').then((m) => ({ default: m.LanternScreen })));
 const AccountScreen = lazy(() => import('./screens/Account').then((m) => ({ default: m.AccountScreen })));
 const PublicProfileScreen = lazy(() => import('./screens/PublicProfile').then((m) => ({ default: m.PublicProfileScreen })));
+const ProfileCardScreen = lazy(() => import('./screens/ProfileCardScreen').then((m) => ({ default: m.ProfileCardScreen })));
 
 function RouteFallback() {
   return (
@@ -112,7 +114,7 @@ function useNotificationScheduler() {
       if (today && (today.status === 'tamamlandi' || today.status === 'kismen')) return;
       try {
         new Notification('Kutucuk', {
-          body: 'Bugünün kutusu hazır. Küçük bir şey yeter.',
+          body: dailyReminderBody(),
           icon: '/icon-192.png',
           tag: 'kutucuk-daily',
         });
@@ -351,6 +353,7 @@ function Shell() {
           <Route path="/sakin-ses" element={<RadioScreen />} />
           <Route path="/fener" element={<LanternScreen />} />
           <Route path="/hesap" element={<AccountScreen />} />
+          <Route path="/profil-karti" element={<ProfileCardScreen />} />
           <Route path="/u/:username" element={<PublicProfileScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>

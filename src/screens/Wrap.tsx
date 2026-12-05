@@ -5,6 +5,7 @@ import { Button, Card, Chip, ScreenHeader } from '../components/ui';
 import { CATEGORIES, CATEGORY_ORDER } from '../data/tasks';
 import { MOODS, moodById } from '../data/moods';
 import { formatDateTR } from '../lib/date';
+import { SITE_HOST } from '../lib/appInfo';
 import { nativeShare } from '../lib/native';
 import { shareOrCopy } from '../lib/share';
 import { yearlyWrap } from '../engine/stats';
@@ -461,7 +462,7 @@ async function renderCard(wrap: ReturnType<typeof yearlyWrap>): Promise<Blob | n
     90,
     1250,
   );
-  ctx.fillText('kutucuk.app', 90, 1290);
+  ctx.fillText(SITE_HOST, 90, 1290);
 
   return new Promise((resolve) => {
     canvas.toBlob((blob) => resolve(blob), 'image/png', 0.95);

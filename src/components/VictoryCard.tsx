@@ -3,6 +3,7 @@ import { ImageDown, Share2 } from 'lucide-react';
 import { CATEGORIES, CATEGORY_EMOJI } from '../data/tasks';
 import { formatDateTR } from '../lib/date';
 import { shareNodeImage, shareOrCopy } from '../lib/share';
+import { SITE_HOST } from '../lib/appInfo';
 import { useGame } from '../store/useGame';
 import type { Completion } from '../types';
 import { Button } from './ui';
@@ -29,7 +30,7 @@ export function VictoryCard({ completion }: { completion: Completion }) {
         <div className="victory-card__title">{completion.partial ? 'bugünün küçük adımı' : 'bugünün küçük zaferi'}</div>
         <div className="victory-card__foot">
           <span>anonim · fotoğrafsız</span>
-          <span>kutucuk.app</span>
+          <span>{SITE_HOST}</span>
         </div>
       </div>
     </div>

@@ -62,9 +62,10 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | Hesap | Kendi profilinde görünen ad, benzersiz `@kullanıcı adı`, 160 karakter biyografi, avatar; sekiz canlı fon, yalnızca kazanılmış rozetlerden vitrin rozeti; kariyer özeti; onaylı ve geri alınamaz hesap silme |
 | Kısa durum | Yedi gün görünen 60 karakterlik durum + sekiz sakin emoji; süresi geçince kendiliğinden kaybolur, arkadaş ve herkese açık profilde görünür |
 | Herkese açık profil | `/u/ad` bağlantısı: görünen ad, durum, biyografi, canlı fon, rozet ve kariyer; cihaz kimliği, notlar ve görev metinleri asla paylaşılmaz |
+| Profil kartı | 4:5 PNG paylaşım kartı: avatar, ad, `@kullanıcı adı`, durum, biyografi, rozet ve üç küçük sayı; anonim modda ad ve bağlantı gizlenir, kart cihazda üretilir |
 | Rekorlar | En iyi gün/hafta, en çok yapılan alan, en uzun odak ve sıradaki yumuşak eşik; cihazda hesaplanır, baskı kurmaz |
 | Meydan | Canlı sohbet (Supabase Realtime): 3 oda, çevrimiçi sayısı, emoji tepkileri, kendi mesajını silme, 12 sn / 5 dk 8 mesaj hız limiti, bağlantı–telefon yasağı, mesaj bildirme, 7 günlük saklama |
-| Bildirimler | Uygulama içi kutu: rozet, seviye ve topluluk hedefi bildirimleri, okundu işaretleme, temizleme |
+| Bildirimler | Uygulama içi kutu: rozet, seviye ve topluluk hedefi bildirimleri, okundu işaretleme, temizleme; günlük hatırlatma saatine göre sabah/gündüz/akşam/gece cümlesi |
 | Enerji modu | Günlük “nazik / denge / cesur” seçimi; kutu açılmadan değiştirilirse görev yeniden seçilir |
 | Haftalık hedef | 3–14 görev arası kişisel hedef, ilerleme çubuğu, hedefe ulaşınca +60 kıvılcım |
 | Nefes molası | 1/3/5 dk rehberli 4-4-6 nefes ekranı, animasyonlu halka, toplam mola ve dakika kaydı |
@@ -77,7 +78,7 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | Günün şansı | Günde bir çevirme; 5–30 kıvılcım, ağırlıklı ödül tablosu |
 | Ruh hali | Ana ekranda günlük “bugün nasılsın?” check-in’i, cihazda saklanır |
 | Android widget | **Kotlin** ile yazılmış ana ekran widget'ı: bugünün görevi, seri, kıvılcım; dokununca uygulama açılır |
-| Kısayollar | Launcher'da uzun basış: Bugünün kutusu, Meydan, Günlük, Ritüel (`kutucuk://` derin bağlantıları) |
+| Kısayollar | Launcher'da uzun basış ve `kutucuk://` derin bağlantıları: Bugünün kutusu, Meydan, Günlük, Ritüel; ayrıca hesap, profil kartı, bingo, sakin ses, fener, haftalık, kartlar, kapsül, bahçe, hikâye, yollar, sağlık, odak ve `u/kullanıcı` |
 | Bulut | Supabase (Postgres + RLS) ile isteğe bağlı e-posta yedeği; cihaz kimliğiyle çalışan çevrimdışı-öncelikli yerel durum |
 | Erişilebilirlik | Yazı ölçeği, yüksek kontrast, hareket azaltma, 44 px dokunma hedefleri, `aria-live` bildirimler, odak halkaları |
 | Tanılama | Cihazda kalan hata günlüğü, kopyalanabilir tanılama raporu, çevrimdışı şeridi |
@@ -86,7 +87,7 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 ### Android'e özel
 
 - Dokunsal geri bildirim (kutu açılışı, tamamlama, hata)
-- Günde **en fazla bir** yerel bildirim; uygulama kapalıyken de çalışır, sessiz saatler korunur, dokununca bugünün kutusu açılır
+- Günde **en fazla bir** yerel bildirim; uygulama kapalıyken de çalışır, sessiz saatler korunur, seçilen saate göre sabah/gündüz/akşam/gece cümlesi kullanır, dokununca bugünün kutusu açılır
 - Yerel paylaşım sayfası (kartpostal ve özet kartı için)
 - Koyu durum çubuğu, tam ekran açılış, özel splash ve uygulama ikonu
 - Donanım geri tuşu: her ekrandan ana kutuya döner, ana ekranda uygulamayı küçültür
@@ -171,16 +172,16 @@ aktif kalmamasını garanti eder. Anahtar (`delete_token`) yalnızca istemciyle 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.26.0-debug.apk` (9.813.543 bayt, ~9,8 MB; SHA-256 dosyası yanında).
+`kutucuk-0.27.0-debug.apk` (SHA-256 dosyası yanında).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.26.0-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.27.0-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.26.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
+Etiketli sürümler (`android-v0.27.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
 Android 14+ veya Health Connect uygulaması gerekir; izin verilmezse özellik sessizce kapalı kalır.
 
 ### Kilit ekranı ve odak sayacı
@@ -276,11 +277,11 @@ içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kal�
 npm test
 ```
 
-197 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
+206 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
 görev uygunluğu/bekleme süresi, duygu sinyali, ısı haritası, takvim ızgarası, yıllık özet matematiği, günlük
 sorularının deterministikliği, sohbet moderasyonu (bağlantı, telefon, hakaret, spam), yerel kısayol adresleri, radar/haftalık seri,
 yolculuk eşikleri, CSV kaçışları, içerik havuzu büyüklüğü, haftalık rapor, ruh hali şeridi, ritüel adım seçimi
-gizli kutu olasılığı, mikro/sezon görev filtreleri, anonim sayaç, sezon pencereleri, hikâye yayları (takvim, bölüm açılması, ilerleme ve bozuk yedek temizliği), yollar (gün sayısı, görev kimlikleri, adım kaydı, haftalık değerlendirme), kart destesi ve günlük çekiliş, zaman kapsülü, bahçe büyüme eşikleri, haftalık bingo (deterministik tahta, çizgi ödülü, bingo rozetleri), sakin ses seçenekleri, anı feneri (anı havuzu, zaman etiketleri, gecelik ödül ve rozetler), kişisel rekorlar ve kariyer eşikleri, kısa durum süresi, herkese açık profil rotası, hesap alanları (kullanıcı adı kuralları, biyografi temizliği, kariyer hesabı, yedekte sosyal alan temizliği, güçlü hesap anahtarı), odak sayacı biçimi ve web sessiz köprüsü ile **uygulamanın gerçekten açılışı** (jsdom + Testing Library: onboarding, ana ekran, kutu açma, tamamlama,
+gizli kutu olasılığı, mikro/sezon görev filtreleri, anonim sayaç, sezon pencereleri, hikâye yayları (takvim, bölüm açılması, ilerleme ve bozuk yedek temizliği), yollar (gün sayısı, görev kimlikleri, adım kaydı, haftalık değerlendirme), kart destesi ve günlük çekiliş, zaman kapsülü, bahçe büyüme eşikleri, haftalık bingo (deterministik tahta, çizgi ödülü, bingo rozetleri), sakin ses seçenekleri, anı feneri (anı havuzu, zaman etiketleri, gecelik ödül ve rozetler), kişisel rekorlar ve kariyer eşikleri, kısa durum süresi, herkese açık profil rotası, profil kartı (görünen alanlar, anonim mod, süresi geçen durum, not sızdırmama), saate göre hatırlatma cümleleri, hesap alanları (kullanıcı adı kuralları, biyografi temizliği, kariyer hesabı, yedekte sosyal alan temizliği, güçlü hesap anahtarı), odak sayacı biçimi ve web sessiz köprüsü ile **uygulamanın gerçekten açılışı** (jsdom + Testing Library: onboarding, ana ekran, kutu açma, tamamlama,
 favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, müze, yıllık özet ve Kutu Kitabı ekranı) kapsanır. Kitap için sayfa seçimi, XSS kaçışı, A5/A6 çıktısı, dosya adı ve paylaşım iptali ayrıca test edilir.
 
 ## Yol haritası
@@ -321,6 +322,8 @@ favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, m
       kariyer özeti ve arkadaş profilinde kariyer; cihaz anahtarıyla korunan, onaylı hesap silme
 - [x] **0.26.0:** Profil vitrini: yedi günlük kısa durum, `/u/ad` herkese açık profil, kişisel rekorlar,
       yumuşak kariyer eşikleri ve arkadaş profilinden herkese açık profile geçiş
+- [x] **0.27.0:** Profil kartı: 4:5 PNG paylaşımı, anonim kart, ortak `kutucuk.app` adresi,
+      tüm ekranlar için `kutucuk://` derin bağlantıları ve saate göre yumuşak hatırlatma cümleleri
 - [x] Canlı sohbet (Meydan), uygulama içi bildirim merkezi
 - [x] Enerji modu, haftalık hedef, nefes molası, yolculuk, analiz, anılar, CSV
 - [x] Arkadaşlar (kod, istek, dürtme) ve kulüpler (sıralama, üyeler, kulüp sohbeti)
@@ -328,7 +331,7 @@ favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, m
 - [x] Kotlin ana ekran widget'ı ve launcher kısayolları
 - [ ] Mağaza imzası ve Play Console yayını
 - [ ] Gerçek uygulama içi satın alma (RevenueCat)
-- [ ] Bildirim saatine göre akıllı hatırlatma metinleri
+- [x] Bildirim saatine göre akıllı hatırlatma metinleri
 - [ ] İngilizce arayüz ve görev havuzu
 
 ## Lisans

@@ -544,6 +544,17 @@ describe('yerel kısayol adresleri', () => {
     expect(routeForUrl('kutucuk://bilinmeyen')).toBe('/');
   });
 
+  it('yeni ekranları, profil kartını ve kullanıcı adını açar', () => {
+    expect(routeForUrl('kutucuk://hesap')).toBe('/hesap');
+    expect(routeForUrl('kutucuk://profil-karti')).toBe('/profil-karti');
+    expect(routeForUrl('kutucuk://bingo?gun=bugun')).toBe('/bingo');
+    expect(routeForUrl('kutucuk://sakin-ses')).toBe('/sakin-ses');
+    expect(routeForUrl('kutucuk://u/@Deniz_K')).toBe('/u/deniz_k');
+    expect(routeForUrl('kutucuk://u/kötü')).toBe('/');
+    expect(routeForUrl('kutucuk://yol/ilk-yedi-gun')).toBe('/yol/ilk-yedi-gun');
+    expect(routeForUrl('kutucuk://yol/')).toBe('/yollar');
+  });
+
   it('başka şemaları ve boş girdiyi yoksayar', () => {
     expect(routeForUrl(null)).toBeNull();
     expect(routeForUrl('https://ornek.com')).toBeNull();

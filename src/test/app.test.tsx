@@ -154,6 +154,7 @@ describe('uygulama açılışı', () => {
     expect(await screen.findByText('Kimlik')).toBeTruthy();
     expect(await screen.findByText('Canlı fon')).toBeTruthy();
     expect(await screen.findByText('Kariyer')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Profil kartını oluştur/ })).toBeTruthy();
     expect((await screen.findAllByRole('button', { name: /Hesabı sil/ })).length).toBeGreaterThan(0);
   });
 
@@ -176,6 +177,27 @@ describe('uygulama açılışı', () => {
     expect(await screen.findByText('bugün yavaşım')).toBeTruthy();
     expect(await screen.findByText('Kariyer')).toBeTruthy();
     expect(await screen.findByText('Hesabımı düzenle')).toBeTruthy();
+  });
+
+  it('profil kartı görünenleri ve PNG paylaşımını gösterir', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+      social: {
+        ...state.social,
+        username: 'deniz_k',
+        displayName: 'Deniz',
+        bio: 'Küçük adımlar.',
+        statusText: 'bugün yavaşım',
+        statusEmoji: '☕',
+        statusUntil: new Date(Date.now() + 86400000).toISOString(),
+      },
+    }));
+    window.history.replaceState({}, '', '/profil-karti');
+    render(<App />);
+    expect(await screen.findByText('Profil kartı')).toBeTruthy();
+    expect((await screen.findAllByText('@deniz_k')).length).toBeGreaterThan(0);
+    expect(await screen.findByRole('button', { name: /PNG olarak paylaş/ })).toBeTruthy();
+    expect(await screen.findByText(/Görev metinleri, notlar/)).toBeTruthy();
   });
 
   it('herkese açık profil yeni ziyaretçiyi tanışmaya zorlamaz', async () => {

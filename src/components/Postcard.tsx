@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { FRAMES, RARITY_META } from '../data/boxes';
 import { CATEGORIES } from '../data/tasks';
 import { formatDateTR } from '../lib/date';
+import { SITE_HOST } from '../lib/appInfo';
 import { mediaUrl, photoKey } from '../lib/media';
 import type { Completion } from '../types';
 
@@ -75,7 +76,7 @@ export function Postcard({
         </div>
       </div>
       <div className="postcard__watermark" aria-hidden>
-        <span>◈</span> Kutucuk · kutucuk.app
+        <span>◈</span> Kutucuk · {SITE_HOST}
       </div>
     </>
   );

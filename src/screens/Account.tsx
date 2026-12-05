@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { AtSign, BadgeCheck, Check, Cloud, ShieldAlert, Trash2, UserRound } from 'lucide-react';
+import { AtSign, BadgeCheck, Check, Cloud, Share2, ShieldAlert, Trash2, UserRound } from 'lucide-react';
 import { Button, Card, Chip, ScreenHeader, SectionTitle, Sheet } from '../components/ui';
 import { CareerGrid } from '../components/CareerGrid';
 import { ProfileBackdrop } from '../components/ProfileBackdrop';
@@ -160,6 +160,9 @@ export function AccountScreen() {
               <span aria-hidden>{badge.icon}</span> {badge.name}
             </span>
           ) : null}
+          <Button variant="soft" block style={{ marginTop: 12 }} onClick={() => navigate('/profil-karti')}>
+            <Share2 size={15} /> Profil kartını oluştur
+          </Button>
         </div>
       </Card>
 

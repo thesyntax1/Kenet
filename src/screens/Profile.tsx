@@ -19,6 +19,7 @@ import {
   BookHeart,
   BookOpen,
   Search,
+  Share2,
   Sprout,
   UserPlus,
   Users,
@@ -70,9 +71,14 @@ export function ProfileScreen() {
           <div className="eyebrow">Sen</div>
           <h1 className="h1" style={{ fontSize: '1.7rem', marginTop: 4 }}>Profil</h1>
         </div>
-        <button type="button" className="btn btn--icon btn--ghost" onClick={() => navigate('/ayarlar')} aria-label="Ayarlar">
-          <Settings size={19} />
-        </button>
+        <div className="row" style={{ gap: 6 }}>
+          <button type="button" className="btn btn--icon btn--ghost" onClick={() => navigate('/profil-karti')} aria-label="Profil kartı">
+            <Share2 size={18} />
+          </button>
+          <button type="button" className="btn btn--icon btn--ghost" onClick={() => navigate('/ayarlar')} aria-label="Ayarlar">
+            <Settings size={19} />
+          </button>
+        </div>
       </header>
 
       <Card glow className="profile-hero">

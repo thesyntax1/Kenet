@@ -1,6 +1,7 @@
 import { toBlob } from 'html-to-image';
 import { getTask } from '../data/tasks';
 import { isNative, nativeShare, nativeShareImage } from './native';
+import { SITE_ORIGIN } from './appInfo';
 
 export interface FriendPayload {
   taskId: string;
@@ -160,6 +161,6 @@ export function profileLink(username: string): string {
   const handle = username.trim().replace(/^@+/, '').toLowerCase();
   const path = `/u/${encodeURIComponent(handle)}`;
   if (typeof window === 'undefined') return path;
-  if (isNative()) return `https://kutucuk.app${path}`;
+  if (isNative()) return `${SITE_ORIGIN}${path}`;
   return `${window.location.origin}${path}`;
 }
