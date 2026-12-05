@@ -2,6 +2,8 @@
 
 **Her gün küçük bir kutu. İçinde bir görev değil, bir davet var.**
 
+**Canlı web:** [kutucuk-eight.vercel.app](https://kutucuk-eight.vercel.app) · **Android APK:** [son sürüm](https://github.com/thesyntax1/Kutucuk/releases/latest)
+
 Kutucuk, günde tek bir küçük ve gerçek eylemle nazik alışkanlıklar kurmayı amaçlayan, mobil öncelikli bir uygulamadır.
 Çocuklar ve yetişkinler aynı deneyimi oynar: yaş ayrımı yok, ceza yok, baskı yok. Sadece küçük bir kutu, içinde bugün
 yapılabilir bir şey ve ardından gelen sessiz bir iyi his.
@@ -189,11 +191,12 @@ Android 14+ veya Health Connect uygulaması gerekir; izin verilmezse özellik se
 
 ### Web (Vercel)
 
-Web sürümü Vercel'de yayınlanır. Proje `kutucuk` adıyla oluşturuldu; `vercel.json` framework'ü `vite`,
-çıktıyı `dist` ve SPA yönlendirmesini tanımlar. `VITE_SUPABASE_URL` ile `VITE_SUPABASE_ANON_KEY`
-ortam değişkenleri production/preview/development için eklidir. GitHub deposu Vercel projesine
-bağlandığında `main` dalına gelen her commit otomatik yayınlanır; site açılışında en üstteki
-“Android uygulaması · APK indir” şeridi en son GitHub sürümüne gider.
+Web sürümü Vercel'de yayında: **https://kutucuk-eight.vercel.app**. Proje `kutucuk` adıyla oluşturuldu;
+`vercel.json` framework'ü `vite`, çıktıyı `dist` ve SPA yönlendirmesini tanımlar. `VITE_SUPABASE_URL` ile
+`VITE_SUPABASE_ANON_KEY` ortam değişkenleri production/preview/development için eklidir. İlk production
+deployment `arena/36d1bfd6-kutucuk` dalından yapıldı; GitHub deposu bağlı olduğu için sonraki push'lar
+Vercel preview üretir. Site açılışında en üstteki “Android uygulaması · APK indir” şeridi en son GitHub
+sürümüne gider.
 
 ### Kilit ekranı ve odak sayacı
 
