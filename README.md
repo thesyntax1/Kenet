@@ -161,10 +161,12 @@ Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik 
 Kullanıcı adı, biyografi, canlı fon, rozet vitrini, kariyer ve hesap silme için
 `supabase/migrations/20261203120000_account_profiles.sql` dosyasını Supabase SQL editöründe veya
 `supabase db push` ile uygula. Migration yalnızca yeni kolonlar, tekil kullanıcı adı indeksi ve dört RPC ekler;
-mevcut oyuncu satırlarını silmez. 0.26.0 için ayrıca
-`supabase/migrations/20261203190000_profile_status_public.sql` uygulanır; bu dosya durum kolonlarını,
-`profile_by_username` RPC'sini ve `list_friends` durum alanlarını ekler. Anahtar (`delete_token`) yalnızca
-istemciyle aynı sürümde yazılır ve `players` tablosunda RLS açık olduğu için doğrudan okunamaz.
+mevcut oyuncu satırlarını silmez. 0.26.0 için sırasıyla
+`supabase/migrations/20261203190000_profile_status_public.sql` ve
+`supabase/migrations/20261203200000_status_expiry_fix.sql` uygulanır. İlki durum kolonlarını,
+`profile_by_username` RPC'sini ve `list_friends` durum alanlarını ekler; ikincisi süresi geçmiş durumun
+aktif kalmamasını garanti eder. Anahtar (`delete_token`) yalnızca istemciyle aynı sürümde yazılır ve
+`players` tablosunda RLS açık olduğu için doğrudan okunamaz.
 
 ## Android APK
 
