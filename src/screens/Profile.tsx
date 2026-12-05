@@ -442,7 +442,7 @@ export function ProfileScreen() {
             <span className="list-row__icon"><Cloud size={17} /></span>
             <span className="grow">
               <span style={{ display: 'block', fontWeight: 600, fontSize: '0.9rem' }}>Bulut yedeği</span>
-              <span className="tiny">E-posta ile hesap · isteğe bağlı</span>
+              <span className="tiny">E-posta ve şifre · isteğe bağlı</span>
             </span>
             <ChevronRight size={16} className="list-row__chev" />
           </button>
