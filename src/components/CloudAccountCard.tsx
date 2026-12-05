@@ -54,11 +54,15 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
       } else {
         setCloudExists(false);
         setCloudAt(null);
+        blockCloudAutosave(true);
+        setAutosavePaused(true);
       }
       return res;
     } catch {
       setCloudExists(false);
       setCloudAt(null);
+      blockCloudAutosave(true);
+      setAutosavePaused(true);
       return { ok: false, data: null, message: 'Bulut bağlantısı kurulamadı.' };
     }
   };
@@ -89,7 +93,10 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
     const cloud = await refreshCloud();
     const hasLocal = useGame.getState().completions.length > 0 || useGame.getState().profile.onboardingDone;
     if (!cloud.ok) {
-      state.notify('Giriş yapıldı ama bulut yedeği okunamadı. Eski yedeğin ezilmemesi için yazma yapılmadı; birazdan tekrar dene.', 'soft');
+      // Okunamayan bulutun üzerine yerel durumu yazma.
+      blockCloudAutosave(true);
+      setAutosavePaused(true);
+      state.notify('Giriş yapıldı ama bulut yedeği okunamadı. Eski yedeğin ezilmemesi için yazma durduruldu; sayfayı yenileyip tekrar dene.', 'soft');
       return;
     }
     if (cloud.data && !hasLocal) {
