@@ -3,6 +3,7 @@ import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Share } from '@capacitor/share';
 import { StatusBar, Style } from '@capacitor/status-bar';
+import { Browser } from '@capacitor/browser';
 import { SplashScreen } from '@capacitor/splash-screen';
 import { App as CapacitorApp } from '@capacitor/app';
 import { Directory, Filesystem } from '@capacitor/filesystem';
@@ -135,6 +136,24 @@ export async function nativePrintBook(html: string, pageSize: 'A5' | 'A6' = 'A5'
   try {
     const result = await BookPrint.printHtml({ html, pageSize });
     return result?.ok !== false;
+  } catch {
+    return false;
+  }
+}
+
+/** Dış bağlantıyı (APK indirme sayfası, mağaza) sistem tarayıcısında açar. */
+export async function openExternal(url: string): Promise<boolean> {
+  if (isNative()) {
+    try {
+      await Browser.open({ url });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    const opened = window.open(url, '_blank', 'noopener,noreferrer');
+    return Boolean(opened);
   } catch {
     return false;
   }

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, Bell, Check, Leaf, Sparkles } from 'lucide-react';
 import { BoxVisual } from '../components/BoxVisual';
 import { Button, Card, Chip, Progress, Toggle } from '../components/ui';
+import { ApkDownloadBar } from '../components/ReleaseCards';
 import { AVATARS, THEMES, THEME_BY_ID } from '../data/boxes';
 import { CATEGORIES, CATEGORY_ORDER } from '../data/tasks';
 import { dayKey, formatDateTR } from '../lib/date';
@@ -119,6 +120,8 @@ export function OnboardingScreen() {
           Atla
         </button>
       </div>
+
+      {step === 0 && <ApkDownloadBar compact />}
 
       {step > 0 && (
         <div style={{ marginTop: 8 }}>

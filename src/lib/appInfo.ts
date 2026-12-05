@@ -1,5 +1,5 @@
 /** Tek kaynak: sürüm bilgisi. `package.json` ile elle senkron tutulur. */
-export const APP_VERSION = '0.27.0';
+export const APP_VERSION = '0.28.0';
 export const APP_CODENAME = 'Kutu';
 export const APP_BUILD = '2026.12.03';
 export const SITE_HOST = 'kutucuk.app';

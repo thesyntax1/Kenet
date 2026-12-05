@@ -34,47 +34,47 @@ jobs:
       - name: APK'yı yeniden adlandır
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.27.0-debug.apk
-          sha256sum artifacts/kutucuk-0.27.0-debug.apk | tee artifacts/SHA256SUMS.txt
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.28.0-debug.apk
+          sha256sum artifacts/kutucuk-0.28.0-debug.apk | tee artifacts/SHA256SUMS.txt
       - name: Sürüme ekle
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/kutucuk-0.27.0-debug.apk
+            artifacts/kutucuk-0.28.0-debug.apk
             artifacts/SHA256SUMS.txt
           name: Kutucuk ${{ github.ref_name }}
           body: |
-            **Kutucuk 0.27.0 — Profil Kartı**
+            **Kutucuk 0.28.0 — Güncelleme**
 
             Her gün küçük bir kutu. İçinde bir görev değil, bir davet var.
 
             ### Bu sürümde
-            - **Profil kartı:** Profilindeki görünen adı, `@kullanıcı adını`, durumunu, biyografini, rozetini ve üç küçük sayıyı taşıyan 4:5 PNG kart. Hesap ve profil ekranından açılır; cihazda üretilir, sunucuya yüklenmez.
-            - **Anonim kart:** “Toplulukta anonim görün” açıksa kartta adın ve bağlantın yerine yalnızca “Anonim Kutu” yazar.
-            - **Bağlantı ve metin:** Kartla birlikte `kutucuk.app/u/ad` bağlantısını kopyalayabilir, metin olarak paylaşabilirsin.
-            - **Derin bağlantılar:** `kutucuk://hesap`, `profil-karti`, `bingo`, `sakin-ses`, `fener`, `haftalik`, `kartlar`, `kapsul`, `bahce`, `hikaye`, `yollar`, `saglik`, `odak` ve `u/kullanici` artık doğru ekrana açılır.
-            - **Saate göre hatırlatma:** Sabah, gündüz, akşam ve gece için ayrı nazik cümleler; seçtiğin bildirim saatine göre seçilir. “Bugün olmadı” diye bir cümle yok.
-            - **Tek adres:** Kartpostal, zafer kartı, yıllık özet ve profil bağlantısı aynı `kutucuk.app` adresini kullanır.
+            - **Uygulama içi güncelleme:** Uygulama GitHub'daki en son sürümü kontrol eder. Yeni sürüm varsa ana ekranda nazik bir kart görünür; “Daha sonra” dediğinde o sürüm için bir daha rahatsız etmez.
+            - **APK indirme:** Karttaki düğme Android tarayıcısında doğrudan APK indirmesini açar. Yeni sürüm yoksa hiçbir şey görünmez.
+            - **Web'den indirme:** Site açılır açılmaz, tanışma ve ana ekranın en üstünde “Android uygulaması · APK indir” şeridi var. Sürüm ve dosya boyutu GitHub'dan okunur; bağlantı en son yayına gider.
+            - **Ayarlar:** “Sürüm ve güncelleme” kartında mevcut sürüm, son sürüm, son kontrol saati ve elle “Kontrol et” düğmesi bulunur.
+            - **Çevrimdışı dostu:** Son sürüm yanıtı altı saat cihazda saklanır; ağ yoksa son bilinen sürüm ve indirme sayfası kullanılır.
+            - **Güvenli bağlantı:** Yalnızca `https://` APK adresleri kabul edilir; bilinmeyen veya bozuk yayın yanıtı yok sayılır.
 
             ### Gizlilik
-            - Profil kartı yalnızca profilde zaten görünen alanları taşır; görev metinleri, notlar, fotoğraflar, sesler, cihaz kimliği ve hesap anahtarı kartta yoktur.
-            - Durumun süresi geçmişse ne profilde ne kartta görünür.
-            - Kart görseli cihazda üretilir; paylaşmadığın sürece hiçbir yere gitmez.
-            - Herkese açık profil yanıtı `device_id` ve `delete_token` döndürmez; eski istemci imzaları çalışmaya devam eder.
+            - Güncelleme kontrolü yalnızca GitHub Releases API'sine sürüm sorgusu yapar; görev, not, fotoğraf veya cihaz kimliği göndermez.
+            - APK indirme bağlantısı tarayıcıda açılır; uygulama içinde sessiz indirme veya otomatik kurulum yapılmaz.
+            - Profil kartı ve herkese açık profil gizlilik kuralları aynen korunur.
 
             ### Korunanlar
             - Tek kutu, nazik ekonomi, seri dondurma, geri dönüş kutusu ve kaçırılan gün cezasızlığı.
-            - Kart oluşturmamak, paylaşmamak veya durum yayınlamamak hiçbir ilerlemeyi durdurmaz.
+            - Güncellememek hiçbir ilerlemeyi durdurmaz; kart yalnızca bir davettir.
             - 0.20.0 arayüz dili: Manrope + Fraunces, amber vurgu, sıcak mürekkep zemini, tek token sistemi.
 
             ### Kurulum
-            1. `kutucuk-0.27.0-debug.apk` dosyasını indir.
+            1. `kutucuk-0.28.0-debug.apk` dosyasını indir.
             2. Telefonda dosyayı aç; Android "bilinmeyen kaynaklardan yüklemeye izin ver" derse onayla.
             3. Kur → aç. İlk açılışta bildirim izni isteğe bağlıdır.
 
             ### Notlar
             - Bu bir **debug imzalı** APK'dır; doğrudan kurulur, Play Store gerektirmez.
             - Android 8.0 (API 26) ve üzeri. Health Connect için Android 14 veya Health Connect uygulaması gerekir.
+            - Web sitesi Vercel'de yayınlanır; APK GitHub Releases üzerinden dağıtılır.
             - iOS Live Activity ve widget kaynakları `ios/` altında; Xcode hedefleri ve imzalama macOS'ta tamamlanmalı.
             - SHA-256: `SHA256SUMS.txt` içinde.
 

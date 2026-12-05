@@ -23,7 +23,7 @@ import {
 } from 'lucide-react';
 import { Button, Card, Chip, SectionTitle, Segmented, Sheet, Toggle, ScreenHeader } from '../components/ui';
 import { THEMES } from '../data/boxes';
-import { CATEGORIES, CATEGORY_ORDER, getTask } from '../data/tasks';
+import { CATEGORIES, CATEGORY_ORDER, TASKS, getTask } from '../data/tasks';
 import { dayKey } from '../lib/date';
 import { APP_VERSION } from '../lib/appInfo';
 import { clearErrors, collectDiagnostics, copyText, diagnosticsText, readErrors } from '../lib/diagnostics';
@@ -43,6 +43,7 @@ import {
   verifyEmailCode,
 } from '../lib/supabase';
 import { useGame } from '../store/useGame';
+import { UpdateSettingsCard } from '../components/ReleaseCards';
 import type { AppState } from '../types';
 
 function snapshotOf(): Partial<AppState> {
@@ -642,6 +643,11 @@ export function SettingsScreen() {
           </Card>
         </section>
 
+        <section id="guncelleme">
+          <SectionTitle title="Sürüm ve güncelleme" />
+          <UpdateSettingsCard />
+        </section>
+
         <section id="hakkinda">
           <SectionTitle title="Hakkında" />
           <Card tight>
@@ -651,7 +657,7 @@ export function SettingsScreen() {
             </div>
             <div className="row row--between" style={{ marginTop: 8 }}>
               <span className="small">Görev havuzu</span>
-              <span className="tiny">368 görev · 6 kategori</span>
+              <span className="tiny">{TASKS.length} görev · 6 kategori</span>
             </div>
             <div className="row row--between" style={{ marginTop: 8 }}>
               <span className="small">Altyapı</span>

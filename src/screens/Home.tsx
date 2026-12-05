@@ -35,6 +35,7 @@ import { PathHomeCard } from '../components/PathHomeCard';
 import { CornerLinks } from '../components/CornerLinks';
 import { BingoHomeCard } from '../components/BingoHomeCard';
 import { LanternHomeCard } from '../components/LanternHomeCard';
+import { ApkDownloadBar, UpdateBanner } from '../components/ReleaseCards';
 import { AVATARS, BOXES, FRAMES, THEMES, THEME_BY_ID } from '../data/boxes';
 import { DAILY_MISSIONS, weeklyChallengeFor } from '../data/meta';
 import { RITUAL_BY_ID, suggestedRitual } from '../data/rituals';
@@ -288,6 +289,9 @@ export function HomeScreen() {
           </div>
         </div>
       </header>
+
+      <ApkDownloadBar />
+      <UpdateBanner />
 
       <section className="home-intro">
         <div className="home-intro__copy">

@@ -25,6 +25,12 @@ describe('uygulama açılışı', () => {
     expect(screen.getByRole('button', { name: /Devam/ })).toBeTruthy();
   });
 
+  it('web sitesi en üstte APK indirme bağlantısı gösterir', async () => {
+    render(<App />);
+    expect(await screen.findByText('Android uygulaması')).toBeTruthy();
+    expect(screen.getByRole('link', { name: /Android APK indir/ })).toBeTruthy();
+  });
+
   it('onboarding tamamlanınca ana kutu ekranı açılır', async () => {
     useGame.setState((state) => ({
       profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
