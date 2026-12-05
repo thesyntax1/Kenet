@@ -96,6 +96,8 @@ export function badgeStats(state: AppState): BadgeStats {
     capsules: state.capsules?.length ?? 0,
     capsulesOpened: (state.capsules ?? []).filter((capsule) => Boolean(capsule.openedAt)).length,
     gardenBlooms: gardenState(completions).blooms,
+    bingoLines: Object.values(state.bingoClaims ?? {}).flat().filter((id) => id !== 'tam').length,
+    bingoFull: Object.values(state.bingoClaims ?? {}).some((claims) => claims.includes('tam')),
   };
 }
 

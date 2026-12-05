@@ -16,6 +16,7 @@ import { RITUAL_BY_ID } from '../data/rituals';
 import { PATH_BY_ID } from '../data/paths';
 import { CARD_BY_ID, cardForDay } from '../data/cards';
 import { CAPSULE_DAY_OPTIONS } from '../data/capsules';
+import { bingoBoard, bingoClaimable, bingoReward } from '../engine/bingo';
 import { SEASON_BY_ID, activeSeason, seasonClaimKey } from '../data/seasons';
 import {
   STORY_ARC_BY_ID,
@@ -117,6 +118,7 @@ function defaultState(): AppState {
     dailyCards: {},
     savedCards: [],
     capsules: [],
+    bingoClaims: {},
     socialMeta: { friends: 0, clan: false, clanOwner: false },
     spins: {},
     moodsByDay: {},
@@ -195,6 +197,7 @@ interface GameActions {
   sealCapsule: (input: { title: string; body: string; days: number }) => { ok: boolean; message: string; capsule?: TimeCapsule };
   openCapsule: (id: string) => { ok: boolean; message: string };
   deleteCapsule: (id: string) => void;
+  claimBingo: () => { ok: boolean; message: string; reward: number };
   saveWeeklyReview: (input: { wins: string; friction: string; intention: string; mood?: MoodId | null }) => { ok: boolean; message: string; reward: number };
   setSocialMeta: (meta: Partial<SocialMeta>) => void;
   spinWheel: () => { ok: boolean; reward: number };
@@ -1418,6 +1421,51 @@ export const useGame = create<AppState & GameActions>()(
         set({ capsules: (get().capsules ?? []).filter((capsule) => capsule.id !== id) });
       },
 
+      claimBingo: () => {
+        const state = get();
+        const board = bingoBoard(state);
+        const claims = state.bingoClaims?.[board.weekKey] ?? [];
+        const lines = bingoClaimable(board, claims);
+        const fullNew = board.full && !claims.includes('tam');
+        if (lines.length === 0 && !fullNew) {
+          return { ok: false, message: 'Şu an alınacak tamamlanmış çizgi yok. Bir görev daha?', reward: 0 };
+        }
+        const reward = bingoReward(lines.length, fullNew);
+        const nextClaims = [...new Set([...claims, ...lines.map((line) => line.id), ...(fullNew ? ['tam'] : [])])];
+        const nextBingo = Object.fromEntries(
+          [...Object.entries(state.bingoClaims ?? {}), [board.weekKey, nextClaims]].slice(-16),
+        );
+        set({
+          bingoClaims: nextBingo,
+          economy: {
+            ...state.economy,
+            sparks: state.economy.sparks + reward,
+            lifetimeSparks: state.economy.lifetimeSparks + reward,
+            xp: state.economy.xp + lines.length * 12 + (fullNew ? 40 : 0),
+          },
+          inbox: fullNew
+            ? [
+                {
+                  id: randomId('in'),
+                  at: new Date().toISOString(),
+                  title: 'Bingo tamamlandı',
+                  body: `Haftanın dokuz kutusu da doldu. +${reward} kıvılcım hesabına eklendi.`,
+                  kind: 'sistem' as const,
+                  read: false,
+                },
+                ...state.inbox,
+              ].slice(0, 40)
+            : state.inbox,
+          toast: {
+            id: randomId('toast'),
+            text: fullNew ? `Bingo tamamlandı. +${reward} kıvılcım.` : `${lines.length} çizgi alındı. +${reward} kıvılcım.`,
+            tone: 'success',
+          },
+        });
+        get().syncBadges();
+        return { ok: true, message: fullNew ? 'Bingo tamamlandı.' : `${lines.length} çizgi alındı.`, reward };
+      },
+
       syncBadges: () => {
         const state = get();
         const stats = badgeStats(state);
@@ -1671,6 +1719,15 @@ export const useGame = create<AppState & GameActions>()(
                   .filter((capsule): capsule is TimeCapsule => Boolean(capsule && typeof capsule.id === 'string' && typeof capsule.body === 'string' && typeof capsule.openAt === 'string'))
                   .slice(0, 100)
               : current.capsules,
+            bingoClaims:
+              incoming.bingoClaims && typeof incoming.bingoClaims === 'object'
+                ? Object.fromEntries(
+                    Object.entries(incoming.bingoClaims)
+                      .filter(([week, claims]) => /^\d{4}-\d{2}-\d{2}$/.test(week) && Array.isArray(claims))
+                      .slice(-16)
+                      .map(([week, claims]) => [week, (claims as unknown[]).filter((id): id is string => typeof id === 'string')]),
+                  )
+                : current.bingoClaims,
             story: normalizeStoryState(incoming.story ?? current.story),
             toast: { id: randomId('toast'), text: 'Yedek geri yüklendi.', tone: 'success' },
           });
@@ -1741,6 +1798,15 @@ export const useGame = create<AppState & GameActions>()(
                 .filter((capsule): capsule is TimeCapsule => Boolean(capsule && typeof capsule.id === 'string' && typeof capsule.body === 'string' && typeof capsule.openAt === 'string'))
                 .slice(0, 100)
             : current.capsules,
+          bingoClaims:
+            p.bingoClaims && typeof p.bingoClaims === 'object'
+              ? Object.fromEntries(
+                  Object.entries(p.bingoClaims)
+                    .filter(([week, claims]) => /^\d{4}-\d{2}-\d{2}$/.test(week) && Array.isArray(claims))
+                    .slice(-16)
+                    .map(([week, claims]) => [week, (claims as unknown[]).filter((id): id is string => typeof id === 'string')]),
+                )
+              : current.bingoClaims,
           socialMeta: p.socialMeta && typeof p.socialMeta.friends === 'number' ? p.socialMeta : current.socialMeta,
           spins: p.spins && typeof p.spins === 'object' ? p.spins : current.spins,
           moodsByDay: p.moodsByDay && typeof p.moodsByDay === 'object' ? p.moodsByDay : current.moodsByDay,

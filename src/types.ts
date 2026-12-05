@@ -317,6 +317,8 @@ export interface AppState {
   savedCards: string[];
   /** 0.22.0 · Zaman kapsülleri; kapalı ve açılmış mektuplar. */
   capsules: TimeCapsule[];
+  /** 0.23.0 · Haftalık bingo: hafta anahtarı -> alınan çizgiler. */
+  bingoClaims: Record<string, string[]>;
   socialMeta: SocialMeta;
   spins: Record<string, number>;
   moodsByDay: Record<string, MoodId>;

@@ -1,13 +1,13 @@
 import { useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronRight, Mail, Sparkles, Sprout } from 'lucide-react';
+import { ArrowRight, ChevronRight, Headphones, Mail, Sparkles, Sprout } from 'lucide-react';
 import { CARD_BY_ID } from '../data/cards';
 import { isCapsuleReady } from '../data/capsules';
 import { gardenState } from '../engine/garden';
 import { dayKey } from '../lib/date';
 import { useGame } from '../store/useGame';
 
-/** 0.22.0 · Ana ekranda üç küçük köşe: kart, kapsül, bahçe. */
+/** 0.22.0 · Ana ekranda üç küçük köşe: kart, kapsül, bahçe; 0.23.0 · altında sakin ses. */
 export function CornerLinks() {
   const navigate = useNavigate();
   const state = useGame();
@@ -45,6 +45,14 @@ export function CornerLinks() {
           <span className="corner-tile__sub">{garden.label}</span>
         </button>
       </div>
+      <button type="button" className="corner-calm" onClick={() => navigate('/sakin-ses')}>
+        <span className="corner-calm__icon"><Headphones size={16} /></span>
+        <span className="grow">
+          <span className="corner-tile__title" style={{ display: 'block' }}>Sakin ses</span>
+          <span className="corner-tile__sub">yağmur, rüzgâr, ateş, gece · indirme yok</span>
+        </span>
+        <ArrowRight size={14} color="var(--muted-2)" />
+      </button>
     </section>
   );
 }

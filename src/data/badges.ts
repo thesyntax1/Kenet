@@ -40,6 +40,8 @@ export interface BadgeStats {
   capsules: number;
   capsulesOpened: number;
   gardenBlooms: number;
+  bingoLines: number;
+  bingoFull: boolean;
 }
 
 export interface Badge {
@@ -164,6 +166,9 @@ export const BADGES: Badge[] = [
   { id: 'kapsul-3', name: 'Üç Mektup', desc: 'Üç zaman kapsülü bırak', icon: '✉', tier: 'gümüş', check: (s) => s.capsules >= 3 },
   { id: 'kapsul-ac', name: 'Zaman Yolcusu', desc: 'Bir zaman kapsülünü aç', icon: '⌛', tier: 'altın', check: (s) => s.capsulesOpened >= 1 },
   { id: 'bahce-cicek', name: 'İlk Çiçek', desc: 'Bahçende bir çiçek açtır', icon: '❀', tier: 'gümüş', check: (s) => s.gardenBlooms >= 1 },
+
+  { id: 'bingo-ilk', name: 'İlk Çizgi', desc: 'Haftalık bingoda bir çizgi tamamla', icon: '▦', tier: 'bronz', check: (s) => s.bingoLines >= 1 },
+  { id: 'bingo-tam', name: 'Dokuz Kutu', desc: 'Haftalık bingoyu tamamla', icon: '▩', tier: 'efsane', check: (s) => s.bingoFull },
 ];
 
 export const BADGE_BY_ID: Record<string, Badge> = Object.fromEntries(BADGES.map((b) => [b.id, b]));

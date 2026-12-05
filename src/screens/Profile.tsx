@@ -27,6 +27,8 @@ import {
   Route,
   Timer,
   ClipboardCheck,
+  Grid3X3,
+  Headphones,
 } from 'lucide-react';
 import { Button, Card, Chip, Progress, SectionTitle, Sheet, Stat, Toggle } from '../components/ui';
 import { AVATARS, THEMES, THEME_BY_ID } from '../data/boxes';
@@ -281,6 +283,16 @@ export function ProfileScreen() {
             <Sprout size={18} color="var(--good)" />
             <div className="small strong" style={{ marginTop: 8 }}>Küçük bahçe</div>
             <div className="tiny">son 30 günün bitkileri</div>
+          </Card>
+          <Card tight onClick={() => navigate('/bingo')} style={{ textAlign: 'left' }}>
+            <Grid3X3 size={18} color="var(--accent)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Haftalık bingo</div>
+            <div className="tiny">dokuz küçük kutu · bir hafta</div>
+          </Card>
+          <Card tight onClick={() => navigate('/sakin-ses')} style={{ textAlign: 'left' }}>
+            <Headphones size={18} color="var(--accent-2, #9CC8B8)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Sakin ses</div>
+            <div className="tiny">yağmur, rüzgâr, ateş, gece</div>
           </Card>
           <Card tight onClick={() => navigate('/yolculuk')} style={{ textAlign: 'left' }}>
             <Compass size={18} color="var(--accent)" />

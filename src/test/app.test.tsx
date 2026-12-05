@@ -123,6 +123,28 @@ describe('uygulama açılışı', () => {
     expect(await screen.findByText('Yaratıcılık')).toBeTruthy();
   });
 
+  it('haftalık bingo tahtası ve merkez hediye görünür', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/bingo');
+    render(<App />);
+    expect(await screen.findByText('Dokuz küçük kutu.')).toBeTruthy();
+    expect(await screen.findByText('Nefes al')).toBeTruthy();
+    expect(await screen.findByText('Henüz çizgi yok')).toBeTruthy();
+  });
+
+  it('sakin ses ekranı dört ortam sesini listeler', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/sakin-ses');
+    render(<App />);
+    expect(await screen.findByText('Sessizlik de bir ses.')).toBeTruthy();
+    expect(await screen.findByText('Yağmur')).toBeTruthy();
+    expect(await screen.findByText('Zamanlayıcı')).toBeTruthy();
+  });
+
   it('keşfet arama parametresini devralır', async () => {
     useGame.setState((state) => ({
       profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
