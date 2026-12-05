@@ -259,7 +259,6 @@ body {
   background: var(--card);
   box-shadow: none;
   padding: 17px;
-  overflow: visible;
 }
 .card::after {
   display: none;
@@ -460,6 +459,7 @@ body {
   transform: none;
 }
 .tab-scrim {
+  width: min(100%, 480px);
   background: linear-gradient(180deg, transparent, rgba(247, 243, 234, 0.96) 68%) !important;
   height: 104px !important;
 }
@@ -580,12 +580,28 @@ body {
   color: var(--muted);
 }
 .ring {
+  position: relative;
+  overflow: hidden;
   width: 56px;
   height: 56px;
   border-radius: 0;
   background: transparent;
   border: 1px solid var(--text);
   box-shadow: 3px 3px 0 var(--line-strong);
+}
+.ring::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: calc(var(--p, 0) * 1%);
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+.ring__label,
+.ring__sub {
+  position: relative;
+  z-index: 1;
 }
 .ring::after {
   display: none;
@@ -1123,6 +1139,7 @@ body {
 
 /* ---------- Profil / sosyal ---------- */
 .profile-hero {
+  overflow: hidden;
   border-radius: 0;
   border: 1px solid var(--text);
   padding: 18px;
@@ -1240,4 +1257,81 @@ body {
   .tab {
     font-size: 0.5rem;
   }
+}
+
+/* Koyu canlı fon üzerindeki metinler kâğıt rengine döner. */
+.profile-hero,
+.profile-hero .h2,
+.profile-hero .h3,
+.profile-hero .eyebrow,
+.profile-hero .tiny,
+.profile-hero .small,
+.profile-hero .muted,
+.profile-hero .profile-handle {
+  color: #fffaf0;
+}
+.profile-hero .muted,
+.profile-hero .profile-handle,
+.profile-hero .tiny {
+  color: rgba(255, 250, 240, 0.76);
+}
+.profile-hero .bar {
+  background: rgba(255, 250, 240, 0.24);
+}
+.profile-hero .bar__fill {
+  background: #fffaf0;
+}
+.profile-hero .chip {
+  border-color: rgba(255, 250, 240, 0.42);
+  color: #fffaf0;
+}
+.profile-hero .chip--accent {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.profile-hero .profile-showcase {
+  border-radius: 0;
+  border-color: rgba(255, 250, 240, 0.42);
+  background: rgba(23, 20, 15, 0.38);
+  color: #fffaf0;
+}
+.backdrop-choice,
+.backdrop-choice__name {
+  color: #fffaf0;
+}
+.backdrop-choice__hint {
+  color: rgba(255, 250, 240, 0.72);
+}
+.backdrop-choice.is-active {
+  border-color: #fffaf0;
+  box-shadow: inset 0 0 0 1px #fffaf0;
+}
+
+/* Hikâye sayfası */
+.story-hero,
+.story-chapter {
+  border-radius: 2px;
+  border-color: var(--line-strong);
+  background: var(--card);
+}
+.story-hero__emoji {
+  border-radius: 0;
+  filter: grayscale(1);
+}
+.story-chapter--current {
+  border-left: 3px solid var(--accent);
+  background: var(--card);
+}
+.story-chapter--done {
+  background: color-mix(in srgb, var(--good) 5%, var(--card));
+}
+.story-chapter__number {
+  border-radius: 0;
+}
+.story-chapter__prompt {
+  border-radius: 0;
+}
+.story-chapter__wait {
+  border-radius: 0;
 }
