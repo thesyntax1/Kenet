@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, Cloud, CloudDownload, CloudUpload, KeyRound, LogOut, Mail, ShieldCheck } from 'lucide-react';
+import { Check, Cloud, CloudDownload, CloudUpload, KeyRound, Lock, LogOut, Mail, ShieldCheck } from 'lucide-react';
 import type { Session } from '@supabase/supabase-js';
 import { Button, Card, Chip, Segmented } from './ui';
 import { useGame } from '../store/useGame';
@@ -12,9 +12,11 @@ import {
   loadCloudSnapshot,
   onAuthChange,
   saveCloudSnapshot,
+  sendPasswordReset,
   signInWithPassword,
   signOutCloud,
   signUpWithPassword,
+  updatePassword,
 } from '../lib/supabase';
 import type { AppState } from '../types';
 
@@ -40,6 +42,8 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
   const [cloudExists, setCloudExists] = useState(false);
   const [restoring, setRestoring] = useState(false);
   const [autosavePaused, setAutosavePaused] = useState(!cloudAutosaveAllowed());
+  const [passOpen, setPassOpen] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
 
   const refreshCloud = async () => {
     const res = await loadCloudSnapshot<Partial<AppState>>();
@@ -168,6 +172,27 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
     }
   };
 
+  const changePassword = async () => {
+    setBusy(true);
+    const res = await updatePassword(newPassword);
+    setBusy(false);
+    state.notify(res.message, res.ok ? 'success' : 'soft');
+    if (res.ok) { setNewPassword(''); setPassOpen(false); }
+  };
+
+  const forgotPassword = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
+      setError('Önce e-posta adresini yaz.');
+      return;
+    }
+    setBusy(true);
+    const res = await sendPasswordReset(cleanEmail);
+    setBusy(false);
+    setError(res.ok ? '' : res.message);
+    if (res.ok) state.notify(res.message, 'success');
+  };
+
   const signOut = async () => {
     await signOutCloud();
     setSession(null);
@@ -243,11 +268,35 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
           </div>
         )}
 
+        {passOpen && (
+          <div className="cloud-account__pass">
+            <label className="label" htmlFor="cloud-new-pass">Yeni şifre</label>
+            <div className="cloud-account__passrow">
+              <input
+                id="cloud-new-pass"
+                className="input"
+                type="password"
+                autoComplete="new-password"
+                placeholder="en az 6 karakter"
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                onKeyDown={(event) => { if (event.key === 'Enter') void changePassword(); }}
+              />
+              <Button variant="soft" onClick={() => void changePassword()} disabled={busy}>Kaydet</Button>
+            </div>
+          </div>
+        )}
+
         <div className="cloud-account__foot">
           <span><KeyRound size={12} /> Günlük yazıları ve fotoğraflar yüklenmez.</span>
-          <button type="button" onClick={() => void signOut()}>
-            <LogOut size={12} /> Çıkış
-          </button>
+          <span className="cloud-account__footlinks">
+            <button type="button" onClick={() => setPassOpen((open) => !open)}>
+              <Lock size={12} /> {passOpen ? 'Kapat' : 'Şifre'}
+            </button>
+            <button type="button" onClick={() => void signOut()}>
+              <LogOut size={12} /> Çıkış
+            </button>
+          </span>
         </div>
       </Card>
     );
@@ -308,6 +357,12 @@ export function CloudAccountCard({ compact = false }: { compact?: boolean }) {
       <Button variant="primary" block style={{ marginTop: 12 }} onClick={() => void submit()} disabled={busy}>
         <Mail size={16} /> {busy ? 'Bağlanıyor…' : mode === 'kayit' ? 'Hesabı oluştur' : 'Giriş yap'}
       </Button>
+
+      {mode === 'giris' && (
+        <button type="button" className="cloud-account__textlink" onClick={() => void forgotPassword()} disabled={busy}>
+          Şifremi unuttum
+        </button>
+      )}
 
       <p className="cloud-account__note">
         Hesap açmak zorunlu değil. Fotoğraflar, ses kayıtları ve günlük yazıları hiçbir zaman buluta gitmez. Şifren

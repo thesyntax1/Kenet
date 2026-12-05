@@ -1454,3 +1454,42 @@ body {
 .account-screen > .cloud-account {
   margin-top: 14px;
 }
+
+.cloud-account__pass {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+.cloud-account__passrow {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 6px;
+}
+.cloud-account__passrow .input {
+  min-width: 0;
+  flex: 1;
+}
+.cloud-account__footlinks {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  flex: none;
+}
+.cloud-account__textlink {
+  display: block;
+  margin: 10px auto 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  padding: 2px 4px;
+}
+.cloud-account__textlink:disabled {
+  opacity: 0.5;
+}

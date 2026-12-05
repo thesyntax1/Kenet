@@ -73,6 +73,14 @@ export function onAuthChange(callback: (session: Session | null, user: User | nu
   return () => data.subscription.unsubscribe();
 }
 
+export async function updatePassword(password: string): Promise<{ ok: boolean; message: string }> {
+  if (!supabase) return { ok: false, message: 'Bulut bağlantısı yok.' };
+  if (password.length < 6) return { ok: false, message: 'Şifre en az 6 karakter olmalı.' };
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) return { ok: false, message: authMessage(error.message) };
+  return { ok: true, message: 'Şifren güncellendi.' };
+}
+
 export async function deleteMyCloudAccount(): Promise<{ ok: boolean; message: string }> {
   if (!supabase) return { ok: false, message: 'Bulut bağlantısı yok.' };
   const { data, error } = await supabase.rpc('delete_my_cloud_account');
