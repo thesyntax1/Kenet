@@ -1,7 +1,6 @@
 import { useNavigate } from 'react-router-dom';
-import { Check, Crown, Gift, Heart, ShieldCheck, Sparkles, X } from 'lucide-react';
-import { Button, Card, Chip, ScreenHeader } from '../components/ui';
-import { useGame } from '../store/useGame';
+import { Check, Crown, Gift, Heart, ShieldCheck, Sparkles } from 'lucide-react';
+import { Card, Chip, ScreenHeader } from '../components/ui';
 
 const FEATURES = [
   { icon: Gift, title: 'İkinci günlük kutu', text: 'Canın isterse aynı gün ikinci bir görev seçeneği.' },
@@ -13,7 +12,6 @@ const FEATURES = [
 
 export function PremiumScreen() {
   const navigate = useNavigate();
-  const { premium, setPremium, notify } = useGame();
 
   return (
     <div className="screen screen--no-tabs">
@@ -48,63 +46,14 @@ export function PremiumScreen() {
         ))}
       </div>
 
-      <div className="grid-2" style={{ marginTop: 16 }}>
-        <Card tight style={{ borderColor: premium ? 'var(--accent)' : undefined }}>
-          <div className="eyebrow">Aylık</div>
-          <div className="display" style={{ fontSize: '1.8rem', marginTop: 6 }}>49 ₺</div>
-          <div className="tiny">her ay · iptal edilebilir</div>
-        </Card>
-        <Card tight glow>
-          <div className="row row--between">
-            <span className="eyebrow">Yıllık</span>
-            <Chip tone="accent">%40 avantaj</Chip>
-          </div>
-          <div className="display" style={{ fontSize: '1.8rem', marginTop: 6 }}>349 ₺</div>
-          <div className="tiny">yılda bir · 590 ₺ yerine</div>
-        </Card>
-      </div>
-
-      {premium ? (
-        <div className="stack gap-8" style={{ marginTop: 16 }}>
-          <Card tight style={{ borderColor: 'var(--good)' }}>
-            <div className="row" style={{ gap: 10 }}>
-              <Check size={18} color="var(--good)" />
-              <div className="grow">
-                <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>Premium etkin (prototip)</div>
-                <div className="tiny">Tüm özellikler açık. Ödeme alınmadı.</div>
-              </div>
-            </div>
-          </Card>
-          <Button
-            variant="ghost"
-            block
-            onClick={() => {
-              setPremium(false);
-              notify('Premium kapatıldı. Ücretsiz sürümde her şey çalışmaya devam eder.', 'soft');
-            }}
-          >
-            <X size={15} /> Premium’u kapat
-          </Button>
-        </div>
-      ) : (
-        <Button
-          variant="primary"
-          size="lg"
-          block
-          style={{ marginTop: 16 }}
-          onClick={() => {
-            setPremium(true);
-            notify('Premium prototip modu açıldı. Ödeme alınmadı.', 'success');
-          }}
-        >
-          <Crown size={18} /> Premium’u dene (prototip)
-        </Button>
-      )}
-
-      <p className="legal center-text" style={{ marginTop: 10 }}>
-        Bu bir prototiptir; gerçek ödeme alınmaz. Mağaza sürümünde App Store / Google Play aboneliği ile çalışacak.
-        Fiyatlar temsilidir.
-      </p>
+      <Card tight style={{ marginTop: 16 }}>
+        <div className="eyebrow">Yakında</div>
+        <div className="small strong" style={{ marginTop: 4 }}>Kutucuk+ henüz satışta değil.</div>
+        <p className="tiny" style={{ margin: '6px 0 0', lineHeight: 1.55 }}>
+          Ödeme altyapısı ve mağaza aboneliği hazır olduğunda bu ekran gerçek fiyatlarla açılacak. Şimdilik
+          ücretsiz sürümdeki her şey açık; hiçbir özellik kilitli değil.
+        </p>
+      </Card>
 
       <Card tight style={{ marginTop: 16 }}>
         <div className="label" style={{ marginBottom: 8 }}>İlkeler</div>

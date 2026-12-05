@@ -174,6 +174,25 @@ mevcut oyuncu satırlarını silmez. 0.26.0 için sırasıyla
 aktif kalmamasını garanti eder. Anahtar (`delete_token`) yalnızca istemciyle aynı sürümde yazılır ve
 `players` tablosunda RLS açık olduğu için doğrudan okunamaz.
 
+### Hesap ve bulut yedeği (0.28.0+)
+
+Hesap sistemi Supabase Auth'un e-posta + şifre akışını kullanır. Göç dosyası
+`supabase/migrations/20261203213000_cloud_accounts.sql`; `snapshots` tablosunu, sahiplik RLS'ini,
+`players.user_id` bağını, `link_player_to_account` ve `delete_my_cloud_account` RPC'lerini ekler.
+Panelde **Authentication → Providers → Email** açık, **Confirm email** kapalı olmalıdır; site adresi
+`https://kutucuk-eight.vercel.app`, ek yönlendirmeler `http://localhost:5173/**` ve `kutucuk://**` olarak
+tanımlıdır. Şifre sıfırlama bağlantısı `/hesap` adresine döner.
+
+İstemci tarafında giriş/kayıt kartı **Hesap** ve **Ayarlar → Hesap ve bulut yedeği** içinde durur. Oturum
+açıksa her anlamlı değişiklik 1,4 saniyelik sessiz bir gecikmeyle `snapshots` tablosuna yazılır. Günlük
+yazıları, fotoğraflar ve ses kayıtları bu yedeğe **hiçbir zaman** girmez. Yeni cihazda oturum varsa ve yerel
+profil henüz kurulmadıysa yedek açılışta kendiliğinden yüklenir; aksi halde kullanıcı “Buluttan yükle”yi seçer.
+Hesabı silmek; yedeği, bağlı oyuncu satırını ve Supabase Auth kullanıcısını birlikte kaldırır.
+
+Sosyal akış, sıralama, öneriler ve topluluk sayacı yalnızca Supabase'teki gerçek satırlardan beslenir.
+Veri yoksa “Henüz paylaşım yok” / “Sayaç henüz dolmadı” boş durumu gösterilir; uydurma sayı veya örnek
+kullanıcı üretilmez.
+
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →

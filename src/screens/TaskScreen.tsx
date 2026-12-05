@@ -419,13 +419,15 @@ export function TaskScreen() {
                 Seni özledik. Bu kutu bir geri dönüş daveti; seri ya da geçmiş hesabı sorulmuyor.
               </div>
             )}
-            <div className="community-note">
-              <Users size={12} />
-              <span>
-                Bugün bu görevi {pulse ? Math.max(1, pulse.task).toLocaleString('tr-TR') : '…'} kişi yaptı
-                <span style={{ opacity: 0.65 }}> · anonim sayaç, isim yok</span>
-              </span>
-            </div>
+            {pulse?.live && pulse.task > 0 && (
+              <div className="community-note">
+                <Users size={12} />
+                <span>
+                  Bugün bu görevi {pulse.task.toLocaleString('tr-TR')} kişi yaptı
+                  <span style={{ opacity: 0.65 }}> · anonim sayaç, isim yok</span>
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="task-tools">

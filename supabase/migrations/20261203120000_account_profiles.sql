@@ -2,6 +2,26 @@
 -- Supabase projesi: nyoqvjtiautvshovalac. İstemciyle aynı sınırlar: ad 24, bio 160,
 -- kullanıcı adı 3–20 (küçük harf, sayı, alt çizgi), 8 ayrılmış ad.
 
+-- Temel tablolar: daha önce panelden oluşturulmuş olsa da yeni bir Supabase
+-- projesinde migration sırası kendi kendine yetsin.
+create table if not exists public.players (
+  device_id text primary key,
+  display_name text not null default 'Meraklı Kutu',
+  avatar text not null default '🎁',
+  level integer not null default 1,
+  streak integer not null default 0,
+  total integer not null default 0,
+  weekly integer not null default 0,
+  xp integer not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.snapshots (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  data jsonb not null,
+  updated_at timestamptz not null default now()
+);
+
 alter table public.players add column if not exists username text;
 alter table public.players add column if not exists bio text not null default '';
 alter table public.players add column if not exists backdrop text not null default 'safak';

@@ -180,7 +180,7 @@ export function SocialScreen() {
         </div>
         <span className="pill">
           <span className="dot dot--pulse" style={{ background: live ? 'var(--good)' : 'var(--warn)' }} />
-          {live ? 'canlı' : 'örnek akış'}
+          {live ? 'canlı' : 'bağlantı yok'}
         </span>
       </header>
 
@@ -263,7 +263,7 @@ export function SocialScreen() {
             </Button>
           </Card>
 
-          {stats && (
+          {stats && stats.total > 0 && (
             <Card tight>
               <div className="row row--between" style={{ marginBottom: 8 }}>
                 <span className="label">Son 24 saatte toplulukta</span>
@@ -281,6 +281,9 @@ export function SocialScreen() {
           )}
 
           {loading && <EmptyState title="Akış yükleniyor…" text="Küçük cesaretler getiriliyor." />}
+          {!loading && feed.length === 0 && (
+            <EmptyState title="Henüz paylaşım yok" text="İlk küçük cesareti sen paylaş. Akış yalnızca gerçek tamamlanmış görevlerden oluşur." />
+          )}
 
           {feed.map((item) => {
             const cat = CATEGORIES[item.category];
@@ -344,12 +347,9 @@ export function SocialScreen() {
                 {getTask(challenge.taskId)?.text ?? 'Haftanın görevini kutunda bulacaksın.'}
               </div>
             </div>
-            <div style={{ marginTop: 14 }}>
-              <div className="row row--between" style={{ marginBottom: 6 }}>
-                <span className="tiny">Topluluk ilerlemesi</span>
-                <span className="tiny">{formatNumber(challenge.participants)} / {formatNumber(challenge.target)}</span>
-              </div>
-              <Progress value={challenge.participants / challenge.target} />
+            <div className="row row--between" style={{ marginTop: 14 }}>
+              <span className="tiny">Haftanın ödülü</span>
+              <span className="tiny strong">+{challenge.reward} kıvılcım</span>
             </div>
             <div className="row" style={{ gap: 8, marginTop: 14 }}>
               <Button
@@ -375,7 +375,7 @@ export function SocialScreen() {
                 onClick={async () => {
                   const outcome = await shareOrCopy({
                     title: 'Kutucuk meydan okuması',
-                    text: `Bu hafta Kutucuk’ta herkes aynı görevi yapıyor: “${challenge.title}”. ${formatNumber(challenge.participants)} kişi katıldı.`,
+                    text: `Bu hafta Kutucuk’ta herkes aynı görevi yapıyor: “${challenge.title}”.`,
                     url: window.location.origin,
                   });
                   if (outcome === 'copied') state.notify('Davet metni kopyalandı.', 'soft');
@@ -436,6 +436,9 @@ export function SocialScreen() {
           </div>
 
           <Card tight>
+            {leaders.length === 0 && (
+              <p className="tiny" style={{ margin: '4px 2px 10px' }}>Bu hafta henüz sıralamaya giren olmadı. İlk görevini tamamlayınca burada görünürsün.</p>
+            )}
             {leaders.map((row, i) => (
               <div key={`${row.deviceId}-${i}`} className="row" style={{ gap: 10, padding: '10px 2px', borderBottom: i < leaders.length - 1 ? '1px solid var(--line)' : 'none' }}>
                 <span className={`rank ${i < 3 ? 'rank--top' : ''}`}>{i + 1}</span>

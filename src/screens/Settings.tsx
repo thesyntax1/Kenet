@@ -4,15 +4,10 @@ import {
   Activity,
   Bell,
   Cloud,
-  CloudDownload,
-  CloudUpload,
   Download,
   Eye,
   FileJson,
   Flame,
-  KeyRound,
-  LogOut,
-  Mail,
   ShieldCheck,
   Smartphone,
   Trash2,
@@ -34,25 +29,11 @@ import { stopFocusLive } from '../lib/focus';
 import { isNative, scheduleDailyReminder } from '../lib/native';
 import {
   CLOUD_ENABLED,
-  currentSession,
-  deleteCloudSnapshot,
-  loadCloudSnapshot,
-  saveCloudSnapshot,
-  signInWithEmail,
-  signOutCloud,
-  verifyEmailCode,
 } from '../lib/supabase';
 import { useGame } from '../store/useGame';
 import { UpdateSettingsCard } from '../components/ReleaseCards';
-import type { AppState } from '../types';
-
-function snapshotOf(): Partial<AppState> {
-  const s = useGame.getState();
-  // Günlük yazıları bilinçli olarak buluta taşınmaz.
-  const { toast, lastResult, journal, ...rest } = s;
-  void journal;
-  return rest;
-}
+import { CloudAccountCard } from '../components/CloudAccountCard';
+import { cloudSnapshot } from '../lib/snapshot';
 
 export function SettingsScreen() {
   const navigate = useNavigate();
@@ -60,10 +41,6 @@ export function SettingsScreen() {
   const diagnostics = collectDiagnostics(state);
   const errorCount = readErrors().length;
   const [, setDiagTick] = useState(0);
-  const [email, setEmail] = useState('');
-  const [code, setCode] = useState('');
-  const [sessionEmail, setSessionEmail] = useState<string | null>(null);
-  const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -71,7 +48,6 @@ export function SettingsScreen() {
   const importRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    currentSession().then((session) => setSessionEmail(session?.user.email ?? null));
     if (isNative()) {
       scheduleDailyReminder(useGame.getState().profile.notifyHour, true, false)
         .then((res) => setNotifyState(res.ok ? 'granted' : 'default'))
@@ -100,51 +76,8 @@ export function SettingsScreen() {
     else state.notify('Bildirim izni verilmedi. Uygulama içi hatırlatmalar devam eder.', 'soft');
   };
 
-  const sendMagic = async () => {
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
-      state.notify('Geçerli bir e-posta yaz.', 'soft');
-      return;
-    }
-    setBusy(true);
-    const res = await signInWithEmail(email.trim());
-    setBusy(false);
-    setSent(res.ok);
-    state.notify(res.message, res.ok ? 'success' : 'soft');
-  };
-
-  const verify = async () => {
-    setBusy(true);
-    const res = await verifyEmailCode(email.trim(), code.trim());
-    setBusy(false);
-    state.notify(res.message, res.ok ? 'success' : 'soft');
-    if (res.ok) {
-      const session = await currentSession();
-      setSessionEmail(session?.user.email ?? email);
-      setSent(false);
-    }
-  };
-
-  const backup = async () => {
-    setBusy(true);
-    const res = await saveCloudSnapshot(snapshotOf());
-    setBusy(false);
-    state.notify(res.message, res.ok ? 'success' : 'soft');
-  };
-
-  const restore = async () => {
-    setBusy(true);
-    const res = await loadCloudSnapshot<Partial<AppState>>();
-    setBusy(false);
-    if (res.ok && res.data) {
-      const result = state.importState(res.data);
-      state.notify(result.ok ? 'Bulut yedeği geri yüklendi.' : result.message, result.ok ? 'success' : 'soft');
-    } else {
-      state.notify(res.message, 'soft');
-    }
-  };
-
   const exportData = () => {
-    const data = JSON.stringify({ exportedAt: new Date().toISOString(), version: 1, state: snapshotOf() }, null, 2);
+    const data = JSON.stringify({ exportedAt: new Date().toISOString(), version: 1, state: cloudSnapshot() }, null, 2);
     const blob = new Blob([data], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -431,91 +364,8 @@ export function SettingsScreen() {
         </section>
 
         <section id="bulut">
-          <SectionTitle title="Bulut yedeği" />
-          <Card tight>
-            <div className="row" style={{ gap: 10, marginBottom: 12 }}>
-              <span className="list-row__icon"><Cloud size={17} /></span>
-              <div className="grow">
-                <div style={{ fontWeight: 650, fontSize: '0.9rem' }}>{sessionEmail ?? 'Bağlı değil'}</div>
-                <div className="tiny">
-                  {CLOUD_ENABLED ? 'Supabase · AB (Frankfurt) · isteğe bağlı' : 'Bulut bağlantısı yapılandırılmadı'}
-                </div>
-              </div>
-              {sessionEmail ? <Chip tone="live">bağlı</Chip> : <Chip>kapalı</Chip>}
-            </div>
-
-            {!sessionEmail ? (
-              <>
-                <div className="field">
-                  <label className="label" htmlFor="email">E-posta</label>
-                  <input
-                    id="email"
-                    className="input"
-                    type="email"
-                    autoComplete="email"
-                    placeholder="ornek@eposta.com"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
-                {sent && (
-                  <div className="field" style={{ marginTop: 10 }}>
-                    <label className="label" htmlFor="code">Doğrulama kodu (e-postandaki)</label>
-                    <input
-                      id="code"
-                      className="input"
-                      inputMode="numeric"
-                      placeholder="12345678"
-                      value={code}
-                      onChange={(e) => setCode(e.target.value)}
-                    />
-                  </div>
-                )}
-                <Button variant="primary" block style={{ marginTop: 10 }} onClick={sent ? verify : sendMagic} disabled={busy || !CLOUD_ENABLED}>
-                  <Mail size={16} /> {sent ? 'Kodu doğrula' : 'Bağlantı gönder'}
-                </Button>
-                <p className="tiny" style={{ marginTop: 8 }}>
-                  Hesap açmak zorunlu değil. Bulut yedeği yalnızca metin ve istatistikleri saklar; fotoğraf ve ses
-                  kayıtların hiçbir zaman yüklenmez.
-                </p>
-              </>
-            ) : (
-              <div className="stack gap-8">
-                <Button variant="soft" block onClick={backup} disabled={busy}>
-                  <CloudUpload size={16} /> Şimdi yedekle
-                </Button>
-                <Button variant="ghost" block onClick={restore} disabled={busy}>
-                  <CloudDownload size={16} /> Yedeği geri yükle
-                </Button>
-                <div className="row" style={{ gap: 8 }}>
-                  <Button
-                    variant="ghost"
-                    block
-                    onClick={async () => {
-                      const res = await deleteCloudSnapshot();
-                      state.notify(res.message, res.ok ? 'soft' : 'soft');
-                    }}
-                  >
-                    <Trash2 size={15} /> Yedeği sil
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    block
-                    onClick={async () => {
-                      await signOutCloud();
-                      setSessionEmail(null);
-                      state.notify('Çıkış yapıldı.', 'soft');
-                    }}
-                  >
-                    <LogOut size={15} /> Çıkış
-                  </Button>
-                </div>
-                <p className="tiny">
-                  <KeyRound size={11} style={{ verticalAlign: -1 }} /> Oturum yalnızca bu cihazda saklanır.
-                </p>
-              </div>
-            )}
-          </Card>
+          <SectionTitle title="Hesap ve bulut yedeği" action={<span className="tiny">isteğe bağlı</span>} />
+          <CloudAccountCard compact />
         </section>
 
         <section id="gizlilik">
@@ -528,7 +378,7 @@ export function SettingsScreen() {
               <div className="checklist__item"><ShieldCheck size={14} /><span>Konum kapalıyken hiçbir konum okunmaz. Açarsan koordinatlar cihazında kalır; Kutucuk görmez, saklamaz, satmaz.</span></div>
               <div className="checklist__item"><ShieldCheck size={14} /><span>Health Connect verisi cihazda okunur; sunucuya gönderilmez.</span></div>
               <div className="checklist__item"><ShieldCheck size={14} /><span>KVKK: veri indirme, düzeltme ve silme hakkın var.</span></div>
-              <div className="checklist__item"><Cloud size={14} /><span>Oturum açıksa tamamlamalar sessizce yedeklenir (en fazla 5 dakikada bir).</span></div>
+              <div className="checklist__item"><Cloud size={14} /><span>Oturum açıksa ilerleme sessizce hesabına yedeklenir; günlük ve fotoğraflar yüklenmez.</span></div>
             </div>
             <div className="divider" />
             <div className="stack gap-8">
@@ -625,21 +475,13 @@ export function SettingsScreen() {
             <div className="row" style={{ gap: 10 }}>
               <span className="list-row__icon">👑</span>
               <div className="grow">
-                <div style={{ fontWeight: 650, fontSize: '0.9rem' }}>{state.premium ? 'Premium etkin (prototip)' : 'Premium değil'}</div>
+                <div style={{ fontWeight: 650, fontSize: '0.9rem' }}>Premium henüz satışta değil</div>
                 <div className="tiny">İkinci kutu, 3 değiştirme, seri dondurma ×3, tüm temalar.</div>
               </div>
               <Button variant="soft" onClick={() => navigate('/premium')}>İncele</Button>
             </div>
             <div className="divider" />
-            <Toggle
-              checked={state.premium}
-              onChange={(v) => {
-                state.setPremium(v);
-                state.notify(v ? 'Premium prototip modu açıldı.' : 'Premium kapatıldı.', 'soft');
-              }}
-              label="Prototip: Premium'u dene"
-              hint="Ödeme entegrasyonu olmadan tüm premium özelliklerini denemek için."
-            />
+            <div className="tiny">Ödeme altyapısı hazır olduğunda gerçek abonelik açılacak; şimdilik bir şey satın alınmaz.</div>
           </Card>
         </section>
 

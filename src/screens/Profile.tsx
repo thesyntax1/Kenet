@@ -414,7 +414,7 @@ export function ProfileScreen() {
           <Card tight onClick={() => navigate('/premium')} style={{ textAlign: 'left' }}>
             <Crown size={18} color="var(--accent)" />
             <div className="small strong" style={{ marginTop: 8 }}>Kutucuk+</div>
-            <div className="tiny">{state.premium ? 'Etkin (demo)' : 'İkinci kutu, 3 değiştirme'}</div>
+            <div className="tiny">{state.premium ? 'Etkin' : 'İkinci kutu, 3 değiştirme'}</div>
           </Card>
         </div>
       </section>

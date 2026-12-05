@@ -1,4 +1,3 @@
-import { CATEGORY_ORDER } from '../data/tasks';
 import { dayKey } from './date';
 import { supabase } from './supabase';
 
@@ -18,6 +17,7 @@ export interface CommunityPulse {
   live: boolean;
 }
 
+
 function hash(input: string): number {
   let value = 0x811c9dc5;
   for (let i = 0; i < input.length; i += 1) {
@@ -25,24 +25,6 @@ function hash(input: string): number {
     value = Math.imul(value, 0x01000193);
   }
   return Math.abs(value);
-}
-
-/** Bağlantı yokken kullanılan, güne göre değişen örnek sayaç. */
-export function demoPulse(day: string, taskId?: string): CommunityPulse {
-  const seed = hash(`${day}:${taskId ?? 'gun'}`);
-  const total = 860 + (seed % 420);
-  const byCategory = CATEGORY_ORDER.reduce<Record<string, number>>((acc, category, index) => {
-    const base = Math.round(total / 8) + ((hash(`${day}:${category}`) % 47) - 20) + index * 6;
-    acc[category] = Math.max(1, base);
-    return acc;
-  }, {});
-  return {
-    day,
-    total,
-    byCategory,
-    task: taskId ? 9 + (hash(`${day}:${taskId}`) % 38) : 0,
-    live: false,
-  };
 }
 
 function timeout<T>(promise: PromiseLike<T>, ms = 6000): Promise<T> {
@@ -63,7 +45,7 @@ function timeout<T>(promise: PromiseLike<T>, ms = 6000): Promise<T> {
 
 export async function fetchCommunityPulse(taskId?: string): Promise<CommunityPulse> {
   const day = dayKey();
-  if (!supabase) return demoPulse(day, taskId);
+  if (!supabase) return { day, total: 0, byCategory: {}, task: 0, live: false };
   try {
     const { data, error } = await timeout(supabase.rpc('community_today', { p_task: taskId ?? null }));
     if (error || !data) throw new Error('no pulse');
@@ -76,7 +58,7 @@ export async function fetchCommunityPulse(taskId?: string): Promise<CommunityPul
     };
     if (!payload.ok) throw new Error('pulse not ok');
     const total = Number(payload.total ?? 0);
-    if (total < 1) return demoPulse(day, taskId);
+    if (total < 1) return { day, total: 0, byCategory: {}, task: 0, live: false };
     return {
       day: payload.day ?? day,
       total,
@@ -85,7 +67,7 @@ export async function fetchCommunityPulse(taskId?: string): Promise<CommunityPul
       live: true,
     };
   } catch {
-    return demoPulse(day, taskId);
+    return { day, total: 0, byCategory: {}, task: 0, live: false };
   }
 }
 
@@ -124,10 +106,9 @@ export async function recordCommunityStep(deviceId: string, taskId: string, cate
   }
 }
 
-/** "Bugün 1.248 kişi bunu yaptı" cümlesi için güvenli biçimlendirme. */
+/** Yalnızca gerçek topluluk sayacı dolduğunda cümle üretir. */
 export function communitySentence(pulse: CommunityPulse | null, taskScoped = false): string {
-  if (!pulse) return 'Topluluk sayacı hazırlanıyor…';
-  const total = Math.max(1, pulse.total);
+  if (!pulse || !pulse.live || pulse.total < 1) return 'Bugünün topluluk sayacı henüz dolmadı.';
   if (taskScoped && pulse.task > 0) return `Bugün bu görevi ${pulse.task.toLocaleString('tr-TR')} kişi yaptı`;
-  return `Bugün ${total.toLocaleString('tr-TR')} kişi küçük bir adım attı`;
+  return `Bugün ${pulse.total.toLocaleString('tr-TR')} kişi küçük bir adım attı`;
 }

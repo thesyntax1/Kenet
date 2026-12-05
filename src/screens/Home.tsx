@@ -792,44 +792,42 @@ export function HomeScreen() {
           <Card tight glow>
             <div className="row row--between" style={{ marginBottom: 8 }}>
               <Chip tone="accent">{challenge.done ? 'Tamamlandı' : 'Bu hafta'}</Chip>
-              <span className="tiny row" style={{ gap: 5 }}>
-                <span className="dot dot--pulse" style={{ background: 'var(--good)' }} />
-                {formatNumber(challenge.participants)} kişi
-              </span>
+              <span className="tiny">+{challenge.reward} kıvılcım</span>
             </div>
             <div className="h3" style={{ fontFamily: 'var(--font-display)', fontSize: '1.12rem' }}>{challenge.title}</div>
-            <p className="tiny" style={{ margin: '4px 0 10px' }}>{challenge.description}</p>
-            <Progress value={challenge.participants / challenge.target} />
+            <p className="tiny" style={{ margin: '4px 0 0' }}>{challenge.description}</p>
           </Card>
 
-          <Card tight>
-            <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
-              <div className="mission__icon" style={{ background: 'color-mix(in srgb, var(--accent) 14%, transparent)' }}>
-                <Users size={16} color="var(--accent)" />
-              </div>
-              <div className="grow" style={{ minWidth: 0 }}>
-                <div className="small strong">{communitySentenceText}</div>
-                <div className="tiny" style={{ marginTop: 3 }}>
-                  Anonim sayaç · isim yok, yorum yok, sıralama yok · {pulse?.live ? 'canlı' : 'örnek veri'}
+          {pulse?.live && pulse.total > 0 && (
+            <Card tight>
+              <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+                <div className="mission__icon" style={{ background: 'color-mix(in srgb, var(--accent) 14%, transparent)' }}>
+                  <Users size={16} color="var(--accent)" />
                 </div>
-                <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                  {Object.entries(pulse?.byCategory ?? {})
-                    .sort((a, b) => b[1] - a[1])
-                    .slice(0, 3)
-                    .map(([key, count]) => (
-                      <span key={key} className="pill">
-                        <span className="dot" style={{ background: CATEGORIES[key as keyof typeof CATEGORIES]?.color ?? 'var(--muted)' }} />
-                        {CATEGORIES[key as keyof typeof CATEGORIES]?.short.toLocaleLowerCase('tr') ?? key} · {formatNumber(count)}
-                      </span>
-                    ))}
-                  {joinedCommunity && <Chip tone="live">sen de varsın</Chip>}
+                <div className="grow" style={{ minWidth: 0 }}>
+                  <div className="small strong">{communitySentenceText}</div>
+                  <div className="tiny" style={{ marginTop: 3 }}>
+                    Anonim sayaç · isim yok, yorum yok, sıralama yok · canlı
+                  </div>
+                  <div className="row" style={{ gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                    {Object.entries(pulse.byCategory)
+                      .sort((a, b) => b[1] - a[1])
+                      .slice(0, 3)
+                      .map(([key, count]) => (
+                        <span key={key} className="pill">
+                          <span className="dot" style={{ background: CATEGORIES[key as keyof typeof CATEGORIES]?.color ?? 'var(--muted)' }} />
+                          {CATEGORIES[key as keyof typeof CATEGORIES]?.short.toLocaleLowerCase('tr') ?? key} · {formatNumber(count)}
+                        </span>
+                      ))}
+                    {joinedCommunity && <Chip tone="live">sen de varsın</Chip>}
+                  </div>
                 </div>
+                <button type="button" className="btn btn--icon btn--ghost" onClick={() => navigate('/sosyal')} aria-label="Topluluk">
+                  <ArrowRight size={16} />
+                </button>
               </div>
-              <button type="button" className="btn btn--icon btn--ghost" onClick={() => navigate('/sosyal')} aria-label="Topluluk">
-                <ArrowRight size={16} />
-              </button>
-            </div>
-          </Card>
+            </Card>
+          )}
         </div>
       </details>
 

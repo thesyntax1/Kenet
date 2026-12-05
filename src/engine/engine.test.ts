@@ -23,7 +23,7 @@ import { ceremonyHash, openingChime, openingDuration, openingHapticPattern, open
 import type { AppState } from '../types';
 import { TASK_STATS, isMicroTask, isSecretTask } from '../data/tasks';
 import { SEASONS, activeSeason, seasonDaysLeft } from '../data/seasons';
-import { communitySentence, demoPulse } from '../lib/community';
+import { communitySentence } from '../lib/community';
 import { THEMES } from '../data/boxes';
 import { HEALTH_STEP_TARGET, healthVerifiesTask, isHealthVerifiableTask } from './health';
 import { clanGoalTarget } from '../lib/clans';
@@ -830,14 +830,13 @@ describe('0.15.0 · gizli kutu, mikro mod ve sezonlar', () => {
     expect(categorySentence({}, 'ay')).toContain('henüz bir görev yok');
   });
 
-  it('anonim sayaç örnek verisi güne göre kararlı ve görev sayısı içerir', () => {
-    const pulse = demoPulse('2026-12-03', 'beden-01');
-    expect(pulse.total).toBeGreaterThan(500);
-    expect(pulse.live).toBe(false);
-    expect(pulse.task).toBeGreaterThan(0);
-    expect(demoPulse('2026-12-03', 'beden-01')).toEqual(pulse);
-    expect(communitySentence(pulse, true)).toContain('bu görevi');
-    expect(communitySentence(pulse)).toContain('küçük bir adım attı');
+  it('anonim sayaç yalnızca gerçek veri geldiğinde sayı gösterir', () => {
+    const empty = { day: '2026-12-03', total: 0, byCategory: {}, task: 0, live: false };
+    expect(communitySentence(empty)).toContain('dolmadı');
+    expect(communitySentence(empty, true)).not.toContain('kişi');
+    const live = { day: '2026-12-03', total: 12, byCategory: { beden: 4 }, task: 3, live: true };
+    expect(communitySentence(live, true)).toContain('3 kişi');
+    expect(communitySentence(live)).toContain('12 kişi');
   });
 });
 

@@ -5,6 +5,7 @@ import { Button, Card, Chip, ScreenHeader, SectionTitle, Sheet } from '../compon
 import { CareerGrid } from '../components/CareerGrid';
 import { ProfileBackdrop } from '../components/ProfileBackdrop';
 import { ProfileStatus } from '../components/ProfileStatus';
+import { CloudAccountCard } from '../components/CloudAccountCard';
 import { AVATARS } from '../data/boxes';
 import { BADGES, BADGE_BY_ID } from '../data/badges';
 import { PROFILE_BACKDROPS } from '../data/profileLooks';
@@ -14,7 +15,7 @@ import { BIO_MAX, STATUS_MAX, activeStatus, cleanBio, cleanDisplayName, cleanSta
 import { clearMedia } from '../lib/media';
 import { claimUsername, deleteRemoteAccount, SOCIAL_ENABLED } from '../lib/friends';
 import { copyText, profileLink, shareOrCopy } from '../lib/share';
-import { CLOUD_ENABLED, deleteCloudSnapshot, signOutCloud } from '../lib/supabase';
+import { CLOUD_ENABLED, currentSession, deleteCloudSnapshot, deleteMyCloudAccount, signOutCloud } from '../lib/supabase';
 import { levelInfo } from '../data/levels';
 import { useGame } from '../store/useGame';
 
@@ -112,17 +113,26 @@ export function AccountScreen() {
   const removeAccount = async () => {
     if (!deleteReady || busy) return;
     setBusy(true);
-    if (SOCIAL_ENABLED) {
-      const remote = await deleteRemoteAccount(state.social.deviceId, state.social.accountToken);
-      if (!remote.ok) {
+    const session = CLOUD_ENABLED ? await currentSession().catch(() => null) : null;
+    if (session) {
+      // Bulut hesabı silinince bağlı oyuncu, yedek ve oturum birlikte gider.
+      const cloud = await deleteMyCloudAccount().catch(() => ({ ok: false, message: 'Hesap silinemedi.' }));
+      if (!cloud.ok) {
         setBusy(false);
-        state.notify(remote.message, 'soft');
+        state.notify(cloud.message, 'soft');
         return;
       }
-    }
-    if (CLOUD_ENABLED) {
-      await deleteCloudSnapshot().catch(() => undefined);
       await signOutCloud().catch(() => undefined);
+    } else {
+      if (SOCIAL_ENABLED) {
+        const remote = await deleteRemoteAccount(state.social.deviceId, state.social.accountToken);
+        if (!remote.ok) {
+          setBusy(false);
+          state.notify(remote.message, 'soft');
+          return;
+        }
+      }
+      if (CLOUD_ENABLED) await deleteCloudSnapshot().catch(() => undefined);
     }
     await clearMedia().catch(() => undefined);
     state.deleteAccountLocal();
@@ -135,11 +145,14 @@ export function AccountScreen() {
     <div className="screen screen--no-tabs account-screen">
       <ScreenHeader
         title="Hesap"
-        subtitle="Topluluk kimliğin · cihazında kalır"
+        subtitle="Hesabın, kimliğin ve yedeklerin"
         back={() => navigate('/profil')}
-        right={<Chip tone={SOCIAL_ENABLED ? 'accent' : 'soft'}><UserRound size={11} /> {SOCIAL_ENABLED ? 'bağlı' : 'yerel'}</Chip>}
+        right={<Chip tone='soft'><UserRound size={11} /> {SOCIAL_ENABLED ? 'topluluk açık' : 'yerel'}</Chip>}
       />
 
+      <CloudAccountCard />
+
+      <SectionTitle title="Topluluk profili" action={<span className="tiny">arkadaşlarına görünür</span>} />
       <Card glow className="profile-hero account-preview">
         <ProfileBackdrop id={state.social.backdrop} />
         <div className="profile-hero__content">

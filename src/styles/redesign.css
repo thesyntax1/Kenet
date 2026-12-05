@@ -1335,3 +1335,122 @@ body {
 .story-chapter__wait {
   border-radius: 0;
 }
+
+/* Hesap kartı */
+.cloud-account {
+  padding: 17px;
+  background: var(--card);
+  border-color: var(--line-strong);
+}
+.cloud-account--in {
+  border-left: 4px solid var(--good);
+}
+.cloud-account__top {
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+}
+.cloud-account__mark {
+  width: 38px;
+  height: 38px;
+  flex: none;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--text);
+  background: var(--paper);
+  color: var(--accent);
+  box-shadow: 2px 2px 0 var(--line-strong);
+}
+.cloud-account__mark--live {
+  background: var(--good);
+  border-color: var(--good);
+  color: #fff;
+  box-shadow: 2px 2px 0 color-mix(in srgb, var(--good) 30%, transparent);
+}
+.cloud-account__lead {
+  margin: 13px 0 14px;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.cloud-account .segmented {
+  margin-top: 2px;
+}
+.cloud-account__facts {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr;
+  gap: 10px;
+  margin: 14px 0 0;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.cloud-account__facts > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.cloud-account__fact-label {
+  font-family: var(--font-mono);
+  font-size: 0.54rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted-2);
+}
+.cloud-account__facts strong {
+  font-size: 0.76rem;
+  font-weight: 620;
+  line-height: 1.3;
+}
+.cloud-account__actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+.cloud-account__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 0.64rem;
+  color: var(--muted-2);
+}
+.cloud-account__foot span,
+.cloud-account__foot button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.cloud-account__foot button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.cloud-account__error {
+  margin: 10px 0 0;
+  padding: 8px 10px;
+  border-left: 3px solid var(--bad);
+  background: color-mix(in srgb, var(--bad) 6%, transparent);
+  color: var(--bad);
+  font-size: 0.76rem;
+  line-height: 1.45;
+}
+.cloud-account__note {
+  margin: 12px 0 0;
+  font-size: 0.68rem;
+  line-height: 1.55;
+  color: var(--muted-2);
+}
+
+.account-screen > .cloud-account {
+  margin-top: 14px;
+}

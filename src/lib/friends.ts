@@ -136,6 +136,20 @@ export async function syncPlayer(snapshot: PlayerSnapshot): Promise<boolean> {
   return Boolean(result?.ok);
 }
 
+/** Giriş yapan hesabı bu cihazdaki oyuncu vitrinine bağlar. */
+export async function linkPlayerToAccount(
+  deviceId: string,
+  token: string,
+): Promise<{ ok: boolean; message: string }> {
+  if (!SOCIAL_ENABLED) return { ok: false, message: 'Sosyal hesap kapalı.' };
+  const result = await rpc<{ ok?: boolean; message?: string }>('link_player_to_account', {
+    p_device: deviceId,
+    p_token: token,
+  });
+  if (!result) return { ok: false, message: 'Hesap bağlanamadı.' };
+  return { ok: Boolean(result.ok), message: result.message ?? 'Hesap bağlandı.' };
+}
+
 export async function claimUsername(
   deviceId: string,
   token: string,

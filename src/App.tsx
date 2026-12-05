@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, useEffect, useRef, type ReactNode } from 'react';
+import { Component, lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { BrowserRouter, HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { TabBar } from './components/TabBar';
 import { ToastHost } from './components/ui';
@@ -15,7 +15,10 @@ import { activeStatus } from './lib/account';
 import { dailyReminderBody } from './lib/reminders';
 import { useGame } from './store/useGame';
 import { useOnline } from './lib/online';
-import { CLOUD_ENABLED, saveCloudSnapshot } from './lib/supabase';
+import { CLOUD_ENABLED, currentSession, loadCloudSnapshot, saveCloudSnapshot } from './lib/supabase';
+import { cloudSnapshot } from './lib/snapshot';
+import type { AppState } from './types';
+import { linkPlayerToAccount } from './lib/friends';
 import { HomeScreen } from './screens/Home';
 import { OnboardingScreen } from './screens/Onboarding';
 import { TaskScreen } from './screens/TaskScreen';
@@ -189,21 +192,70 @@ function useFriendInvite() {
 }
 
 /** Oturum açıksa, tamamlamalardan sonra sessiz bulut yedeği (5 dakikada en fazla bir kez). */
-function useAutoBackup() {
+function useAutoBackup(cloudReady: boolean) {
   const completed = useGame((s) => s.completions.length);
   const lastBackup = useRef(0);
   useEffect(() => {
-    if (!CLOUD_ENABLED || completed === 0) return;
+    if (!CLOUD_ENABLED || !cloudReady || completed === 0) return;
     const now = Date.now();
     if (now - lastBackup.current < 5 * 60 * 1000) return;
     lastBackup.current = now;
     // Günlük özel kalır: bulut yedeğine asla dahil edilmez.
-    const { toast, lastResult, journal, ...rest } = useGame.getState();
-    void toast;
-    void lastResult;
-    void journal;
-    saveCloudSnapshot(rest).catch(() => undefined);
-  }, [completed]);
+    saveCloudSnapshot(cloudSnapshot()).catch(() => undefined);
+  }, [completed, cloudReady]);
+}
+
+/** Oturum varsa ve bu cihaz henüz kurulmadıysa hesaptaki son durumu getir. */
+function useAccountBootstrap(): boolean {
+  const [ready, setReady] = useState(!CLOUD_ENABLED);
+  useEffect(() => {
+    if (!CLOUD_ENABLED) return;
+    let active = true;
+    currentSession().then(async (session) => {
+      if (!active) return;
+      if (!session) { setReady(true); return; }
+      const local = useGame.getState();
+      if (local.profile.onboardingDone) { setReady(true); return; }
+      const cloud = await loadCloudSnapshot<Partial<AppState>>();
+      if (!active) return;
+      if (!cloud.ok) {
+        // Okunamayan bulutun üzerine yerel boş durumu yazma.
+        setReady(false);
+        return;
+      }
+      if (cloud.data) {
+        const result = useGame.getState().importState(cloud.data);
+        if (result.ok) {
+          const next = useGame.getState();
+          void linkPlayerToAccount(next.social.deviceId, next.social.accountToken).catch(() => undefined);
+          next.notify('Hesabındaki yedek bu cihaza yüklendi.', 'success');
+        }
+      }
+      setReady(true);
+    }).catch(() => { if (active) setReady(true); });
+    return () => { active = false; };
+  }, []);
+  return ready;
+}
+
+/** Oturum açıksa her anlamlı değişikliği kısa bir gecikmeyle hesaba yazar. */
+function useCloudAutosave(cloudReady: boolean) {
+  useEffect(() => {
+    if (!CLOUD_ENABLED || !cloudReady) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const unsubscribe = useGame.subscribe(() => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        currentSession()
+          .then((session) => (session ? saveCloudSnapshot(cloudSnapshot()) : null))
+          .catch(() => undefined);
+      }, 1400);
+    });
+    return () => {
+      unsubscribe();
+      if (timer) clearTimeout(timer);
+    };
+  }, [cloudReady]);
 }
 
 function useErrorTelemetry() {
@@ -231,7 +283,9 @@ function Shell() {
   const online = useOnline();
 
   useErrorTelemetry();
-  useAutoBackup();
+  const cloudReady = useAccountBootstrap();
+  useAutoBackup(cloudReady);
+  useCloudAutosave(cloudReady);
   usePlayerSync();
   useDayRefresh();
   useNotificationScheduler();
