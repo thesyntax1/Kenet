@@ -41,7 +41,9 @@ import { badgeStats } from '../engine/stats';
 import { Heatmap } from '../components/Heatmap';
 import { CareerGrid } from '../components/CareerGrid';
 import { ProfileBackdrop } from '../components/ProfileBackdrop';
+import { ProfileStatus } from '../components/ProfileStatus';
 import { careerStats } from '../engine/career';
+import { careerRecords, nextCareerMilestone } from '../engine/records';
 import { useGame } from '../store/useGame';
 
 export function ProfileScreen() {
@@ -55,6 +57,8 @@ export function ProfileScreen() {
   const preview = earned.slice(-6).reverse();
   const showcase = state.social.showcaseBadge ? BADGE_BY_ID[state.social.showcaseBadge] : null;
   const career = careerStats(state);
+  const records = careerRecords(state);
+  const milestone = nextCareerMilestone(career.total);
   const storyRun = state.story?.active ?? null;
   const storyArc = storyRun ? STORY_ARC_BY_ID[storyRun.arcId as StoryArcId] ?? null : activeStoryArc();
   const storyDone = storyDoneCount(storyRun);
@@ -90,6 +94,7 @@ export function ProfileScreen() {
             {state.premium && <Chip tone="accent"><Crown size={12} /> Premium</Chip>}
           </div>
           {state.social.bio ? <p className="profile-bio">{state.social.bio}</p> : null}
+          <ProfileStatus text={state.social.statusText} emoji={state.social.statusEmoji} until={state.social.statusUntil} />
           {showcase ? (
             <button type="button" className="profile-showcase" onClick={() => navigate('/rozetler')}>
               <span aria-hidden>{showcase.icon}</span> {showcase.name}
@@ -123,7 +128,42 @@ export function ProfileScreen() {
         <SectionTitle title="Kariyer" action={<button type="button" className="btn btn--quiet" onClick={() => navigate('/hesap')}>Hesap <ChevronRight size={13} /></button>} />
         <Card tight>
           <CareerGrid career={career} compact />
+          {milestone ? (
+            <div className="milestone">
+              <div className="row row--between">
+                <span className="tiny">Sıradaki küçük eşik</span>
+                <span className="tiny">{milestone.label}</span>
+              </div>
+              <Progress value={milestone.progress} />
+              <span className="tiny">{milestone.remaining} kaldı · acele yok.</span>
+            </div>
+          ) : null}
           <p className="tiny" style={{ margin: '8px 2px 0' }}>{career.activeDays} aktif gün · {career.joinedDays} gündür Kutucuk'ta.</p>
+        </Card>
+      </section>
+
+      <section style={{ marginTop: 18 }}>
+        <SectionTitle title="Rekorlar" action={<span className="tiny">cihazında</span>} />
+        <Card tight>
+          <div className="record-grid">
+            <div className="record-cell">
+              <strong>{records.bestDay?.count ?? 0}</strong>
+              <span className="tiny">en iyi gün{records.bestDay ? ` · ${formatDateTR(records.bestDay.day)}` : ''}</span>
+            </div>
+            <div className="record-cell">
+              <strong>{records.bestWeek?.count ?? 0}</strong>
+              <span className="tiny">en iyi hafta</span>
+            </div>
+            <div className="record-cell">
+              <strong>{records.topCategory?.label ?? '—'}</strong>
+              <span className="tiny">{records.topCategory ? `${records.topCategory.count} görev` : 'en çok yaptığın alan'}</span>
+            </div>
+            <div className="record-cell">
+              <strong>{records.longestFocus || 0}</strong>
+              <span className="tiny">en uzun odak · dk</span>
+            </div>
+          </div>
+          <p className="tiny" style={{ margin: '9px 2px 0' }}>{records.activeCategories} farklı alanda küçük bir iz bıraktın.</p>
         </Card>
       </section>
 

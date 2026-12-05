@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Bell, Check, Copy, Flame, Gift, PackageOpen, RefreshCw, Share2, Swords, Target, Trophy, UserPlus, Users, X } from 'lucide-react';
+import { Bell, Check, Copy, ExternalLink, Flame, Gift, PackageOpen, RefreshCw, Share2, Swords, Target, Trophy, UserPlus, Users, X } from 'lucide-react';
 import { Button, Card, Chip, EmptyState, ScreenHeader, SectionTitle, Sheet } from '../components/ui';
 import { copyText } from '../lib/diagnostics';
 import { shareOrCopy } from '../lib/share';
@@ -29,6 +29,7 @@ import { AVATARS } from '../data/boxes';
 import { BADGE_BY_ID } from '../data/badges';
 import { CareerGrid } from '../components/CareerGrid';
 import { ProfileBackdrop } from '../components/ProfileBackdrop';
+import { ProfileStatus } from '../components/ProfileStatus';
 import { careerFromUnknown } from '../engine/career';
 import { normalizeUsername, usernameProblem } from '../lib/account';
 import { TASKS, difficultyLabel, durationLabel, getTask } from '../data/tasks';
@@ -619,6 +620,7 @@ export function FriendsScreen() {
               </div>
             </div>
             {profileTarget.bio ? <p className="profile-bio">{profileTarget.bio}</p> : null}
+            <ProfileStatus text={profileTarget.status_text} emoji={profileTarget.status_emoji} until={profileTarget.status_until} />
             <div className="duel-profile-grid">
               <div className="duel-profile-grid__cell">
                 <span className="tiny">Bu hafta</span>
@@ -642,6 +644,19 @@ export function FriendsScreen() {
               {profileCareer.activeDays} aktif gün · {profileCareer.distinct} farklı görev · {profileCareer.focusMinutes} dk odak.
               Görev metinleri ve günlük notları asla paylaşılmaz.
             </p>
+            {profileHandle && !usernameProblem(profileHandle) ? (
+              <Button
+                variant="soft"
+                block
+                onClick={() => {
+                  const handle = profileHandle;
+                  setProfileTarget(null);
+                  navigate(`/u/${handle}`);
+                }}
+              >
+                <ExternalLink size={15} /> Herkese açık profili aç
+              </Button>
+            ) : null}
             <Button
               variant="soft"
               block

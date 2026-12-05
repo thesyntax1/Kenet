@@ -157,6 +157,38 @@ describe('uygulama açılışı', () => {
     expect((await screen.findAllByRole('button', { name: /Hesabı sil/ })).length).toBeGreaterThan(0);
   });
 
+  it('herkese açık profil kendi cihazında çalışır', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+      social: {
+        ...state.social,
+        username: 'deniz_k',
+        displayName: 'Deniz',
+        bio: 'Küçük adımlar.',
+        statusText: 'bugün yavaşım',
+        statusEmoji: '☕',
+        statusUntil: new Date(Date.now() + 86400000).toISOString(),
+      },
+    }));
+    window.history.replaceState({}, '', '/u/deniz_k');
+    render(<App />);
+    expect(await screen.findByText('@deniz_k')).toBeTruthy();
+    expect(await screen.findByText('bugün yavaşım')).toBeTruthy();
+    expect(await screen.findByText('Kariyer')).toBeTruthy();
+    expect(await screen.findByText('Hesabımı düzenle')).toBeTruthy();
+  });
+
+  it('herkese açık profil yeni ziyaretçiyi tanışmaya zorlamaz', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: false },
+      social: { ...state.social, username: '' },
+    }));
+    window.history.replaceState({}, '', '/u/olmayan_profil');
+    render(<App />);
+    expect(await screen.findByText('Profil bulunamadı')).toBeTruthy();
+    expect(screen.queryByText('Kutucuk senin olsun')).toBeNull();
+  });
+
   it('anı feneri boş durumda günlüğe davet eder', async () => {
     useGame.setState((state) => ({
       profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },

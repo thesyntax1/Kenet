@@ -60,6 +60,9 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | Yıllık hikâye | 7 sahnelik wrap ekranı (kategori, aylar, duygular, anılar), 1080×1350 paylaşım kartı |
 | Sosyal | Anonim akış, tepkiler, arkadaş kutusu, haftalık topluluk hedefi, liderlik tablosu |
 | Hesap | Kendi profilinde görünen ad, benzersiz `@kullanıcı adı`, 160 karakter biyografi, avatar; sekiz canlı fon, yalnızca kazanılmış rozetlerden vitrin rozeti; kariyer özeti; onaylı ve geri alınamaz hesap silme |
+| Kısa durum | Yedi gün görünen 60 karakterlik durum + sekiz sakin emoji; süresi geçince kendiliğinden kaybolur, arkadaş ve herkese açık profilde görünür |
+| Herkese açık profil | `/u/ad` bağlantısı: görünen ad, durum, biyografi, canlı fon, rozet ve kariyer; cihaz kimliği, notlar ve görev metinleri asla paylaşılmaz |
+| Rekorlar | En iyi gün/hafta, en çok yapılan alan, en uzun odak ve sıradaki yumuşak eşik; cihazda hesaplanır, baskı kurmaz |
 | Meydan | Canlı sohbet (Supabase Realtime): 3 oda, çevrimiçi sayısı, emoji tepkileri, kendi mesajını silme, 12 sn / 5 dk 8 mesaj hız limiti, bağlantı–telefon yasağı, mesaj bildirme, 7 günlük saklama |
 | Bildirimler | Uygulama içi kutu: rozet, seviye ve topluluk hedefi bildirimleri, okundu işaretleme, temizleme |
 | Enerji modu | Günlük “nazik / denge / cesur” seçimi; kutu açılmadan değiştirilirse görev yeniden seçilir |
@@ -158,22 +161,24 @@ Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik 
 Kullanıcı adı, biyografi, canlı fon, rozet vitrini, kariyer ve hesap silme için
 `supabase/migrations/20261203120000_account_profiles.sql` dosyasını Supabase SQL editöründe veya
 `supabase db push` ile uygula. Migration yalnızca yeni kolonlar, tekil kullanıcı adı indeksi ve dört RPC ekler;
-mevcut oyuncu satırlarını silmez. Anahtar (`delete_token`) yalnızca istemciyle aynı sürümde yazılır ve
-`players` tablosunda RLS açık olduğu için doğrudan okunamaz.
+mevcut oyuncu satırlarını silmez. 0.26.0 için ayrıca
+`supabase/migrations/20261203190000_profile_status_public.sql` uygulanır; bu dosya durum kolonlarını,
+`profile_by_username` RPC'sini ve `list_friends` durum alanlarını ekler. Anahtar (`delete_token`) yalnızca
+istemciyle aynı sürümde yazılır ve `players` tablosunda RLS açık olduğu için doğrudan okunamaz.
 
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.25.0-debug.apk` (9.807.869 bayt, ~9,8 MB; SHA-256 dosyası yanında).
+`kutucuk-0.26.0-debug.apk` (~9,8 MB; SHA-256 dosyası yanında).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.25.0-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.26.0-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.25.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
+Etiketli sürümler (`android-v0.26.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
 Android 14+ veya Health Connect uygulaması gerekir; izin verilmezse özellik sessizce kapalı kalır.
 
 ### Kilit ekranı ve odak sayacı
@@ -269,11 +274,11 @@ içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kal�
 npm test
 ```
 
-189 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
+197 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
 görev uygunluğu/bekleme süresi, duygu sinyali, ısı haritası, takvim ızgarası, yıllık özet matematiği, günlük
 sorularının deterministikliği, sohbet moderasyonu (bağlantı, telefon, hakaret, spam), yerel kısayol adresleri, radar/haftalık seri,
 yolculuk eşikleri, CSV kaçışları, içerik havuzu büyüklüğü, haftalık rapor, ruh hali şeridi, ritüel adım seçimi
-gizli kutu olasılığı, mikro/sezon görev filtreleri, anonim sayaç, sezon pencereleri, hikâye yayları (takvim, bölüm açılması, ilerleme ve bozuk yedek temizliği), yollar (gün sayısı, görev kimlikleri, adım kaydı, haftalık değerlendirme), kart destesi ve günlük çekiliş, zaman kapsülü, bahçe büyüme eşikleri, haftalık bingo (deterministik tahta, çizgi ödülü, bingo rozetleri), sakin ses seçenekleri, anı feneri (anı havuzu, zaman etiketleri, gecelik ödül ve rozetler), hesap alanları (kullanıcı adı kuralları, biyografi temizliği, kariyer hesabı, yedekte sosyal alan temizliği, güçlü hesap anahtarı), odak sayacı biçimi ve web sessiz köprüsü ile **uygulamanın gerçekten açılışı** (jsdom + Testing Library: onboarding, ana ekran, kutu açma, tamamlama,
+gizli kutu olasılığı, mikro/sezon görev filtreleri, anonim sayaç, sezon pencereleri, hikâye yayları (takvim, bölüm açılması, ilerleme ve bozuk yedek temizliği), yollar (gün sayısı, görev kimlikleri, adım kaydı, haftalık değerlendirme), kart destesi ve günlük çekiliş, zaman kapsülü, bahçe büyüme eşikleri, haftalık bingo (deterministik tahta, çizgi ödülü, bingo rozetleri), sakin ses seçenekleri, anı feneri (anı havuzu, zaman etiketleri, gecelik ödül ve rozetler), kişisel rekorlar ve kariyer eşikleri, kısa durum süresi, herkese açık profil rotası, hesap alanları (kullanıcı adı kuralları, biyografi temizliği, kariyer hesabı, yedekte sosyal alan temizliği, güçlü hesap anahtarı), odak sayacı biçimi ve web sessiz köprüsü ile **uygulamanın gerçekten açılışı** (jsdom + Testing Library: onboarding, ana ekran, kutu açma, tamamlama,
 favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, müze, yıllık özet ve Kutu Kitabı ekranı) kapsanır. Kitap için sayfa seçimi, XSS kaçışı, A5/A6 çıktısı, dosya adı ve paylaşım iptali ayrıca test edilir.
 
 ## Yol haritası
@@ -312,6 +317,8 @@ favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, m
       her gece bir anı; +5 kıvılcım, 2 yeni rozet ve ana ekran/profil girişi
 - [x] **0.25.0:** Hesap ve topluluk profili: kullanıcı adı, biyografi, avatar, sekiz canlı fon, rozet vitrini,
       kariyer özeti ve arkadaş profilinde kariyer; cihaz anahtarıyla korunan, onaylı hesap silme
+- [x] **0.26.0:** Profil vitrini: yedi günlük kısa durum, `/u/ad` herkese açık profil, kişisel rekorlar,
+      yumuşak kariyer eşikleri ve arkadaş profilinden herkese açık profile geçiş
 - [x] Canlı sohbet (Meydan), uygulama içi bildirim merkezi
 - [x] Enerji modu, haftalık hedef, nefes molası, yolculuk, analiz, anılar, CSV
 - [x] Arkadaşlar (kod, istek, dürtme) ve kulüpler (sıralama, üyeler, kulüp sohbeti)

@@ -4,13 +4,16 @@ import { AtSign, BadgeCheck, Check, Cloud, ShieldAlert, Trash2, UserRound } from
 import { Button, Card, Chip, ScreenHeader, SectionTitle, Sheet } from '../components/ui';
 import { CareerGrid } from '../components/CareerGrid';
 import { ProfileBackdrop } from '../components/ProfileBackdrop';
+import { ProfileStatus } from '../components/ProfileStatus';
 import { AVATARS } from '../data/boxes';
 import { BADGES, BADGE_BY_ID } from '../data/badges';
 import { PROFILE_BACKDROPS } from '../data/profileLooks';
+import { STATUS_EMOJIS } from '../data/statuses';
 import { careerStats } from '../engine/career';
-import { BIO_MAX, cleanBio, cleanDisplayName, normalizeUsername, usernameProblem } from '../lib/account';
+import { BIO_MAX, STATUS_MAX, activeStatus, cleanBio, cleanDisplayName, cleanStatusText, normalizeUsername, usernameProblem } from '../lib/account';
 import { clearMedia } from '../lib/media';
 import { claimUsername, deleteRemoteAccount, SOCIAL_ENABLED } from '../lib/friends';
+import { copyText, profileLink, shareOrCopy } from '../lib/share';
 import { CLOUD_ENABLED, deleteCloudSnapshot, signOutCloud } from '../lib/supabase';
 import { levelInfo } from '../data/levels';
 import { useGame } from '../store/useGame';
@@ -27,6 +30,9 @@ export function AccountScreen() {
   const avatar = AVATARS.find((item) => item.id === state.inventory.equipped.avatar) ?? AVATARS[0];
   const level = levelInfo(state.economy.xp);
   const badge = state.social.showcaseBadge ? BADGE_BY_ID[state.social.showcaseBadge] : null;
+  const currentStatus = activeStatus(state.social);
+  const [statusText, setStatusText] = useState(currentStatus?.text ?? '');
+  const [statusEmoji, setStatusEmoji] = useState(currentStatus?.emoji ?? '☕');
   const career = careerStats(state);
   const earned = BADGES.filter((item) => state.badges[item.id]);
   const normalizedUsername = normalizeUsername(username);
@@ -70,6 +76,37 @@ export function AccountScreen() {
     } else {
       state.notify(result.message, 'soft');
     }
+  };
+
+  const saveStatus = () => {
+    const text = cleanStatusText(statusText);
+    state.setStatus(text, statusEmoji);
+    setStatusText(text);
+    state.notify(text ? 'Durumun 7 gün boyunca görünecek.' : 'Durumun kaldırıldı.', text ? 'success' : 'soft');
+  };
+
+  const shareProfile = async () => {
+    if (!state.social.username) {
+      state.notify('Önce bir kullanıcı adı belirle.', 'soft');
+      return;
+    }
+    const url = profileLink(state.social.username);
+    const result = await shareOrCopy({
+      title: 'Kutucuk profili',
+      text: `${cleanDisplayName(name) || state.social.displayName} · Kutucuk'ta küçük bir kutu.`,
+      url,
+    });
+    if (result === 'copied') state.notify('Profil bağlantısı kopyalandı.', 'success');
+    else if (result === 'failed') state.notify('Bağlantı paylaşılamadı.', 'soft');
+  };
+
+  const copyProfile = async () => {
+    if (!state.social.username) {
+      state.notify('Önce bir kullanıcı adı belirle.', 'soft');
+      return;
+    }
+    const ok = await copyText(profileLink(state.social.username));
+    state.notify(ok ? 'Profil bağlantısı kopyalandı.' : 'Bağlantı kopyalanamadı.', ok ? 'success' : 'soft');
   };
 
   const removeAccount = async () => {
@@ -117,6 +154,7 @@ export function AccountScreen() {
             </div>
           </div>
           {bio.trim() ? <p className="profile-bio">{cleanBio(bio)}</p> : null}
+          <ProfileStatus text={state.social.statusText} emoji={state.social.statusEmoji} until={state.social.statusUntil} />
           {badge ? (
             <span className="profile-showcase">
               <span aria-hidden>{badge.icon}</span> {badge.name}
@@ -189,6 +227,18 @@ export function AccountScreen() {
           </span>
         </div>
 
+        {SOCIAL_ENABLED && state.social.username && !usernameProblem(state.social.username) ? (
+          <div className="account-link">
+            <span className="label">Profil bağlantın</span>
+            <input className="input" readOnly value={profileLink(state.social.username)} onFocus={(event) => event.currentTarget.select()} />
+            <div className="row" style={{ gap: 8 }}>
+              <Button variant="soft" block onClick={() => void copyProfile()}>Kopyala</Button>
+              <Button variant="primary" block onClick={() => void shareProfile()}>Paylaş</Button>
+            </div>
+            <span className="tiny">Bağlantıyı açan kişi adını, durumunu, rozetini ve kariyerini görür; notlarını ve görev metinlerini görmez.</span>
+          </div>
+        ) : null}
+
         <div className="field">
           <label className="label" htmlFor="account-bio">Kısa biyografi</label>
           <textarea
@@ -201,6 +251,38 @@ export function AccountScreen() {
             placeholder="Kendini bir cümleyle anlat. İstemezsen boş bırak."
           />
           <span className="tiny">{BIO_MAX - bio.length} karakter kaldı · yalnızca arkadaşların görür</span>
+        </div>
+
+        <div className="field">
+          <label className="label" htmlFor="account-status">Kısa durum</label>
+          <div className="account-inline">
+            <input
+              id="account-status"
+              className="input"
+              value={statusText}
+              maxLength={STATUS_MAX}
+              onChange={(event) => setStatusText(event.target.value)}
+              placeholder="ör. bugün yavaş bir gün"
+            />
+            <Button variant="soft" onClick={saveStatus}>{cleanStatusText(statusText) ? 'Yayınla' : 'Kaldır'}</Button>
+          </div>
+          <div className="row row--wrap status-emojis">
+            {STATUS_EMOJIS.map((item) => (
+              <button
+                key={item.emoji}
+                type="button"
+                className={`status-emoji ${statusEmoji === item.emoji ? 'is-active' : ''}`}
+                aria-label={item.label}
+                aria-pressed={statusEmoji === item.emoji}
+                onClick={() => setStatusEmoji(item.emoji)}
+              >
+                {item.emoji}
+              </button>
+            ))}
+          </div>
+          <span className="tiny">
+            {currentStatus ? `Şu an görünüyor · ${currentStatus.text}` : 'Yayınlarsan 7 gün görünür; sonra kendiliğinden kaybolur.'}
+          </span>
         </div>
 
         <Button variant="primary" block onClick={saveIdentity}>

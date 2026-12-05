@@ -154,3 +154,12 @@ export async function shareNodeImage(
   downloadBlob(blob, params.filename);
   return 'downloaded';
 }
+
+/** Paylaşılabilir profil adresi; native uygulamada web köprüsüne yönlendirir. */
+export function profileLink(username: string): string {
+  const handle = username.trim().replace(/^@+/, '').toLowerCase();
+  const path = `/u/${encodeURIComponent(handle)}`;
+  if (typeof window === 'undefined') return path;
+  if (isNative()) return `https://kutucuk.app${path}`;
+  return `${window.location.origin}${path}`;
+}

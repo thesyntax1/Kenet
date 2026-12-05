@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PROFILE_BACKDROPS, backdropById } from './data/profileLooks';
-import { BIO_MAX, cleanBio, cleanDisplayName, newAccountToken, normalizeUsername, usernameProblem } from './lib/account';
+import { BIO_MAX, STATUS_MAX, activeStatus, cleanBio, cleanDisplayName, cleanStatusText, newAccountToken, normalizeUsername, usernameProblem } from './lib/account';
 import { careerFromUnknown, careerStats } from './engine/career';
 import { addDays, dayKey, weekStartKey } from './lib/date';
+import { profileLink } from './lib/share';
 import { useGame } from './store/useGame';
 import type { Completion } from './types';
 
@@ -39,6 +40,35 @@ describe('hesap alanları', () => {
     const first = newAccountToken();
     expect(first).toMatch(/^hesap_[0-9a-f]{36}$/);
     expect(newAccountToken()).not.toBe(first);
+  });
+
+  it('profil bağlantısını kullanıcı adından üretir', () => {
+    expect(profileLink(' @Deniz_K ')).toMatch(/\/u\/deniz_k$/);
+  });
+
+  it('kısa durumu temizler, yedi gün açar ve kapatır', () => {
+    useGame.getState().resetAll();
+    useGame.getState().setStatus('  bugün   yavaş bir gün ', '☕');
+    expect(useGame.getState().social.statusText).toBe('bugün yavaş bir gün');
+    expect(useGame.getState().social.statusEmoji).toBe('☕');
+    const active = activeStatus(useGame.getState().social);
+    expect(active?.text).toBe('bugün yavaş bir gün');
+    expect(active?.emoji).toBe('☕');
+    expect(Date.parse(active!.until)).toBeGreaterThan(Date.now() + 6 * 86400000);
+
+    useGame.getState().setStatus('', '☕');
+    expect(useGame.getState().social.statusText).toBe('');
+    expect(useGame.getState().social.statusUntil).toBeNull();
+    expect(activeStatus(useGame.getState().social)).toBeNull();
+    expect(cleanStatusText('a'.repeat(100))).toHaveLength(STATUS_MAX);
+  });
+
+  it('süresi geçen durumu göstermez', () => {
+    useGame.getState().resetAll();
+    useGame.setState((state) => ({
+      social: { ...state.social, statusText: 'eski durum', statusEmoji: '🌙', statusUntil: '2020-01-01T00:00:00.000Z' },
+    }));
+    expect(activeStatus(useGame.getState().social)).toBeNull();
   });
 
   it('görünen ad ve biyografiyi temizler', () => {
@@ -157,6 +187,9 @@ describe('hesap güncelleme', () => {
         bio: 'x'.repeat(300),
         backdrop: 'bozuk-fon',
         accountToken: 'kısa',
+        statusText: 'x'.repeat(100),
+        statusEmoji: '☕',
+        statusUntil: 'bozuk-tarih',
       },
     });
     expect(outcome.ok).toBe(true);
@@ -164,6 +197,8 @@ describe('hesap güncelleme', () => {
     expect(useGame.getState().social.bio).toHaveLength(BIO_MAX);
     expect(useGame.getState().social.backdrop).toBe('safak');
     expect(useGame.getState().social.accountToken).toBe(state.social.accountToken);
+    expect(useGame.getState().social.statusText).toHaveLength(STATUS_MAX);
+    expect(useGame.getState().social.statusUntil).toBeNull();
     expect(useGame.getState().social.displayName).toBe('Geri Dönen');
     expect(useGame.getState().profile.name).toBe('Geri Dönen');
   });

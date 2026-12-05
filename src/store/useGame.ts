@@ -18,7 +18,7 @@ import { CARD_BY_ID, cardForDay } from '../data/cards';
 import { CAPSULE_DAY_OPTIONS } from '../data/capsules';
 import { bingoBoard, bingoClaimable, bingoReward } from '../engine/bingo';
 import { LANTERN_REWARD, lanternMemory } from '../engine/lantern';
-import { cleanBackdrop, cleanBio, cleanDisplayName, newAccountToken, normalizeUsername, usernameProblem } from '../lib/account';
+import { cleanBackdrop, cleanBio, cleanDisplayName, cleanStatusEmoji, cleanStatusText, newAccountToken, normalizeUsername, statusEndsAt, usernameProblem } from '../lib/account';
 import { DEFAULT_BACKDROP } from '../data/profileLooks';
 import { SEASON_BY_ID, activeSeason, seasonClaimKey } from '../data/seasons';
 import {
@@ -84,6 +84,7 @@ export function defaultProfile(): Profile {
 function normalizeSocial(input: Partial<SocialIdentity> | undefined, fallback: SocialIdentity): SocialIdentity {
   const username = normalizeUsername(typeof input?.username === 'string' ? input.username : '');
   const token = typeof input?.accountToken === 'string' ? input.accountToken.trim() : '';
+  const statusText = cleanStatusText(typeof input?.statusText === 'string' ? input.statusText : fallback.statusText);
   return {
     ...fallback,
     ...input,
@@ -93,6 +94,12 @@ function normalizeSocial(input: Partial<SocialIdentity> | undefined, fallback: S
     backdrop: cleanBackdrop(input?.backdrop, DEFAULT_BACKDROP),
     showcaseBadge: typeof input?.showcaseBadge === 'string' ? input.showcaseBadge : null,
     accountToken: token.length >= 12 ? token : fallback.accountToken,
+    statusText,
+    statusEmoji: statusText ? cleanStatusEmoji(typeof input?.statusEmoji === 'string' ? input.statusEmoji : fallback.statusEmoji) : '',
+    statusUntil:
+      statusText && typeof input?.statusUntil === 'string' && Number.isFinite(Date.parse(input.statusUntil))
+        ? new Date(input.statusUntil).toISOString()
+        : null,
   };
 }
 
@@ -122,6 +129,9 @@ function defaultState(): AppState {
       backdrop: DEFAULT_BACKDROP,
       showcaseBadge: null,
       accountToken: newAccountToken(),
+      statusText: '',
+      statusEmoji: '',
+      statusUntil: null,
     },
     challenges: {},
     seen: {},
@@ -196,6 +206,7 @@ interface GameActions {
   setPremium: (value: boolean) => void;
   setDisplayName: (name: string) => void;
   updateAccount: (patch: { displayName?: string; username?: string; bio?: string; backdrop?: string; showcaseBadge?: string | null }) => void;
+  setStatus: (text: string, emoji: string) => void;
   deleteAccountLocal: () => void;
   setAnonymous: (value: boolean) => void;
   notify: (text: string, tone?: 'default' | 'success' | 'soft') => void;
@@ -890,6 +901,18 @@ export const useGame = create<AppState & GameActions>()(
           return {
             social,
             profile: social.displayName === s.profile.name ? s.profile : { ...s.profile, name: social.displayName },
+          };
+        }),
+      setStatus: (text, emoji) =>
+        set((s) => {
+          const statusText = cleanStatusText(text);
+          return {
+            social: {
+              ...s.social,
+              statusText,
+              statusEmoji: statusText ? cleanStatusEmoji(emoji) : '',
+              statusUntil: statusText ? statusEndsAt() : null,
+            },
           };
         }),
       setAnonymous: (value) => set((s) => ({ social: { ...s.social, shareAnonymously: value } })),
@@ -1850,6 +1873,9 @@ export const useGame = create<AppState & GameActions>()(
             bio: account.bio,
             backdrop: account.backdrop,
             showcaseBadge: null,
+            statusText: account.statusText,
+            statusEmoji: account.statusEmoji,
+            statusUntil: account.statusUntil,
           },
         });
       },

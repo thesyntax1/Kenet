@@ -11,6 +11,7 @@ import { clearFriendPayload, readFriendPayload } from './lib/share';
 import { collectDiagnostics, copyText, diagnosticsText, logError } from './lib/diagnostics';
 import { syncPlayer } from './lib/friends';
 import { careerStats } from './engine/career';
+import { activeStatus } from './lib/account';
 import { useGame } from './store/useGame';
 import { useOnline } from './lib/online';
 import { CLOUD_ENABLED, saveCloudSnapshot } from './lib/supabase';
@@ -54,6 +55,7 @@ const BingoScreen = lazy(() => import('./screens/Bingo').then((m) => ({ default:
 const RadioScreen = lazy(() => import('./screens/Radio').then((m) => ({ default: m.RadioScreen })));
 const LanternScreen = lazy(() => import('./screens/Lantern').then((m) => ({ default: m.LanternScreen })));
 const AccountScreen = lazy(() => import('./screens/Account').then((m) => ({ default: m.AccountScreen })));
+const PublicProfileScreen = lazy(() => import('./screens/PublicProfile').then((m) => ({ default: m.PublicProfileScreen })));
 
 function RouteFallback() {
   return (
@@ -149,6 +151,7 @@ function usePlayerSync() {
     const week = weekStartKey(dayKey());
     const weekly = completions.filter((c) => weekStartKey(c.day) === week).length;
     const career = careerStats(useGame.getState());
+    const status = activeStatus(social);
     syncPlayer({
       deviceId,
       displayName: hidden ? 'Anonim Kutu' : displayName || 'Meraklı Kutu',
@@ -163,6 +166,9 @@ function usePlayerSync() {
       backdrop: social.backdrop,
       badge: social.showcaseBadge,
       career,
+      statusText: status?.text ?? '',
+      statusEmoji: status?.emoji ?? '',
+      statusUntil: status?.until ?? null,
     }).catch(() => undefined);
   }, [deviceId, displayName, hidden, avatarId, xp, streak, longestStreak, completions, social, badges, focus, focusLog, paths, dailyCards, joinedAt]);
 }
@@ -219,6 +225,7 @@ function Shell() {
   const preferences = useGame((s) => s.preferences);
   const theme = THEME_BY_ID[themeId] ?? THEMES[0];
   const showTabs = TAB_PATHS.has(location.pathname);
+  const publicView = location.pathname.startsWith('/u/');
   const online = useOnline();
 
   useErrorTelemetry();
@@ -280,7 +287,7 @@ function Shell() {
     document.documentElement.style.setProperty('--scale', String(preferences.fontScale));
   }, [preferences.fontScale]);
 
-  if (!onboardingDone && location.pathname !== '/onboarding') {
+  if (!onboardingDone && !publicView && location.pathname !== '/onboarding') {
     return <Navigate to="/onboarding" replace />;
   }
   if (onboardingDone && location.pathname === '/onboarding') {
@@ -344,6 +351,7 @@ function Shell() {
           <Route path="/sakin-ses" element={<RadioScreen />} />
           <Route path="/fener" element={<LanternScreen />} />
           <Route path="/hesap" element={<AccountScreen />} />
+          <Route path="/u/:username" element={<PublicProfileScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>

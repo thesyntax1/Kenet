@@ -34,42 +34,41 @@ jobs:
       - name: APK'yı yeniden adlandır
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.25.0-debug.apk
-          sha256sum artifacts/kutucuk-0.25.0-debug.apk | tee artifacts/SHA256SUMS.txt
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.26.0-debug.apk
+          sha256sum artifacts/kutucuk-0.26.0-debug.apk | tee artifacts/SHA256SUMS.txt
       - name: Sürüme ekle
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/kutucuk-0.25.0-debug.apk
+            artifacts/kutucuk-0.26.0-debug.apk
             artifacts/SHA256SUMS.txt
           name: Kutucuk ${{ github.ref_name }}
           body: |
-            **Kutucuk 0.25.0 — Hesap ve Kariyer**
+            **Kutucuk 0.26.0 — Profil Vitrini**
 
             Her gün küçük bir kutu. İçinde bir görev değil, bir davet var.
 
             ### Bu sürümde
-            - **Hesap ekranı:** profilinden “Hesabı düzenle” ile açılır. Görünen adını, benzersiz `@kullanıcı adını`, 160 karakterlik biyografini ve avatarını tek yerde değiştir.
-            - **Kullanıcı adı:** 3–20 karakter; küçük harf, sayı ve alt çizgi. Kayıtlı adlar sunucuda tekildir; “kutucuk”, “admin” gibi adlar ayrılmıştır. Çevrimdışıyken ad değişmez, böylece başkasının adını kapma yarışı olmaz.
-            - **Canlı fon:** şafak, deniz, orman, gece, ateş, yağmur, lavanta ve sade. Sekiz yumuşak animasyonlu fon; hareket azaltma tercihine saygı duyar.
-            - **Rozet vitrini:** yalnızca kazandığın 101 rozetten birini profilinde sergile.
-            - **Kariyer:** seviye, toplam görev, farklı görev, aktif gün, en uzun seri, rozet, en iyi hafta, odak dakikası, tamamlanan yol ve kart sayısı.
-            - **Arkadaş profili:** arkadaşının biyografisini, `@adını`, fonunu, rozetini ve kariyer özetini görürsün. Görev metinleri ve günlük notları yine asla paylaşılmaz.
-            - **Hesabı sil:** iki adımlı onay, yazılı `SİL` kontrolü ve cihaz anahtarı doğrulaması. Silme; profilini, arkadaşlıklarını, dürtmeleri, kutuları, meydan okumaları, sohbet kayıtlarını, kulüp üyeliğini ve bulut yedeğini kaldırır. Kulübün sahibiysen ve başka üye varsa kulüp devredilir; yoksa kulüp de silinir.
-            - **Geri alınamaz:** hesabı silmek yerel kimliği de sıfırlar; aynı cihaz yeni ve anonim bir hesapla devam eder. Eski sohbet ve arkadaşlıklar geri gelmez.
+            - **Kısa durum:** 60 karakterlik tek cümle + sekiz sakin emoji. Yayınladığında yedi gün görünür, sonra kendiliğinden kaybolur. Arkadaş ve herkese açık profilde yer alır.
+            - **Herkese açık profil:** `@kullanıcı adınla` paylaşılabilir `kutucuk.app/u/ad` bağlantısı. Görünen ad, durum, biyografi, canlı fon, rozet ve kariyer görünür; cihaz kimliği, görev metinleri, notlar, fotoğraflar ve sesler asla.
+            - **Bağlantı paylaşımı:** Hesap ekranından profil bağlantısını kopyala veya paylaş. Bağlantıyı açan yeni ziyaretçi tanışma ekranına zorlanmadan profili görür.
+            - **Kişisel rekorlar:** en iyi gün, en iyi hafta, en çok yapılan alan ve en uzun odak. Hepsi cihazında hesaplanır.
+            - **Yumuşak eşikler:** 5, 10, 25, 50, 100, 250, 500, 1000, 2500 ve 5000 görev. “Sıradaki küçük eşik” yalnızca bir davet; geride kalan gün ceza değil.
+            - **Arkadaş profili:** kısa durum ve kariyerin yanında “Herkese açık profili aç” düğmesi.
 
-            ### Güvenlik ve gizlilik
-            - Sosyal işlemler cihazda üretilen bir **hesap anahtarıyla** korunur; yalnızca cihaz kimliğini bilen biri profilini değiştiremez veya hesabını silemez.
-            - Kullanıcı adı, biyografi, fon ve rozet yalnızca arkadaşlarına ve senin seçtiğin vitrinde görünür; e-posta, konum ve sağlık verisi paylaşılmaz.
-            - Eski sürümler çalışmaya devam eder; sunucu yeni alanları boş bırakır.
+            ### Gizlilik
+            - Herkese açık profil yalnızca seçtiğin kimliği paylaşır; `device_id` ve hesap anahtarı sunucu yanıtında yoktur.
+            - Süresi geçen durum ne arkadaş listesinde ne de herkese açık profilde döner.
+            - Kullanıcı adı, biyografi, fon, rozet ve durum yalnızca senin seçtiğin görünürlükte kalır.
+            - Eski sürümler çalışmaya devam eder; yeni istemci eski RPC imzasıyla da uyumludur.
 
             ### Korunanlar
             - Tek kutu, nazik ekonomi, seri dondurma, geri dönüş kutusu ve kaçırılan gün cezasızlığı.
-            - Profilini düzenlememek veya rozet seçmemek hiçbir ilerlemeyi durdurmaz.
+            - Durum yayınlamamak veya rekorları paylaşmamak hiçbir ilerlemeyi durdurmaz.
             - 0.20.0 arayüz dili: Manrope + Fraunces, amber vurgu, sıcak mürekkep zemini, tek token sistemi.
 
             ### Kurulum
-            1. `kutucuk-0.25.0-debug.apk` dosyasını indir.
+            1. `kutucuk-0.26.0-debug.apk` dosyasını indir.
             2. Telefonda dosyayı aç; Android "bilinmeyen kaynaklardan yüklemeye izin ver" derse onayla.
             3. Kur → aç. İlk açılışta bildirim izni isteğe bağlıdır.
 

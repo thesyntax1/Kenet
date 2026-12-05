@@ -153,6 +153,12 @@ export interface SocialIdentity {
   showcaseBadge: string | null;
   /** 0.25.0 · Hesap silme ve profil yazma için cihazda kalan gizli anahtar. */
   accountToken: string;
+  /** 0.26.0 · Yedi gün görünen kısa durum; boşsa gösterilmez. */
+  statusText: string;
+  /** 0.26.0 · Durumun yanındaki tek emoji. */
+  statusEmoji: string;
+  /** 0.26.0 · Durumun son geçerlilik anı (ISO); geçmişse gösterilmez. */
+  statusUntil: string | null;
 }
 
 export interface ChallengeState {
