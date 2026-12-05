@@ -145,6 +145,16 @@ describe('uygulama açılışı', () => {
     expect(await screen.findByText('Zamanlayıcı')).toBeTruthy();
   });
 
+  it('anı feneri boş durumda günlüğe davet eder', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/fener');
+    render(<App />);
+    expect(await screen.findByText('Fener henüz boş.')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /Bugünü yaz/ })).toBeTruthy();
+  });
+
   it('keşfet arama parametresini devralır', async () => {
     useGame.setState((state) => ({
       profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },

@@ -51,6 +51,7 @@ const CapsulesScreen = lazy(() => import('./screens/Capsules').then((m) => ({ de
 const GardenScreen = lazy(() => import('./screens/Garden').then((m) => ({ default: m.GardenScreen })));
 const BingoScreen = lazy(() => import('./screens/Bingo').then((m) => ({ default: m.BingoScreen })));
 const RadioScreen = lazy(() => import('./screens/Radio').then((m) => ({ default: m.RadioScreen })));
+const LanternScreen = lazy(() => import('./screens/Lantern').then((m) => ({ default: m.LanternScreen })));
 
 function RouteFallback() {
   return (
@@ -325,6 +326,7 @@ function Shell() {
           <Route path="/bahce" element={<GardenScreen />} />
           <Route path="/bingo" element={<BingoScreen />} />
           <Route path="/sakin-ses" element={<RadioScreen />} />
+          <Route path="/fener" element={<LanternScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>

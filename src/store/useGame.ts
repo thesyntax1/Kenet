@@ -17,6 +17,7 @@ import { PATH_BY_ID } from '../data/paths';
 import { CARD_BY_ID, cardForDay } from '../data/cards';
 import { CAPSULE_DAY_OPTIONS } from '../data/capsules';
 import { bingoBoard, bingoClaimable, bingoReward } from '../engine/bingo';
+import { LANTERN_REWARD, lanternMemory } from '../engine/lantern';
 import { SEASON_BY_ID, activeSeason, seasonClaimKey } from '../data/seasons';
 import {
   STORY_ARC_BY_ID,
@@ -119,6 +120,7 @@ function defaultState(): AppState {
     savedCards: [],
     capsules: [],
     bingoClaims: {},
+    lanternNights: [],
     socialMeta: { friends: 0, clan: false, clanOwner: false },
     spins: {},
     moodsByDay: {},
@@ -198,6 +200,7 @@ interface GameActions {
   openCapsule: (id: string) => { ok: boolean; message: string };
   deleteCapsule: (id: string) => void;
   claimBingo: () => { ok: boolean; message: string; reward: number };
+  lightLantern: () => { ok: boolean; message: string; reward: number };
   saveWeeklyReview: (input: { wins: string; friction: string; intention: string; mood?: MoodId | null }) => { ok: boolean; message: string; reward: number };
   setSocialMeta: (meta: Partial<SocialMeta>) => void;
   spinWheel: () => { ok: boolean; reward: number };
@@ -1466,6 +1469,35 @@ export const useGame = create<AppState & GameActions>()(
         return { ok: true, message: fullNew ? 'Bingo tamamlandı.' : `${lines.length} çizgi alındı.`, reward };
       },
 
+      lightLantern: () => {
+        const state = get();
+        const today = dayKey();
+        const nights = state.lanternNights ?? [];
+        if (nights.includes(today)) {
+          return { ok: false, message: 'Fener bu gece zaten yandı. Yarın yine bakarız.', reward: 0 };
+        }
+        const memory = lanternMemory(state);
+        if (!memory) {
+          return { ok: false, message: 'Fener için henüz eski bir anı yok. Bugün küçük bir şey yaz; bir hafta sonra burada parlar.', reward: 0 };
+        }
+        set({
+          lanternNights: [...nights, today].slice(-400),
+          economy: {
+            ...state.economy,
+            sparks: state.economy.sparks + LANTERN_REWARD,
+            lifetimeSparks: state.economy.lifetimeSparks + LANTERN_REWARD,
+            xp: state.economy.xp + 4,
+          },
+          toast: {
+            id: randomId('toast'),
+            text: `Fener yandı. +${LANTERN_REWARD} kıvılcım.`,
+            tone: 'success',
+          },
+        });
+        get().syncBadges();
+        return { ok: true, message: 'Fener yandı. Eski bir anı geri geldi.', reward: LANTERN_REWARD };
+      },
+
       syncBadges: () => {
         const state = get();
         const stats = badgeStats(state);
@@ -1728,6 +1760,9 @@ export const useGame = create<AppState & GameActions>()(
                       .map(([week, claims]) => [week, (claims as unknown[]).filter((id): id is string => typeof id === 'string')]),
                   )
                 : current.bingoClaims,
+            lanternNights: Array.isArray(incoming.lanternNights)
+              ? [...new Set(incoming.lanternNights.filter((day): day is string => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)))].slice(-400)
+              : current.lanternNights,
             story: normalizeStoryState(incoming.story ?? current.story),
             toast: { id: randomId('toast'), text: 'Yedek geri yüklendi.', tone: 'success' },
           });
@@ -1807,6 +1842,9 @@ export const useGame = create<AppState & GameActions>()(
                     .map(([week, claims]) => [week, (claims as unknown[]).filter((id): id is string => typeof id === 'string')]),
                 )
               : current.bingoClaims,
+          lanternNights: Array.isArray(p.lanternNights)
+            ? [...new Set(p.lanternNights.filter((day): day is string => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)))].slice(-400)
+            : current.lanternNights,
           socialMeta: p.socialMeta && typeof p.socialMeta.friends === 'number' ? p.socialMeta : current.socialMeta,
           spins: p.spins && typeof p.spins === 'object' ? p.spins : current.spins,
           moodsByDay: p.moodsByDay && typeof p.moodsByDay === 'object' ? p.moodsByDay : current.moodsByDay,

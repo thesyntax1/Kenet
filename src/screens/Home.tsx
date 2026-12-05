@@ -34,6 +34,7 @@ import { StoryHomeCard } from '../components/StoryHomeCard';
 import { PathHomeCard } from '../components/PathHomeCard';
 import { CornerLinks } from '../components/CornerLinks';
 import { BingoHomeCard } from '../components/BingoHomeCard';
+import { LanternHomeCard } from '../components/LanternHomeCard';
 import { AVATARS, BOXES, FRAMES, THEMES, THEME_BY_ID } from '../data/boxes';
 import { DAILY_MISSIONS, weeklyChallengeFor } from '../data/meta';
 import { RITUAL_BY_ID, suggestedRitual } from '../data/rituals';
@@ -464,6 +465,9 @@ export function HomeScreen() {
       </div>
       <div style={{ marginTop: 8 }}>
         <BingoHomeCard />
+      </div>
+      <div style={{ marginTop: 8 }}>
+        <LanternHomeCard />
       </div>
 
       <section className="home-section">

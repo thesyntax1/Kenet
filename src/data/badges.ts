@@ -42,6 +42,7 @@ export interface BadgeStats {
   gardenBlooms: number;
   bingoLines: number;
   bingoFull: boolean;
+  lanternNights: number;
 }
 
 export interface Badge {
@@ -169,6 +170,9 @@ export const BADGES: Badge[] = [
 
   { id: 'bingo-ilk', name: 'İlk Çizgi', desc: 'Haftalık bingoda bir çizgi tamamla', icon: '▦', tier: 'bronz', check: (s) => s.bingoLines >= 1 },
   { id: 'bingo-tam', name: 'Dokuz Kutu', desc: 'Haftalık bingoyu tamamla', icon: '▩', tier: 'efsane', check: (s) => s.bingoFull },
+
+  { id: 'fener-ilk', name: 'İlk Işık', desc: 'Anı fenerini bir gece yak', icon: '✧', tier: 'bronz', check: (s) => s.lanternNights >= 1 },
+  { id: 'fener-30', name: 'Otuz Gece', desc: 'Anı fenerini otuz gece yak', icon: '✺', tier: 'altın', check: (s) => s.lanternNights >= 30 },
 ];
 
 export const BADGE_BY_ID: Record<string, Badge> = Object.fromEntries(BADGES.map((b) => [b.id, b]));

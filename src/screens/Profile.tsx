@@ -294,6 +294,11 @@ export function ProfileScreen() {
             <div className="small strong" style={{ marginTop: 8 }}>Sakin ses</div>
             <div className="tiny">yağmur, rüzgâr, ateş, gece</div>
           </Card>
+          <Card tight onClick={() => navigate('/fener')} style={{ textAlign: 'left' }}>
+            <Flame size={18} color="var(--accent)" />
+            <div className="small strong" style={{ marginTop: 8 }}>Anı feneri</div>
+            <div className="tiny">{state.lanternNights?.length ?? 0} gece yandı</div>
+          </Card>
           <Card tight onClick={() => navigate('/yolculuk')} style={{ textAlign: 'left' }}>
             <Compass size={18} color="var(--accent)" />
             <div className="small strong" style={{ marginTop: 8 }}>Yolculuk</div>

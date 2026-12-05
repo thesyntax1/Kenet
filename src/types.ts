@@ -319,6 +319,8 @@ export interface AppState {
   capsules: TimeCapsule[];
   /** 0.23.0 · Haftalık bingo: hafta anahtarı -> alınan çizgiler. */
   bingoClaims: Record<string, string[]>;
+  /** 0.24.0 · Anı fenerinin yandığı geceler; her gün en fazla bir kez. */
+  lanternNights: string[];
   socialMeta: SocialMeta;
   spins: Record<string, number>;
   moodsByDay: Record<string, MoodId>;
