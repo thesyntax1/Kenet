@@ -26,6 +26,11 @@ import {
   type NudgeRow,
 } from '../lib/friends';
 import { AVATARS } from '../data/boxes';
+import { BADGE_BY_ID } from '../data/badges';
+import { CareerGrid } from '../components/CareerGrid';
+import { ProfileBackdrop } from '../components/ProfileBackdrop';
+import { careerFromUnknown } from '../engine/career';
+import { normalizeUsername, usernameProblem } from '../lib/account';
 import { TASKS, difficultyLabel, durationLabel, getTask } from '../data/tasks';
 import type { Task } from '../types';
 import { useGame } from '../store/useGame';
@@ -52,6 +57,9 @@ export function FriendsScreen() {
   const [boxTaskId, setBoxTaskId] = useState('');
   const [boxNote, setBoxNote] = useState('');
   const [boxBusy, setBoxBusy] = useState(false);
+  const profileCareer = profileTarget ? careerFromUnknown(profileTarget.career) : null;
+  const profileBadge = profileTarget?.badge_id ? BADGE_BY_ID[profileTarget.badge_id] : null;
+  const profileHandle = normalizeUsername(profileTarget?.username ?? '');
 
   const load = useCallback(async () => {
     if (!SOCIAL_ENABLED) {
@@ -590,19 +598,27 @@ export function FriendsScreen() {
       </Card>
 
       <Sheet open={Boolean(profileTarget)} onClose={() => setProfileTarget(null)} title="Arkadaş profili" eyebrow="Sadece görünenler">
-        {profileTarget && (
+        {profileTarget && profileCareer && (
           <div className="stack gap-12">
-            <div className="row" style={{ gap: 12 }}>
-              <span className="avatar avatar--lg">{profileTarget.avatar || '🎁'}</span>
-              <div className="grow">
-                <div className="h3" style={{ margin: 0 }}>{profileTarget.display_name}</div>
-                <div className="tiny">Seviye {profileTarget.level} · {profileTarget.streak} günlük seri</div>
-                <div className="row" style={{ gap: 6, marginTop: 6 }}>
-                  <Chip tone="accent">{profileTarget.weekly} bu hafta</Chip>
-                  <Chip tone="soft">{profileTarget.total} toplam</Chip>
+            <div className="friend-profile__hero">
+              <ProfileBackdrop id={profileTarget.backdrop} />
+              <div className="friend-profile__content">
+                <span className="avatar avatar--lg">{profileTarget.avatar || '🎁'}</span>
+                <div className="grow">
+                  <div className="h3" style={{ margin: 0 }}>{profileTarget.display_name}</div>
+                  <div className="tiny">
+                    {profileHandle && !usernameProblem(profileHandle) ? `@${profileHandle} · ` : ''}
+                    Seviye {profileTarget.level} · {profileTarget.streak} günlük seri
+                  </div>
+                  {profileBadge ? (
+                    <span className="profile-showcase" style={{ marginTop: 7 }}>
+                      <span aria-hidden>{profileBadge.icon}</span> {profileBadge.name}
+                    </span>
+                  ) : null}
                 </div>
               </div>
             </div>
+            {profileTarget.bio ? <p className="profile-bio">{profileTarget.bio}</p> : null}
             <div className="duel-profile-grid">
               <div className="duel-profile-grid__cell">
                 <span className="tiny">Bu hafta</span>
@@ -617,6 +633,15 @@ export function FriendsScreen() {
                 <strong>{profileTarget.total}</strong>
               </div>
             </div>
+            <div className="row row--between">
+              <span className="small strong">Kariyer</span>
+              <Chip tone="soft">{profileCareer.badges}/{profileCareer.badgesTotal} rozet</Chip>
+            </div>
+            <CareerGrid career={profileCareer} />
+            <p className="tiny" style={{ margin: 0 }}>
+              {profileCareer.activeDays} aktif gün · {profileCareer.distinct} farklı görev · {profileCareer.focusMinutes} dk odak.
+              Görev metinleri ve günlük notları asla paylaşılmaz.
+            </p>
             <Button
               variant="soft"
               block

@@ -59,6 +59,7 @@ Android sürümü gerçek bir APK olarak GitHub Actions üzerinde derlenir; ciha
 | Haftalık & aylık | “Bu hafta 4 sosyal, 2 beden görevi yaptın.” cümlesi, gün gün çubuklar, aylık 1080×1350 PNG kart |
 | Yıllık hikâye | 7 sahnelik wrap ekranı (kategori, aylar, duygular, anılar), 1080×1350 paylaşım kartı |
 | Sosyal | Anonim akış, tepkiler, arkadaş kutusu, haftalık topluluk hedefi, liderlik tablosu |
+| Hesap | Kendi profilinde görünen ad, benzersiz `@kullanıcı adı`, 160 karakter biyografi, avatar; sekiz canlı fon, yalnızca kazanılmış rozetlerden vitrin rozeti; kariyer özeti; onaylı ve geri alınamaz hesap silme |
 | Meydan | Canlı sohbet (Supabase Realtime): 3 oda, çevrimiçi sayısı, emoji tepkileri, kendi mesajını silme, 12 sn / 5 dk 8 mesaj hız limiti, bağlantı–telefon yasağı, mesaj bildirme, 7 günlük saklama |
 | Bildirimler | Uygulama içi kutu: rozet, seviye ve topluluk hedefi bildirimleri, okundu işaretleme, temizleme |
 | Enerji modu | Günlük “nazik / denge / cesur” seçimi; kutu açılmadan değiştirilirse görev yeniden seçilir |
@@ -152,19 +153,27 @@ npm run typecheck  # TypeScript kontrolü
 tasarlanmıştır ve tüm tablolar Row Level Security ile korunur. Gizli anahtar (service role) asla istemciye konmaz.
 Bulut yapılandırılmazsa uygulama tamamen yerel çalışır; hiçbir özellik kırılmaz.
 
+### Hesap profili veritabanı (0.25.0+)
+
+Kullanıcı adı, biyografi, canlı fon, rozet vitrini, kariyer ve hesap silme için
+`supabase/migrations/20261203120000_account_profiles.sql` dosyasını Supabase SQL editöründe veya
+`supabase db push` ile uygula. Migration yalnızca yeni kolonlar, tekil kullanıcı adı indeksi ve dört RPC ekler;
+mevcut oyuncu satırlarını silmez. Anahtar (`delete_token`) yalnızca istemciyle aynı sürümde yazılır ve
+`players` tablosunda RLS açık olduğu için doğrudan okunamaz.
+
 ## Android APK
 
 **Hazır APK:** [github.com/thesyntax1/Kutucuk/releases/latest](https://github.com/thesyntax1/Kutucuk/releases/latest) →
-`kutucuk-0.24.0-debug.apk` (9.799.077 bayt, ~9,8 MB; SHA-256 dosyası yanında).
+`kutucuk-0.25.0-debug.apk` (~9,8 MB; SHA-256 dosyası yanında).
 
 APK, GitHub Actions ile üretilir (depoda JDK/Android SDK gerekmez):
 
 1. **Actions → Android APK → son çalışma → Artifacts → `kutucuk-debug-apk`** indir.
-2. Telefonda `kutucuk-0.24.0-debug.apk` dosyasını aç.
+2. Telefonda `kutucuk-0.25.0-debug.apk` dosyasını aç.
 3. “Bilinmeyen kaynaklardan yüklemeye izin ver” onayını ver, kur.
 4. İlk açılışta bildirim izni isteğe bağlıdır; reddetmek uygulamayı kısıtlamaz.
 
-Etiketli sürümler (`android-v0.24.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
+Etiketli sürümler (`android-v0.25.0`) otomatik olarak GitHub Release'e APK ekler. Sağlık verisi için
 Android 14+ veya Health Connect uygulaması gerekir; izin verilmezse özellik sessizce kapalı kalır.
 
 ### Kilit ekranı ve odak sayacı
@@ -260,11 +269,11 @@ içinde kalır. Bu sayede öneri, seri ve ödül mantığı test edilebilir kal�
 npm test
 ```
 
-179 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
+189 test; tarih hesapları, seri kuralları (dondurma, esnek mod, cezasızlık), ödül ekonomisi, seviye eşikleri,
 görev uygunluğu/bekleme süresi, duygu sinyali, ısı haritası, takvim ızgarası, yıllık özet matematiği, günlük
 sorularının deterministikliği, sohbet moderasyonu (bağlantı, telefon, hakaret, spam), yerel kısayol adresleri, radar/haftalık seri,
 yolculuk eşikleri, CSV kaçışları, içerik havuzu büyüklüğü, haftalık rapor, ruh hali şeridi, ritüel adım seçimi
-gizli kutu olasılığı, mikro/sezon görev filtreleri, anonim sayaç, sezon pencereleri, hikâye yayları (takvim, bölüm açılması, ilerleme ve bozuk yedek temizliği), yollar (gün sayısı, görev kimlikleri, adım kaydı, haftalık değerlendirme), kart destesi ve günlük çekiliş, zaman kapsülü, bahçe büyüme eşikleri, haftalık bingo (deterministik tahta, çizgi ödülü, bingo rozetleri), sakin ses seçenekleri, anı feneri (anı havuzu, zaman etiketleri, gecelik ödül ve rozetler), odak sayacı biçimi ve web sessiz köprüsü ile **uygulamanın gerçekten açılışı** (jsdom + Testing Library: onboarding, ana ekran, kutu açma, tamamlama,
+gizli kutu olasılığı, mikro/sezon görev filtreleri, anonim sayaç, sezon pencereleri, hikâye yayları (takvim, bölüm açılması, ilerleme ve bozuk yedek temizliği), yollar (gün sayısı, görev kimlikleri, adım kaydı, haftalık değerlendirme), kart destesi ve günlük çekiliş, zaman kapsülü, bahçe büyüme eşikleri, haftalık bingo (deterministik tahta, çizgi ödülü, bingo rozetleri), sakin ses seçenekleri, anı feneri (anı havuzu, zaman etiketleri, gecelik ödül ve rozetler), hesap alanları (kullanıcı adı kuralları, biyografi temizliği, kariyer hesabı, yedekte sosyal alan temizliği, güçlü hesap anahtarı), odak sayacı biçimi ve web sessiz köprüsü ile **uygulamanın gerçekten açılışı** (jsdom + Testing Library: onboarding, ana ekran, kutu açma, tamamlama,
 favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, müze, yıllık özet ve Kutu Kitabı ekranı) kapsanır. Kitap için sayfa seçimi, XSS kaçışı, A5/A6 çıktısı, dosya adı ve paylaşım iptali ayrıca test edilir.
 
 ## Yol haritası
@@ -301,6 +310,8 @@ favoriler, duygu etiketi, günlük, takvim, bildirim kutusu, Keşfet, Ritüel, m
       Sakin Ses (cihazda üretilen dört ortam sesi, ses + 10–60 dk zamanlayıcı)
 - [x] **0.24.0:** Anı Feneri: son 7 günden eski notlu görevler, günlükler ve açılmış kapsüller arasından
       her gece bir anı; +5 kıvılcım, 2 yeni rozet ve ana ekran/profil girişi
+- [x] **0.25.0:** Hesap ve topluluk profili: kullanıcı adı, biyografi, avatar, sekiz canlı fon, rozet vitrini,
+      kariyer özeti ve arkadaş profilinde kariyer; cihaz anahtarıyla korunan, onaylı hesap silme
 - [x] Canlı sohbet (Meydan), uygulama içi bildirim merkezi
 - [x] Enerji modu, haftalık hedef, nefes molası, yolculuk, analiz, anılar, CSV
 - [x] Arkadaşlar (kod, istek, dürtme) ve kulüpler (sıralama, üyeler, kulüp sohbeti)

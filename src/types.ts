@@ -143,6 +143,16 @@ export interface SocialIdentity {
   shareAnonymously: boolean;
   reacted: Record<string, string>;
   hidden: boolean;
+  /** 0.25.0 · Benzersiz topluluk etiketi; boşsa yalnızca görünen ad kullanılır. */
+  username: string;
+  /** 0.25.0 · Arkadaşların görebildiği kısa biyografi. */
+  bio: string;
+  /** 0.25.0 · Profil arkasındaki canlı fon kimliği. */
+  backdrop: string;
+  /** 0.25.0 · Profilde sergilenen rozet; yalnızca kazanılmış olabilir. */
+  showcaseBadge: string | null;
+  /** 0.25.0 · Hesap silme ve profil yazma için cihazda kalan gizli anahtar. */
+  accountToken: string;
 }
 
 export interface ChallengeState {

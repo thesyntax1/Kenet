@@ -34,36 +34,42 @@ jobs:
       - name: APK'yı yeniden adlandır
         run: |
           mkdir -p artifacts
-          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.24.0-debug.apk
-          sha256sum artifacts/kutucuk-0.24.0-debug.apk | tee artifacts/SHA256SUMS.txt
+          cp android/app/build/outputs/apk/debug/app-debug.apk artifacts/kutucuk-0.25.0-debug.apk
+          sha256sum artifacts/kutucuk-0.25.0-debug.apk | tee artifacts/SHA256SUMS.txt
       - name: Sürüme ekle
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            artifacts/kutucuk-0.24.0-debug.apk
+            artifacts/kutucuk-0.25.0-debug.apk
             artifacts/SHA256SUMS.txt
           name: Kutucuk ${{ github.ref_name }}
           body: |
-            **Kutucuk 0.24.0 — Anı Feneri**
+            **Kutucuk 0.25.0 — Hesap ve Kariyer**
 
             Her gün küçük bir kutu. İçinde bir görev değil, bir davet var.
 
             ### Bu sürümde
-            - **Anı Feneri:** son yedi günden daha eski notlu görevler, günlük notları ve açtığın zaman kapsülleri arasından her gece bir anı seçilir. “Feneri yak” dediğinde anı görünür; +5 kıvılcım ve küçük bir ışık animasyonu var.
-            - **Bir gece, bir anı:** aynı gece ikinci kez yakılmaz; yarın yeni bir anı gelir. Anıyı beğenmezsen ceza yok, sadece başka bir gün.
-            - **İki yeni rozet:** “İlk Işık” ve “Otuz Gece”. Toplam rozet sayısı 101.
-            - **Ana ekran ve profil:** fener ana ekranda ince bir şerit olarak duruyor; profilden de tek dokunuşla açılır.
-            - **Fotoğraflı anılar:** eski bir görevde fotoğraf varsa fener onu da gösterir; fotoğraf yüklenmez, cihazda kalır.
+            - **Hesap ekranı:** profilinden “Hesabı düzenle” ile açılır. Görünen adını, benzersiz `@kullanıcı adını`, 160 karakterlik biyografini ve avatarını tek yerde değiştir.
+            - **Kullanıcı adı:** 3–20 karakter; küçük harf, sayı ve alt çizgi. Kayıtlı adlar sunucuda tekildir; “kutucuk”, “admin” gibi adlar ayrılmıştır. Çevrimdışıyken ad değişmez, böylece başkasının adını kapma yarışı olmaz.
+            - **Canlı fon:** şafak, deniz, orman, gece, ateş, yağmur, lavanta ve sade. Sekiz yumuşak animasyonlu fon; hareket azaltma tercihine saygı duyar.
+            - **Rozet vitrini:** yalnızca kazandığın 101 rozetten birini profilinde sergile.
+            - **Kariyer:** seviye, toplam görev, farklı görev, aktif gün, en uzun seri, rozet, en iyi hafta, odak dakikası, tamamlanan yol ve kart sayısı.
+            - **Arkadaş profili:** arkadaşının biyografisini, `@adını`, fonunu, rozetini ve kariyer özetini görürsün. Görev metinleri ve günlük notları yine asla paylaşılmaz.
+            - **Hesabı sil:** iki adımlı onay, yazılı `SİL` kontrolü ve cihaz anahtarı doğrulaması. Silme; profilini, arkadaşlıklarını, dürtmeleri, kutuları, meydan okumaları, sohbet kayıtlarını, kulüp üyeliğini ve bulut yedeğini kaldırır. Kulübün sahibiysen ve başka üye varsa kulüp devredilir; yoksa kulüp de silinir.
+            - **Geri alınamaz:** hesabı silmek yerel kimliği de sıfırlar; aynı cihaz yeni ve anonim bir hesapla devam eder. Eski sohbet ve arkadaşlıklar geri gelmez.
+
+            ### Güvenlik ve gizlilik
+            - Sosyal işlemler cihazda üretilen bir **hesap anahtarıyla** korunur; yalnızca cihaz kimliğini bilen biri profilini değiştiremez veya hesabını silemez.
+            - Kullanıcı adı, biyografi, fon ve rozet yalnızca arkadaşlarına ve senin seçtiğin vitrinde görünür; e-posta, konum ve sağlık verisi paylaşılmaz.
+            - Eski sürümler çalışmaya devam eder; sunucu yeni alanları boş bırakır.
 
             ### Korunanlar
             - Tek kutu, nazik ekonomi, seri dondurma, geri dönüş kutusu ve kaçırılan gün cezasızlığı.
-            - Fener bir seri değil: bir gece kaçırılırsa hiçbir şey sıfırlanmaz; anılar kaybolmaz.
-            - Günlük hatırlatma kuralı: günde en fazla bir bildirim; odak ve ses bildirimi sessizdir, yalnızca kullanıcı başlatınca görünür.
-            - Tüm anılar, fener geceleri ve ses tercihleri cihazda kalır; yeni izin veya yeni ağ çağrısı yoktur.
+            - Profilini düzenlememek veya rozet seçmemek hiçbir ilerlemeyi durdurmaz.
             - 0.20.0 arayüz dili: Manrope + Fraunces, amber vurgu, sıcak mürekkep zemini, tek token sistemi.
 
             ### Kurulum
-            1. `kutucuk-0.24.0-debug.apk` dosyasını indir.
+            1. `kutucuk-0.25.0-debug.apk` dosyasını indir.
             2. Telefonda dosyayı aç; Android "bilinmeyen kaynaklardan yüklemeye izin ver" derse onayla.
             3. Kur → aç. İlk açılışta bildirim izni isteğe bağlıdır.
 
@@ -72,4 +78,5 @@ jobs:
             - Android 8.0 (API 26) ve üzeri. Health Connect için Android 14 veya Health Connect uygulaması gerekir.
             - iOS Live Activity ve widget kaynakları `ios/` altında; Xcode hedefleri ve imzalama macOS'ta tamamlanmalı.
             - SHA-256: `SHA256SUMS.txt` içinde.
+
           generate_release_notes: false

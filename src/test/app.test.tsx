@@ -145,6 +145,18 @@ describe('uygulama açılışı', () => {
     expect(await screen.findByText('Zamanlayıcı')).toBeTruthy();
   });
 
+  it('hesap ekranı kimliği, canlı fonu ve kariyeri gösterir', async () => {
+    useGame.setState((state) => ({
+      profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },
+    }));
+    window.history.replaceState({}, '', '/hesap');
+    render(<App />);
+    expect(await screen.findByText('Kimlik')).toBeTruthy();
+    expect(await screen.findByText('Canlı fon')).toBeTruthy();
+    expect(await screen.findByText('Kariyer')).toBeTruthy();
+    expect((await screen.findAllByRole('button', { name: /Hesabı sil/ })).length).toBeGreaterThan(0);
+  });
+
   it('anı feneri boş durumda günlüğe davet eder', async () => {
     useGame.setState((state) => ({
       profile: { ...state.profile, onboardingDone: true, name: 'Deniz' },

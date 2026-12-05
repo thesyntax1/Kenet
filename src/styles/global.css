@@ -4517,3 +4517,180 @@ img {
   .lantern.is-lit .lantern__glow,
   .lantern.is-lit .lantern__flame { animation: none; }
 }
+
+/* 0.25.0 · Hesap profili, canlı fon ve kariyer. */
+.profile-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 20px;
+}
+.profile-hero__content { position: relative; z-index: 2; }
+.profile-backdrop {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: hidden;
+  background-image:
+    radial-gradient(60% 80% at 20% 20%, var(--pb-a), transparent 62%),
+    radial-gradient(55% 75% at 82% 8%, var(--pb-b), transparent 66%),
+    linear-gradient(135deg, var(--pb-c), var(--pb-b));
+  background-size: 180% 180%, 160% 160%, 100% 100%;
+  background-position: 0 0, 100% 0, 0 0;
+  animation: profile-live 18s ease-in-out infinite;
+  opacity: 0.82;
+  pointer-events: none;
+}
+.profile-backdrop__veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(11, 9, 6, 0.18), rgba(11, 9, 6, 0.82));
+}
+@keyframes profile-live {
+  0%, 100% { background-position: 0% 20%, 100% 0%, 0 0; }
+  50% { background-position: 100% 80%, 0% 100%, 0 0; }
+}
+.profile-handle { line-height: 1.4; }
+.profile-bio {
+  position: relative;
+  z-index: 2;
+  margin: 12px 0 0;
+  padding-left: 10px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 42%, transparent);
+  font-family: var(--font-display);
+  font-size: 0.93rem;
+  line-height: 1.55;
+  color: rgba(255, 246, 232, 0.9);
+  white-space: pre-wrap;
+}
+.profile-showcase {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  border: 1px solid color-mix(in srgb, var(--accent) 36%, transparent);
+  background: rgba(11, 9, 6, 0.34);
+  color: var(--accent);
+  font-size: 0.68rem;
+  font-weight: 650;
+}
+.career-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.career-grid--compact { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.career-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 9px 8px;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: rgba(255, 246, 232, 0.025);
+}
+.career-cell strong {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 560;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+.career-cell .tiny { line-height: 1.2; }
+.account-handle { line-height: 1.4; }
+.account-form { display: flex; flex-direction: column; gap: 14px; padding: 16px; }
+.account-inline { display: flex; align-items: center; gap: 6px; }
+.account-inline .input { flex: 1; min-width: 0; }
+.account-at {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 38px;
+  flex: none;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--muted);
+  background: rgba(255, 246, 232, 0.03);
+}
+.account-avatars { max-height: 136px; overflow-y: auto; padding-right: 2px; }
+.account-bio { min-height: 82px; resize: vertical; line-height: 1.5; }
+.account-backdrops, .account-badges, .account-career { padding: 14px; }
+.backdrop-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.backdrop-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-height: 94px;
+  padding: 10px;
+  overflow: hidden;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  color: var(--text);
+}
+.backdrop-choice .profile-backdrop { opacity: 0.9; }
+.backdrop-choice__name, .backdrop-choice__hint { position: relative; z-index: 2; }
+.backdrop-choice__name { font-family: var(--font-display); font-size: 0.96rem; font-weight: 560; }
+.backdrop-choice__hint { font-size: 0.62rem; line-height: 1.3; color: rgba(255, 246, 232, 0.72); }
+.backdrop-choice.is-active { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.account-badge-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.account-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 58px;
+  padding: 8px 3px;
+  text-align: center;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: rgba(255, 246, 232, 0.025);
+  color: var(--muted);
+}
+.account-badge__icon { font-size: 1.02rem; line-height: 1.2; color: var(--text); }
+.account-badge .tiny { line-height: 1.15; }
+.account-badge.is-active {
+  border-color: color-mix(in srgb, var(--accent) 52%, var(--line));
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  color: var(--text);
+}
+.account-badge.is-active .account-badge__icon { color: var(--accent); }
+.account-danger {
+  padding: 15px;
+  border-color: color-mix(in srgb, #d46a6a 30%, var(--line));
+  background: color-mix(in srgb, #d46a6a 5%, var(--card));
+}
+.account-danger__mark {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 10px;
+  color: #e39a9a;
+  background: color-mix(in srgb, #d46a6a 11%, transparent);
+}
+.friend-profile__hero {
+  position: relative;
+  overflow: hidden;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.friend-profile__content {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.friend-profile__content .profile-showcase { margin-top: 7px; }
+@media (prefers-reduced-motion: reduce) {
+  .profile-backdrop { animation: none; }
+}
+@media (max-width: 360px) {
+  .career-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .account-badge-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

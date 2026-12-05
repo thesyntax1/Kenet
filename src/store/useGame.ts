@@ -18,6 +18,8 @@ import { CARD_BY_ID, cardForDay } from '../data/cards';
 import { CAPSULE_DAY_OPTIONS } from '../data/capsules';
 import { bingoBoard, bingoClaimable, bingoReward } from '../engine/bingo';
 import { LANTERN_REWARD, lanternMemory } from '../engine/lantern';
+import { cleanBackdrop, cleanBio, cleanDisplayName, newAccountToken, normalizeUsername, usernameProblem } from '../lib/account';
+import { DEFAULT_BACKDROP } from '../data/profileLooks';
 import { SEASON_BY_ID, activeSeason, seasonClaimKey } from '../data/seasons';
 import {
   STORY_ARC_BY_ID,
@@ -52,6 +54,7 @@ import type {
   WeeklyReview,
   TimeCapsule,
   SocialMeta,
+  SocialIdentity,
 } from '../types';
 
 const STORAGE_KEY = 'kutucuk-state-v1';
@@ -78,6 +81,21 @@ export function defaultProfile(): Profile {
   };
 }
 
+function normalizeSocial(input: Partial<SocialIdentity> | undefined, fallback: SocialIdentity): SocialIdentity {
+  const username = normalizeUsername(typeof input?.username === 'string' ? input.username : '');
+  const token = typeof input?.accountToken === 'string' ? input.accountToken.trim() : '';
+  return {
+    ...fallback,
+    ...input,
+    displayName: cleanDisplayName(typeof input?.displayName === 'string' ? input.displayName : fallback.displayName) || fallback.displayName,
+    username: usernameProblem(username) === null ? username : '',
+    bio: cleanBio(typeof input?.bio === 'string' ? input.bio : fallback.bio),
+    backdrop: cleanBackdrop(input?.backdrop, DEFAULT_BACKDROP),
+    showcaseBadge: typeof input?.showcaseBadge === 'string' ? input.showcaseBadge : null,
+    accountToken: token.length >= 12 ? token : fallback.accountToken,
+  };
+}
+
 function defaultState(): AppState {
   return {
     version: 1,
@@ -99,6 +117,11 @@ function defaultState(): AppState {
       shareAnonymously: false,
       reacted: {},
       hidden: false,
+      username: '',
+      bio: '',
+      backdrop: DEFAULT_BACKDROP,
+      showcaseBadge: null,
+      accountToken: newAccountToken(),
     },
     challenges: {},
     seen: {},
@@ -172,6 +195,8 @@ interface GameActions {
   setProfile: (profile: Partial<Profile>) => void;
   setPremium: (value: boolean) => void;
   setDisplayName: (name: string) => void;
+  updateAccount: (patch: { displayName?: string; username?: string; bio?: string; backdrop?: string; showcaseBadge?: string | null }) => void;
+  deleteAccountLocal: () => void;
   setAnonymous: (value: boolean) => void;
   notify: (text: string, tone?: 'default' | 'success' | 'soft') => void;
   clearToast: () => void;
@@ -375,6 +400,10 @@ export const useGame = create<AppState & GameActions>()(
         day.isWelcome = true;
         set({
           profile: nextProfile,
+          social: {
+            ...state.social,
+            displayName: cleanDisplayName(profile.name ?? '') || state.social.displayName,
+          },
           days: { ...state.days, [today]: day },
           seen: { ...state.seen, [day.taskId as string]: today },
           economy: { ...state.economy, sparks: state.economy.sparks + 20 },
@@ -833,9 +862,36 @@ export const useGame = create<AppState & GameActions>()(
       },
 
       setPrefs: (prefs) => set((s) => ({ preferences: { ...s.preferences, ...prefs } })),
-      setProfile: (profile) => set((s) => ({ profile: { ...s.profile, ...profile } })),
+      setProfile: (profile) =>
+        set((s) => ({
+          profile: { ...s.profile, ...profile },
+          ...(profile.name !== undefined && cleanDisplayName(profile.name)
+            ? { social: { ...s.social, displayName: cleanDisplayName(profile.name) } }
+            : {}),
+        })),
       setPremium: (value) => set({ premium: value }),
-      setDisplayName: (name) => set((s) => ({ social: { ...s.social, displayName: name.slice(0, 24) } })),
+      setDisplayName: (name) => get().updateAccount({ displayName: name }),
+      updateAccount: (patch) =>
+        set((s) => {
+          const social = { ...s.social };
+          if (patch.displayName !== undefined) {
+            const displayName = cleanDisplayName(patch.displayName);
+            if (displayName) social.displayName = displayName;
+          }
+          if (patch.username !== undefined) {
+            const username = normalizeUsername(patch.username);
+            if (!username || usernameProblem(username) === null) social.username = username;
+          }
+          if (patch.bio !== undefined) social.bio = cleanBio(patch.bio);
+          if (patch.backdrop !== undefined) social.backdrop = cleanBackdrop(patch.backdrop, DEFAULT_BACKDROP);
+          if (patch.showcaseBadge !== undefined) {
+            social.showcaseBadge = patch.showcaseBadge && s.badges[patch.showcaseBadge] ? patch.showcaseBadge : null;
+          }
+          return {
+            social,
+            profile: social.displayName === s.profile.name ? s.profile : { ...s.profile, name: social.displayName },
+          };
+        }),
       setAnonymous: (value) => set((s) => ({ social: { ...s.social, shareAnonymously: value } })),
 
       notify: (text, tone = 'default') => set({ toast: { id: randomId('toast'), text, tone } }),
@@ -1728,9 +1784,14 @@ export const useGame = create<AppState & GameActions>()(
           const incoming = (parsed.state ?? parsed) as Partial<AppState>;
           if (!incoming.profile || !incoming.economy) return { ok: false, message: 'Bu bir Kutucuk yedeği değil.' };
           const current = get();
+          const nextProfile = { ...current.profile, ...incoming.profile };
+          const nextSocial = normalizeSocial(incoming.social, current.social);
+          const nextName = cleanDisplayName(nextProfile.name ?? '');
+          if (nextName) nextSocial.displayName = nextName;
           set({
             ...current,
             ...incoming,
+            profile: nextProfile,
             focusLog: Array.isArray(incoming.focusLog) ? incoming.focusLog.slice(-500) : current.focusLog,
             paths:
               incoming.paths && Array.isArray(incoming.paths.history)
@@ -1763,6 +1824,7 @@ export const useGame = create<AppState & GameActions>()(
             lanternNights: Array.isArray(incoming.lanternNights)
               ? [...new Set(incoming.lanternNights.filter((day): day is string => typeof day === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(day)))].slice(-400)
               : current.lanternNights,
+            social: nextSocial,
             story: normalizeStoryState(incoming.story ?? current.story),
             toast: { id: randomId('toast'), text: 'Yedek geri yüklendi.', tone: 'success' },
           });
@@ -1774,8 +1836,27 @@ export const useGame = create<AppState & GameActions>()(
 
       resetAll: () => {
         const fresh = defaultState();
-        const keepDevice = get().social.deviceId;
-        set({ ...fresh, social: { ...fresh.social, deviceId: keepDevice } });
+        const account = get().social;
+        // Yerel ilerlemeyi sıfırla ama cihazın sosyal kimliğini ve hesap anahtarını koru;
+        // aksi hâlde sunucudaki kayıtla anahtar uyuşmaz ve profil sessizce kilitlenir.
+        set({
+          ...fresh,
+          social: {
+            ...fresh.social,
+            deviceId: account.deviceId,
+            accountToken: account.accountToken,
+            displayName: account.displayName,
+            username: account.username,
+            bio: account.bio,
+            backdrop: account.backdrop,
+            showcaseBadge: null,
+          },
+        });
+      },
+
+      deleteAccountLocal: () => {
+        const fresh = defaultState();
+        set({ ...fresh });
       },
     }),
     {
@@ -1788,13 +1869,17 @@ export const useGame = create<AppState & GameActions>()(
       },
       merge: (persisted, current) => {
         const p = (persisted ?? {}) as Partial<AppState>;
+        const profile = { ...current.profile, ...p.profile };
+        const social = normalizeSocial(p.social, current.social);
+        const profileName = cleanDisplayName(profile.name ?? '');
+        if (profileName) social.displayName = profileName;
         return {
           ...current,
           ...p,
           preferences: { ...current.preferences, ...p.preferences },
-          profile: { ...current.profile, ...p.profile },
+          profile,
           inventory: { ...current.inventory, ...p.inventory, equipped: { ...current.inventory.equipped, ...p.inventory?.equipped } },
-          social: { ...current.social, ...p.social },
+          social,
           economy: { ...current.economy, ...p.economy },
           streak: { ...current.streak, ...p.streak },
           favorites: Array.isArray(p.favorites) ? p.favorites : current.favorites,

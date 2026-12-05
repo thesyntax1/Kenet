@@ -1,5 +1,6 @@
 import { CHAT_ENABLED } from './chat';
 import { supabase } from './supabase';
+import type { CareerStats } from '../engine/career';
 
 export const SOCIAL_ENABLED = CHAT_ENABLED;
 
@@ -15,6 +16,12 @@ export interface FriendRow {
   total: number;
   weekly: number;
   created_at: string;
+  username?: string | null;
+  bio?: string | null;
+  backdrop?: string | null;
+  badge_id?: string | null;
+  career?: unknown;
+  joined_at?: string | null;
 }
 
 export interface DuelRow {
@@ -71,6 +78,11 @@ export interface PlayerSnapshot {
   total: number;
   weekly: number;
   xp: number;
+  token: string;
+  bio: string;
+  backdrop: string;
+  badge: string | null;
+  career: CareerStats;
 }
 
 /** Anonim oyuncu vitrini: arkadaş listesinde görünen ad, seviye ve seri. */
@@ -85,8 +97,41 @@ export async function syncPlayer(snapshot: PlayerSnapshot): Promise<boolean> {
     p_total: snapshot.total,
     p_weekly: snapshot.weekly,
     p_xp: snapshot.xp,
+    p_token: snapshot.token,
+    p_bio: snapshot.bio,
+    p_backdrop: snapshot.backdrop,
+    p_badge: snapshot.badge ?? '',
+    p_career: snapshot.career,
   });
   return Boolean(result?.ok);
+}
+
+export async function claimUsername(
+  deviceId: string,
+  token: string,
+  username: string,
+): Promise<{ ok: boolean; message: string; username?: string }> {
+  if (!SOCIAL_ENABLED) return { ok: false, message: 'Kullanıcı adı için bulut bağlantısı gerek.' };
+  const result = await rpc<{ ok?: boolean; message?: string; code?: string; username?: string }>('claim_username', {
+    p_device: deviceId,
+    p_token: token,
+    p_username: username,
+  });
+  if (!result) return { ok: false, message: 'Bağlantı kurulamadı. İnternete bağlanınca tekrar dene.' };
+  return { ok: Boolean(result.ok), message: result.message ?? 'Kullanıcı adı alınamadı.', username: result.username };
+}
+
+export async function deleteRemoteAccount(
+  deviceId: string,
+  token: string,
+): Promise<{ ok: boolean; message: string }> {
+  if (!SOCIAL_ENABLED) return { ok: true, message: 'Sosyal hesap kapalı.' };
+  const result = await rpc<{ ok?: boolean; message?: string }>('delete_my_account', {
+    p_device: deviceId,
+    p_token: token,
+  });
+  if (!result) return { ok: false, message: 'Hesap silinemedi. İnternete bağlanınca tekrar dene.' };
+  return { ok: Boolean(result.ok), message: result.message ?? 'Hesap silinemedi.' };
 }
 
 export async function fetchFriendCode(deviceId: string): Promise<string | null> {

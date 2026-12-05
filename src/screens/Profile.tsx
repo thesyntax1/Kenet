@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   CalendarDays,
@@ -29,8 +28,9 @@ import {
   ClipboardCheck,
   Grid3X3,
   Headphones,
+  UserRound,
 } from 'lucide-react';
-import { Button, Card, Chip, Progress, SectionTitle, Sheet, Stat, Toggle } from '../components/ui';
+import { Button, Card, Chip, Progress, SectionTitle, Stat, Toggle } from '../components/ui';
 import { AVATARS, THEMES, THEME_BY_ID } from '../data/boxes';
 import { BADGES, BADGE_BY_ID } from '../data/badges';
 import { levelInfo } from '../data/levels';
@@ -39,19 +39,22 @@ import { dayKey, formatDateTR, weekStartKey } from '../lib/date';
 import { STORY_ARC_BY_ID, activeStoryArc, storyDoneCount, type StoryArcId } from '../data/story';
 import { badgeStats } from '../engine/stats';
 import { Heatmap } from '../components/Heatmap';
+import { CareerGrid } from '../components/CareerGrid';
+import { ProfileBackdrop } from '../components/ProfileBackdrop';
+import { careerStats } from '../engine/career';
 import { useGame } from '../store/useGame';
 
 export function ProfileScreen() {
   const navigate = useNavigate();
   const state = useGame();
-  const [editOpen, setEditOpen] = useState(false);
-  const [name, setName] = useState(state.social.displayName);
   const level = levelInfo(state.economy.xp);
   const stats = badgeStats(state);
   const avatar = AVATARS.find((a) => a.id === state.inventory.equipped.avatar) ?? AVATARS[0];
   const theme = THEME_BY_ID[state.inventory.equipped.theme] ?? THEMES[0];
   const earned = BADGES.filter((b) => state.badges[b.id]);
   const preview = earned.slice(-6).reverse();
+  const showcase = state.social.showcaseBadge ? BADGE_BY_ID[state.social.showcaseBadge] : null;
+  const career = careerStats(state);
   const storyRun = state.story?.active ?? null;
   const storyArc = storyRun ? STORY_ARC_BY_ID[storyRun.arcId as StoryArcId] ?? null : activeStoryArc();
   const storyDone = storyDoneCount(storyRun);
@@ -68,31 +71,45 @@ export function ProfileScreen() {
         </button>
       </header>
 
-      <Card glow style={{ padding: 20 }}>
-        <div className="row" style={{ gap: 14 }}>
-          <button type="button" className="avatar avatar--lg" onClick={() => setEditOpen(true)} aria-label="Profili düzenle">
-            {avatar.emoji}
-          </button>
-          <div className="grow">
-            <div className="eyebrow">{level.tier}</div>
-            <h2 className="h2" style={{ fontSize: '1.35rem', marginTop: 2 }}>
-              {state.profile.name || (state.social.hidden ? 'Anonim' : state.social.displayName)}
-            </h2>
-            <div className="small muted">{level.title} · Seviye {level.level}</div>
+      <Card glow className="profile-hero">
+        <ProfileBackdrop id={state.social.backdrop} />
+        <div className="profile-hero__content">
+          <div className="row" style={{ gap: 14 }}>
+            <button type="button" className="avatar avatar--lg" onClick={() => navigate('/hesap')} aria-label="Hesabı düzenle">
+              {avatar.emoji}
+            </button>
+            <div className="grow" style={{ minWidth: 0 }}>
+              <div className="eyebrow">{level.tier}</div>
+              <h2 className="h2" style={{ fontSize: '1.35rem', marginTop: 2 }}>
+                {state.profile.name || (state.social.hidden ? 'Anonim' : state.social.displayName)}
+              </h2>
+              <div className="small muted profile-handle">
+                {state.social.username ? `@${state.social.username}` : 'kullanıcı adı ekle'} · {level.title} · Seviye {level.level}
+              </div>
+            </div>
+            {state.premium && <Chip tone="accent"><Crown size={12} /> Premium</Chip>}
           </div>
-          {state.premium && <Chip tone="accent"><Crown size={12} /> Premium</Chip>}
-        </div>
-        <div style={{ marginTop: 16 }}>
-          <div className="row row--between" style={{ marginBottom: 6 }}>
-            <span className="tiny">{state.economy.xp} XP</span>
-            <span className="tiny">Sonraki seviye: {level.nextAt === level.threshold ? 'maksimum' : `${level.nextAt} XP`}</span>
+          {state.social.bio ? <p className="profile-bio">{state.social.bio}</p> : null}
+          {showcase ? (
+            <button type="button" className="profile-showcase" onClick={() => navigate('/rozetler')}>
+              <span aria-hidden>{showcase.icon}</span> {showcase.name}
+            </button>
+          ) : null}
+          <div style={{ marginTop: 16 }}>
+            <div className="row row--between" style={{ marginBottom: 6 }}>
+              <span className="tiny">{state.economy.xp} XP</span>
+              <span className="tiny">Sonraki seviye: {level.nextAt === level.threshold ? 'maksimum' : `${level.nextAt} XP`}</span>
+            </div>
+            <Progress value={level.progress} tall />
           </div>
-          <Progress value={level.progress} tall />
-        </div>
-        <div className="row" style={{ gap: 8, marginTop: 14 }}>
-          <span className="pill pill--warm"><Flame size={14} /> {state.streak.current} gün</span>
-          <span className="pill pill--accent"><Sparkles size={14} /> {state.economy.sparks}</span>
-          <span className="pill"><Trophy size={14} /> {Object.keys(state.badges).length}/{BADGES.length}</span>
+          <div className="row" style={{ gap: 8, marginTop: 14 }}>
+            <span className="pill pill--warm"><Flame size={14} /> {state.streak.current} gün</span>
+            <span className="pill pill--accent"><Sparkles size={14} /> {state.economy.sparks}</span>
+            <span className="pill"><Trophy size={14} /> {Object.keys(state.badges).length}/{BADGES.length}</span>
+          </div>
+          <Button variant="soft" block style={{ marginTop: 14 }} onClick={() => navigate('/hesap')}>
+            <UserRound size={15} /> Hesabı düzenle
+          </Button>
         </div>
       </Card>
 
@@ -101,6 +118,14 @@ export function ProfileScreen() {
         <Stat value={state.streak.longest} label="en uzun seri" />
         <Stat value={stats.distinct} label="farklı görev" />
       </div>
+
+      <section style={{ marginTop: 18 }}>
+        <SectionTitle title="Kariyer" action={<button type="button" className="btn btn--quiet" onClick={() => navigate('/hesap')}>Hesap <ChevronRight size={13} /></button>} />
+        <Card tight>
+          <CareerGrid career={career} compact />
+          <p className="tiny" style={{ margin: '8px 2px 0' }}>{career.activeDays} aktif gün · {career.joinedDays} gündür Kutucuk'ta.</p>
+        </Card>
+      </section>
 
       <div className="row" style={{ gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
         <button type="button" className="pill" onClick={() => navigate('/arkadaslar')}>
@@ -410,89 +435,6 @@ export function ProfileScreen() {
         Kutucuk bir terapi, teşhis veya tedavi aracı değildir. Zorlandığın konularda profesyonel destek alabilirsin.
       </p>
 
-      <Sheet open={editOpen} onClose={() => setEditOpen(false)} title="Profilini düzenle" eyebrow="Topluluk kimliği">
-        <div className="stack gap-14">
-          <div className="field">
-            <label className="label" htmlFor="displayName">Toplulukta görünecek takma ad</label>
-            <input
-              id="displayName"
-              className="input"
-              value={name}
-              maxLength={24}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="ör. Gece Yolcusu"
-            />
-            <span className="tiny">En fazla 24 karakter. Gerçek adını kullanmak zorunda değilsin.</span>
-          </div>
-          <div className="field">
-            <span className="label">Avatar</span>
-            <div className="row row--wrap" style={{ gap: 8 }}>
-              {AVATARS.map((a) => {
-                const owned = state.inventory.owned.includes(a.id) || a.price === 0;
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    className="avatar"
-                    disabled={!owned}
-                    style={{
-                      opacity: owned ? 1 : 0.35,
-                      borderColor: state.inventory.equipped.avatar === a.id ? 'var(--accent)' : undefined,
-                    }}
-                    onClick={() => (owned ? state.equip('avatar', a.id) : navigate('/magaza'))}
-                    aria-label={a.name}
-                  >
-                    {a.emoji}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <div className="field">
-            <span className="label">İlgi alanların</span>
-            <div className="row row--wrap" style={{ gap: 6 }}>
-              {CATEGORY_ORDER.map((id) => {
-                const active = state.profile.categories.includes(id);
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`chip ${active ? 'chip--accent' : ''}`}
-                    style={{ minHeight: 34 }}
-                    onClick={() =>
-                      state.setProfile({
-                        categories: active
-                          ? state.profile.categories.filter((c) => c !== id)
-                          : [...state.profile.categories, id],
-                      })
-                    }
-                  >
-                    {CATEGORIES[id].short}
-                  </button>
-                );
-              })}
-            </div>
-            <span className="tiny">En az bir kategori açık kalmalı. Değişiklik yarınki kutudan itibaren geçerli.</span>
-          </div>
-          <div className="row" style={{ gap: 8 }}>
-            <Button
-              variant="primary"
-              block
-              onClick={() => {
-                state.setDisplayName(name.trim() || state.social.displayName);
-                setEditOpen(false);
-                state.notify('Profilin güncellendi.', 'success');
-              }}
-            >
-              Kaydet
-            </Button>
-            <Button variant="ghost" onClick={() => navigate('/magaza')}>Mağaza</Button>
-          </div>
-          <p className="legal">
-            Değiştirdiğin takma ad yalnızca bundan sonraki paylaşımlarda görünür. Eski paylaşımlar anonim kalır.
-          </p>
-        </div>
-      </Sheet>
 
       <span className="tiny center-text" style={{ opacity: 0.45, marginTop: 16 }}>
         {BADGE_BY_ID['ilk-adim'].name} ile başladın · şimdi {Object.keys(state.badges).length} rozetin var

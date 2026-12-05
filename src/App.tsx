@@ -10,6 +10,7 @@ import { routeForUrl } from './lib/deeplink';
 import { clearFriendPayload, readFriendPayload } from './lib/share';
 import { collectDiagnostics, copyText, diagnosticsText, logError } from './lib/diagnostics';
 import { syncPlayer } from './lib/friends';
+import { careerStats } from './engine/career';
 import { useGame } from './store/useGame';
 import { useOnline } from './lib/online';
 import { CLOUD_ENABLED, saveCloudSnapshot } from './lib/supabase';
@@ -52,6 +53,7 @@ const GardenScreen = lazy(() => import('./screens/Garden').then((m) => ({ defaul
 const BingoScreen = lazy(() => import('./screens/Bingo').then((m) => ({ default: m.BingoScreen })));
 const RadioScreen = lazy(() => import('./screens/Radio').then((m) => ({ default: m.RadioScreen })));
 const LanternScreen = lazy(() => import('./screens/Lantern').then((m) => ({ default: m.LanternScreen })));
+const AccountScreen = lazy(() => import('./screens/Account').then((m) => ({ default: m.AccountScreen })));
 
 function RouteFallback() {
   return (
@@ -131,13 +133,22 @@ function usePlayerSync() {
   const avatarId = useGame((s) => s.inventory.equipped.avatar);
   const xp = useGame((s) => s.economy.xp);
   const streak = useGame((s) => s.streak.current);
+  const longestStreak = useGame((s) => s.streak.longest);
   const completions = useGame((s) => s.completions);
+  const social = useGame((s) => s.social);
+  const badges = useGame((s) => s.badges);
+  const focus = useGame((s) => s.focus);
+  const focusLog = useGame((s) => s.focusLog);
+  const paths = useGame((s) => s.paths);
+  const dailyCards = useGame((s) => s.dailyCards);
+  const joinedAt = useGame((s) => s.profile.joinedAt);
   useEffect(() => {
     if (!deviceId) return;
     const level = levelInfo(xp);
     const avatar = AVATARS.find((item) => item.id === avatarId)?.emoji ?? '🎁';
     const week = weekStartKey(dayKey());
     const weekly = completions.filter((c) => weekStartKey(c.day) === week).length;
+    const career = careerStats(useGame.getState());
     syncPlayer({
       deviceId,
       displayName: hidden ? 'Anonim Kutu' : displayName || 'Meraklı Kutu',
@@ -147,8 +158,13 @@ function usePlayerSync() {
       total: completions.length,
       weekly,
       xp,
+      token: social.accountToken,
+      bio: social.bio,
+      backdrop: social.backdrop,
+      badge: social.showcaseBadge,
+      career,
     }).catch(() => undefined);
-  }, [deviceId, displayName, hidden, avatarId, xp, streak, completions]);
+  }, [deviceId, displayName, hidden, avatarId, xp, streak, longestStreak, completions, social, badges, focus, focusLog, paths, dailyCards, joinedAt]);
 }
 
 function useFriendInvite() {
@@ -327,6 +343,7 @@ function Shell() {
           <Route path="/bingo" element={<BingoScreen />} />
           <Route path="/sakin-ses" element={<RadioScreen />} />
           <Route path="/fener" element={<LanternScreen />} />
+          <Route path="/hesap" element={<AccountScreen />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
         </Suspense>

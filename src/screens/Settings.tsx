@@ -17,6 +17,7 @@ import {
   Smartphone,
   Trash2,
   Type,
+  UserRound,
   Vibrate,
   Volume2,
 } from 'lucide-react';
@@ -164,7 +165,7 @@ export function SettingsScreen() {
     await clearMedia();
     state.resetAll();
     setConfirmDelete(false);
-    state.notify('Tüm yerel veriler silindi.', 'soft');
+    state.notify('Yerel ilerleme silindi; hesap kimliğin korundu.', 'soft');
     navigate('/');
   };
 
@@ -176,13 +177,16 @@ export function SettingsScreen() {
         <section id="profil">
           <SectionTitle title="Profil ve tercihler" />
           <Card tight>
+            <Button variant="soft" block style={{ marginBottom: 14 }} onClick={() => navigate('/hesap')}>
+              <UserRound size={15} /> Hesap ve topluluk profili
+            </Button>
             <div className="field" style={{ marginBottom: 14 }}>
               <label className="label" htmlFor="profileName">İsmin</label>
               <input
                 id="profileName"
                 className="input"
                 value={state.profile.name}
-                maxLength={18}
+                maxLength={24}
                 placeholder="ör. Deniz"
                 onChange={(e) => state.setProfile({ name: e.target.value })}
               />
@@ -559,7 +563,7 @@ export function SettingsScreen() {
                 <FileJson size={16} /> Yedekten geri yükle
               </Button>
               <Button variant="danger" block onClick={() => setConfirmDelete(true)}>
-                <Trash2 size={16} /> Tüm verilerimi sil
+                <Trash2 size={16} /> Bu cihazdaki verileri sil
               </Button>
             </div>
           </Card>
@@ -676,13 +680,13 @@ export function SettingsScreen() {
         </section>
       </div>
 
-      <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Her şey silinsin mi?" eyebrow="Geri alınamaz">
+      <Sheet open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Bu cihazdaki ilerleme silinsin mi?" eyebrow="Geri alınamaz">
         <div className="stack gap-14">
           <p className="small muted" style={{ margin: 0 }}>
-            Tüm görevlerin, kartpostalların, fotoğrafların ve rozetlerin bu cihazdan silinir. Bulut yedeğin varsa o da
-            ayrıca silinmelidir.
+            Tüm görevlerin, kartpostalların, fotoğrafların ve rozetlerin bu cihazdan silinir. Sosyal hesabın,
+            arkadaşlıkların ve bulut yedeğin silinmez; onlar için Hesap ekranındaki “Hesabı sil” akışını kullan.
           </p>
-          <Button variant="danger" block onClick={removeEverything}>Evet, her şeyi sil</Button>
+          <Button variant="danger" block onClick={removeEverything}>Evet, ilerlemeyi sil</Button>
           <Button variant="quiet" block onClick={() => setConfirmDelete(false)}>Vazgeç</Button>
         </div>
       </Sheet>
