@@ -1,7 +1,7 @@
 {
   "name": "kenet-probe",
-  "version": "0.1.0",
-  "description": "Kenet Faz 0 — tarayıcı ile yerel stdio MCP arasında tek kullanımlık, sentetik kod deneyi",
+  "version": "0.2.0",
+  "description": "Kenet Faz 0 — geçici sekme izniyle tarayıcıdan kod isteyen yerel stdio MCP deneyi",
   "type": "module",
   "private": true,
   "engines": {
@@ -9,9 +9,11 @@
   },
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning server.mjs",
+    "request": "node --disable-warning=ExperimentalWarning request.mjs",
     "read": "node --disable-warning=ExperimentalWarning read.mjs",
+    "mcp:request": "node --disable-warning=ExperimentalWarning src/reader.mjs --request",
     "mcp": "node --disable-warning=ExperimentalWarning src/reader.mjs",
-    "test": "node --disable-warning=ExperimentalWarning --test test/probe.test.mjs"
+    "test": "node --disable-warning=ExperimentalWarning --test test/probe.test.mjs test/link.test.mjs"
   },
   "dependencies": {
     "@modelcontextprotocol/client": "2.5.0",

@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { createLink } from './link.mjs';
 
 export const TTL = 15 * 60 * 1000;
 const RECEIPT_WINDOW = 30_000;
@@ -22,7 +23,9 @@ export function openStore(dir = dataDir, clock = Date.now) {
       status TEXT NOT NULL CHECK (status IN ('pending','taken','seen','cancelled','lost')),
       via TEXT, proof TEXT, takenAt INTEGER
     ) STRICT;`);
+  const link = createLink(db, atomic, clock, hash);
   const cleanup = () => {
+    link.cleanup();
     db.prepare('DELETE FROM samples WHERE expires <= ?').run(clock());
     db.prepare("UPDATE samples SET status='lost' WHERE status='taken' AND takenAt <= ?").run(clock() - RECEIPT_WINDOW);
   };
@@ -81,5 +84,5 @@ export function openStore(dir = dataDir, clock = Date.now) {
     return db.prepare("UPDATE samples SET status='seen', via=?, proof=? WHERE id=? AND status='taken' AND expires>? AND takenAt>?")
       .run(via, proof, id, clock(), clock() - RECEIPT_WINDOW).changes === 1;
   }
-  return { submit, status, take, cancel, acknowledge, cleanup, close: () => db.close() };
+  return { link, submit, status, take, cancel, acknowledge, cleanup, close: () => db.close() };
 }

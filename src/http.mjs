@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { existsSync, readFileSync } from 'node:fs';
-import { dataDir, hash, openStore, validCode, validTicket } from './store.mjs';
+import { dataDir, hash, openStore, validCode, validId, validTicket } from './store.mjs';
+import { HEARTBEAT_TIMEOUT, LINK_TTL, MAX_REQUESTS, validNonce } from './link.mjs';
 import { readOnce } from './client.mjs';
 
 // Only the allowlisted assets below are public. No file browser, MCP-over-HTTP,
@@ -9,7 +10,7 @@ function assets(preview) {
   const map = new Map();
   const file = s => new URL('../site/' + s, import.meta.url);
   function add(name, type) { map.set('/' + name, { type, data: readFileSync(file(name)) }); }
-  add('app.js', 'text/javascript; charset=utf-8');
+  for (const name of ['app.js', 'link.js', 'once.js']) add(name, 'text/javascript; charset=utf-8');
   add('style.css', 'text/css; charset=utf-8');
   add('mark.svg', 'image/svg+xml');
   for (const family of ['manrope', 'space-grotesk', 'plex']) {
@@ -20,8 +21,13 @@ function assets(preview) {
   if (downloadable) map.set('/kenet-faz0.zip', { type: 'application/zip', data: readFileSync(zip) });
   const html = readFileSync(file('index.html'), 'utf8')
     .replaceAll('@mode@', preview ? 'preview' : 'local')
+    .replaceAll('@minutes@', String(LINK_TTL / 60_000))
+    .replaceAll('@limit@', String(MAX_REQUESTS))
+    .replaceAll('@offline@', String(HEARTBEAT_TIMEOUT / 1000))
     .replaceAll('@download@', downloadable ? '' : 'hidden');
-  map.set('/', { type: 'text/html; charset=utf-8', data: Buffer.from(html) });
+  for (const [path, flow] of [['/', 'link'], ['/tek', 'once']]) {
+    map.set(path, { type: 'text/html; charset=utf-8', data: Buffer.from(html.replaceAll('@flow@', flow)) });
+  }
   return map;
 }
 
@@ -36,10 +42,18 @@ async function readBody(req) {
 }
 
 const operations = new Set(['/api/submit', '/api/status', '/api/cancel', '/api/try-locally']);
-export function createDemo({ dir = dataDir, preview = false, onReady = () => {} } = {}) {
+const linkActions = new Map(['allow', 'poll', 'answer', 'confirm', 'revoke'].map(action => ['/api/link/' + action, action]));
+function validLinkBody(action, data) {
+  if (action !== 'answer' && action !== 'confirm') return Object.keys(data).length === 1;
+  if (!validNonce(data.nonce) || Object.keys(data).length !== 3) return false;
+  return action === 'answer' ? validCode(data.code) : validId(data.proof);
+}
+
+export function createDemo({ dir = dataDir, preview = false, onReady = () => {}, onAllowed = () => {} } = {}) {
   const files = assets(preview);
   const store = openStore(dir);
-  const gc = setInterval(store.cleanup, 30_000).unref();
+  store.link.reset(); // A restarted HTTP server must not inherit an open permission.
+  const gc = setInterval(store.cleanup, 5000).unref();
   let running = false;
   const server = createServer({ requestTimeout: 10_000, headersTimeout: 8_000 }, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
@@ -62,17 +76,25 @@ export function createDemo({ dir = dataDir, preview = false, onReady = () => {} 
         res.end(req.method === 'HEAD' ? undefined : asset.data);
         return;
       }
-      if (!operations.has(path) || req.method !== 'POST' || path !== req.url) return fail(405, 'unsupported');
+      const action = linkActions.get(path);
+      if ((!action && !operations.has(path)) || req.method !== 'POST' || path !== req.url) return fail(405, 'unsupported');
       // Non-simple requests only. No permissive CORS or preflight route.
       if ((req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin') ||
           req.headers['x-kenet-test'] !== '1' || req.headers['content-type']?.split(';')[0] !== 'application/json') {
         return fail(403, 'not_allowed');
       }
       const data = await readBody(req);
-      const isSubmit = path === '/api/submit';
-      if (!data || !validTicket(data.ticket) || (isSubmit && !validCode(data.code)) ||
-          Object.keys(data).length !== (isSubmit ? 2 : 1)) return fail(400, 'invalid');
+      if (!data || !validTicket(data.ticket)) return fail(400, 'invalid');
       const id = hash(data.ticket);
+      if (action) {
+        if (!validLinkBody(action, data)) return fail(400, 'invalid');
+        const state = store.link.visit(action, id, data);
+        if (action === 'allow' && state.status === 'idle') onAllowed();
+        if (state.status === 'limited') return fail(429, 'limited');
+        return reply(['busy', 'stale'].includes(state.status) ? 409 : 200, state);
+      }
+      const isSubmit = path === '/api/submit';
+      if ((isSubmit && !validCode(data.code)) || Object.keys(data).length !== (isSubmit ? 2 : 1)) return fail(400, 'invalid');
       if (isSubmit) {
         const state = store.submit(id, data.code);
         if (state.status === 'limited') return fail(429, 'limited');
@@ -93,6 +115,10 @@ export function createDemo({ dir = dataDir, preview = false, onReady = () => {} 
       else res.end();
     }
   });
-  server.on('close', () => { clearInterval(gc); store.close(); });
+  server.on('close', () => {
+    clearInterval(gc);
+    store.link.reset();
+    store.close();
+  });
   return server;
 }

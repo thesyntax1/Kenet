@@ -1,0 +1,33 @@
+# Kenet · Proje hafızası
+
+**Yapay zekân, araçların, kontrol sende.** Bu dosya kararları ve doğrulama sınırlarını taşır; kullanıcı verisi, test kodu, oturum sırrı veya sohbet dökümü içermez. Kurulum ve protokol ayrıntıları `README.md` içinde.
+
+## Hedef ve sınırlar
+
+- Hedef, mevcut Arena Agent deneyimini kullanan, düşük donanımda çalışabilen Türkçe bir masaüstü araç ve hesap yöneticisi. Model bulutta çalışacak. Kullanıcı, izin verdiği araçların sonuçlarını sohbete tek tek taşımayacak.
+- Yerel ve uzak MCP, bir hizmette birden fazla hesap, proje bazlı yetkiler, geri alma ve işlem geçmişi uzun vadeli hedefler. Şu an **yalnızca Faz 0** var; gerçek hizmet veya hesap bağlı değil.
+- Supabase üzerinden aktarım, tarayıcı çerezi kopyalama, kişisel bilgisayarda herkese açık port, sınırsız komut çalıştırma, belgelenmemiş oturum erişimi ve ayrı ücretli model API’si bu yolun parçası değil.
+- Bir katalogda araç olması onu yetkilendirmez. Bir MCP sunucusunu başlatabilmek de onu Arena’nın araç listesine eklemez. Kimlik, seçili hesap, kapsam, girdiler ve tekrar deneme kuralları yalnızca model kararına bırakılmamalı.
+
+## Doğrulananlar
+
+| Sürüm | Deney | Sınır |
+| --- | --- | --- |
+| 0.1.0 (`b68ace0`) | Kullanıcı önizlemede tek örnek üretti. Asistan aynı geliştirme ortamında stdio MCP istemcisini çalıştırdı. Kod eşleşti, ikinci okuma reddedildi. | Başlangıç her seferinde tarayıcıdaydı. `/tek` ve `npm run read` ile korunuyor. |
+| 0.2.0 | Tek izinli sekme, `npm run request` çağrıldığında yeni bir kod üretip doğruluyor. Açık sekme dışında otomatik çalışan üretici yok. | `kenet_test_kodu_iste` yalnızca deney sunucusuyla aynı ortamda çalışan stdio sürecinde. Sohbeti uyandırmaz. |
+
+v0.2 mühendislik kontrolü: Node 22.22.3 üzerinde 22/22 test ve kaynak ZIP’inden temiz kurulum geçti. Geçici Chromium 158 tarayıcısı ve ayrı CLI süreçleriyle aynı izinde **20/20** sentetik sonuç eşleşti, 21. istek reddedildi. İkinci sekme, izin kaldırma, sayfa yenileme, kapalı sekme, yanıt vermeyen sekme, hatalı özet ve kayıp alındı senaryoları sınandı. Bu sayılar yerel kontrollü deneydir; gerçek hesap, uzak ağ veya kullanıcı bilgisayarı başarı oranı değildir.
+
+## Mimari kararlar
+
+- Sadece izinli sekme `crypto.getRandomValues` ile kod üretir. HTTP yüzeyi izin verme, yoklama, yanıt, doğrulama ve iptalle sınırlıdır. İstek başlatma ve alındı işlemleri özel süreçte kalır. İki modun MCP araçları ayrı çalışır.
+- SQLite tek makinedeki iki süreci eşgüdümler. Kod tek kullanımlıktır. `matched` için hem sekmenin hem de çıktıyı gerçekten alan istemcinin özeti eşleşmelidir. Bilet kimlik doğrulaması değildir; bu tasarım gerçek hesaplar için kullanılamaz.
+- İzin varsayılan olarak kapalı. 15 dakika / 20 deneme üst sınır, tek eşzamanlı istek, 10 saniye istek süresi, 12 saniye bağlantı kaybı sınırı. İzinler yenilemede ve web sunucusu yeniden başlatıldığında taşınmaz.
+
+## Araştırma ve sonraki eşikler
+
+- [Arena bağlantıları](https://arena.ai/blog/connectors-in-agent-mode) ve [yardım belgesinde](https://help.arena.ai/articles/6934758149-connect-your-apps-to-arena) bu sohbet türü için kullanıcı tanımlı MCP kaydını doğrulamadık. Bu, desteğin imkânsız olduğunun kanıtı değil. Ayrı API istemcisi aynı ürün yolu sayılmaz.
+- [PlayzAe v1.9.5](https://github.com/PlayzAe/arena.ai-desktop/releases/tag/v1.9.5) yalnızca mimari referans. Yerel araçlar ile bulut ajanına geçit iki ayrı konu. Kod incelemesi, oturum açılmış uçtan uca çalışma veya resmî destek kanıtı değil. Uygulamanın kimlik bilgisi yöntemleri benimsenmedi.
+- [Composio](https://docs.composio.dev/docs/how-composio-works) ve [Pipedream Connect](https://pipedream.com/docs/connect/mcp) ileride yetkilendirme ve araç keşfi için değerlendirilebilir; birini seçmek Arena bağlantısını çözmez. Hiçbir sağlayıcı kurulmadı.
+- **Sonraki deney:** v0.3’te sadece önceden tanımlı zararsız araçların dinamik keşfini araştır. v0.4’te zaman aşımı, tekrar ve toparlanma; v0.5’te desteklenen masaüstü bağlantısının fizibilitesi. Bunlar plan, tamamlanmış özellik değil.
+- **Gerçek hesap öncesi durma noktası:** Mevcut Arena Agent sohbetinden kullanıcıya ait kimliği doğrulanmış araç sunucusuna erişim ve yetki verme yolu resmen destekleniyor mu? Destek doğrulanamazsa ürünü yeniden değerlendir. Doğrulanırsa ayrı bir onayla tek salt okunur test hesabı ve yanlış hesaba erişim, mükerrer işlem, izinsiz çağrı ve sahte başarı için sıfır toleransla başla.

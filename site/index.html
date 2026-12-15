@@ -1,14 +1,14 @@
 <!doctype html>
-<html lang="tr" data-mode="@mode@" data-stage="idle">
+<html lang="tr" data-mode="@mode@" data-flow="@flow@" data-stage="idle" data-limit="@limit@" data-offline="@offline@">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#f6f8fb">
-  <meta name="description" content="Kenet Faz 0: tarayıcıda oluşturulan tek kullanımlık sentetik kod için yerel MCP okuma deneyi.">
+  <meta name="description" content="Kenet Faz 0: geçici izinle açık sekmeden rastgele test kodu isteyen yerel MCP aracı.">
   <title>Bağlantı testi · Kenet</title>
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
-  <script defer src="/app.js"></script>
+  <script type="module" src="/@flow@.js"></script>
 </head>
 <body>
   <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -26,7 +26,7 @@
   </svg>
   <header class="mast">
     <nav aria-label="Kenet">
-      <div class="identity"><svg class="brandmark" aria-hidden="true"><use href="#k"/></svg><span>Kenet</span><span class="phase">Faz 0</span></div>
+      <div class="identity"><svg class="brandmark" aria-hidden="true"><use href="#k"/></svg><span>Kenet</span><span class="phase">v0.2</span></div>
       <div class="links">
         <button class="plain" id="explain" aria-label="Nasıl çalışır?"><svg class="icon"><use href="#help"/></svg><span>Nasıl çalışır?</span></button>
         <a @download@ class="outline" href="/kenet-faz0.zip" download="Kenet-Faz0.zip" aria-label="Kaynak kodunu ZIP olarak indir"><svg class="icon"><use href="#download"/></svg><span>Kaynak kodu</span></a>
@@ -35,10 +35,16 @@
   </header>
   <main>
     <div class="intro">
-      <div class="headline"><h1>Bağlantı testi</h1><span class="pill" role="status"><i></i><span id="status">Teste hazır</span></span></div>
-      <p id="introLine">Tarayıcında bir kod oluştur ve MCP aracının aynı kodu okuyabildiğini doğrula.</p>
+      <div class="headline">
+        <h1>Bağlantı testi</h1>
+        <span class="pill" role="status"><i></i><span id="status">İzin kapalı</span></span>
+      </div>
+      <p id="introLine">
+        <span class="for-link">İzin süresince bu sekme her MCP isteği için 8 haneli rastgele bir kod üretip gönderir.</span>
+        <span class="for-once" id="onceIntro">Tarayıcında bir kod oluştur ve MCP aracının aynı kodu yalnızca bir kez okuyabildiğini doğrula.</span>
+      </p>
     </div>
-    <section class="experiment" aria-label="Tek kullanımlık kod deneyi">
+    <section class="experiment" aria-label="Tarayıcı ile MCP arasındaki kod deneyi">
       <div class="board">
         <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
         <div class="visual">
@@ -109,12 +115,15 @@
       <div class="controls">
         <div class="panel">
           <div class="field">
-            <div class="field-head"><span>Test kodu</span><span id="timer" hidden><svg class="icon"><use href="#clock"/></svg><span id="left"></span></span></div>
+            <div class="field-head"><span id="fieldLabel">Test kodu</span><span id="timer" hidden><svg class="icon"><use href="#clock"/></svg><span id="left"></span></span></div>
             <div class="value" aria-label="Henüz kod üretilmedi" role="group"><b>–</b><b>–</b><b>–</b><b>–</b><span></span><b>–</b><b>–</b><b>–</b><b>–</b></div>
           </div>
-          <div class="actions">
-            <button type="button" class="outline" id="cancel" hidden>İptal et</button>
-            <button type="button" class="primary" id="main"><span id="mainLabel">Testi başlat</span><svg class="icon"><use href="#arrow"/></svg></button>
+          <div class="action-side">
+            <div class="for-link" id="quota">En fazla @limit@ istek</div>
+            <div class="actions">
+              <button type="button" class="outline" id="cancel" hidden>İptal et</button>
+              <button type="button" class="primary" id="main" disabled><span id="mainLabel">@minutes@ dakika izin ver</span><svg class="icon"><use href="#arrow"/></svg></button>
+            </div>
           </div>
         </div>
         <div id="notice" aria-live="polite" hidden></div>
@@ -122,18 +131,27 @@
     </section>
     <div class="foot">
       <p><svg class="icon"><use href="#shield"/></svg>Bu test hesaplarına veya dosyalarına erişmez.</p>
-      <button type="button" id="history" class="plain"><svg class="icon"><use href="#terminal"/></svg>Test günlüğü</button>
+      <div class="foot-links">
+        <a class="for-link plain" href="/tek">Tek seferlik test</a>
+        <a class="for-once plain" href="/">İzinli teste dön</a>
+        <button type="button" id="history" class="plain"><svg class="icon"><use href="#terminal"/></svg>Test günlüğü</button>
+      </div>
     </div>
     <noscript>Bu deneyi çalıştırmak için JavaScript'i etkinleştirmen gerekiyor.</noscript>
   </main>
   <dialog id="guide" aria-labelledby="guide-heading">
     <div class="dialog-header"><h2 id="guide-heading">Nasıl çalışır?</h2><button class="dismiss" aria-label="Kapat" autofocus><svg class="icon"><use href="#close"/></svg></button></div>
-    <ol>
+    <ol class="for-link">
+      <li><strong>Bu sekmeye bir kez izin ver.</strong><p>İzin en fazla @minutes@ dakika ve @limit@ istek için geçerli. Sekme sadece rastgele test kodları gönderir. Giriş kodlarına, hesaplarına veya dosyalarına erişmez.</p></li>
+      <li><strong>İsteği MCP istemcisi başlatır.</strong><p class="for-preview">Bu ekranı açık bırak. Asistan, sohbet turu sırasında önizleme sunucusunda aracı çağırabilir. Sekme otomatik yanıt verir. Kodu yazmana ya da her isteği onaylamana gerek yok.</p><p class="for-local">Bu ekranı açık bırak. Proje klasöründe başka bir terminalden <code>npm run request</code> çalıştır. Her çağrıda yeni bir kod üretilir.</p></li>
+      <li><strong>Sonucu burada gör.</strong><p>“Kod eşleşti”, tarayıcıdaki kodun MCP istemcisine ulaştığı ve doğrulandığı anlamına gelir. “İzni kaldır” ile durdurabilirsin. Sayfayı yenilersen tekrar izin vermen gerekir. Sekmeyle bağlantı kesilirse izin @offline@ saniye içinde sona erer.</p></li>
+    </ol>
+    <ol class="for-once">
       <li><strong>Tarayıcı bir kod üretir.</strong><p>“Testi başlat” dediğinde tarayıcında rastgele 8 rakam üretilir ve bu sayfanın sunucusuna gönderilir. Bu, giriş veya doğrulama şifresi değildir.</p></li>
       <li><strong>MCP aracı kodu bir kez okur.</strong><p class="for-preview">Bu sohbete sadece “hazır” yaz. Asistan, önizleme ortamında MCP aracını çağıracak. Bunun yerine “Sohbetsiz dene” dersen kodu asistan değil test uygulaması okur.</p><p class="for-local">Bir başka terminalde proje klasöründen <code>npm run read</code> komutunu çalıştır. Ya da bu ekrandaki “Sohbetsiz dene” düğmesine bas.</p></li>
       <li><strong>İki sonucu karşılaştır.</strong><p>Tarayıcı ile MCP istemcisi kodun özetini ayrı ayrı hesaplar. Eşleşmeyi burada görebilirsin. Bekleyen kod 15 dakika sonra geçersiz olur. İstersen daha erken iptal edebilirsin.</p></li>
     </ol>
-    <aside>Bu, tarayıcı ile deneme sunucusundaki bir MCP aracı arasındaki akışı sınar. Arena'ya kalıcı bir araç eklemez, bilgisayarındaki programlara bağlanmaz.</aside>
+    <aside>Bu deney sohbeti kendiliğinden başlatmaz, Arena’ya kalıcı araç eklemez ve bilgisayarındaki programlara bağlanmaz.</aside>
   </dialog>
   <dialog id="events" aria-labelledby="events-heading">
     <div class="dialog-header"><h2 id="events-heading">Test günlüğü</h2><button class="dismiss" aria-label="Kapat" autofocus><svg class="icon"><use href="#close"/></svg></button></div>
