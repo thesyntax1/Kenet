@@ -71,7 +71,9 @@ export function sampleProject(id, project, tasks) {
       // Keep the demo count stable for this application run, but bind each
       // read to a fresh file, process and random receipt. No shared graph.
       const dir = mkdtempSync(join(realpathSync(tmpdir()), 'kenet-core-graph-'));
-      const dispose = () => rmSync(dir, { recursive: true, force: true });
+      // Windows can briefly keep the child's working directory locked after
+      // exit. Retry only its removal, never the read. Persistent errors surface.
+      const dispose = () => rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 30 });
       try { return { profile: graphProfile(dir, project), challenge: seed(dir, project, tasks), dispose }; }
       catch (error) { dispose(); throw error; }
     },
