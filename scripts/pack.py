@@ -9,11 +9,11 @@ OUTPUT = ROOT / 'kenet-faz0.zip'
 # Explicit list, never a recursive walk over a running experiment's directory.
 FILES = [
     '.gitignore', 'README.md', 'package.json', 'package-lock.json',
-    'server.mjs', 'read.mjs', 'request.mjs', 'scripts/pack.py',
-    'site/app.js', 'site/link.js', 'site/once.js', 'site/index.html',
+    'server.mjs', 'read.mjs', 'request.mjs', 'tools.mjs', 'scripts/pack.py',
+    'site/app.js', 'site/samples.js', 'site/choices.js', 'site/link.js', 'site/once.js', 'site/index.html',
     'site/style.css', 'site/mark.svg',
-    'src/client.mjs', 'src/http.mjs', 'src/link.mjs', 'src/reader.mjs', 'src/store.mjs',
-    'test/helpers.mjs', 'test/link.test.mjs', 'test/probe.test.mjs',
+    'src/catalog.mjs', 'src/client.mjs', 'src/http.mjs', 'src/link.mjs', 'src/reader.mjs', 'src/store.mjs',
+    'test/helpers.mjs', 'test/catalog.test.mjs', 'test/link.test.mjs', 'test/probe.test.mjs',
 ]
 for family in ['manrope', 'space-grotesk', 'plex']:
     FILES.append(f'site/fonts/OFL-{family}.txt')

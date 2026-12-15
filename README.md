@@ -1,29 +1,30 @@
-# Kenet · Faz 0 — İzinli bağlantı testi
+# Kenet · Faz 0 — İzinli araç keşfi
 
-**v0.2.0 · Türkçe · Node.js 22.17+ · stdio MCP**
+**v0.3.0 · Türkçe · Node.js 22.17+ · stdio MCP**
 
-Tek bir izinle, bir MCP istemcisi açık tarayıcı sekmesinden yeni bir test kodu isteyip cevabı kopyala-yapıştır olmadan alabilir mi? Kenet sadece bu soruyu sınar. Kod sekiz rastgele rakamdan oluşur. **Bir hesabın giriş kodu değildir.**
+Kenet üç küçük deneme aracını tarayıcı sekmesinde çalıştırır. Kullanıcı hangilerine izin vereceğini seçer. MCP istemcisi önce canlı listeyi alır, sonra yalnızca o listedeki bir aracı çağırabilir. Kullanıcının sonucu kopyalaması gerekmez.
 
-```text
-MCP istemcisi → stdio aracı → geçici istek → izinli tarayıcı sekmesi
-      ↑                           SQLite             ↓ yeni kod
-      └──────── doğrulanmış araç yanıtı ←────────────┘
-```
+| Deneme aracı | MCP adı | Kısa seçim | Sekmenin ürettiği sonuç |
+| --- | --- | --- | --- |
+| Test kodu | `kenet_test_kodu_iste` | `kod` | Baştaki sıfırları koruyan 8 rakamlı metin |
+| Rastgele renk | `kenet_renk_uret` | `renk` | `#RRGGBB` biçiminde HEX renk |
+| Zar at | `kenet_zar_at` | `zar` | 1–6 arası tam sayı |
 
-Web sunucusu, MCP istemcisi ve stdio aracı **aynı geliştirme makinesinde** çalışır. Tarayıcı başka bir cihazda olabilir. Bu bir masaüstü uygulaması, resmî Arena araç kaydı veya bilgisayara uzaktan erişim sistemi değildir. Sohbeti arka planda başlatmaz. Hesap, tünel, ücretli API veya haricî veri tabanı gerektirmez.
+Tüm sonuçlar sentetiktir. Hesap, ekran, pano, dosya veya giriş kodu okunmaz. Bu bir masaüstü uygulaması veya Arena’ya kalıcı MCP kaydı değildir. Tarayıcı farklı bir cihazda olabilir; HTTP sunucusu, SQLite, stdio sunucusu ve istemci **aynı geliştirme makinesindedir**. Dış servis, model API’si veya tünel gerekmez.
 
 ## Önizlemede deneme
 
-1. **15 dakika izin ver** düğmesine bir kez bas. İzin verilmesi tek başına kod üretmez. Ekranda **İzin açık** ve **0 / 20 istek** görünür.
-2. Sekmeyi açık bırak. Aktif sohbet turunda aynı geliştirme ortamında komut çalıştırabilen asistan `npm run request` ile MCP aracını çağırabilir. Her seferinde “hazır” yazmana, tekrar tıklamana veya kod göndermene gerek yok. İzin vermek bitmiş bir sohbet turunu yeniden başlatmaz.
-3. **Kod eşleşti** yazısını ve istek sayısını kontrol et. Yalnızca son test kodu gösterilir. **Test günlüğü** bu sekmedeki adımları kodu kaydetmeden gösterir.
-4. Dilediğinde **İzni kaldır**. Otomatik yanıtlar hemen durur. İptal sunucuya ulaştığında bekleyen istek de kapatılır. Önceden teslim edilmiş bir sonuç geri alınamaz.
+1. **Araç keşfi** ekranında istediğin kartları işaretle. En az bir araç seç. İşaretler tek başına izin vermez.
+2. **15 dakika izin ver** düğmesine bir kez bas ve sekmeyi açık bırak. Bu adım bir sonuç üretmez. Ekran kapalı araçları **İzin yok** diye gösterir.
+3. Aktif sohbet turunda aynı ortamda komut çalıştırabilen asistan `npm run tools` ile listeyi alabilir. İstemci listeyi doğruladığında sekmedeki bağlantı çizgisi tamamlanır. Listeleme ve arama istek hakkı kullanmaz.
+4. Asistan seçili bir aracı çağırdığında sekme yeni bir sonuç üretir. Karttaki **yeşil onay**, istemcinin aynı sonucu aldığını gösterir. Her kartın yalnızca son sonucu gösterilir. Rakamları veya renk değerini sohbete taşıman gerekmez.
+5. **İzni kaldır** sonuçları kartlardan temizler. Başka araçlara izin vermek için yeni bir seçim yapıp tekrar onayla. Önceden teslim edilmiş bir sonuç geri alınamaz.
 
-**Sınırlar:** Bir açık izin, bir eşzamanlı istek, izin başına en çok 20 deneme ve 15 dakika. Süre yoklamayla uzamaz. Bir istek 10 saniyede tamamlanmazsa başarısız olur. Sekme kapanır, yenilenir veya uykuya geçerse izin saklanmaz; son bağlantıdan itibaren 12 saniye yoklama gelmezse sunucu da izni düşürür. İzin veya bağlantı hatasında eski bir kod başarı diye döndürülmez.
+İzin, sohbeti kendiliğinden başlatmaz. Web sayfasında aracı çalıştıran veya sonucu geri okuyan bir HTTP uç noktası yoktur. MCP isteğini ayrı bir istemcinin başlatması gerekir.
 
 ## Bilgisayarda bağımsız deneme
 
-Node.js 22.17 veya daha yenisi ve npm gerekir. Kaynak klasöründeki ilk terminalde:
+Node.js 22.17 veya daha yenisi ve npm gerekir. Kaynak klasöründe:
 
 ```sh
 npm ci --ignore-scripts --no-fund --no-audit
@@ -31,35 +32,52 @@ npm test
 npm start
 ```
 
-İlk komut paketleri indirir. Sonraki çalıştırmalar çevrimdışı yapılabilir. Aynı bilgisayarda `http://127.0.0.1:4318` adresini aç, izin ver ve aynı klasördeki ikinci terminalde iki kez çalıştır:
+İlk komut bağımlılıkları indirir. Sonraki çalıştırmalar çevrimdışı yapılabilir. `http://127.0.0.1:4318` adresini aynı bilgisayarda aç. Örnek olarak yalnızca **Test kodu** ve **Rastgele renk** seçili kalsın. İzin verdikten sonra aynı klasörde ikinci bir terminalde:
 
 ```sh
-npm run request
-npm run request
+npm run tools                       # İki izinli aracı listele
+npm run tools -- renk               # Sadece ara, çalıştırma
+npm run request -- renk             # HEX renk üret
+npm run request -- kod              # Yeni test kodu iste
+npm run request -- zar              # forbidden: seçimde yok, hak kullanılmaz
+npm run request -- kenet_renk_uret  # Tam MCP adı da kabul edilir
 ```
 
-Her başarılı çalıştırma `tool: kenet_test_kodu_iste`, sıralı `sequence` ve sekiz basamaklı `code` içeren JSON verir. İzni kaldırıp bir daha dene. Başarıda çıkış kodu `0`, kapalı izin (`closed`), sınır (`limit`), çakışma (`busy`) veya doğrulanamayan istekte `2`, beklenmedik istemci hatasında `1` olur. Sunucuyu Ctrl+C ile durdur.
+`npm run tools -- --watch` tek bir stdio bağlantısını açık tutar. İzni kaldırıp yalnızca **Zar at** için yeni izin ver. MCP liste değişikliği bildirimleriyle önce boş, ardından yalnızca zar aracının olduğu liste görünür. İzleyici kendiliğinden araç çağırmaz. Ctrl+C ile kapatılır.
 
-Yerel kurulum bu önizlemeye veya sohbete bağlanmaz. Varsayılan sunucu yalnızca geri döngü adresini dinler. `node server.mjs --preview` yalnızca yalıtılmış, tek kullanıcılı geliştirme önizlemesinde kullanılmalıdır. Denemeyi genel internete açma. `PORT` dinleme portunu, `KENET_DATA` özel veri klasörünü seçer; sunucu ve istemci aynı klasörü kullanmalıdır.
+- Argümansız `npm run request` v0.2 uyumluluğu için **sadece test kodunu** ister. İzni yoksa başka bir aracı seçmez.
+- `tools` kısmi arama yapabilir. `request` yalnızca tam ad, başlık veya tanımlı kısa ifadeleri kabul eder. Örneğin `renk üret` ve `zar at` geçerlidir. Belirsiz veya tanımsız bir ifade işlem başlatmaz. Bu bir serbest metin yapay zekâ sınıflandırıcısı değildir.
+- Başarılı çağrı JSON olarak `tool`, `sequence` ve tek bir sonuç alanı (`code`, `color` veya `dice`) döndürür. Çıkış kodu başarıda `0`, reddedilen/başarısız istekte `2`, beklenmedik istemci hatasında `1` olur. Örnek nedenler: `closed`, `forbidden`, `changed`, `busy`, `limit`, `timeout`, `mismatch`.
+- `npm run mcp:request` yalnızca düşük seviyeli katalog sunucusudur. Tek başına istemci alındılarını yazmaz. Tam deney için `tools` ve `request` kullan.
 
-### Tek seferlik mod (v0.1 akışı)
+Yerel kurulum sohbete bağlanmaz. Varsayılan sunucu yalnızca geri döngü adresini dinler. `node server.mjs --preview` yalnızca yalıtılmış, tek kullanıcılı geliştirme önizlemesi içindir. Genel internete açma. `PORT` dinleme portunu, `KENET_DATA` özel veri klasörünü seçer. Sunucu ve istemci aynı klasörü kullanmalıdır.
 
-**Tek seferlik test** bağlantısı veya `/tek` adresi eski deneyi açar. Bu kez **Testi başlat** dendiğinde kodu önce tarayıcı üretir. İkinci terminalde `npm run read` ile `kenet_test_kodunu_oku` bir kez okur. **Sohbetsiz dene** dersen o tek okumayı sunucudaki yerel test istemcisi kullanır. Bu mod diğer sekmeye otomatik istek gönderemez. Tek seferlik testin yenileme bilgisi en çok 15 dakika o sekmenin `sessionStorage` alanında tutulabilir; **izinli mod bunu kullanmaz**.
+### Tek seferlik mod (v0.1)
+
+**Tek seferlik test** bağlantısı veya `/tek` eski akışı açar. **Testi başlat** ile örneği bu kez önce tarayıcı üretir. `npm run read`, `kenet_test_kodunu_oku` ile tek okuma hakkını kullanır. **Sohbetsiz dene** de bu hakkı tüketir. Bu ayrı süreç izinli katalogdan araç çağıramaz. Bu modun yenileme bilgisi 15 dakikaya kadar `sessionStorage` alanında tutulabilir; **izinli katalog bunu kullanmaz**.
 
 ## Doğrulama ve güven sınırı
 
-- `site/link.js` sadece düğmeye basılınca bellekte 192 bitlik bir bilet oluşturur. Biletin özeti ve sabit bitiş zamanı sunucuda tutulur. Aynı süre içinde eski izin isteğinin tekrarı iptal edilen izni açmaz. Yeniden başlatılan sunucu önceki izni devralmaz.
-- `src/link.mjs` her stdio çağrısına yeni bir 128 bitlik istek kimliği verir. Sekme bu kimliği görünce Web Crypto ile yeni bir sayı üretir. Araç kodu en fazla bir kez alır ve SQLite’daki açık değeri siler. Sekme bağımsız hesapladığı `SHA-256(kenet:2:<bilet özeti>:<istek kimliği>:<kod>)` ile doğrulamaya katılır.
-- `src/client.mjs` araç listesini, çıktı biçimini ve istekle ilişkisini kontrol eder. Ancak **istemcinin fiilen aldığı koddan** doğrulanan alındı kaydıyla `matched` durumuna geçilir. Yalnızca tarayıcı onayı yeterli değildir. Zaman aşımı, uyuşmazlık veya iptal başarı üretmez.
-- `src/reader.mjs` her çalıştırmada yalnızca bir parametresiz araç sunar. `npm run mcp:request` ve `npm run mcp` düşük seviyeli stdio sunucularıdır; tek başlarına istemci alındısı yazmazlar. Tam deney için `request` veya `read` kullan.
-- `src/http.mjs` izinli modda yalnızca `allow`, `poll`, `answer`, `confirm`, `revoke` POST eylemlerini kabul eder. Kodu HTTP ile geri okuma, isteği web üzerinden başlatma, komut, URL, dosya yolu veya serbest metin gönderme yolu yoktur. Tarayıcıdaki günlük rakamları tutmaz; CLI çıktısı ise deney gereği kodu içerir.
-- Varsayılan veri dosyası `.kenet/trial.sqlite`. Kod geçici olarak açık test verisidir. Geçersiz kayıtlar işlem sırasında ve sunucu açıkken 5 saniye aralıkla temizlenir. Tekrarı önleyen bilet özetleri izin süresinin sonuna kadar kalabilir. İşlemler kapalıyken dosya diskte kalabilir. Yerel temizleme için tüm süreçleri kapattıktan sonra yalnızca bu deneye ait veri klasörünü kaldırabilirsin.
-- Bu bilet ve özetler **kullanıcı kimlik doğrulaması değildir**. Deney sunucusuna erişebilen başka biri kendi test sekmesini açabilir; aynı ortamda komut çalıştırabilen biri deneme verisine erişebilir. Gerçek hesap, parola, erişim anahtarı, doğrulama kodu veya hassas veri kullanma.
+```text
+Tarayıcı  ── seçili araçlar + sekme bileti ──>  HTTP / SQLite
+                                                       ↕ kapsam kontrolü
+İstemci   ── tools/list → tam eşleşme → tools/call ──> stdio MCP
+Tarayıcı  <── yoklama: yalnızca araç kimliği + istek kimliği
+Tarayıcı  ── yeni örnek → doğrulama özeti ──> MCP ──> istemci alındısı
+```
 
-## Testler ve kaynak paketi
+- Bir izin, bir eşzamanlı istek, en fazla **15 dakika** ve **toplam 20 deneme**. İstek süresi 10 saniye. Son sekme bağlantısından 12 saniye sonra izin düşer. Yoklama izin süresini uzatmaz; listeleme sekmeyi canlı tutmaz. Sayfa ve sunucu yeniden başlatıldığında yeni izin gerekir.
+- `src/reader.mjs` SDK’nın `tools/list` yanıtını güncel izinle filtreler. Stdio bağlantısı açıkken izin değişirse `notifications/tools/list_changed` gönderir. `src/client.mjs` önbelleğe güvenmeden listeyi yeniden alır. Liste alındısı sonuç alındısından ayrıdır.
+- `src/link.mjs` isteği başlatırken iznin sürümünü, seçili aracı, çakışmayı ve kotayı aynı SQLite işlemi içinde tekrar kontrol eder. Önceki izne ait bir seçim yeni sekmeye taşınamaz. Sekme 192 bitlik bilet, her istek 128 bitlik benzersiz bir kimlik kullanır. Sunucuda biletin özeti tutulur.
+- `site/choices.js` sadece izinli bir istekte Web Crypto ile örnek üretir. `site/samples.js` üç izinli türü ve SHA-256 özet girdisini tanımlar. Başka bir araca ait alan veya yanlış tür kabul edilmez. Sunucu örneği bir kez alıp açık değeri siler. `matched` için sekmenin özeti ve **gerçekte teslim edilen MCP çıktısından** doğrulanan istemci alındısı gerekir.
+- HTTP tarafında izinli mod için yalnızca `allow`, `poll`, `answer`, `confirm`, `revoke` POST eylemleri vardır. Genel komut, ağ adresi, dosya yolu, eklenti veya serbest metin girdisi yoktur. Eski istemcide araç listesi verilmezse izin yalnızca test koduyla sınırlıdır.
+- Varsayılan veri dosyası `.kenet/trial.sqlite`. Deneme verisi geçici olarak açık biçimde saklanır. Geçersiz kayıtlar işlemlerde ve sunucu açıkken 5 saniye aralıkla temizlenir. Tekrarı önleyen bilet özetleri izin süresinin sonuna kadar kalabilir. İşlemler kapalıyken dosya diskte kalabilir. Tüm süreçleri durdurduktan sonra yalnızca deneye ait veri klasörünü kaldırabilirsin.
+- Bu kontroller **kullanıcı kimlik doğrulaması değildir**. Deneme sunucusuna erişebilen biri kendi sekmesini açabilir. Aynı makinede komut çalıştırabilen biri test verisine erişebilir. Kart günlüğü sonuçları saklamaz; CLI çıktısı ise sonucu içerir. Gerçek sırlar, kimlik bilgileri veya kişisel verilerle kullanma.
 
-`npm test` geçici klasörlerde HTTP, SQLite ve gerçek stdio MCP işlemlerini sınar. `test/link.test.mjs` izinli modu, `test/probe.test.mjs` tek okumayı kapsar. Zaman sınırları ayrıca denetimli saatle denenir. Tarayıcıda kontrol için iki ayrı sekme aç: ilkine izin verince diğeri devralamamalı, iki istek aynı izinle sonuçlanmalı ve iptalden sonra yeni istek reddedilmelidir.
+## Test ve kaynak paketi
 
-İsteğe bağlı `python3 scripts/pack.py` (Python 3.8+) sabit dosya listesinden `kenet-faz0.zip` üretir. Sunucu başlarken bu dosya varsa **Kaynak kodu** düğmesi görünür. Arşiv çalışma verilerini, bağımlılık klasörünü ve ortam ayarlarını içermez. Arayüzdeki yerel Manrope, Space Grotesk ve IBM Plex Mono fontlarının lisansları `site/fonts/` içindedir.
+`npm test` geçici klasörlerde gerçek HTTP, SQLite ve stdio MCP işlemleriyle çalışır. `test/catalog.test.mjs` izinli keşfi, araç seçimini, canlı liste değişimini ve eski sürümden geçişi; `test/link.test.mjs` tek iznin yaşam döngüsünü; `test/probe.test.mjs` tek okumayı kapsar.
 
-**Sonraki karar:** Bu kanıt mevcut Arena Agent’a haricî MCP eklenebildiğini göstermez. Gerçek hesaplardan önce, kullanıcıya ait bir MCP sunucusunun veya masaüstü istemcisinin resmî olarak nasıl kaydedilip yetkilendirilebildiği doğrulanmalıdır.
+İsteğe bağlı `python3 scripts/pack.py` (Python 3.8+) sabit bir kaynak listesinden `kenet-faz0.zip` üretir. Sunucu başlarken bu dosya varsa **Kaynak kodu** düğmesi görünür. Arşiv çalışma verilerini, yüklü bağımlılıkları ve ortam ayarlarını içermez. Yerel fontların lisansları `site/fonts/` içindedir.
+
+**Sonraki karar:** Bu deney mevcut Arena Agent’a haricî MCP kaydı yapılabildiğini göstermez. Gerçek hesaplardan önce kullanıcıya ait bir sunucunun resmî olarak kaydedilip yetkilendirilebildiği doğrulanmalıdır.

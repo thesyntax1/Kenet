@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dataDir, hash, openStore, validCode, validId, validTicket } from './store.mjs';
 import { HEARTBEAT_TIMEOUT, LINK_TTL, MAX_REQUESTS, validNonce } from './link.mjs';
 import { readOnce } from './client.mjs';
+import { samples, validSelection } from '../site/samples.js';
 
 // Only the allowlisted assets below are public. No file browser, MCP-over-HTTP,
 // proxy, arbitrary URL, command, credentials or user-supplied free text.
@@ -10,7 +11,7 @@ function assets(preview) {
   const map = new Map();
   const file = s => new URL('../site/' + s, import.meta.url);
   function add(name, type) { map.set('/' + name, { type, data: readFileSync(file(name)) }); }
-  for (const name of ['app.js', 'link.js', 'once.js']) add(name, 'text/javascript; charset=utf-8');
+  for (const name of ['app.js', 'link.js', 'once.js', 'samples.js', 'choices.js']) add(name, 'text/javascript; charset=utf-8');
   add('style.css', 'text/css; charset=utf-8');
   add('mark.svg', 'image/svg+xml');
   for (const family of ['manrope', 'space-grotesk', 'plex']) {
@@ -26,7 +27,8 @@ function assets(preview) {
     .replaceAll('@offline@', String(HEARTBEAT_TIMEOUT / 1000))
     .replaceAll('@download@', downloadable ? '' : 'hidden');
   for (const [path, flow] of [['/', 'link'], ['/tek', 'once']]) {
-    map.set(path, { type: 'text/html; charset=utf-8', data: Buffer.from(html.replaceAll('@flow@', flow)) });
+    const page = html.replaceAll('@flow@', flow).replaceAll('@title@', flow === 'link' ? 'Araç keşfi' : 'Bağlantı testi');
+    map.set(path, { type: 'text/html; charset=utf-8', data: Buffer.from(page) });
   }
   return map;
 }
@@ -44,9 +46,10 @@ async function readBody(req) {
 const operations = new Set(['/api/submit', '/api/status', '/api/cancel', '/api/try-locally']);
 const linkActions = new Map(['allow', 'poll', 'answer', 'confirm', 'revoke'].map(action => ['/api/link/' + action, action]));
 function validLinkBody(action, data) {
+  if (action === 'allow' && Object.hasOwn(data, 'tools')) return Object.keys(data).length === 2 && validSelection(data.tools);
   if (action !== 'answer' && action !== 'confirm') return Object.keys(data).length === 1;
   if (!validNonce(data.nonce) || Object.keys(data).length !== 3) return false;
-  return action === 'answer' ? validCode(data.code) : validId(data.proof);
+  return action === 'answer' ? samples.some(s => s.valid(data[s.id])) : validId(data.proof);
 }
 
 export function createDemo({ dir = dataDir, preview = false, onReady = () => {}, onAllowed = () => {} } = {}) {
@@ -89,6 +92,7 @@ export function createDemo({ dir = dataDir, preview = false, onReady = () => {},
       if (action) {
         if (!validLinkBody(action, data)) return fail(400, 'invalid');
         const state = store.link.visit(action, id, data);
+        if (state.status === 'invalid') return fail(400, 'invalid');
         if (action === 'allow' && state.status === 'idle') onAllowed();
         if (state.status === 'limited') return fail(429, 'limited');
         return reply(['busy', 'stale'].includes(state.status) ? 409 : 200, state);

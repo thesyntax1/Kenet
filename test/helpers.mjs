@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { randomBytes, randomInt } from 'node:crypto';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
 import { join } from 'node:path';
 import { hash, openStore } from '../src/store.mjs';
 import { createDemo } from '../src/http.mjs';
@@ -32,9 +33,24 @@ export async function website(t) {
       body: JSON.stringify(payload)
     });
     const body = await res.json();
-    for (const field of ['code','ticket','id','owner']) assert.equal(field in body, false);
+    for (const field of ['code','ticket','id','owner','color','dice','revision']) assert.equal(field in body, false);
     if (path.startsWith('link/')) assert.equal('proof' in body, false);
     return { http: res.status, ...body };
   };
   return {dir,get,post};
+}
+
+export function tab(post) {
+  const key = ticket();
+  const send = (action, fields = {}) => post(`link/${action}`, { ticket: key, ...fields });
+  async function waitFor(status) {
+    const until = Date.now() + 5000;
+    do {
+      const reply = await send('poll');
+      if (reply.status === status) return reply;
+      await delay(25);
+    } while (Date.now() < until);
+    assert.fail(`Sekme ${status} aşamasına ulaşamadı.`);
+  }
+  return { send, waitFor, key };
 }

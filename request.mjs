@@ -3,7 +3,8 @@ import { errors } from './src/link.mjs';
 
 process.umask(0o077);
 try {
-  const result = await requestOnce(process.env.KENET_DATA);
+  const intent = process.argv.length > 2 ? process.argv.slice(2).join(' ') : undefined;
+  const result = await requestOnce(process.env.KENET_DATA, intent);
   if (result.error) {
     console.log(JSON.stringify({ ...result, message: errors[result.error] }));
     process.exitCode = 2;

@@ -12,6 +12,6 @@ const server = createDemo({
 // Default on a personal machine is loopback only. Use --preview only in a
 // disposable development sandbox. No outgoing network connections.
 server.listen(port, preview ? '0.0.0.0' : '127.0.0.1', () => {
-  console.log(`Kenet v0.2.0 · Faz 0 | ${preview ? 'Önizleme' : 'http://127.0.0.1:' + port} | Port ${port}`);
+  console.log(`Kenet v0.3.0 · Faz 0 | ${preview ? 'Önizleme' : 'http://127.0.0.1:' + port} | Port ${port}`);
 });
 for (const signal of ['SIGINT','SIGTERM']) process.once(signal, () => server.close());

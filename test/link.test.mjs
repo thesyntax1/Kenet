@@ -2,31 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { setTimeout as delay } from 'node:timers/promises';
 import { hash } from '../src/store.mjs';
 import { createDemo } from '../src/http.mjs';
 import { HEARTBEAT_TIMEOUT, LINK_TTL, MAX_REQUESTS, REQUEST_TIMEOUT, requestCode, requestTool } from '../src/link.mjs';
 import { requestOnce, withClient } from '../src/client.mjs';
-import { digits, fixture, ticket, website } from './helpers.mjs';
+import { digits, fixture, ticket, website, tab } from './helpers.mjs';
 
 const digest = (owner, nonce, code) => hash(`kenet:2:${owner}:${nonce}:${code}`);
 function row(dir) {
   const db = new DatabaseSync(join(dir, 'trial.sqlite'), { readOnly: true });
   try { return db.prepare('SELECT * FROM browser_link').get(); } finally { db.close(); }
-}
-function tab(post) {
-  const key = ticket();
-  const send = (action, fields = {}) => post(`link/${action}`, { ticket: key, ...fields });
-  async function waitFor(status) {
-    const until = Date.now() + 5000;
-    do {
-      const reply = await send('poll');
-      if (reply.status === status) return reply;
-      await delay(25);
-    } while (Date.now() < until);
-    assert.fail(`Sekme ${status} aşamasına ulaşamadı.`);
-  }
-  return { send, waitFor, key };
 }
 
 // Real SDK client + separate stdio server + HTTP, with a synthetic tab.

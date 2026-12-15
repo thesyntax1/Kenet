@@ -1,4 +1,6 @@
-import { $, root, preview, digest, newCode, newTicket, post, eventLine, setCode, stage, message, countdown } from './app.js';
+import { $, root, preview, digest, newTicket, post, eventLine, stage, message, countdown } from './app.js';
+import { proofText, sampleById, validSelection } from './samples.js';
+import { createChoices, selectedTools, lockSelection, display, generate } from './choices.js';
 
 const allowLabel = $('mainLabel').textContent;
 const quotaLabel = $('quota').textContent;
@@ -12,10 +14,10 @@ function detach() {
   active = null;
   clearTimeout(previous?.timer);
   delete root.dataset.allowed;
+  delete root.dataset.listed;
   $('timer').hidden = true;
   $('quota').textContent = quotaLabel;
-  $('fieldLabel').textContent = 'Test kodu';
-  setCode();
+  lockSelection(null);
   return previous;
 }
 function stop(title, info, error = false) {
@@ -36,7 +38,7 @@ async function revoke() {
   try {
     const reply = await release(previous);
     if (reply.status !== 'closed') throw new Error('İzin durumu belirsiz');
-    stop('İzin kaldırıldı', 'Bu sekme artık isteklere yanıt vermeyecek.');
+    stop('İzin kaldırıldı', 'Sonuçlar temizlendi. İstersen farklı araçlar seçebilirsin.');
   } catch {
     stop('Sekme durdu', 'Sunucudan onay alınamadı. ' + offlineInfo, true);
   }
@@ -51,12 +53,14 @@ function tick() {
   countdown(left);
 }
 function allow() {
-  if (active) return;
+  const tools = selectedTools();
+  if (active || !validSelection(tools)) return;
   if (!window.crypto?.subtle) return stop('Güvenli bağlantı yok', 'HTTPS önizlemesini veya yerel geliştirme adresini kullan.', true);
-  active = { ticket: newTicket(), sequence: 0 };
+  active = { ticket: newTicket(), tools, sequence: 0 };
+  lockSelection(tools);
   stage('working', 'Bağlanıyor', 'Bağlanıyor', 'clock', null);
   message('');
-  exchange(active, 'allow');
+  exchange(active, 'allow', { tools });
 }
 function show(kind, status) {
   stage(kind, status, 'İzni kaldır', 'close', revoke);
@@ -65,77 +69,104 @@ function schedule(session, fast = false) {
   // Only a single poll at a time. Mutating requests are never retried implicitly.
   session.timer = setTimeout(() => exchange(session, 'poll'), fast ? 180 : 1250);
 }
+function waiting(session) {
+  show('waiting', 'İzin açık');
+  if (session.listed) {
+    const alias = { code: 'kod', color: 'renk', dice: 'zar' }[session.tools[0]];
+    message('info', `İstemci ${session.tools.length} aracı keşfetti.`, preview
+      ? 'İstek bekleniyor. Sonucu sohbete yazmana gerek yok.' : `Örnek çağrı: npm run request -- ${alias}`);
+  } else {
+    message('info', 'İzinli liste hazır.', preview
+      ? 'Bu sekmeyi açık bırak. MCP istemcisinin listeyi alması bekleniyor.'
+      : 'Başka bir terminalde npm run tools çalıştır. Listeleme istek hakkından düşmez.');
+  }
+}
+function finishResult(session, matchedSequence) {
+  // The next request may arrive before the tab polls the previous receipt.
+  // Never infer success from a sequence increment alone.
+  const { sample, sequence, proved, value } = session;
+  if (!sample || session.finished) return;
+  if (proved && matchedSequence === sequence) {
+    display(sample.id, 'matched', value);
+    eventLine(`${sequence}. istek: “${sample.title}” sonucu doğrulandı.`);
+  } else {
+    display(sample.id, 'failed');
+    eventLine(`${sequence}. istek: “${sample.title}” doğrulanamadı.`);
+  }
+  session.finished = true;
+  session.value = undefined;
+}
 
 async function exchange(session, action, fields = {}) {
   if (session !== active) return;
   try {
     const reply = await post('link/' + action, { ticket: session.ticket, ...fields }, { timeout: 5000 });
     if (session !== active) return;
-    const { status, leftMs, sequence, nonce } = reply;
+    const { status, leftMs, sequence, nonce, tool, matchedSequence } = reply;
     if (status === 'busy') return stop('Başka sekme bağlı', 'Önce izin verdiğin sekmede “İzni kaldır”a bas.');
     if (status === 'limited') return stop('Deneme sınırı', 'Kısa sürede çok fazla izin açıldı. Biraz sonra tekrar dene.');
     if (status === 'closed') return stop('İzin sona erdi', 'Süre dolmuş veya sekmenin bağlantısı kesilmiş olabilir.');
-    if (status === 'stale') return schedule(session, true);
-    if (!Number.isFinite(leftMs) || !Number.isSafeInteger(sequence) || sequence < session.sequence || sequence > limit) {
-      throw new Error('Geçersiz durum');
-    }
+    if (status === 'stale' && action !== 'allow') return schedule(session, true);
+    if (!Number.isFinite(leftMs) || !Number.isSafeInteger(sequence) || sequence < session.sequence || sequence > limit ||
+        !validSelection(reply.tools) || reply.tools.join() !== session.tools.join()) throw new Error('Geçersiz durum');
     session.until = Math.min(session.until ?? Infinity, Date.now() + leftMs);
     tick();
     if (session !== active) return;
-    root.dataset.allowed = 'true';
+    if (!root.dataset.allowed) {
+      root.dataset.allowed = 'true';
+      eventLine('İzin verildi: ' + session.tools.map(id => sampleById(id).title).join(', ') + '.');
+    }
+    if (reply.listed && !session.listed) {
+      session.listed = true;
+      root.dataset.listed = 'true';
+      eventLine('MCP istemcisi izinli araç listesini aldı.');
+    }
     $('quota').textContent = `${sequence} / ${limit} istek`;
-    const state = `${sequence}:${status}`;
+    const state = `${sequence}:${status}:${reply.listed}`;
     if (session.state === state) return schedule(session, ['posted', 'confirmed'].includes(status));
     session.state = state;
-
     if (status === 'idle') {
-      show('waiting', 'İzin açık');
-      message('info', 'İstek bekleniyor.', preview
-        ? 'Bu sekmeyi açık bırak. Kodu sohbete yazmana gerek yok.'
-        : 'İkinci bir terminalde npm run request çalıştır. Her çağrıda yeni bir test kodu üretilir.');
-      eventLine('Bu sekme otomatik test isteklerine açıldı.');
+      waiting(session);
       return schedule(session);
     }
+    if (!session.tools.includes(tool)) throw new Error('İzinsiz araç');
+    if (sequence > session.sequence) finishResult(session, matchedSequence);
     if (status === 'failed') {
       session.sequence = sequence;
-      session.code = null;
-      setCode();
-      $('fieldLabel').textContent = 'Test kodu';
+      session.finished = true;
+      session.value = undefined;
+      display(tool, 'failed');
       show('error', 'Doğrulanamadı');
       const reasons = { mismatch: 'Özetler eşleşmedi.', timeout: 'Yanıt süresi doldu.', cancelled: 'İstemci isteği iptal etti.' };
       const reason = reasons[reply.failure] ?? 'İstek tamamlanamadı.';
       message('bad', `${sequence}. istek başarısız.`, reason + (sequence === limit ? ' İstek sınırına ulaşıldı.' : ' İzin hâlâ açık.'));
-      eventLine(`${sequence}. istek: ${reason}`);
+      eventLine(`${sequence}. istek: ${sampleById(tool).title} · ${reason}`);
       return schedule(session);
     }
     if (status === 'requested') {
       if (sequence <= session.sequence || !/^[a-f0-9]{32}$/.test(nonce)) throw new Error('Geçersiz istek');
-      session.sequence = sequence;
-      session.nonce = nonce;
-      session.proved = false;
-      session.code = newCode();
-      $('fieldLabel').textContent = 'Test kodu';
-      setCode(session.code);
+      const sample = sampleById(tool);
+      const value = generate(tool);
+      Object.assign(session, { sequence, nonce, sample, value, proved: false, finished: false });
+      display(tool, 'checking');
       show('working', 'Doğrulanıyor');
-      message('info', `${sequence}. istek alındı.`, 'Kodun MCP istemcisine ulaştığı doğrulanıyor.');
-      eventLine(`${sequence}. istek için tarayıcıda yeni kod üretildi.`);
-      return exchange(session, 'answer', { nonce, code: session.code });
+      message('info', `${sequence}. istek · ${sample.title}`, 'MCP istemcisinin sonucu aldığı doğrulanıyor.');
+      eventLine(`${sequence}. istek: “${sample.title}” çalıştırıldı.`);
+      return exchange(session, 'answer', { nonce, [tool]: value });
     }
-    if (!session.code || session.nonce !== nonce || session.sequence !== sequence) throw new Error('İstek eşleşmedi');
+    if (session.sample?.id !== tool || session.nonce !== nonce || session.sequence !== sequence) throw new Error('İstek eşleşmedi');
     if (status === 'posted' || status === 'confirmed') return schedule(session, true);
     if (status === 'checking') {
-      const proof = await digest(`kenet:2:${await digest(session.ticket)}:${nonce}:${session.code}`);
+      const proof = await digest(proofText(tool, await digest(session.ticket), nonce, session.value));
       if (session !== active) return;
       session.proved = true;
       return exchange(session, 'confirm', { nonce, proof });
     }
-    if (status !== 'matched' || !session.proved) throw new Error('Alındı doğrulanamadı');
-    show('success', 'Kod eşleşti');
-    $('fieldLabel').textContent = 'Son test kodu';
+    if (status !== 'matched' || !session.proved || matchedSequence !== sequence) throw new Error('Alındı doğrulanamadı');
+    finishResult(session, matchedSequence);
+    show('success', 'Doğrulandı');
     message('ok', `${sequence}. istek doğrulandı.`, sequence === limit
-      ? 'İstek sınırına ulaşıldı. Bu izinle başka kod üretilemez.'
-      : 'MCP istemcisi bu kodu aldı. Sonraki istek için yeniden izin vermen gerekmiyor.');
-    eventLine(`${sequence}. istek: MCP istemcisinin aldığı kod doğrulandı.`);
+      ? 'İstek sınırına ulaşıldı.' : `MCP istemcisi “${session.sample.title}” kartındaki sonucu aldı.`);
     schedule(session);
   } catch {
     if (session !== active) return;
@@ -151,3 +182,4 @@ window.addEventListener('pagehide', () => {
 });
 setInterval(tick, 1000);
 stage('idle', 'İzin kapalı', allowLabel, 'arrow', allow);
+createChoices();
