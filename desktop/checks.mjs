@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -145,6 +145,53 @@ test('Gerçek paket: beş hedefte 20 doğrulanmış okuma, yinelenen işlem ve 2
   assert.equal(state.mode, 'free');
   assert.equal((await send('cagir', { revision: state.revision, route: atlas, operation: keys(16) })).error, 'forbidden');
 });
+
+// Only the explicitly requested, post-install run gets a result. Keep it
+// separate from the mixed regression run above, with its own worker and data.
+if (process.env.KENET_TEST_RUNTIME && process.env.KENET_ATLAS_PROBE === 'true') {
+  test('Kurulu Kenet: tek sentetik Atlas okuması, kapsam, tekrar ve iptal denetimi', async t => {
+    assert.ok(process.env.GITHUB_OUTPUT);
+    const { send, close } = start(t);
+    const { state: initial } = await send('baslat');
+    assert.equal(initial.mode, 'free');
+    assert.ok(initial.library.available);
+    assert.deepEqual(initial.library.items, []);
+    const { state } = await send('izin', { route: atlas, revision: initial.revision });
+    assert.deepEqual(state.tools.filter(t => t.enabled).map(t => t.route), [atlas]);
+    const target = { route: atlas, revision: state.revision };
+    const request = { ...target, operation: keys(16) };
+    async function denied(fields, reason) {
+      const reply = await send('cagir', fields);
+      assert.equal(reply.error, reason);
+      assert.equal(reply.report, undefined);
+      return reply.state;
+    }
+    await denied({ ...request, owner: keys(24) }, 'forbidden');
+    const outside = await denied({ ...request, route: pusula }, 'forbidden');
+    assert.equal(outside.used, 0);
+
+    const { error, report, state: read } = await send('cagir', request);
+    assert.equal(error, undefined);
+    assert.equal(read.used, 1);
+    assert.equal(report.route, atlas);
+    assert.equal(report.review, false);
+    const { openTasks } = report.values;
+    assert.ok(Number.isInteger(openTasks) && openTasks >= 1 && openTasks <= 99);
+    assert.deepEqual(report.values, { project: 'Atlas', openTasks });
+
+    const replay = await denied(request, 'duplicate');
+    assert.equal(replay.used, 1);
+    const { state: revoked } = await send('kaldir', target);
+    assert.equal(revoked.mode, 'free');
+    await denied({ route: atlas, revision: revoked.revision, operation: keys(16) }, 'forbidden');
+    const { state: final } = await send('durum');
+    assert.deepEqual(final.events.map(e => e.type), ['revoke', 'verified', 'grant', 'scan']);
+    assert.equal(final.events[1].route, atlas);
+    await close();
+    // Never export the report, private identifiers or MCP text to Actions.
+    appendFileSync(process.env.GITHUB_OUTPUT, `atlas_open_tasks=${openTasks}\n`);
+  });
+}
 
 test('Önceki izni veya pencereyi devralmaz, sürmekte olan okumanın önüne iptal geçer', async t => {
   const { send, assertClean } = start(t);

@@ -28,6 +28,12 @@ jobs:
         working-directory: desktop
     env:
       RUSTUP_TOOLCHAIN: 1.100.1-x86_64-pc-windows-msvc
+      # Opt in on a new non-default branch push only. Never pass the commit
+      # message, a route or any arguments to the shell or the installed app.
+      KENET_ATLAS_PROBE: >-
+        ${{ github.event_name == 'push' && github.run_attempt == '1' &&
+            github.ref_name != github.event.repository.default_branch &&
+            startsWith(github.event.head_commit.message, '[kenet-atlas] ') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,6 +63,7 @@ jobs:
       - name: Windows kurulum programı oluştur
         run: npm run bundle
       - name: Geçici Windows makinesinde kur, sınamaları tekrarla ve pencereyi doğrula
+        id: install
         run: |
           try { & '.\verify-windows.ps1' }
           catch {
@@ -64,6 +71,22 @@ jobs:
             Write-Host "::error file=desktop/verify-windows.ps1,line=$($line)::Windows kurulum veya pencere sınaması başarısız."
             throw
           }
+      - name: Kurulu Kenet’in sentetik Atlas sonucunu raporla
+        if: env.KENET_ATLAS_PROBE == 'true'
+        env:
+          OPEN_TASKS: ${{ steps.install.outputs.atlas_open_tasks }}
+        run: |
+          if ($env:OPEN_TASKS -cnotmatch '\A[1-9][0-9]?\z') { throw 'Atlas sonucu eksik veya geçersiz.' }
+          $stamp = "sha=$env:GITHUB_SHA · run=$env:GITHUB_RUN_ID/$env:GITHUB_RUN_ATTEMPT"
+          $result = "Kenet · Atlas (sentetik) · $env:OPEN_TASKS açık görev"
+          @(
+            "### $result"
+            'Geçici GitHub Windows makinesine kurulan Kenet, `atlas__open_nodes` ile tek okumayı doğruladı.'
+            'Başka pencere, Pusula, tekrar ve izin kaldırıldıktan sonraki istekler reddedildi.'
+            ''
+            $stamp
+          ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          Write-Host "::notice::$result · atlas__open_nodes · $stamp"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Kenet-Windows-x64
