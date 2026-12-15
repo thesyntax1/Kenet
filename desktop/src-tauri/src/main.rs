@@ -20,8 +20,9 @@ fn main() {
     tauri::Builder::default()
         .setup(|app| {
             let runtime = app.path().resource_dir()?.join("runtime");
+            let data = app.path().app_local_data_dir()?.join("catalog");
             // Even if the runtime was removed, open the UI to show the local error.
-            app.manage(Desktop(Bridge::start(&runtime).ok().map(Arc::new)));
+            app.manage(Desktop(Bridge::start(&runtime, &data).ok().map(Arc::new)));
             WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
                 .on_navigation(|url| {
                     matches!(

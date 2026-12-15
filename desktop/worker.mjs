@@ -1,12 +1,16 @@
 // Only the native parent holds these two anonymous pipes. Do not start the
 // HTTP dashboard or the Unix MCP gateway in an installed application.
 import { z } from 'zod';
-import { validId, validOwner } from '../core/contract.mjs';
+import { codeOf, validId, validOwner } from '../core/contract.mjs';
 import { Core } from '../core/manager.mjs';
 import { createPanel } from '../core/panel.mjs';
+import { profiles } from '../core/profiles.mjs';
+import { Connections, edits } from './connections.mjs';
 
 if (process.platform !== 'win32') process.umask(0o077);
-const core = new Core();
+const builtins = profiles();
+const connections = new Connections(process.env.KENET_APP_DATA, builtins);
+const core = new Core({ sources: [...builtins, ...connections.clocks()] });
 const panel = createPanel(core);
 const owner = z.string().refine(validOwner);
 const id = z.string().refine(validId);
@@ -14,7 +18,8 @@ const target = { owner, revision: id, route: z.string().refine(route => core.rou
 const command = z.union([
   z.strictObject({ owner, action: z.enum(['baslat', 'durum', 'tara', 'kapat']) }),
   z.strictObject({ ...target, action: z.enum(['izin', 'kaldir']) }),
-  z.strictObject({ ...target, action: z.literal('cagir'), operation: id })
+  z.strictObject({ ...target, action: z.literal('cagir'), operation: id }),
+  ...edits
 ]);
 
 let current, ready, closed = false;
@@ -25,14 +30,31 @@ async function handle(text) {
 
   if (input.action === 'baslat') {
     // A reload gets a new page key even if pagehide was never delivered.
-    if (current && current !== input.owner) core.release(current);
+    if (current && current !== input.owner) {
+      connections.reset();
+      core.release(current);
+    }
     current = input.owner;
     ready ??= core.scan();
     await ready;
     input.action = 'durum';
   }
   if (input.owner !== current) return { error: 'forbidden' };
-  return panel(input);
+  if (input.action === 'kapat') connections.reset();
+  let result;
+  if (input.action.startsWith('baglanti_')) {
+    try { result = await connections.dispatch(core, input); }
+    catch (error) { result = { error: codeOf(error) }; }
+  } else if (connections.busy && !['durum', 'kapat', 'kaldir'].includes(input.action)) {
+    result = { error: 'busy' };
+  } else {
+    result = await panel(input);
+  }
+  if (input.owner !== current || closed) return { error: 'forbidden' };
+  result.state ??= core.view(current);
+  result.state.library = connections.view();
+  if (connections.busy) result.state.busy = 'connection';
+  return result;
 }
 
 function stop(failed = false) {
@@ -40,6 +62,7 @@ function stop(failed = false) {
   closed = true;
   if (failed) process.exitCode = 1;
   core.close(); // Abort any in-flight inspection and withhold its reply.
+  connections.close();
   process.stdin.destroy();
 }
 

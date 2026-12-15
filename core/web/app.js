@@ -17,7 +17,7 @@ const explanations = {
   forbidden: 'Bu araç için izin yok.', duplicate: 'Aynı istek tekrar çalıştırılmadı.',
   rate: 'İstek sınırına ulaşıldı. Bir dakika bekle.', limit: 'Çağrı hakkı bitti.'
 };
-let state, received, pending, generation = 0, online = true, timer, notice, modal;
+let state, received, pending, generation = 0, online = true, timer, notice, modal, directory;
 const source = id => state.sources.find(s => s.id === id);
 const lookup = route => state.tools.find(t => t.route === route);
 const active = () => state.tools.filter(t => t.enabled);
@@ -68,12 +68,12 @@ function servers() {
   if (state.scannedAt) $('time').textContent = 'Son tarama ' + clock.format(state.scannedAt);
   $('servers').replaceChildren(...state.sources.map(s => {
     const ok = available(s.id);
-    const card = button(`panel server ${s.id}`, s.title + ' bağlantı ayrıntıları', () => open('server', s.id));
+    const card = button(`panel server ${s.icon}`, s.title + ' bağlantı ayrıntıları', () => open('server', s.id));
     card.dataset.focus = s.id;
     const heading = el('span', '', 'server-title flex');
     const label = el('span', '', 'label');
     label.append(el('b', s.title), el('small', s.subtitle));
-    heading.append(tile(s.id, 'avatar'), label, el('span', ok ? 'Hazır' : 'Sorun var', 'pill ' + (ok ? 'ok' : 'issue')));
+    heading.append(tile(s.icon, 'avatar'), label, el('span', ok ? 'Hazır' : 'Sorun var', 'pill ' + (ok ? 'ok' : 'issue')));
     const sub = el('span', '', 'sub flex');
     const allowed = state.tools.filter(t => t.source === s.id).length;
     if (ok) {
@@ -128,7 +128,7 @@ function rows() {
   $('empty').hidden = !!tools.length;
   $('tools').replaceChildren(...tools.map(tool => {
     const server = source(tool.source);
-    const row = el('li', '', 'row ' + server.id);
+    const row = el('li', '', 'row ' + server.icon);
     const detail = button('info', `${server.title} · ${tool.title} ayrıntıları`, () => open('tool', tool.route));
     detail.dataset.focus = 'detail-' + tool.route;
     const label = el('span', '', 'label');
@@ -136,7 +136,7 @@ function rows() {
     detail.append(tile(tool.id, 'mini'), label);
     const connection = button('source', server.title + ' ayrıntıları', () => open('server', server.id));
     connection.dataset.focus = 'source-' + tool.route;
-    connection.append(icon(server.id), el('span', server.title));
+    connection.append(icon(server.icon), el('span', server.title));
     row.append(detail, connection, permission(tool), runButton(tool));
     return row;
   }));
@@ -166,7 +166,7 @@ function session() {
   }
   $('revoke').disabled = !mine || pending?.action === 'kapat';
   for (const line of document.querySelectorAll('[data-wire]')) {
-    line.classList.toggle('lit', allowed.some(t => line.dataset.wire === 'out' || t.source === line.dataset.wire));
+    line.classList.toggle('lit', allowed.some(t => line.dataset.wire === 'out' || source(t.source).icon === line.dataset.wire));
   }
   countdown();
 }
@@ -184,22 +184,26 @@ function render() {
       $('clock').hidden = true;
       $('summary').textContent = 'Yerel bağlantı kesildi';
       document.title = 'Kenet · Bağlantı kesildi';
+      directory?.update(null, false);
       dialog.close();
       return;
     }
   }
   if (!state) return;
-  if (!$('names').children.length) $('names').append(...state.sources.map(s => new Option(s.title, s.id)));
+  const filter = $('filter').value;
+  $('names').replaceChildren(...state.sources.map(s => new Option(s.title, s.id)));
+  $('filter').value = ['all', 'enabled', 'disabled'].includes(filter) || source(filter) ? filter : 'all';
   servers();
   rows();
   session();
+  directory?.update(state, !!working() || !!pending);
   if (focus) document.querySelector(`[data-focus="${CSS.escape(focus)}"]`)?.focus({ preventScroll: true });
   if (dialog.open && modal?.type === 'history') historyView();
 }
 
 // Never retry a mutation, including on timeout. Only a read can reconcile an
 // uncertain result. A concurrent revoke takes precedence over any earlier UI response.
-async function action(kind, route) {
+async function action(kind, route, edit) {
   if (pending && !['kapat', 'kaldir'].includes(kind)) return;
   const read = kind === 'durum';
   const version = ++generation;
@@ -211,7 +215,8 @@ async function action(kind, route) {
   try {
     const result = await request({
       action: desktop && read && !state ? 'baslat' : kind, owner, route,
-      revision: route ? state.revision : undefined, operation: kind === 'cagir' ? random(16) : undefined
+      revision: route || kind.startsWith('baglanti_') ? state.revision : undefined,
+      operation: kind === 'cagir' ? random(16) : undefined, ...edit
     });
     if (version !== generation) return;
     const next = result.state;
@@ -226,6 +231,7 @@ async function action(kind, route) {
     online = true;
     pending = null;
     if (refresh) render();
+    if (edit) return result; // The desktop form owns its inline validation and errors.
     if (result.error) return warning(explanations[result.error] ?? explanations.unverified);
     if (kind === 'cagir') {
       if (result.report?.route !== route || typeof result.report.review !== 'boolean') throw Error();
@@ -276,6 +282,7 @@ function eventLabel(event) {
     scan: `Tarama · ${event.ready}/${event.total} bağlantı hazır`, grant: 'İzin açıldı', revoke: 'İzin kaldırıldı',
     released: 'Tüm izinler kaldırıldı', verified: 'Sonuç doğrulandı', review: 'İnceleme gerekli',
     isolated: 'Sunucunun izinleri kaldırıldı', stopped: 'İşlem durduruldu',
+    added: 'Bağlantı kaydedildi', removed: 'Bağlantı kaldırıldı',
     expired: 'İzin süresi doldu', idle: desktop ? 'Pencereyle iletişim kesildi' : 'Sekme bağlantısı kesildi', limit: 'Çağrı sınırına ulaşıldı'
   })[event.type] ?? 'Oturum kapandı';
 }
@@ -286,7 +293,7 @@ function historyView() {
     const detail = el('div');
     detail.append(el('b', eventLabel(event)));
     if (event.route) detail.append(el('code', event.route));
-    if (event.source) detail.append(el('small', source(event.source).title));
+    if (event.source) detail.append(el('small', source(event.source)?.title ?? 'Kaldırılan bağlantı'));
     if (event.via) detail.append(el('small', (event.via === 'mcp' ? 'MCP istemcisi' : 'Panel') +
       (event.ms !== undefined ? ` · ${event.ms} ms` : ' · ' + (explanations[event.reason] ?? explanations.unverified))));
     row.append(el('time', clock.format(event.at)), detail);
@@ -298,7 +305,9 @@ function open(type, data) {
   modal = { type, data };
   if (type === 'history') historyView();
   if (type === 'guide') modalContent('Nasıl çalışır?',
-    el('h3', '1. Bağlantıyı incele'), el('p', 'Kartlar son MCP kontrolünü gösterir. Yeniden tara, sunuculara ping gönderir ve araç listesini yeniler. Hiçbir aracı çalıştırmaz.'),
+    el('h3', '1. Bağlantıyı incele'), el('p', desktop ?
+      'Bağlantı ekle ile bir şehir saati ekleyebilir veya bu bilgisayardaki bir HTTP MCP sunucusunun araç adlarını görebilirsin. Yeniden tara yalnızca paketli sunucuları denetler.' :
+      'Kartlar son MCP kontrolünü gösterir. Yeniden tara, sunuculara ping gönderir ve araç listesini yeniler. Hiçbir aracı çalıştırmaz.'),
     el('h3', '2. Bir araca izin ver'), el('p', desktop ?
       'Studio yalnızca uygulamayla gelen Kenet örneğini inceler. Atlas ve Pusula iki ayrı örnek projedir. Anahtarı açmak yalnızca seçtiğin araç için okuma izni verir.' :
       'Anahtarı açınca yalnız o araç yerel MCP listesine eklenir. Bu çalışma alanındaki MCP istemcileri de onu kullanabilir. Açık görevler iki kez görünür: Atlas ve Pusula ayrı örnek projelerdir.'),
@@ -316,6 +325,7 @@ function open(type, data) {
       ['Kapsam dışı', ok ? s.health.discovered - tools.length : '—']
     ]), el('p', ok ? 'Her kontrolde ayrı süreç açılır ve iş bitince kapanır. Karttaki süre yalnızca MCP ping yanıtıdır.' : explanations[s.health.status] ?? explanations.unavailable),
     linkAction('Araçları göster', () => setFilter(data)));
+    directory?.addRemoval(data);
   }
   if (type === 'tool') {
     const tool = lookup(data);
@@ -340,6 +350,7 @@ function open(type, data) {
   if (!dialog.open) dialog.showModal();
 }
 function setFilter(value) {
+  directory?.select(false);
   $('filter').value = value;
   $('query').value = '';
   rows();
@@ -351,7 +362,12 @@ dialog.onclick = event => {
   const r = dialog.getBoundingClientRect();
   if (event.x < r.left || event.x > r.right || event.y < r.top || event.y > r.bottom) dialog.close();
 };
-dialog.onclose = () => { modal = null; $('modal-body').replaceChildren(); };
+dialog.onclose = () => {
+  if (dialog.open) return;
+  if (['baglanti_sina', 'baglanti_listele'].includes(pending?.action)) action('kapat', undefined, {});
+  modal = null;
+  $('modal-body').replaceChildren();
+};
 $('query').oninput = rows;
 $('filter').onchange = rows;
 $('reset').onclick = () => setFilter('all');
@@ -360,14 +376,29 @@ $('history').onclick = () => open('history');
 $('guide').onclick = () => open('guide');
 $('revoke').onclick = () => action('kapat');
 document.addEventListener('keydown', event => {
-  if (event.key === '/' && !dialog.open && !event.ctrlKey && !event.altKey && event.target !== $('query')) {
-    event.preventDefault(); $('query').focus();
+  const search = desktop && !$('directory').hidden ? $('find-connection') : $('query');
+  if (event.key === '/' && !dialog.open && !event.ctrlKey && !event.altKey && event.target !== search) {
+    event.preventDefault(); search.focus();
   }
 });
+if (desktop) {
+  const { setupDirectory } = await import('./directory.js');
+  directory = setupDirectory({
+    $, el, icon, tile, button, facts, toast, normalize, explanations, render, setFilter,
+    server: id => open('server', id), edit: (kind, fields) => action(kind, undefined, fields),
+    show(title, ...content) {
+      modal = { type: 'directory' };
+      modalContent(title, ...content);
+      $('modal-body').scrollTop = 0;
+      toast('');
+      if (!dialog.open) dialog.showModal();
+    }
+  });
+}
 addEventListener('pagehide', () => {
   clearTimeout(timer);
   generation++;
-  if (state?.mode === 'mine' || pending?.action === 'izin') {
+  if (state?.mode === 'mine' || pending?.action === 'izin' || pending?.action?.startsWith('baglanti_')) {
     request({ action: 'kapat', owner }, true).catch(() => {});
   }
 });

@@ -1,6 +1,6 @@
 import { codeOf, validOwner } from './contract.mjs';
 
-function limiter(max) {
+export function limiter(max) {
   const times = [];
   return () => {
     const now = performance.now();

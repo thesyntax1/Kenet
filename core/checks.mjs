@@ -232,3 +232,29 @@ test('Kota tüm yollar için ortaktır; 20. sonuç geçerli, 21. girişim kapal�
   core.release(key);
   assert.equal(view().events.length, limits.history);
 });
+
+test('Katalog değişikliği kalıcı kayıt başarılı olursa yayımlanır; eski sürüm ve izin taşınmaz', async t => {
+  const { core, key, view, allow, req } = fixture(t);
+  await core.scan();
+  const { revision } = view();
+  const state = core.scope();
+  const oldRoutes = core.routes;
+  let writes = 0;
+  const change = { remove: 'atlas', persist: () => writes++ };
+  assert.throws(() => core.updateCatalog(revision, { ...change, persist() { throw Error('test'); } }), /test/);
+  assert.deepEqual(core.scope(), state);
+  assert.equal(core.routes, oldRoutes);
+  allow(atlas);
+  const previous = req(atlas);
+  await core.fromMcp(previous);
+  assert.throws(() => core.updateCatalog(view().revision, change), code('granted'));
+  core.release(key);
+  assert.throws(() => core.updateCatalog(revision, change), code('changed'));
+  assert.equal(writes, 0);
+  core.updateCatalog(view().revision, change);
+  assert.equal(writes, 1);
+  assert.equal(core.routes.has(atlas), false);
+  assert.deepEqual(core.scope().routes, []);
+  allow(pusula);
+  await assert.rejects(core.fromMcp(req(pusula, { operation: previous.operation })), code('duplicate'));
+});

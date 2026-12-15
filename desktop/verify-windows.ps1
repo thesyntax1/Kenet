@@ -40,6 +40,10 @@ try {
 } finally {
     if (-not $app.HasExited) { $app.Kill($true) }
 }
+$catalog = Join-Path $env:LOCALAPPDATA 'app.kenet.desktop/catalog/connections.sqlite'
+if (-not (Test-Path -LiteralPath $catalog -PathType Leaf) -or (Get-Item -LiteralPath $catalog).Length -eq 0) {
+    throw 'Masaüstü bağlantı kayıtlarını kullanıcı dizininde oluşturmadı.'
+}
 $engine = Join-Path $runtime 'node.exe'
 if (Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $engine }) {
     throw 'Kenet kapandıktan sonra çalışan yardımcı süreç var.'

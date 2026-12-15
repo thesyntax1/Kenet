@@ -45,7 +45,7 @@ jobs:
         run: npm ci --ignore-scripts --no-fund --no-audit
       - name: Yerel arayüz ve kilitli MCP paketleri
         run: npm run stage
-      - name: Paket içinden beş aracı sına
+      - name: Paketli araçları, bağlantı kayıtlarını ve yerel MCP keşfini sına
         run: npm test
       - name: Rust ile Core arasındaki özel kanalı sına
         working-directory: desktop/src-tauri

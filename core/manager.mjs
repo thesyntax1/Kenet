@@ -82,8 +82,8 @@ export class Core {
       mode: !grant ? 'free' : mine ? 'mine' : 'other',
       remainingMs: mine ? Math.max(0, grant.expires - this.#now()) : 0,
       used: mine ? grant.used : 0,
-      sources: this.#sources.map(({ id, title, subtitle, identity, scope }) => ({
-        id, title, subtitle, identity, scope, health: this.#health.get(id) ?? { status: 'unchecked' }
+      sources: this.#sources.map(({ id, title, subtitle, icon, identity, scope }) => ({
+        id, title, subtitle, icon: icon ?? id, identity, scope, health: this.#health.get(id) ?? { status: 'unchecked' }
       })),
       tools: [...this.routes.values()].map(({ route, source, tool }) => ({
         route, source: source.id, id: tool.id, name: tool.name, title: tool.title,
@@ -140,6 +140,30 @@ export class Core {
       this.#scannedAt = this.#now();
       this.#record('scan', { ready, total: this.#sources.length });
     } finally { this.#pending = null; }
+  }
+
+  // Local operator only. Rebuild from reviewed profiles, never from a server's
+  // tools/list. Commit storage synchronously before publishing a new revision.
+  // A discovery-only bookmark changes no routes, but still consumes the revision.
+  updateCatalog(revision, { add, health, remove, persist }) {
+    this.tick();
+    ensure(!this.#closed, 'closed');
+    ensure(this.#revision === revision, 'changed');
+    ensure(!this.#pending, 'busy');
+    ensure(!this.#grant, 'granted');
+    const next = this.#sources.filter(source => source.id !== remove);
+    if (add) {
+      ensure(health?.status === 'ready', 'unavailable');
+      next.push(add);
+    }
+    const routes = catalog(next);
+    persist();
+    this.#sources = next;
+    this.routes = routes;
+    if (remove) this.#health.delete(remove);
+    if (add) this.#health.set(add.id, health);
+    this.#record(remove ? 'removed' : 'added');
+    this.#changed();
   }
 
   setAccess(owner, revision, route, enable) {

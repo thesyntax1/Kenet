@@ -39,6 +39,10 @@
   <header class="mast">
     <div class="wrap flex between">
       <div class="brand flex"><img src="/mark.svg" width="30" height="30" alt="">Kenet<span>@edition@</span></div>
+      <nav id="views" class="flex" aria-label="Kenet sayfaları" hidden>
+        <button id="hub-tab" aria-current="page"><svg class="icon"><use href="#i-grid"/></svg>Araç merkezi</button>
+        <button id="directory-tab"><svg class="icon"><use href="#i-plug"/></svg>Bağlantılar<span id="view-count"></span></button>
+      </nav>
       <div class="nav flex">
         <span class="place flex"><svg class="icon"><use href="#i-@icon@"/></svg>@location@</span>
         <button id="guide" aria-label="Nasıl çalışır?"><svg class="icon"><use href="#i-help"/></svg><span>Nasıl çalışır?</span></button>
@@ -52,12 +56,14 @@
         <p class="meta flex"><span id="summary">Sunucular denetleniyor…</span><span class="flex" id="clock" hidden><svg class="icon"><use href="#i-clock"/></svg><span id="time"></span></span></p>
       </div>
       <div class="actions flex">
-        <button class="btn" id="history" disabled><svg class="icon"><use href="#i-log"/></svg>İşlem günlüğü</button>
+        <button class="btn" id="history" aria-label="İşlem günlüğü" disabled><svg class="icon"><use href="#i-log"/></svg><span>İşlem günlüğü</span></button>
         <button class="btn primary" id="scan" disabled><svg class="icon"><use href="#i-refresh"/></svg><span>Yeniden tara</span></button>
+        <button class="btn primary" id="new-connection" hidden disabled><svg class="icon"><use href="#i-plus"/></svg>Bağlantı ekle</button>
       </div>
     </div>
     <noscript>Bu panel için JavaScript gerekli.</noscript>
     <div id="warning" role="alert" hidden></div>
+    <!-- desktop-directory -->
     <section id="servers" aria-label="MCP bağlantıları"></section>
     <div class="workspace">
       <section class="panel inventory" aria-labelledby="list-title">
@@ -86,12 +92,14 @@
               <path data-wire="studio" d="M69 29h13c26 0 17 37 47 37h11"/>
               <path data-wire="atlas" d="M69 74h71"/>
               <path data-wire="pusula" d="M69 119h13c26 0 17-37 47-37h11"/>
+              <path data-wire="clock" display="none" d="M69 129h13c26 0 17-44 47-44h11"/>
               <path data-wire="out" d="M190 74h66"/>
             </g>
             <g stroke="currentColor" stroke-width="1.85">
               <g transform="translate(51 29)" class="studio"><use href="#small"/><use href="#i-studio" x="-10" y="-10" width="20" height="20"/></g>
               <g transform="translate(51 74)" class="atlas"><use href="#small"/><use href="#i-atlas" x="-10" y="-10" width="20" height="20"/></g>
               <g transform="translate(51 119)" class="pusula"><use href="#small"/><use href="#i-pusula" x="-10" y="-10" width="20" height="20"/></g>
+              <g transform="translate(51 129)" display="none" class="clock"><use href="#small"/><use href="#i-clock" x="-10" y="-10" width="20" height="20"/></g>
               <g transform="translate(273 74) scale(1.29)" stroke="#4560b9"><use href="#small"/><use href="#i-code" x="-10" y="-10" width="20" height="20"/></g>
             </g>
             <g transform="translate(162 74)">

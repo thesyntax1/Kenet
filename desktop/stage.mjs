@@ -15,11 +15,15 @@ if (!process.env.npm_execpath || process.versions.node !== pkg.engines.node || p
   throw Error(`npm run stage, resmi Node.js ${pkg.engines.node} x64 dağıtımı ve LICENSE dosyası gerekir.`);
 }
 
-function copy(name, base = runtime, output = name) {
+function source(name) {
   const file = join(root, name);
   if (!lstatSync(file).isFile() || realpathSync(file) !== file) throw Error(`Geçersiz kaynak: ${name}`);
+  return file;
+}
+
+function copy(name, base = runtime, output = name) {
   mkdirSync(dirname(join(base, output)), { recursive: true });
-  copyFileSync(file, join(base, output));
+  copyFileSync(source(name), join(base, output));
 }
 
 function install(dir) {
@@ -46,12 +50,13 @@ for (const dir of [frontend, runtime]) {
 
 // Only the embedded UI goes into the webview. No HTTP adapter, API URL or
 // server code is in this directory, even when a web preview is running.
-copy('core/web/index.html', frontend, 'index.html');
-const index = join(frontend, 'index.html');
-writeFileSync(index, readFileSync(index, 'utf8')
+const text = name => readFileSync(source(name), 'utf8');
+writeFileSync(join(frontend, 'index.html'), text('core/web/index.html')
   .replace('@edition@', 'Masaüstü').replace('@icon@', 'monitor')
-  .replace('@location@', 'Bu bilgisayar · Alfa'));
-copy('core/web/core.css', frontend, 'core.css');
+  .replace('@location@', 'Bu bilgisayar · Alfa 2')
+  .replace('<!-- desktop-directory -->', text('desktop/directory.html')));
+writeFileSync(join(frontend, 'core.css'), text('core/web/core.css') + '\n' + text('desktop/directory.css'));
+copy('desktop/directory.js', frontend, 'directory.js');
 copy('core/web/app.js', frontend, 'app.js');
 copy('desktop/transport.js', frontend, 'transport.js');
 for (const asset of ['mark.svg', ...fonts]) copy(`site/${asset}`, frontend, asset);
@@ -59,7 +64,8 @@ for (const asset of ['mark.svg', ...fonts]) copy(`site/${asset}`, frontend, asse
 // Keep module-relative paths and both permission scopes intact. Studio is
 // restricted to the same 18 inputs here as in the browser experiment.
 for (const file of [
-  'desktop/worker.mjs',
+  'desktop/worker.mjs', 'desktop/connections.mjs', 'desktop/storage.mjs', 'desktop/discovery.mjs',
+  'desktop/clock/contract.mjs', 'desktop/clock/profile.mjs', 'desktop/clock/server.mjs',
   'core/contract.mjs', 'core/executor.mjs', 'core/manager.mjs', 'core/panel.mjs', 'core/profiles.mjs',
   'lab/studio/catalog.mjs', 'lab/studio/client.mjs', 'lab/studio/contract.mjs', 'lab/studio/mcp.mjs', 'lab/studio/measure.mjs',
   'lab/memory/client.mjs', 'lab/memory/fixture.mjs', 'lab/memory/package.json', 'lab/memory/package-lock.json',

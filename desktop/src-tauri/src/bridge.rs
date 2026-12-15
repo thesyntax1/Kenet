@@ -29,8 +29,8 @@ pub struct Bridge {
 }
 
 impl Bridge {
-    pub fn start(runtime: &Path) -> io::Result<Self> {
-        if !runtime.is_absolute() {
+    pub fn start(runtime: &Path, app_data: &Path) -> io::Result<Self> {
+        if !runtime.is_absolute() || !app_data.is_absolute() {
             return Err(io::ErrorKind::InvalidInput.into());
         }
         // The renderer cannot choose an executable, a script, flags or a directory.
@@ -42,6 +42,7 @@ impl Bridge {
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .env_clear()
+            .env("KENET_APP_DATA", app_data)
             .env("PATH", runtime);
         for name in ["SystemRoot", "WINDIR", "TEMP", "TMP", "TMPDIR"] {
             if let Some(value) = std::env::var_os(name) {
@@ -161,7 +162,9 @@ mod tests {
     #[test]
     fn packaged_core_round_trip_and_eof() {
         let runtime = std::env::current_dir().unwrap().join("runtime");
-        let core = Bridge::start(&runtime).unwrap();
+        let data = std::env::temp_dir().join(format!("kenet-check-{}", std::process::id()));
+        std::fs::create_dir(&data).unwrap();
+        let core = Bridge::start(&runtime, &data).unwrap();
         for bad in ["", "{}\n2\t{}", "a\rb", &"x".repeat(513)] {
             assert_eq!(core.request(bad), Err("invalid"));
         }
@@ -170,8 +173,11 @@ mod tests {
         assert!(reply.contains(r#""mode":"free""#));
         assert_eq!(reply.matches(r#""status":"ready""#).count(), 3);
         assert_eq!(reply.matches(r#""enabled":false"#).count(), 5);
+        assert!(reply.contains(r#""available":true"#));
+        assert!(data.join("connections.sqlite").is_file());
         assert_eq!(core.request("{}").unwrap(), r#"{"error":"invalid"}"#);
         core.stop();
         assert_eq!(core.request(&input), Err(OFFLINE));
+        std::fs::remove_dir_all(data).unwrap();
     }
 }
