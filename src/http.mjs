@@ -11,7 +11,7 @@ function assets(preview) {
   const map = new Map();
   const file = s => new URL('../site/' + s, import.meta.url);
   function add(name, type) { map.set('/' + name, { type, data: readFileSync(file(name)) }); }
-  for (const name of ['app.js', 'link.js', 'once.js', 'samples.js', 'choices.js']) add(name, 'text/javascript; charset=utf-8');
+  for (const name of ['app.js', 'link.js', 'once.js', 'samples.js', 'choices.js', 'transport.js', 'session.js']) add(name, 'text/javascript; charset=utf-8');
   add('style.css', 'text/css; charset=utf-8');
   add('mark.svg', 'image/svg+xml');
   for (const family of ['manrope', 'space-grotesk', 'plex']) {
@@ -121,7 +121,7 @@ export function createDemo({ dir = dataDir, preview = false, onReady = () => {},
   });
   server.on('close', () => {
     clearInterval(gc);
-    store.link.reset();
+    store.link.reset('shutdown');
     store.close();
   });
   return server;

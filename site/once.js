@@ -1,4 +1,5 @@
-import { $, root, preview, digest, newCode, newTicket, post, eventLine, setCode, stage as render, message, countdown } from './app.js';
+import { $, root, preview, digest, newCode, newTicket, eventLine, setCode, stage as render, message, countdown } from './app.js';
+import { post } from './transport.js';
 
 const defaultIntro = $('onceIntro').textContent;
 const key = 'kenet:trial:0';

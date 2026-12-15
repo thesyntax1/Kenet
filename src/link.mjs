@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
+import { createJournal, installJournal } from './journal.mjs';
 import { proofText, sampleById, samples, validSelection } from '../site/samples.js';
 
 export const LINK_TTL = 15 * 60_000;
@@ -11,6 +12,11 @@ export const validNonce = s => typeof s === 'string' && /^[0-9a-f]{32}$/.test(s)
 export const errors = {
   closed: 'İzinli sekme yok. İzin kapalı, bağlantı kesilmiş veya süre dolmuş olabilir.',
   busy: 'Başka bir istek sürüyor.',
+  active: 'Dinleyici yalnızca kapalı izinle başlar. Önce mevcut izni kaldır.',
+  wait_timeout: 'Yeni izin gelmedi. Dinleyici kapandı.',
+  invalid_id: 'İşlem kimliği 32 karakter olmalı. Yalnızca 0–9 ve a–f kullan.',
+  duplicate: 'Bu işlem kimliği kullanılmış. Araç tekrar çalıştırılmadı.',
+  uncertain: 'MCP sonucu alınamadı. İstek tekrarlanmadı. Durumu npm run status ile kontrol et.',
   limit: 'Bu iznin istek sınırına ulaşıldı.',
   forbidden: 'Bu araç için izin yok. Başka bir araç çalıştırılmadı.',
   changed: 'İzin değişti. Güncel araç listesini tekrar al.',
@@ -22,7 +28,7 @@ export const errors = {
   receipt: 'Alındı kaydı doğrulanamadı.'
 };
 
-// The v0.2 table may already exist. Never upgrade a live code-only permission.
+// Never carry a pre-journal grant into the new protocol.
 function ensureSchema(db) {
   db.exec('BEGIN IMMEDIATE');
   try {
@@ -35,13 +41,15 @@ function ensureSchema(db) {
       tools TEXT NOT NULL, tool TEXT, listed INTEGER NOT NULL DEFAULT 0, matchedSequence INTEGER NOT NULL DEFAULT 0
     ) STRICT;
     CREATE TABLE IF NOT EXISTS grants_used (owner TEXT PRIMARY KEY, expires INTEGER NOT NULL) STRICT;`);
-    if (!db.prepare('PRAGMA table_info(browser_link)').all().some(column => column.name === 'tools')) {
-      db.exec(`DELETE FROM browser_link;
-        ALTER TABLE browser_link ADD COLUMN tools TEXT NOT NULL DEFAULT '[]';
-        ALTER TABLE browser_link ADD COLUMN tool TEXT;
-        ALTER TABLE browser_link ADD COLUMN listed INTEGER NOT NULL DEFAULT 0;
-        ALTER TABLE browser_link ADD COLUMN matchedSequence INTEGER NOT NULL DEFAULT 0;`);
+    const columns = new Set(db.prepare('PRAGMA table_info(browser_link)').all().map(c => c.name));
+    if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='link_state'").get()) {
+      db.exec('DELETE FROM browser_link');
     }
+    for (const field of ["tools TEXT NOT NULL DEFAULT '[]'", 'tool TEXT',
+      'listed INTEGER NOT NULL DEFAULT 0', 'matchedSequence INTEGER NOT NULL DEFAULT 0']) {
+      if (!columns.has(field.split(' ')[0])) db.exec('ALTER TABLE browser_link ADD COLUMN ' + field);
+    }
+    installJournal(db);
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');
@@ -53,10 +61,11 @@ function ensureSchema(db) {
 // sample ID and a nonce can reach the tab; never a command or free-form input.
 export function createLink(db, atomic, clock, hash) {
   ensureSchema(db);
+  const journal = createJournal(db, hash);
   const current = db.prepare('SELECT * FROM browser_link');
-  const liveScope = db.prepare(`SELECT owner,expires,sequence,tools FROM browser_link
-    WHERE expires>? AND lastSeen>?`);
-  const expire = db.prepare('DELETE FROM browser_link WHERE expires<=? OR lastSeen<=?');
+  const liveScope = db.prepare(`SELECT s.generation,s.reason,b.owner,b.expires,b.lastSeen,b.sequence,b.tools,b.listed
+    FROM link_state s LEFT JOIN browser_link b ON b.slot=s.slot AND b.expires>? AND b.lastSeen>?`);
+  const expire = db.prepare('DELETE FROM browser_link WHERE expires<=? OR lastSeen<=? RETURNING expires,lastSeen');
   const forget = db.prepare('DELETE FROM grants_used WHERE expires<=?');
   const timeout = db.prepare(`UPDATE browser_link SET stage='failed', failure='timeout',
     deadline=NULL, code=NULL, proof=NULL WHERE deadline<=?`);
@@ -66,22 +75,55 @@ export function createLink(db, atomic, clock, hash) {
 
   function cleanup() {
     const now = clock();
-    expire.run(now, now - HEARTBEAT_TIMEOUT);
+    const expired = expire.get(now, now - HEARTBEAT_TIMEOUT);
+    if (expired) {
+      const reason = expired.expires <= expired.lastSeen + HEARTBEAT_TIMEOUT ? 'expired' : 'heartbeat';
+      journal.closed(reason, Math.min(expired.expires, expired.lastSeen + HEARTBEAT_TIMEOUT));
+    }
     forget.run(now);
     timeout.run(now);
+    journal.cleanup(now, LINK_TTL);
   }
-  function reset() {
-    db.exec('DELETE FROM browser_link');
+  function clear(reason) {
+    if (db.prepare('DELETE FROM browser_link').run().changes) journal.closed(reason, clock());
   }
-  // Discovery is read-only. It neither renews a grant nor consumes an attempt.
-  function catalog() {
-    const now = clock();
-    const row = liveScope.get(now, now - HEARTBEAT_TIMEOUT);
-    if (!row) return { status: 'closed', tools: [] };
+  // Starting or stopping a web server also invalidates listeners armed while
+  // the previous instance was idle. Never cross over to a later grant.
+  function reset(reason = 'restart') {
+    atomic(() => {
+      clear(reason);
+      db.exec('UPDATE link_state SET generation=generation+1');
+    });
+  }
+  // Discovery is a single read. It neither renews a grant nor consumes an attempt.
+  function scopeOf(row) {
+    if (!row.owner) return { status: 'closed', tools: [] };
     if (row.sequence >= MAX_REQUESTS) return { status: 'limit', tools: [] };
     const tools = JSON.parse(row.tools);
     if (!validSelection(tools)) return { status: 'closed', tools: [] };
     return { status: 'ready', tools, revision: revisionOf(row) };
+  }
+  function discovery() {
+    const now = clock();
+    const row = liveScope.get(now, now - HEARTBEAT_TIMEOUT);
+    return { ...scopeOf(row), generation: row.generation };
+  }
+  function catalog() {
+    const now = clock();
+    return scopeOf(liveScope.get(now, now - HEARTBEAT_TIMEOUT));
+  }
+  // Local diagnostics only. No listing receipt, heartbeat, keys or payloads.
+  function health(operation) {
+    if (operation !== undefined && !validNonce(operation)) return { error: 'invalid_id' };
+    return atomic(() => {
+      const now = clock();
+      const row = liveScope.get(now, now - HEARTBEAT_TIMEOUT);
+      const { status } = scopeOf(row);
+      if (status === 'closed') return { status, reason: row.reason };
+      return { status, heartbeatMs: Math.max(0, now - row.lastSeen), leftMs: row.expires - now,
+        listed: Boolean(row.listed), used: row.sequence, limit: MAX_REQUESTS,
+        ...journal.counts(row.owner), attempt: journal.lookup(row.owner, operation) };
+    });
   }
   // Separate from the result receipt: acknowledge a verified tools/list only.
   function confirmList(revision, names) {
@@ -96,7 +138,10 @@ export function createLink(db, atomic, clock, hash) {
   // Public replies never contain the owner, the sample, or their digests.
   function view() {
     const row = current.get();
-    return { status: row.stage, leftMs: Math.max(0, row.expires - clock()),
+    const now = clock();
+    return { status: row.stage, leftMs: Math.max(0, row.expires - now),
+      requestMs: row.deadline === null ? null : Math.max(0, row.deadline - now),
+      verified: journal.counts(row.owner).verified,
       tools: JSON.parse(row.tools), tool: row.tool, listed: Boolean(row.listed),
       sequence: row.sequence, matchedSequence: row.matchedSequence, nonce: row.nonce, failure: row.failure };
   }
@@ -115,6 +160,7 @@ export function createLink(db, atomic, clock, hash) {
         if (row) return row.tools === tools ? view() : { status: 'stale' };
         if (db.prepare('SELECT 1 FROM grants_used WHERE owner=?').get(owner)) return { status: 'closed' };
         if (db.prepare('SELECT count(*) AS n FROM grants_used').get().n >= 90) return { status: 'limited' };
+        journal.opened();
         db.prepare('INSERT INTO grants_used VALUES (?,?)').run(owner, now + LINK_TTL);
         db.prepare(`INSERT INTO browser_link(slot,owner,expires,lastSeen,stage,tools)
           VALUES (1,?,?,?,'idle',?)`).run(owner, now + LINK_TTL, now, tools);
@@ -122,7 +168,7 @@ export function createLink(db, atomic, clock, hash) {
       }
       if (!row || row.owner !== owner) return { status: 'closed' };
       if (action === 'revoke') {
-        reset();
+        clear('revoked');
         return { status: 'closed' };
       }
       if (action === 'poll') {
@@ -148,7 +194,8 @@ export function createLink(db, atomic, clock, hash) {
 
   // Stdio side only. Re-check the exact grant and tool under the write lock:
   // visibility in an earlier tools/list is never enough to authorize a call.
-  function begin(id = 'code', revision) {
+  function begin(id = 'code', revision, operation = randomBytes(16).toString('hex')) {
+    if (!validNonce(operation)) return { error: 'invalid_id' };
     return atomic(() => {
       const scope = catalog();
       if (scope.status !== 'ready') return { error: scope.status };
@@ -156,9 +203,10 @@ export function createLink(db, atomic, clock, hash) {
       if (!scope.tools.includes(id)) return { error: 'forbidden' };
       const row = current.get();
       if (row.deadline !== null) return { error: 'busy' };
+      if (!journal.reserve(row, id, operation)) return { error: 'duplicate' };
       const nonce = randomBytes(16).toString('hex');
       db.prepare(`UPDATE browser_link SET stage='requested',sequence=sequence+1,tool=?,
-        code=NULL,proof=NULL,failure=NULL,nonce=?,deadline=?`).run(id, nonce, clock() + REQUEST_TIMEOUT);
+        code=NULL,proof=NULL,failure=NULL,nonce=?,deadline=?`).run(id, nonce, Math.min(clock() + REQUEST_TIMEOUT, row.expires));
       return { nonce, sequence: row.sequence + 1 };
     });
   }
@@ -176,11 +224,12 @@ export function createLink(db, atomic, clock, hash) {
       return { ready: row.stage === 'confirmed' };
     });
   }
-  function acknowledge(result, id = 'code') {
+  function acknowledge(result, id = 'code', operation) {
     return atomic(() => {
       const { nonce, sequence } = result;
       const row = current.get();
       if (row?.stage !== 'confirmed' || row.nonce !== nonce || row.sequence !== sequence || row.tool !== id) return false;
+      if (operation !== undefined && (!validNonce(operation) || journal.lookup(row.owner, operation)?.sequence !== sequence)) return false;
       if (!sampleById(id).valid(result[id]) || hash(proofText(id, row.owner, nonce, result[id])) !== row.proof) {
         fail.run('mismatch', nonce);
         return false;
@@ -190,16 +239,16 @@ export function createLink(db, atomic, clock, hash) {
     });
   }
   function abort(nonce) {
-    fail.run('cancelled', nonce);
+    atomic(() => fail.run('cancelled', nonce));
   }
-  return { visit, begin, advance, acknowledge, abort, cleanup, reset, catalog, confirmList };
+  return { visit, begin, advance, acknowledge, abort, cleanup, reset, catalog, discovery, confirmList, health };
 }
 
 // The one-time value lives only in this call between taking it and the
 // browser's response. An interrupted call cannot recover it on a later run.
-export async function requestSample(link, signal, id, revision) {
+export async function requestSample(link, signal, id, revision, operation) {
   signal?.throwIfAborted();
-  const { nonce, sequence, error } = link.begin(id, revision);
+  const { nonce, sequence, error } = link.begin(id, revision, operation);
   if (error) return { error };
   let value;
   try {

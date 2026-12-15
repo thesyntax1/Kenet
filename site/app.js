@@ -13,8 +13,8 @@ function eventLine(text) {
   const when = document.createElement('time');
   when.textContent = clock.format(new Date());
   row.append(when, document.createTextNode(text));
-  $('log').append(row);
-  if ($('log').childElementCount > 30) $('log').firstElementChild.remove();
+  $('log').prepend(row);
+  if ($('log').childElementCount > 30) $('log').lastElementChild.remove();
 }
 
 function setCode(value = '') {
@@ -55,20 +55,6 @@ function newCode() {
   do { n = crypto.getRandomValues(new Uint32Array(1))[0]; } while (n >= 4_200_000_000);
   return String(n % 100_000_000).padStart(8, '0');
 }
-async function post(action, data, { timeout = 12_000, keepalive = false } = {}) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), timeout);
-  try {
-    const response = await fetch('/api/' + action, {
-      method: 'POST', keepalive, cache: 'no-store', mode: 'same-origin', signal: ctrl.signal,
-      headers: { 'Content-Type': 'application/json', 'X-Kenet-Test': '1' },
-      body: JSON.stringify(data)
-    });
-    const payload = await response.json();
-    if (![200,409,429].includes(response.status) || !payload.status) throw new Error('Sunucu yanıt veremedi.');
-    return payload;
-  } finally { clearTimeout(timer); }
-}
 
 $('main').addEventListener('click', () => nextAction?.());
 $('history').addEventListener('click', () => $('events').showModal());
@@ -83,4 +69,4 @@ for (const modal of document.querySelectorAll('dialog')) {
 }
 
 eventLine('Deney ekranı hazır.');
-export { $, root, preview, digest, newCode, newTicket, post, eventLine, setCode, stage, message, countdown };
+export { $, root, preview, digest, newCode, newTicket, eventLine, setCode, stage, message, countdown };

@@ -29,7 +29,7 @@
   </svg>
   <header class="mast">
     <nav aria-label="Kenet">
-      <div class="identity"><svg class="brandmark" aria-hidden="true"><use href="#k"/></svg><span>Kenet</span><span class="phase">v0.3</span></div>
+      <div class="identity"><svg class="brandmark" aria-hidden="true"><use href="#k"/></svg><span>Kenet</span><span class="phase">v0.4</span></div>
       <div class="links">
         <button class="plain" id="explain" aria-label="Nasıl çalışır?"><svg class="icon"><use href="#help"/></svg><span>Nasıl çalışır?</span></button>
         <a @download@ class="outline" href="/kenet-faz0.zip" download="Kenet-Faz0.zip" aria-label="Kaynak kodunu ZIP olarak indir"><svg class="icon"><use href="#download"/></svg><span>Kaynak kodu</span></a>
@@ -136,6 +136,9 @@
             <div class="field-head">
               <span class="for-once" id="fieldLabel">Test kodu</span>
               <span class="for-link usage"><svg class="icon" aria-hidden="true"><use href="#layers"/></svg><span id="quota">En fazla @limit@ istek</span></span>
+              <label class="for-link simulate" title="İlk onay yanıtını yok sayıp aynı isteğin alındısını kontrol et">
+                <input type="checkbox" id="simulate" role="switch" autocomplete="off"><span class="track" aria-hidden="true"></span>Kesinti testi
+              </label>
               <span id="timer" hidden><svg class="icon"><use href="#clock"/></svg><span id="left"></span></span>
             </div>
             <div class="value for-once" aria-label="Henüz kod üretilmedi" role="group"><b>–</b><b>–</b><b>–</b><b>–</b><span></span><b>–</b><b>–</b><b>–</b><b>–</b></div>
@@ -166,6 +169,7 @@
       <li><strong>Araçları seç ve izin ver.</strong><p>Sadece seçtiğin deneme araçları bu sekmede çalışır. İzin en fazla @minutes@ dakika ve toplam @limit@ istek için geçerli. Seçimini değiştirmek için önce izni kaldır.</p></li>
       <li><strong>İstemci izinli listeyi keşfeder.</strong><p class="for-preview">Sekmeyi açık bırak. Bu sohbetin aktif bir turunda asistan MCP listesini alıp uygun aracı çağırabilir. Listeleme sonuç üretmez ve istek hakkından düşmez.</p><p class="for-local">İkinci bir terminalde <code>npm run tools</code> ile listeyi al. Ardından <code>npm run request -- renk</code> gibi bir komutla yalnızca izinli bir aracı çağır.</p></li>
       <li><strong>Sonuçları kartlarda gör.</strong><p>Tarayıcı her istekte yeni bir örnek üretir. Yeşil onay, istemcinin de aynı sonucu aldığını gösterir. Sonucu sohbete yazman gerekmez.</p></li>
+      <li><strong>Kesinti testi isteğe bağlı.</strong><p>İzinden önce açarsan ilk onay yanıtını sekme yok sayar. Kenet aynı isteği kontrol eder, aracı ikinci kez çalıştırmaz. Test günlüğünde bağlantıyı ve doğrulama sayısını görebilirsin.</p><p class="for-local">Yeni izni bir kez beklemek için izin kapalıyken <code>npm run listen -- --all</code> çalıştır. İzin verince her seçili araç bir kez çağrılır.</p></li>
       <li><strong>Kontrol sende.</strong><p>“İzni kaldır” sonuçları temizler. Sayfayı yenilersen tekrar izin vermen gerekir. Bağlantı kesilirse izin @offline@ saniye içinde biter.</p></li>
     </ol>
     <ol class="for-once">
@@ -177,7 +181,12 @@
   </dialog>
   <dialog id="events" aria-labelledby="events-heading">
     <div class="dialog-header"><h2 id="events-heading">Test günlüğü</h2><button class="dismiss" aria-label="Kapat" autofocus><svg class="icon"><use href="#close"/></svg></button></div>
-    <p class="sub">Yalnızca bu sekmedeki adımlar gösterilir. Sonuçlar günlüğe yazılmaz.</p>
+    <p class="sub">Bu sekmedeki son 30 adım, en yenisi üstte. Sonuçlar günlüğe yazılmaz.</p>
+    <dl class="for-link health" aria-label="Son izin durumu">
+      <div><dt>Son bağlantı</dt><dd id="contact">Kapalı</dd></div>
+      <div><dt>Doğrulanan</dt><dd id="verified">0 / 0</dd></div>
+      <div><dt>Toparlanma</dt><dd id="recovered">0</dd></div>
+    </dl>
     <ul id="log"></ul>
   </dialog>
 </body>

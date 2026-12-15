@@ -15,7 +15,7 @@ export function fixture(t) {
   let now = Date.now();
   const db = openStore(dir, () => now);
   t.after(() => { db.close(); rmSync(dir, { recursive: true, force: true }); });
-  return { dir, db, id: hash(ticket()), advance: seconds => { now += seconds * 1000; } };
+  return { dir, db, id: hash(ticket()), clock: () => now, advance: seconds => { now += seconds * 1000; } };
 }
 export async function website(t) {
   const dir = mkdtempSync(join(tmpdir(), 'kenet-web-'));
@@ -33,7 +33,7 @@ export async function website(t) {
       body: JSON.stringify(payload)
     });
     const body = await res.json();
-    for (const field of ['code','ticket','id','owner','color','dice','revision']) assert.equal(field in body, false);
+    for (const field of ['code','ticket','id','owner','color','dice','revision','operation','digest']) assert.equal(field in body, false);
     if (path.startsWith('link/')) assert.equal('proof' in body, false);
     return { http: res.status, ...body };
   };

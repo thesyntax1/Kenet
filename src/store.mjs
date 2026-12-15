@@ -33,7 +33,7 @@ export function openStore(dir = dataDir, clock = Date.now) {
     db.exec('BEGIN IMMEDIATE');
     try {
       cleanup();
-      const result = operation();
+      const result = operation?.();
       db.exec('COMMIT');
       return result;
     } catch (e) {
@@ -84,5 +84,5 @@ export function openStore(dir = dataDir, clock = Date.now) {
     return db.prepare("UPDATE samples SET status='seen', via=?, proof=? WHERE id=? AND status='taken' AND expires>? AND takenAt>?")
       .run(via, proof, id, clock(), clock() - RECEIPT_WINDOW).changes === 1;
   }
-  return { link, submit, status, take, cancel, acknowledge, cleanup, close: () => db.close() };
+  return { link, submit, status, take, cancel, acknowledge, cleanup: () => atomic(), close: () => db.close() };
 }

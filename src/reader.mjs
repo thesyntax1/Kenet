@@ -9,7 +9,7 @@ import { samples, sampleByName } from '../site/samples.js';
 
 process.umask(0o077);
 const db = openStore(process.env.KENET_DATA);
-const mcp = new McpServer({ name: 'kenet-probe', version: '0.3.0' });
+const mcp = new McpServer({ name: 'kenet-probe', version: '0.4.0' });
 const inputSchema = z.strictObject({});
 const formats = {
   code: z.string().regex(/^\d{8}$/),
@@ -27,8 +27,8 @@ if (process.argv.includes('--request')) {
         sequence: z.number().int().min(1).max(MAX_REQUESTS), [id]: formats[id] }),
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
     }, async (_, ctx) => {
-      const revision = ctx.mcpReq._meta?.['kenet.local/revision'] ?? lastListed;
-      const value = await requestSample(db.link, ctx.mcpReq.signal, id, revision);
+      const { 'kenet.local/revision': revision = lastListed, 'kenet.local/operation': operation } = ctx.mcpReq._meta ?? {};
+      const value = await requestSample(db.link, ctx.mcpReq.signal, id, revision, operation);
       if (value.error) return { isError: true, structuredContent: value, content: [{ type: 'text', text: errors[value.error] }] };
       return result(value);
     });
@@ -38,20 +38,25 @@ if (process.argv.includes('--request')) {
   // Even callers that skip discovery face the independent atomic begin() check.
   mcp.server.use('tools/list', async (request, ctx, next) => {
     const list = await next(request, ctx);
-    const scope = db.link.catalog();
+    const scope = db.link.discovery();
     lastListed = scope.revision ?? null;
     return { ...list, tools: list.tools.filter(t => scope.tools.includes(sampleByName(t.name)?.id)),
-      _meta: { 'kenet.local/status': scope.status, 'kenet.local/revision': lastListed } };
+      _meta: { 'kenet.local/status': scope.status, 'kenet.local/revision': lastListed,
+        'kenet.local/generation': scope.generation } };
   });
 
   // SQLite is shared with the browser process. Watch only the scope, never
   // payloads. No separate daemon; the observer lives with this stdio connection.
-  let previous = db.link.catalog().revision;
+  const fingerprint = () => {
+    const { generation, status } = db.link.discovery();
+    return `${generation}:${status}`;
+  };
+  let previous = fingerprint();
   const watcher = setInterval(async () => {
     if (!mcp.isConnected()) return;
-    const revision = db.link.catalog().revision;
-    if (revision === previous) return;
-    previous = revision;
+    const current = fingerprint();
+    if (current === previous) return;
+    previous = current;
     try { await mcp.server.sendToolListChanged(); } catch { /* Transport closing. */ }
   }, 350).unref();
   mcp.server.onclose = () => clearInterval(watcher);

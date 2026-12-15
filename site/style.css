@@ -162,6 +162,25 @@ i {display:inline-block;width:7px;height:7px;border-radius:100%;background:curre
 [data-allowed] #main:hover {background:#fff5f6;border-color:#e8b1bd}
 [data-flow="link"][data-stage="working"][data-allowed] .second-path {opacity:1}
 [data-flow="link"][data-stage="working"][data-allowed] .second-path .pulse {animation:send 1.2s ease-in-out infinite reverse}
+/* The fault test is opt-in and locked, like tool selection, during a grant. */
+.simulate {display:flex;position:relative;align-items:center;gap:9px;font-size:14px;min-height:36px;color:var(--sub);font-weight:650;cursor:pointer}
+.simulate:has(:disabled) {display:none}
+.simulate::before {content:"";height:18px;width:1px;background:var(--line);margin-right:11px}
+.simulate input {position:absolute;inset:0;width:100%;height:100%;cursor:pointer;opacity:0;margin:0}
+.track {display:flex;align-items:center;width:34px;height:20px;border-radius:24px;background:#a0abc1;padding:3px;transition:background-color .16s}
+.track::after {content:"";width:14px;height:14px;border-radius:50%;background:white;box-shadow:0 1px 3px #1524493d;transition:transform .16s}
+:checked + .track {background:var(--blue)}
+:checked + .track::after {transform:translateX(14px)}
+.simulate:hover,.simulate:has(:checked) {color:var(--blue)}
+.simulate :focus-visible + .track {outline:3px solid #94abff;outline-offset:4px}
+[data-stage="recovering"] .pill,#notice[data-kind="warn"] {background:#fff7e8;color:#8d5208;border-color:#f1dbb4}
+[data-stage="recovering"] .pill i,[data-stage="recovering"] .stations li:first-child i {background:var(--amber);box-shadow:none;animation:blink .8s infinite alternate}
+[data-stage="recovering"] .first-path {color:#e49830;opacity:1;stroke-dasharray:6 5}
+[data-stage="recovering"] .second-path {opacity:.2}
+.health {margin:18px 0 0;display:grid;grid-template-columns:repeat(3,1fr);padding:14px 0;border:1px solid #dfe6f5;border-radius:13px;background:#f6f9ff;text-align:center}
+.health div + div {border-left:1px solid var(--line)}
+.health dt {font-size:12px;font-weight:650;color:var(--sub)}
+.health dd {margin:6px 0 0;font-size:15px;font-weight:780;font-variant-numeric:tabular-nums;color:#2949bb}
 dialog {padding:28px 30px 30px;width:min(500px,calc(100% - 36px));border:1px solid #e7ecf5;border-radius:22px;background:white;box-shadow:0 25px 120px #19234334;color:var(--ink);max-height:88dvh}
 dialog::backdrop {background:#111b3245;backdrop-filter:blur(3px)}
 .dialog-header {justify-content:space-between;gap:15px}
@@ -175,6 +194,10 @@ ol strong {font-size:15px;font-weight:800;letter-spacing:-.02em}
 ol p,.sub,aside,#log {font-size:14px;line-height:1.55;color:var(--sub);margin:6px 0 0;font-weight:500}
 aside {font-size:13px;background:#f4f7fc;padding:14px 16px;border:1px solid #e7ecf4;border-radius:12px}
 #log {margin-top:22px}
+@media(min-height:520px) {
+  #events[open] {display:flex;flex-direction:column}
+  #log {overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+}
 #log li {display:flex;align-items:baseline;border-top:1px solid #e9edf6;gap:14px;padding:13px 0;color:var(--ink);font-weight:600}
 #log time {color:#637696;font:500 12px/1 var(--mono)}
 @media (min-width:800px) and (max-height:760px){
@@ -223,6 +246,8 @@ aside {font-size:13px;background:#f4f7fc;padding:14px 16px;border:1px solid #e7e
   [data-flow="link"] .panel {align-items:stretch;gap:15px;margin-top:18px}
   [data-flow="link"] .field-head {justify-content:center;gap:15px}
   [data-flow="link"] #timer {padding-left:15px}
+  .simulate {min-height:30px;font-size:13px;gap:7px}
+  .simulate::before {margin-right:8px}
   .usage {font-size:13px}.usage .icon {width:16px;height:16px}
   .choices {grid-template-columns:1fr;gap:8px;margin-top:12px}
   .choice {padding:9px 13px;gap:12px;border-radius:11px}
@@ -237,4 +262,12 @@ aside {font-size:13px;background:#f4f7fc;padding:14px 16px;border:1px solid #e7e
   [data-flow="link"] .headline {flex-wrap:wrap;gap:7px}
   [data-flow="link"] .stations {margin-top:5px}
   [data-flow="link"] .foot {margin-top:14px}
+}
+
+@media(max-width:400px) {
+  .health dt {font-size:11px}.health dd{font-size:13px}
+  [data-flow="link"] .field-head{gap:10px}
+  .simulate::before{margin-right:3px}
+  .simulate,.usage{font-size:12px;gap:6px}
+  .track{width:30px;height:18px}.track::after{width:12px;height:12px}:checked + .track::after{transform:translateX(12px)}
 }
