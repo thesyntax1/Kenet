@@ -1,4 +1,5 @@
 import { fork } from 'node:child_process';
+import { hash } from 'node:crypto';
 import { on } from 'node:events';
 import { mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -76,11 +77,15 @@ export async function trial(decide, cancel) {
     const [caller, device] = peers;
     const [a, b] = await Promise.all(peers.map(peer => peer.take('key')));
     await Promise.all([caller.control(b.key), device.control(a.key)]);
-    device.deliver((await caller.take('request')).frame);
+    const { frame } = await caller.take('request');
+    device.deliver(frame);
     const preview = await device.take('review');
     ensure(preview.project === project && preview.route === route, 'unverified');
     const decision = AbortSignal.any([signal, AbortSignal.timeout(preview.ttl)]);
-    const approved = await bounded(decision, () => decide({ route, project }, decision));
+    // Display reference only. Neither this short prefix nor the browser's
+    // separate confirmation token is the companion's approval ticket.
+    const reference = hash('sha256', frame).slice(0, 8).toUpperCase();
+    const approved = await bounded(decision, () => decide({ route, project }, decision, { reference, ttl: preview.ttl }));
     if (approved !== true) return { status: 'declined' };
     await device.control(preview.ticket);
     caller.deliver((await device.take('receipt')).frame);

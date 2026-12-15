@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 208" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <pattern id="mesh" patternUnits="userSpaceOnUse" width="92" height="40" x="44" y="13">
+      <path d="M0 0 92 40M0 40 92 0" stroke="#8babdb" stroke-width=".8"/>
+      <circle cx="46" cy="20" r="1.6" fill="#82a1da"/>
+    </pattern>
+    <linearGradient id="fade" x2="0" y2="1"><stop stop-color="#fff" stop-opacity=".01"/><stop offset="1" stop-color="#fff"/></linearGradient>
+    <mask id="floor"><rect x="-220" y="0" width="1080" height="222" fill="url(#fade)"/></mask>
+    <radialGradient id="shadow"><stop stop-color="#456faf" stop-opacity=".4"/><stop offset="1" stop-color="#698bd9" stop-opacity="0"/></radialGradient>
+    <linearGradient id="frost" x2="0.8" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e1ecff"/></linearGradient>
+    <linearGradient id="thick"><stop stop-color="#d0dfff"/><stop offset=".45" stop-color="#edf5ff"/><stop offset=".54" stop-color="#ccdefb"/><stop offset="1" stop-color="#b7ccf3"/></linearGradient>
+    <linearGradient id="edge" x1="0" x2=".1" y2="1"><stop stop-color="#b2d4ff"/><stop offset=".19" stop-color="#6487ff"/><stop offset="1" stop-color="#213dd9"/></linearGradient>
+    <linearGradient id="cobalt" x1=".12" x2=".72" y2="1"><stop stop-color="#87aeff"/><stop offset=".38" stop-color="#5278ff"/><stop offset=".79" stop-color="#3659f5"/><stop offset="1" stop-color="#2845d9"/></linearGradient>
+    <linearGradient id="jade" x1=".32" x2=".58" y2="1"><stop stop-color="#55e9ca"/><stop offset=".42" stop-color="#15c8ad"/><stop offset="1" stop-color="#009580"/></linearGradient>
+    <linearGradient id="rim" x2="0" y2="1"><stop stop-color="#aff9ea"/><stop offset=".38" stop-color="#30d6b2"/><stop offset="1" stop-color="#007f77"/></linearGradient>
+    <linearGradient id="shine" x1="0" y1="0" x2=".62" y2="1"><stop stop-color="white" stop-opacity=".9"/><stop offset=".7" stop-color="white" stop-opacity=".09"/></linearGradient>
+    <path id="slab" d="M-77-6-14-33q14-6 28 0L77-6Q90 0 77 6L14 33q-14 6-28 0L-77 6Q-90 0-77-6Z"/>
+    <g id="stand">
+      <ellipse cy="19" rx="114" ry="42" fill="url(#shadow)"/>
+      <use href="#slab" y="11" fill="#b1c8f3"/>
+      <path d="M-83.5 0v9Q-83 12-77 15L-14 42q14 6 28 0L77 15q6-3 6.5-6V0Z" fill="url(#thick)"/>
+      <use href="#slab" y="2" fill="#edf5ff"/>
+      <use href="#slab" fill="url(#frost)" stroke="white" stroke-width="1.5"/>
+      <use href="#slab" transform="scale(.82)" stroke="currentColor" stroke-opacity=".22"/>
+      <path d="M-51 23.5-40 28M-34 30.5-32 31.5" stroke="currentColor" stroke-width="2"/>
+      <ellipse cy="-4" rx="60" ry="20" fill="url(#shadow)"/>
+    </g>
+    <rect id="face" width="86" height="86" rx="22"/>
+    <path id="trace" d="M192 88h30q11 0 18 11l3 5q6 10 18 10h35"/>
+    <path id="spark" d="M0-8q.9 7 8 8-7 .9-8 8Q-.9.9-8 0q7-.9 8-8Z"/>
+    <g id="wiring">
+      <path d="M-36 181h69c24 0 27-30 51-30h43M-20 105h48c21 0 29-29 50-29h41M-45 65H6c26 0 27 27 53 27h46M178 161h39c29 0 24-28 54-28h19" stroke="currentColor" stroke-width="1.15"/>
+      <g fill="white" stroke="currentColor" stroke-width="1.4"><circle cx="28" cy="105" r="3.2"/><circle cx="84" cy="151" r="3.3"/><circle cx="78" cy="76" r="2.7"/><circle cx="218" cy="161" r="2.7"/></g>
+    </g>
+    <g id="cable" stroke="currentColor">
+      <use href="#trace" stroke-width="9" stroke="white" opacity=".86"/>
+      <use href="#trace" stroke-width="2.4"/>
+      <use href="#trace" class="pulse" stroke-dasharray="4 10" stroke="white" stroke-width="3"/>
+      <circle cx="218" cy="88" r="4" fill="currentColor" stroke="white" stroke-width="2"/>
+      <circle cx="265" cy="114" r="3.6" fill="white" stroke-width="2"/>
+    </g>
+  </defs>
+  <g mask="url(#floor)"><rect x="-220" width="1080" height="224" fill="url(#mesh)" opacity=".32"/></g>
+  <use href="#wiring" color="#afc8fb" opacity=".8"/>
+  <use href="#wiring" transform="translate(640) scale(-1 1)" color="#93d8d0" opacity=".8"/>
+  <g fill="#7699ff"><use href="#spark" x="89" y="40"/><use href="#spark" transform="translate(229 50) scale(.65)"/><circle cx="65" cy="125" r="2.8"/><circle cx="260" cy="34" r="2"/></g>
+  <g fill="#38c9b2"><use href="#spark" transform="translate(551 49) scale(.88)"/><use href="#spark" transform="translate(417 60) scale(.65)"/><circle cx="389" cy="37" r="2.6"/><circle cx="581" cy="130" r="2.6"/></g>
+  <use href="#stand" x="157" y="137" color="#567ef6"/>
+  <use href="#stand" x="483" y="137" color="#16b79e"/>
+  <use href="#cable" color="#648bfb"/>
+  <use href="#cable" transform="translate(640) scale(-1 1)" color="#12b396"/>
+  <g transform="translate(118 47) skewY(-11)">
+    <use href="#face" x="-10" y="-5" fill="url(#edge)"/>
+    <use href="#face" x="-6" y="-3" fill="url(#edge)"/>
+    <use href="#face" x="-3" y="-1.5" fill="url(#edge)"/>
+    <use href="#face" fill="url(#cobalt)" stroke="#6389fb"/>
+    <rect x="1" y="1" width="84" height="84" rx="21" stroke="url(#shine)" stroke-width="1.6"/>
+    <path d="M2 6Q2 3 5 3H12V15L2 25ZM2 30 29 3H40L22.8 20.1 39.8 37H26.9L16.4 26.5 6 37H2Z" transform="translate(18 20) scale(1.15)" fill="white"/>
+  </g>
+  <g transform="translate(436 30) skewY(11)">
+    <use href="#face" x="10" y="-5" fill="url(#rim)"/>
+    <use href="#face" x="6" y="-3" fill="url(#rim)"/>
+    <use href="#face" x="3" y="-1.5" fill="url(#rim)"/>
+    <use href="#face" fill="url(#jade)" stroke="#26bfa3"/>
+    <rect x="1" y="1" width="84" height="84" rx="21" stroke="url(#shine)" stroke-width="1.6"/>
+    <g stroke="white" stroke-width="1.45"><use href="#globe" x="14" y="14" width="58" height="58"/></g>
+  </g>
+  <g transform="translate(320 104)" class="seal">
+    <circle r="48" stroke="#99b5fd" stroke-dasharray="2 6" stroke-width="1.4"/>
+    <circle r="41" fill="white" opacity=".42" stroke="#b6cbff"/>
+    <circle r="33" cy="4" fill="#c3d6fb"/>
+    <circle r="33" fill="white" stroke="#c7d9fb" stroke-width="1.3"/>
+    <g class="lock"><path d="M-8-3v-5a8 8 0 0 1 16 0v5" stroke="currentColor" stroke-width="4"/>
+      <rect x="-13.5" y="-5" width="27" height="21" rx="5.5" fill="currentColor"/>
+      <circle cy="4" r="2.7" fill="white"/><path d="M0 5v4" stroke="white" stroke-width="3"/>
+    </g>
+    <g class="sealed" stroke="currentColor" stroke-width="2"><use href="#shield" width="40" height="40" x="-20" y="-20"/></g>
+  </g>
+</svg>
