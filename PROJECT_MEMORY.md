@@ -1,6 +1,6 @@
 # Kenet · Proje hafızası
 
-**Yapay zekân, araçların, kontrol sende.** Bu dosya kararları ve doğrulama sınırlarını taşır; kullanıcı verisi, test kodu, oturum sırrı veya sohbet dökümü içermez. Kurulum ve protokol ayrıntıları `README.md` içinde.
+**Yapay zekân, araçların, kontrol sende.** Bu dosya kararları ve doğrulama sınırlarını taşır; kullanıcı verisi, test kodu, oturum sırrı veya sohbet dökümü içermez. [Tarayıcı deneyi](README.md) · [Bağımsız MCP fizibilitesi](lab/memory/README.md) · [Kenet Studio: geliştirici araçları](lab/studio/README.md)
 
 ## Hedef ve sınırlar
 
@@ -17,7 +17,8 @@
 | 0.2.0 (`36214ca`) | Kullanıcının izinli önizleme sekmesinde asistan iki ayrı `kenet_test_kodu_iste` çağrısı yaptı. Aynı izinle 1. ve 2. istek farklı kodlar döndürdü. Arada yeni bir kullanıcı işlemi gerekmedi. | İstemci asistanın başlattığı yerel stdio sürecidir. İzin sinyali tek başına sohbeti uyandırmaz. |
 | 0.3.0 (`8f94307`) | İzinli araç keşfi: test kodu, HEX renk ve zar. `npm run tools` gerçek `tools/list` alır; `npm run request -- renk` gibi bir çağrı sonucu doğrular. | Yalnızca üç sabit sentetik araç. Bu, genel bir MCP eklenti sistemi veya serbest dilde model yönlendirmesi değil. |
 | 0.4.0 (`2961fc4`) | `npm run listen -- --all` yalnızca bir sonraki izni bekler; kısa kesintide sekme önce aynı isteğin durumunu kontrol eder. `npm run status` bağlantı ve alındı durumunu gösterir. | Dinleyici en fazla dört dakika bekler, tek izinle sınırlıdır. Tekrar koruması aynı işlem kimliği, veri klasörü ve sınırlı süre için geçerlidir. |
-| [v0.5 fizibilitesi](lab/memory/README.md) | Bu sohbette asistan, depodaki ayrı deney komutuyla yayımlanmış Memory MCP sunucusunu çalıştırdı. Dokuz araç arasından yalnız `open_nodes` çağrıldı. Kullanıcı sonucu sohbete taşımadı. | Ayrı süreç, aynı bulut makinesi. Masaüstü bağlantısı veya Arena araç menüsüne kayıt değil. Tarayıcı uygulaması ve ZIP hâlâ v0.4.0. |
+| [v0.5 fizibilitesi](lab/memory/README.md) (`fe6fd56`) | Bu sohbette asistan, depodaki ayrı deney komutuyla yayımlanmış Memory MCP sunucusunu çalıştırdı. Dokuz araç arasından yalnız `open_nodes` çağrıldı. Kullanıcı sonucu sohbete taşımadı. | Ayrı süreç, aynı bulut makinesi. Masaüstü bağlantısı veya Arena araç menüsüne kayıt değil. Tarayıcı uygulaması ve ZIP hâlâ v0.4.0. |
+| [Studio · araç seti 01](lab/studio/README.md) | Üç salt okunur geliştirici aracı: arayüz boyutu, modül haritası, bağımlılık kilidi. Panelde tek veya toplu kontrol ve JSON indirme. Asistan aynı çalışma alanında güncel raporu kopyalama gerekmeksizin aldı. | Yalnızca Kenet Faz 0’ın belirlenmiş 18 proje dosyası. Gerçek proje ölçümü, ancak bir kullanıcı hesabı, başka cihaz veya dış ağ deneyi değil. |
 
 Canlı v0.2 kontrolü: 2/2 sonuç alındı. Son kayıt `sequence=2`, `stage=matched`; kod, özet ve bekleyen istek süresi alanları boştu. Test değerleri proje hafızasına aktarılmadı. Bu sonuç yalnızca açık tarayıcı sekmesi → önizleme sunucusu → stdio MCP istemcisi yolunu doğrular.
 
@@ -34,6 +35,12 @@ Ayrı tarayıcı testinde izin, yanıt ve özet iletimleri farklı noktalarda ke
 Canlı v0.4 kontrolü: ayrı önizlemede depodaki `listen.mjs --all` yeni izni bekledi. Kullanıcı sekmesinde **Kesinti testi geçti**, üç izinli araç ve **3 / 20** istek görüldü. İlk onay yanıtı sekmede atlanmasına rağmen istemci 1–3 sırasıyla kod, renk ve zar için **3/3** doğrulanmış sonuç aldı; ek çağrı yapmadan çıkış kodu 0 ile kapandı. Kullanıcı sonuçları sohbete taşımadı. Son yerel durum `closed` / `revoked` idi. Bu bir yanıt kaybı deneyidir, kullanıcının gerçek internetinin kesilmesi veya masaüstü eşleştirmesi değildir.
 
 v0.5 mühendislik kontrolü: `lab/memory/` kendi kilit dosyasıyla çalışır. Node 24.24.0, MCP istemcisi 2.5.0 ve değiştirilmemiş `@modelcontextprotocol/server-memory@2.2.3` ile hem depoda hem tek başına temiz kurulumda **8/8** test geçti. Her kurulumda ayrı komut süreçlerinde **20/20** doğrulanmış sentetik okuma, **8/8** kapsam dışı istekte ret. Yalnızca seçili projenin veri dosyasına okuma izni verildi; ek kayıt veya ilişki, eski sonuç, hatalı tip, iptal ve kayıp yanıt sınandı. Akış v0.4 sekmesi, SQLite veya önceki izni kullanmadı. Bu testler farklı cihazlar, hesaplar veya sohbetler üzerinde yapılmadı. Kök projenin 60/60 testi tekrar geçti.
+
+Studio (`0.5.0-tools.1`): kök bağımlılıklarıyla `node lab/studio/run.mjs liste|boyut|modul|kilit|hepsi` veya ayrı panel `node lab/studio/serve.mjs`. CLI kendi oturumunu açar; panel aynı çalışma alanında tek stdio oturumu kullanır. Panelin doğruladığı son sonuçlar `GET /api/rapor` ile okunabilir. Bu işlem sohbeti uyandırmaz. Geliştirme önizlemesinde başlangıç taramasından sonra asistan panel üzerinden üç aracı yeniden çalıştırıp son raporu okudu. Yeni üç kayıt gözlendi. Eski tarayıcı izni, SQLite ve harici hesap kullanılmadı.
+
+Studio ölçümü: 16 arayüz dosyası 180.770 bayt (176,5 KiB), yazı tipleri 109.224 bayt (%60,4). Dosya başına ham ve gzip boyutunun küçüğü toplam 133.334 bayt. Bu bir sayfa yükleme ölçümü değil. 7 JavaScript modülünde 11 statik bağlantı, döngü yok. 3/3 doğrudan sürüm eşleşti, kilit dosyasındaki 15/15 kayıtta beklenen npm adresi ve SHA-512 alanı biçimi görüldü. Paket içeriği veya güvenliği doğrulanmadı.
+
+Studio doğrulaması: Node 22.22.3 üzerinde depoda ve temiz kurulumda **12/12** test, aynı stdio oturumunda **20/20** okuma. Geçici kopyada kapsam dışına giden sembolik bağlantı, bilinmeyen içe aktarım, döngü ve sürüm uyuşmazlığı raporlandı. Dosyalar düzeltildiğinde aynı oturumda bulgular kalktı. Chromium 158 ile üç görünüm 33 ekran genişliğinde denetlendi. **20/20** tek araç yenilemesi, toplu ölçüm, JSON indirme, 12 kayıt sınırı, hızlı çift tıklama ve ölçüm hatasında eski raporu koruma sınandı. Kök projenin **60/60** testi geçti. Studio, v0.4 paketine eklenmemiş ayrı bir çalışmadır.
 
 ## Mimari kararlar
 
