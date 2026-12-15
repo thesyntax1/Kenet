@@ -16,7 +16,7 @@
 | 0.1.0 (`b68ace0`) | Kullanıcı önizlemede tek örnek üretti. Asistan aynı geliştirme ortamında stdio MCP istemcisini çalıştırdı. Kod eşleşti, ikinci okuma reddedildi. | Başlangıç her seferinde tarayıcıdaydı. `/tek` ve `npm run read` ile korunuyor. |
 | 0.2.0 (`36214ca`) | Kullanıcının izinli önizleme sekmesinde asistan iki ayrı `kenet_test_kodu_iste` çağrısı yaptı. Aynı izinle 1. ve 2. istek farklı kodlar döndürdü. Arada yeni bir kullanıcı işlemi gerekmedi. | İstemci asistanın başlattığı yerel stdio sürecidir. İzin sinyali tek başına sohbeti uyandırmaz. |
 | 0.3.0 (`8f94307`) | İzinli araç keşfi: test kodu, HEX renk ve zar. `npm run tools` gerçek `tools/list` alır; `npm run request -- renk` gibi bir çağrı sonucu doğrular. | Yalnızca üç sabit sentetik araç. Bu, genel bir MCP eklenti sistemi veya serbest dilde model yönlendirmesi değil. |
-| 0.4.0 | `npm run listen -- --all` yalnızca bir sonraki izni bekler; kısa kesintide sekme önce aynı isteğin durumunu kontrol eder. `npm run status` bağlantı ve alındı durumunu gösterir. | Dinleyici en fazla dört dakika bekler, tek izinle sınırlıdır. Tekrar koruması aynı işlem kimliği, veri klasörü ve sınırlı süre için geçerlidir. |
+| 0.4.0 (`2961fc4`) | `npm run listen -- --all` yalnızca bir sonraki izni bekler; kısa kesintide sekme önce aynı isteğin durumunu kontrol eder. `npm run status` bağlantı ve alındı durumunu gösterir. | Dinleyici en fazla dört dakika bekler, tek izinle sınırlıdır. Tekrar koruması aynı işlem kimliği, veri klasörü ve sınırlı süre için geçerlidir. |
 
 Canlı v0.2 kontrolü: 2/2 sonuç alındı. Son kayıt `sequence=2`, `stage=matched`; kod, özet ve bekleyen istek süresi alanları boştu. Test değerleri proje hafızasına aktarılmadı. Bu sonuç yalnızca açık tarayıcı sekmesi → önizleme sunucusu → stdio MCP istemcisi yolunu doğrular.
 
@@ -29,6 +29,8 @@ Canlı v0.3 kontrolü: ilk izin sinyali geldi ancak liste sorulduğunda izin kap
 v0.4 mühendislik kontrolü: Node 22.22.3 üzerinde depoda ve kaynak ZIP’inin temiz kurulumunda **60/60** test geçti. 43 dosyalık paket kendisinden yeniden oluşturulduğunda aynı baytları verdi. Geçici Chromium 158 ile önizleme modunda **20/20** istek doğrulandı, 21. çağrı reddedildi. ZIP’ten açılan yerel modda iki ve üç araçlı denemeler geçti. İsteğe bağlı kesinti testinde ilk onay yanıtı sekmede yok sayıldı: üç araç birer kez çalıştı, **3/3** doğrulama ve bir toparlanma gözlendi.
 
 Ayrı tarayıcı testinde izin, yanıt ve özet iletimleri farklı noktalarda kesildi. Sunucuya ulaşmayan yanıt/özet aynı verilerle bir kez daha iletildi; işlenmiş olan tekrar gönderilmedi. Kesinti başına tek üretim ve tek hak kullanımı gözlendi. Aynı işlem kimliği, iki dinleyicinin yarışı, kısa çevrimdışı kalma, HTTP 503/403, toparlanma sırasında iptal, alındısız zaman aşımı ve uzun bağlantı kaybı sınandı. Bunlar kontrollü testlerdir, gerçek dış servisler için bir güvenilirlik oranı değildir.
+
+Canlı v0.4 kontrolü: ayrı önizlemede depodaki `listen.mjs --all` yeni izni bekledi. Kullanıcı sekmesinde **Kesinti testi geçti**, üç izinli araç ve **3 / 20** istek görüldü. İlk onay yanıtı sekmede atlanmasına rağmen istemci 1–3 sırasıyla kod, renk ve zar için **3/3** doğrulanmış sonuç aldı; ek çağrı yapmadan çıkış kodu 0 ile kapandı. Kullanıcı sonuçları sohbete taşımadı. Son yerel durum `closed` / `revoked` idi. Bu bir yanıt kaybı deneyidir, kullanıcının gerçek internetinin kesilmesi veya masaüstü eşleştirmesi değildir.
 
 ## Mimari kararlar
 
