@@ -12,7 +12,7 @@ Core birden fazla MCP bağlantısının araçlarını keşfeder. Panelden seçil
 
 **21 kayıt, 21 benzersiz araç değil.** İki proje aynı dokuz yöntemi sunar. Core beş bağlantı–araç çiftine izin verebilir. Memory’nin yazma, silme, genel okuma ve arama dahil diğer 16 kaydı geçide alınmaz. [Studio](../lab/studio/README.md) gerçek Kenet kaynaklarını ölçer. [Memory](../lab/memory/README.md) sunucusu yayımlanmış npm paketidir, ancak iki projenin içeriği sentetiktir. Her projenin örnek sayısı Core çalışırken sabit kalır.
 
-> Tablo, geliştirme panelindeki sabit profilleri gösterir. [Masaüstü Alfa 2](../desktop/README.md) ayrı bir yerel kayıt listesi taşır. Yalnızca incelenmiş saat profilleri kendi Core örneğine izin adayı ekleyebilir; yerel HTTP keşiflerinde görünen adlardan çalıştırılabilir bir hedef oluşmaz. Masaüstünün kayıtları ve izinleri bu web panelinde veya Unix geçidinde görünmez.
+> Tablo geliştirme panelindeki sabit profilleri gösterir. [Masaüstü Alfa 3](../desktop/README.md) ayrı bir kayıt listesi kullanır. Eklenen saat profilleri o pencerenin Core araç listesine girer. **Yerel HTTP araçları bu listeye girmez.** Desteklenen bir HTTP okuması ancak masaüstünde, hedefi ve değerleri gösterilen tek çağrı için onaylanabilir. Masaüstünün kayıtları ve izinleri bu web panelinde veya Unix geçidinde görünmez.
 
 ## Kullanım
 

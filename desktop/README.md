@@ -1,6 +1,6 @@
 # Kenet Masaüstü · Windows x64
 
-**0.1.0-alpha.2 · Windows 10/11, 64 bit (x64) · Yeni: Bağlantılar**
+**0.1.0-alpha.3 · Windows 10/11, 64 bit (x64) · Yeni: Yerel MCP’de tek seferlik okuma**
 
 Bu, [Kenet Core](../core/README.md) için Türkçe bir masaüstü penceresi. Bilgisayarında model çalıştırmaz. Windows paketi Node.js’i ve araçları yanında taşır. Kullanmak için Git, Node.js, Rust, derleyici veya ayrı bir terminal gerekmez. Pencere Windows’un **Microsoft Edge WebView2** bileşenini kullanır. Eksikse kurulum sırasında indirme için internet gerekebilir.
 
@@ -8,39 +8,67 @@ Bu, [Kenet Core](../core/README.md) için Türkçe bir masaüstü penceresi. Bil
 
 ## Kurulum dosyasını alma
 
-1. Depoya erişimi olan GitHub hesabınla [Alfa 2 · Windows x64 arşivini indir](https://github.com/thesyntax1/Kenet/actions/runs/49601056637/artifacts/16910036821) veya [başarılı çalıştırmada](https://github.com/thesyntax1/Kenet/actions/runs/49601056637) (`d91cbbe`) **Artifacts → Kenet-Windows-x64** seç. Bu arşivin saklama süresi 22 Aralık 2026, 17:32 UTC’de doluyor. Sonrasında daha yeni başarılı bir derleme gerekir. [Alfa 1](https://github.com/thesyntax1/Kenet/actions/runs/49589192925) bu bağlantı ekranını içermez.
+1. Depoya erişimi olan GitHub hesabınla [Alfa 3 · Windows x64 arşivini indir](https://github.com/thesyntax1/Kenet/actions/runs/49608246962/artifacts/16911534655) veya [başarılı çalıştırmada](https://github.com/thesyntax1/Kenet/actions/runs/49608246962) (`c0e64ff`) **Artifacts → Kenet-Windows-x64** seç. GitHub’ın gösterdiği saklama sonu **22 Aralık 2026, 18:01 UTC**. Sonrasında daha yeni başarılı bir derleme gerekir. [Alfa 2](https://github.com/thesyntax1/Kenet/actions/runs/49601056637) yerel HTTP araçlarını yalnızca listeleyebilir.
 2. ZIP’i aç. İçinde `Kenet_…_x64-setup.exe` ve `SHA256SUMS.txt` bulunur. `kenet-faz0.zip` eski tarayıcı deneyinin kaynaklarıdır, Windows kurulumu değildir.
-3. Dosyanın bulunduğu klasörde PowerShell ile `Get-FileHash .\*_x64-setup.exe -Algorithm SHA256` çalıştırabilirsin. Değeri aynı çalıştırmanın GitHub özetindeki SHA-256 ile karşılaştır. Farklıysa çalıştırma. `d91cbbe` derlemesindeki **EXE** için değer `41b81c1f86156873f05c4cfe33851c608f9d0d061bca7609c3e7c76dfeae1c01`.
+3. Dosyanın bulunduğu klasörde PowerShell ile `Get-FileHash .\*_x64-setup.exe -Algorithm SHA256` çalıştırabilirsin. Değeri aynı çalıştırmanın GitHub özetindeki SHA-256 ile karşılaştır. Farklıysa çalıştırma. `c0e64ff` derlemesindeki **EXE** için değer `fe5e5ba2e2b7432c3a415f4f2a04614b28940c273c212fd68ef1f5e98b38b4f2`.
 4. Yalnızca güvendiğin derlemenin kurulumunu aç. Hedef geçerli kullanıcıdır; Kenet’i Başlat menüsünden açabilirsin. Kaldırmak için Windows’un **Ayarlar → Uygulamalar** bölümünü kullan.
 
 Bu sürümde **yayıncı imzası yok**. SHA-256 bir dosya bütünlüğü kontrolüdür, imza veya güvenlik denetimi değildir. Bir güvenlik uyarısını atlatma. Windows 7/8, 32 bit ve ARM64 bu paketin hedefi değil. Gerçek bilgisayardaki performans ve uyumluluk ayrıca denenmeli.
 
+## İlk deneme · Sunucun yoksa
+
+1. Kenet’te **Bağlantılar → Örnekle dene → Örneği başlat** yolunu izle. Bilgisayarında yalnız bu deneme için ayrı bir MCP süreci başlar. Kenet üç aracı listeler, henüz hiçbirini çalıştırmaz.
+2. **İki sayıyı topla** seçeneğini aç. Örneğin `17` ve `25` girip **İsteği incele** düğmesine bas. Pencerede hedef adresi, `get-sum` adını ve `{"a":17,"b":25}` değerlerini görmelisin. **Vazgeç** dersen araç çağrılmaz.
+3. **Bir kez çalıştır** ile tek isteğe izin ver. Beklenen sonuç **42**. Kenet toplamı kendisi de hesaplayıp sunucunun yanıtıyla karşılaştırır. Aynı yoldan sunucu durumu ve sürümü de ayrı ayrı denenebilir.
+
+[Örnek sunucu](example.mjs) yalnızca `127.0.0.1` üzerinde işletim sisteminin seçtiği bir portu dinler. Uygulamadan başlatıldığında yalnızca yardımcı sürece iletilen geçici bir anahtar ister. Tarayıcı kaynaklı `Origin` içeren istekleri kabul etmez. Sonuç, iptal veya pencerenin kapanmasıyla durur; en geç üç dakika içinde kendiliğinden kapanır. Katalogda kayıt oluşturmaz. Bu deneme internet, terminal veya bir hizmet hesabı gerektirmez.
+
 ## Bağlantı ekle
 
-**Hemen dene · Dünya saati** — ayrı bir sunucu kurmak gerekmez.
+### Dünya saati
 
 1. **Bağlantı ekle → Dünya saati** yolunu izle. Şehri seç, istersen adı değiştir. Örneğin, **Tokyo** için “Japonya ofisi” yazabilirsin.
 2. **Bağlantıyı sına** ile kurulumun içindeki MCP sunucusunu kontrol et. Bu aşamada kayıt oluşmaz ve saat aracı çağrılmaz. Hedef doğruysa iki dakika içinde **Bağlantıyı kaydet** düğmesine bas.
 3. **Araç merkezi** yeni bağlantıya göre süzülür. İzin başlangıçta **kapalıdır**. O satırın anahtarını açıp **Çalıştır** ile bilgisayarının saatine göre seçilen şehrin tarihini, saatini ve UTC farkını oku. Sonuç bir ölçümdür, sürekli güncellenmez. **Tüm araçları göster** ile filtreyi kaldır.
 4. Pencereyi kapatıp yeniden aç. Kayıt hâlâ bulunmalı, izin **kapalı** olmalı. 29 saat dilimi seçeneğinden en fazla beşini kaydedebilirsin. Her biri ayrı bir izin hedefidir.
 
-**Kendi sunucun · Yerel MCP** — yalnızca araç adlarını incelemek içindir.
+### Kendi sunucun · Yerel MCP
 
-- Bilgisayarında zaten çalışan, güvendiğin ve giriş istemeyen bir **Streamable HTTP** MCP sunucusu gerekir. Hiç sunucun yoksa bu bölüm isteğe bağlıdır. Bilgisayarı internete açma.
-- **Bağlantılar → Yerel MCP** altında bir ad ve `1024–65535` arasında dinlenen portu gir. Hedef daima `http://127.0.0.1:<port>/mcp`. Bazı portlar ağ kitaplığı tarafından engellenebilir. Serbest URL, farklı yol, uzak hizmet, eski SSE bağlantısı, komut satırı, anahtar veya OAuth girişi alınmaz.
-- **Bağlantıyı sına** sunucunun kendi bildirdiği adı, sürümü ve araç adlarını gösterir. Bu bilgiler kimlik doğrulaması değildir. **Bağlantıyı kaydet** yalnızca hedefi saklar. **Bağlantılar → Eklediklerim → bağlantı adı → Araçları listele** ile tekrar kontrol edebilirsin. Açılış ve **Yeniden tara** kayıtlı HTTP portlarına istek göndermez.
-- **Yalnız keşif**: Bu araçlar, `readOnlyHint` bildirse bile **Araç merkezi**ne eklenmez, yetkilendirilemez ve çağrılmaz. Sunucunun araç adını veya açıklamasını güvenilir bir talimat sayma. Kenet yalnızca MCP oturumunu ve listelemeyi yönetir; karşı yazılımın davranışını kontrol etmez.
+**Yalnızca tanıdığın ve güvendiğin yazılımları kullan.** Aynı bilgisayarda çalışan bir sunucu da internete çıkabilir veya dosyaları değiştirebilir. Bir port, sunucunun bildirdiği isim ve `readOnlyHint` gerçek kimliği ya da davranışı kanıtlamaz. Kişisel veya gizli veri gönderme, bilgisayarını internete açma.
 
-**Kayıtlar ve izinler**
+1. Kendi kurduğun, giriş istemeyen bir **Streamable HTTP** MCP sunucusu zaten çalışıyor olmalı. **Bağlantılar → Yerel MCP** altında bağlantı adını ve portu (`1024–65535`) gir. Hedef daima `http://127.0.0.1:<port>/mcp`. Serbest adres, farklı yol, uzak hizmet, komut satırı, erişim anahtarı veya OAuth girişi alınmaz. Bazı portlar ağ kitaplığı tarafından engellenebilir.
+2. **Bağlantıyı sına**, sunucunun bildirdiği kimliği ve araç listesini alır. **Bağlantıyı kaydet** yalnız hedefi kaydeder. Bu adımlarda araç çağrılmaz. Açılış ve **Yeniden tara** kayıtlı HTTP portlarına istek göndermez.
+3. **Bağlantılar → Eklediklerim → bağlantı adı → Araçları listele** yolunu izle. Kenet’in desteklediği araçlar üstte seçilebilir. **Yalnızca listelenebilir** altında kalanlar çalıştırılamaz. Sunucunun bütün araçlarının bu grupta olması mümkündür.
+4. İki dakika içinde bir araç seç, gerekiyorsa değerlerini gir ve **İsteği incele** düğmesine bas. Bu aşamada `tools/call` gönderilmez. Son ekranda adresi, sunucunun bildirdiği adı ve sürümü, tam araç adını ve gidecek değerleri kontrol et. `{}` giriş değeri olmadığını gösterir.
+5. **Bir kez çalıştır** için 60 saniyen var. Kenet göndermeden önce bağlantıyı ve araç listesini yeniden denetler. Değişiklikte çağrıyı durdurur. Sonuç yalnız açık pencerede gösterilir. İkinci çağrı yeni liste ve yeni onay gerektirir. Bu onay, **Araç merkezi** anahtarı veya başka istemciler için izin oluşturmaz.
 
-- **Bağlantılar** sayfasında ad, şehir veya port ile ara. `/` arama alanına odaklanır. Kendi kayıtlarından birini açıp **Bağlantıyı kaldır → Kaldır** ile yerel kaydı sil. Bu işlem karşı sunucuyu kaldırmaz veya verisini silmez. Yerleşik üç bağlantı silinemez.
-- Bir oturum açıkken sınama, HTTP listelemesi ve değişiklik için önce izinleri kaldırman istenir. **Vazgeç** açık izinleri değiştirmez. Bu sürümdeki **100 kişisel kayıt** sınırı gerçek hizmet veya hesap sayısı değildir. Aynı adı, portu ya da saat dilimini iki kez ekleyemezsin.
+**Vazgeç** gönderimi önler. Çağrı başladıktan sonra **Durdur** beklemeyi keser, sunucuya ulaşmış bir isteği geri alamaz. Hata, kesinti veya belirsiz sonuçta Kenet otomatik olarak tekrar denemez. **İşlem günlüğü** çağrılmayan bir araçla sonucu doğrulanamamış bir çağrıyı ayırır; giriş ve sonuç değerlerini saklamaz.
+
+### Desteklenen okuma biçimleri
+
+Kenet, [yerel kurallarında](local-tools.mjs) tanımlı şu dört işlemi destekler. Adın eşleşmesi tek başına yeterli değildir.
+
+| İşlem | MCP araç adı | Gönderilen ve denetlenen değerler |
+| --- | --- | --- |
+| Sunucu durumu | `get_status`, `get_server_status`, `get_health`, `health_check` | Girdi yok. `ok`, `healthy`, `ready`, `up`, `degraded`, `down`, `unhealthy` veya `error`. Sunucunun kendi beyanıdır. |
+| Sunucu sürümü | `get_version`, `get_server_version` | Girdi yok. Sürüm, MCP başlangıcında bildirilenle aynı olmalı. |
+| İki sayıyı topla | `get-sum`, `get_sum` | `a`, `b`: −999999 ile 999999 arasında iki tam sayı. Yanıt tam toplamla eşleşmeli. |
+| Örnek hava durumu | `get-structured-content` | Yalnız `mcp-servers/everything` 2.4.1’in üç **sabit örnek** şehri: New York, Chicago, Los Angeles. Canlı hava verisi değil. |
+
+- Araç, `readOnlyHint: true`, `idempotentHint: true`, `destructiveHint: false`, `openWorldHint: false` birleşimini bildirmeli. Bu **tek başına yeterli değil**. Araç adı, sunucu bilgisi, şema, seçilen değerler ve ayrı onay da denetlenir. Görev başlatma, serbest metin, dosya, URL veya ek argüman verilmez.
+- Düz nesne şemaları beklenir. Örneğin toplamda yalnız `a` ve `b` zorunlu ve `number` türündedir. `outputSchema` verilmişse sonuçta yalnız beklenen alanlar (`status`, `version`, `sum` veya örneğin üç alanı) ve aynı nesnenin metin karşılığı kabul edilir. İlk üç türde çıkış şeması yoksa tek kısa metin beklenir. Araç açıklamaları, ham hata metinleri, resimler veya çalıştırılabilir içerik pencereye taşınmaz.
+
+### Kayıtlar ve izinler
+
+- **Alfa 2’den geçiş:** Kayıt biçimi değişmedi. Saat ve port kayıtları geri gelebilir ama eski izinler geri gelmez. Kayıtlı bir portun artık başka bir uygulamaya ait olabileceğini unutma; listelemeden önce hangi sunucunun çalıştığına bak.
+- **Bağlantılar** sayfasında ad, şehir veya port ile ara. `/` arama alanına odaklanır. Eklediğin bir bağlantıyı açıp **Bağlantıyı kaldır → Kaldır** ile yerel kaydı sil. Bu işlem karşı sunucuyu kaldırmaz veya verisini silmez. Yerleşik üç bağlantı silinemez.
+- Araç merkezinde oturum açıkken sınama, örnek, HTTP listelemesi ve değişiklik için önce izinleri kaldırman istenir. **Vazgeç** açık izinleri değiştirmez. Bu sürümdeki **100 kişisel kayıt** sınırı gerçek hizmet veya hesap sayısı değildir. Aynı adı, portu ya da saat dilimini iki kez ekleyemezsin.
 - [SQLite](storage.mjs) dosyası `%LOCALAPPDATA%\app.kenet.desktop\catalog\connections.sqlite` altında, kurulum klasöründen ayrıdır. Yalnızca kimlik, ad, tür ve saat dilimi veya port kalıcıdır. Dosya şifreli bir kasa değildir; bağlantı adına sır veya kişisel veri yazma. İzin, oturum kimliği, araç listesi, sonuç ve günlük buraya kaydedilmez. Kaldırma programının kişisel verileri sildiğini varsayma.
 - İkinci uygulama örneği, açılamayan dosya veya geçersiz kayıt varsa kişisel katalog kullanıma kapanır. Yerleşik araçlar ayrı kalır. Diğer Kenet pencerelerini kapatıp uygulamayı tekrar aç. Sorun sürerse dosyayı silmeden önce yedekle.
 
 ## Yerleşik araçları dene
 
-- Henüz kişisel kayıt yokken ilk taramada üç bağlantı ve beş izin anahtarı beklenir. Tümü kapalı başlar. **21 araç kaydı** beş onaylı hedef olduğu gerçeğini değiştirmez. Diğer 16 kayda erişim verilmez.
+- Henüz kişisel kayıt yokken ilk taramada üç bağlantı ve beş izin anahtarı beklenir. Tümü kapalı başlar. Bildirilen **21 araç kaydından** yalnız beşine izin verilebilir.
 - **Kenet Studio → Arayüz boyutu** anahtarını aç. **Çalıştır** ile pakete konan Kenet Faz 0 örneğinin 16 arayüz dosyasını ölç. Diğer iki kontrol, modülleri ve bağımlılık kilidini inceler. Kendi diskinden proje seçemezsin.
 - **Atlas** ve **Pusula** aynı Memory MCP yazılımını kullanan ayrı örnek projelerdir. Gerçek hesap içermezler. Yalnızca seçtiğin örneğin açık görev sayısı okunabilir.
 - **Tüm izinleri kaldır** ile çağrıları durdur. Pencereyi kapatıp yeniden açtığında izinler boş olmalı. Bir oturum en fazla 15 dakika ve toplam 20 denemedir. Pencereyle temas 60 saniye kesilirse yetki düşer. İptal, gönderilmiş okumayı geri alamaz; geç yanıtı engeller.
@@ -50,13 +78,15 @@ Bu sürümde **yayıncı imzası yok**. SHA-256 bir dosya bütünlüğü kontrol
 ```text
 Gömülü arayüz → Tauri / Rust → özel stdin ve stdout → Masaüstü yardımcısı
                                                       ├─ Core → Studio, Atlas, Pusula, saatler (stdio MCP)
-                                                      └─ Bağlantılar → SQLite + isteğe bağlı HTTP keşfi
+                                                      └─ Bağlantılar → SQLite + onaylı yerel MCP (HTTP)
 ```
 
 - [Tauri yapılandırması](src-tauri/tauri.conf.json) yalnızca yerel ana pencereye `panel` komutunu verir. Dış sayfalara gezinme ve yeni pencere açma kapalıdır. `https://ipc.localhost` WebView2 içindeki Tauri protokolüdür; bilgisayarda dinleyen bir HTTP sunucusu değildir.
-- [Rust köprüsü](src-tauri/src/bridge.rs) yalnızca paketlenmiş Node’u sabit giriş dosyasıyla çalıştırır. Ortamı temizler ve kullanıcı veri dizinini Tauri’den alır. [Yardımcı süreç](worker.mjs) oturum, tarama, izin, iptal, tek okuma ve bağlantı işlemleri için kapalı şemalar kullanır. Pencereden URL, dosya yolu, komut veya serbest araç argümanı almaz. Bekleyen okuma iptali engellemez. Pencere kapanırken kanal kapanır ve Core durur.
+- [Rust köprüsü](src-tauri/src/bridge.rs) yalnızca paketlenmiş Node’u sabit giriş dosyasıyla çalıştırır. Ortamı temizler ve kullanıcı veri dizinini Tauri’den alır. [Yardımcı süreç](worker.mjs) oturum, tarama, izin, iptal, tek okuma ve bağlantı işlemleri için kapalı şemalar kullanır. Pencereden URL, dosya yolu, komut veya serbest araç argümanı almaz. Yalnızca örnek istendiğinde ek bir sabit MCP süreci başlatılabilir; kayıtlı HTTP sunucularını Kenet başlatmaz. Bekleyen okuma iptali engellemez. Pencere kapanırken kanal kapanır ve Core durur.
 - [Bağlantı yöneticisi](connections.mjs), sınanan ayarları bir kerelik onaya bağlar. Onay aynı pencere ve kapsam sürümüne aittir. Kalıcı yazım başarılı olmadan katalog değişikliği yayımlanmaz. [Saat profili](clock/profile.mjs) kayıtlı bölgeyi sabitler; Core her okumada izin, sunucu ve şemayı, profil ise işlem kimliği, zaman ve sonuç alanlarını kontrol eder.
-- [Yerel keşif istemcisi](discovery.mjs) web arayüzünde değil, yalnızca masaüstü yardımcısındadır. `initialize`, `notifications/initialized` ve tek bir `tools/list` gönderir. Sunucu bir MCP oturum kimliği verdiyse normal çıkışta aynı adres ve kimlikle oturumu sonlandırmayı dener (`DELETE`). `tools/call`, otomatik yeniden deneme, yönlendirme, çerez veya kimlik bilgisi yoktur. Yanıt JSON veya POST üzerinden olay akışı olabilir. Sınırlar: 6 saniye, toplam 256 KiB yanıt gövdesi, tek sayfada 128 benzersiz araç adı (1–128 ASCII harf, rakam, `_`, `-` veya `.`). Saat sınamaları ve yerel keşifler birlikte dakikada 10 ile sınırlıdır.
+- [Yerel MCP istemcisi](discovery.mjs) yalnız masaüstü yardımcısındadır. `initialize`, `notifications/initialized` ve tek `tools/list` ile başlar. Onaydan sonraki yeni ziyarette sunucu bilgisi, protokol, yetenekler ve SDK’dan alınan liste önceki SHA-256 özetiyle karşılaştırılır. Araç sırasının değişmesi bile işlemi durdurabilir. Bu kontrol kimlik doğrulaması değildir.
+- Liste ve çağrı biletleri farklıdır; pencere, kapsam sürümü, bağlantı, hedef ve değerler değiştirilemez. Çağrı bileti ağ işleminden önce tüketilir. İzin, son gönderim noktasında ve sonuç verilmeden önce yeniden kontrol edilir. Uygun istekte aynı taşıma üzerinden **en fazla bir** `tools/call` gönderilir. Sunucu oturum kimliği verdiyse normal çıkışta aynı hedef ve kimlikle oturumu sonlandırmak için `DELETE` denenir; bu bir silme aracı çağrısı değildir.
+- Kayıtlı sunuculara kullanıcı kimlik bilgisi veya çerez iletilmez. Adres yönlendirme, ağda `GET` aboneliği ve otomatik tekrar yok. Yanıt JSON veya POST üzerinden olay akışı olabilir. Ziyaret başına 6 saniye ve toplam 256 KiB yanıt gövdesi; tek sayfada en çok 128 benzersiz ad (1–128 ASCII harf, rakam, `_`, `-` veya `.`). Sınama, örnek başlatma ve elle listeleme toplamda dakikada en çok 10 kez yapılabilir. Onaydan sonraki karşılaştırma ayrıca sayılmaz.
 - [İzin ve kota mantığı](../core/panel.mjs) web paneliyle ortaktır, **oturumları ayrı**. Masaüstü paketinde `core/serve.mjs`, Unix soketi veya dış istemci geçidi yoktur. `core/run.mjs` Linux geliştirme ortamına aittir; bu pencereye bağlanmaz.
 - Boşta her bağlantı için ayrı sunucu çalışmaz. Tarama aynı anda en çok iki, tek okuma bir MCP süreci kullanır. Örnek grafik dosyaları geçici dizinde oluşturulur ve işlem bitiminde kaldırılır. İzinler ve işlem günlüğü bellektedir. WebView2 kendi sistem önbelleğini oluşturabilir. Bu tasarım kötü amaçlı yerel yazılıma karşı bir güvenlik sınırı değildir.
 
@@ -66,7 +96,7 @@ Gömülü arayüz → Tauri / Rust → özel stdin ve stdout → Masaüstü yard
 
 Windows işçisi paketi hazırlar, gerçek MCP süreçlerini ve Rust köprüsünü sınar, kilitli bağımlılıklarla Türkçe NSIS kurulumunu derler. [Windows denetimi](verify-windows.ps1) geçici GitHub makinesinde kurulumu yapar, **kurulan** kaynaklardan testleri tekrarlar, uygulamayı başlatır ve Core durumunun yüklendiğini pencere başlığından kontrol eder. Uygulamanın normal kapandığını, bağlantı dosyasının kullanıcı dizininde oluştuğunu ve yardımcı sürecin sonlandığını kontrol etmeden arşivi yüklemez.
 
-[Alfa 2 · Windows doğrulaması](https://github.com/thesyntax1/Kenet/actions/runs/49601056637/job/152744166243) 11 dakika 59 saniyede geçti: `windows-2025`, kurulum öncesi ve sonrası [13 paket testi](checks.mjs), 2 Rust testi ve kurulu uygulamanın açılış/kapanış denetimi. Bu, kullanıcının bilgisayarında veya Windows 10/11’in her donanımında doğrulama anlamına gelmez.
+[Alfa 3 · Windows doğrulaması](https://github.com/thesyntax1/Kenet/actions/runs/49608246962/job/152770088227) 7 dakika 3 saniyede geçti: `windows-2025`, kurulum öncesi ve sonrası [23 paket testi](checks.mjs), 2 Rust testi ve kurulu uygulamanın açılış/kapanış denetimi. Bu, kullanıcının bilgisayarında veya Windows 10/11’in her donanımında doğrulama anlamına gelmez.
 
 **Sadece geliştirme için:** Windows x64 üzerinde resmî Node.js **24.24.0** dağıtımı (`LICENSE` dahil), npm, Rust MSVC, Visual Studio C++ Build Tools, Windows SDK ve WebView2 gerekir. İş akışındaki sürümler referanstır. Depo kökünden:
 
