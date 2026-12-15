@@ -98,6 +98,18 @@ Windows işçisi paketi hazırlar, gerçek MCP süreçlerini ve Rust köprüsün
 
 [Alfa 3 · Windows doğrulaması](https://github.com/thesyntax1/Kenet/actions/runs/49608246962/job/152770088227) 7 dakika 3 saniyede geçti: `windows-2025`, kurulum öncesi ve sonrası [23 paket testi](checks.mjs), 2 Rust testi ve kurulu uygulamanın açılış/kapanış denetimi. Bu, kullanıcının bilgisayarında veya Windows 10/11’in her donanımında doğrulama anlamına gelmez.
 
+### İsteğe bağlı kurulum testi · Atlas
+
+[Atlas test raporu](https://github.com/thesyntax1/Kenet/actions/runs/49615297062) (`8da9b63`, deneme 1) **GitHub’ın geçici Windows makinesinden** geldi. Asistan sonucu aynı sohbetten GitHub üzerinden okudu. Bu bir kurulum testi, kişisel bilgisayara uzak erişim değil. Kendi bilgisayarında Kenet’i açtığında araç sonuçları GitHub’a veya sohbete gönderilmez.
+
+- [İş akışını](../.github/workflows/kenet-windows.yml) tetikleyen bir dal gönderiminde son commit mesajı `[kenet-atlas]` ve bir boşlukla başlarsa ek test yalnız ilk denemede çalışır. Varsayılan dal, olağan gönderimler, elle başlatma ve yeniden çalıştırma bu testi seçmez. Mesajdan araç veya argüman alınmaz.
+- [Test istemcisi](checks.mjs), diğer testlerden ayrı bir oturumda **kurulan** `node.exe` ve Kenet yardımcısıyla özel kanal üzerinden konuşur. Yalnız `atlas__open_nodes` izni verir. Gerçek Memory MCP sunucusu o oturum için rastgele üretilmiş **sentetik** açık görev sayısını okur. Başka pencere kimliğiyle istek, Pusula’ya erişim, aynı işlemin tekrarı ve izin kaldırıldıktan sonra yeni çağrı reddedilmelidir.
+- Yardımcı kapandığında testten yalnızca doğrulanmış bir tam sayı (1–99) çıkar. Kurulum ve ayrı pencere denetimi de geçince çalışma özetine ve GitHub denetim bildirimine sayı, commit SHA’sı, çalıştırma ve deneme numarası yazılır. Yalnızca başarılı işte, beklenen kimliklerle eşleşen **tek** bildirimi sonuç kabul et. Rapor depoya erişimi olanlarca görülebilir; gerçek hesap verisi için kullanılmaz.
+
+`8da9b63` ile üretilen kurulum, ilk Alfa 3 arşivinden ayrı bir derlemedir. [Proje hafızasında](../PROJECT_MEMORY.md) her derlemenin kendi SHA-256 değeri var. Daha sonra geçici Memory klasörü için eklenen temizleme düzeltmesi (`cb5667d`) yalnız kaynakta; bu iki kuruluma dahil değil.
+
+### Yerel derleme
+
 **Sadece geliştirme için:** Windows x64 üzerinde resmî Node.js **24.24.0** dağıtımı (`LICENSE` dahil), npm, Rust MSVC, Visual Studio C++ Build Tools, Windows SDK ve WebView2 gerekir. İş akışındaki sürümler referanstır. Depo kökünden:
 
 ```powershell

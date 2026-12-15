@@ -59,6 +59,10 @@ npm run demo -- open_nodes Güney    # beklenen: forbidden, çıkış 2
 - MCP bağlantısını onu kullanacak uygulama başlatır. Bir sunucu çalıştırmak, o sunucuyu başka bir uygulamanın araçları arasına kaydetmez. [1](https://modelcontextprotocol.io/docs/2026-07-28/learn/architecture)
 - Arena API ayrı bir anahtar ve kullanıma göre ücretlendirilen bir istemci yolu sunar; bu deneyde kullanılmadı. Web oturumunu otomatikleştirme, çerez aktarma, sayfayı gömme veya belgelenmemiş uçlara bağlanma da çözüm olarak seçilmedi. [5](https://platform.arena.ai/docs/api) [1](https://help.arena.ai/articles/5629909088-terms-of-use)
 
+## Daha sonraki Windows deneyi neyi değiştirdi?
+
+[Kurulu Kenet’teki Atlas deneyi](https://github.com/thesyntax1/Kenet/actions/runs/49615297062) başka bir bulut makinesinde çalıştı. Etkin sohbetten yapılan dal gönderimi GitHub Actions işini başlattı; asistan doğrulanmış sentetik sayıyı GitHub denetiminden okudu. Kullanıcı sonuç taşımadı. [Bu yol](../../desktop/README.md) bir yazılım testi; Kenet’i Arena’nın araç menüsüne kaydetmiyor, kapalı sohbeti uyandırmıyor ve kullanıcının bilgisayarını eşleştirmiyor. Arena’nın [deneysel tarayıcısı](https://help.arena.ai/articles/5347723454-arena-experiments-browser-use-in-agent-arena) da kullanıcının masaüstünde değil, ajanın çalışma ortamında açılıyor.
+
 **Öneri:** Gerçek hesap bağlantısını beklet. Önce Arena’dan desteklenen yöntemi doğrula. Ardından yalnızca ayrı onayla, başka cihazda tek zararsız okuma, yanlış cihaz ve kapsam reddi, iptal ve sonucun aynı sohbete dönüşünü sına. Önizlemeyi kalıcı bir hizmet veya hesap taşıyıcısı kabul etme.
 
 ### Arena’ya sorulabilecek soru (gönderilmedi)
