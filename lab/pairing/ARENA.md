@@ -4,6 +4,8 @@
 
 [Arena kullanım koşulları §16.4](https://help.arena.ai/articles/5629909088-terms-of-use) genel sorular için `privacy@arena.ai` adresini veriyor. Bu adresin bağlantı başvurularını aldığı doğrulanmadı. Metin doğru ekibe yönlendirme de istiyor. Depo, hesap, anahtar, ekran görüntüsü veya günlük eklemeye gerek yok.
 
+[İzin provası panelinde](README.md) **Taslağı gör** ile metni inceleyebilir, **E-postada aç** ile bir ileti oluşturabilirsin. E-posta uygulaman açılmazsa **Metni kopyala** ile gövdeyi al. Panel iletiyi göndermez; gönderip göndermemek sana kalmış.
+
 **Subject:** Custom MCP connectors for Agent Mode on the Arena website
 
 ```text
