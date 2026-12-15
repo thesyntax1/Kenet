@@ -44,12 +44,13 @@ function start(t) {
   child.on('close', () => {
     for (const item of replies.values()) item.reject(Error('Core yanıt vermeden kapandı.'));
   });
+  const assertClean = () => assert.deepEqual(readdirSync(dir), [], 'Geçici grafik işlem sonunda silinmeli');
   t.after(async () => {
     child.stdin.end();
     try {
       assert.deepEqual(await exit, [0, null], diagnostics);
       assert.equal(diagnostics, '');
-      assert.deepEqual(readdirSync(dir), [], 'Geçici grafik kapanışta silinmeli');
+      assertClean();
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
   const owner = keys(24);
@@ -58,7 +59,7 @@ function start(t) {
     replies.set(++n, { resolve, reject, owner: command.owner, operation: command.operation });
     child.stdin.write(`${n}\t${JSON.stringify(command)}\n`);
   });
-  return { send, child, owner };
+  return { send, child, owner, assertClean };
 }
 
 test('Paket kendi Node sürümünü, yerel arayüzü ve yalnızca gerekli bileşenleri taşır', () => {
@@ -134,7 +135,7 @@ test('Gerçek paket: beş hedefte 20 doğrulanmış okuma, yinelenen işlem ve 2
 });
 
 test('Önceki izni veya pencereyi devralmaz, sürmekte olan okumanın önüne iptal geçer', async t => {
-  const { send } = start(t);
+  const { send, assertClean } = start(t);
   const old = (await send('baslat')).state.revision;
   const { revision } = (await send('izin', { route: atlas, revision: old })).state;
   assert.equal((await send('cagir', { route: atlas, revision: old, operation: keys(16) })).error, 'changed');
@@ -145,6 +146,7 @@ test('Önceki izni veya pencereyi devralmaz, sürmekte olan okumanın önüne ip
   const result = await pending;
   assert.equal(result.error, 'changed');
   assert.equal(result.report, undefined);
+  assertClean(); // Do not defer cleanup until a later scan or application exit.
   const scanned = await send('tara');
   assert.equal((await send('izin', { route: pusula, revision: scanned.state.revision })).state.mode, 'mine');
   const other = { owner: keys(24) };

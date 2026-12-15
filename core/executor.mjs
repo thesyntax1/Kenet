@@ -28,6 +28,14 @@ export function verifyList(source, { tools, nextCursor }) {
   return found;
 }
 
+// On a failed handshake the SDK starts closing the transport before rejecting
+// connect(). A second close would otherwise return before the child exits.
+// Share that first close so finally can remove even a Windows child's cwd.
+class SingleUseStdio extends StdioClientTransport {
+  #closing;
+  close() { return this.#closing ??= super.close(); }
+}
+
 // One fresh process per scan or call. An idle connection costs no worker.
 // Re-discover on the very same transport that will execute the operation.
 export async function examine(source, { entry, signal: cancel, authorize } = {}) {
@@ -48,7 +56,7 @@ export async function examine(source, { entry, signal: cancel, authorize } = {})
       Object.assign(resources.profile.env, { SYSTEMROOT: system, WINDIR: system, PATHEXT: '.EXE' });
     }
     client.setNotificationHandler('notifications/tools/list_changed', () => changed.abort());
-    await client.connect(new StdioClientTransport(resources.profile), options);
+    await client.connect(new SingleUseStdio(resources.profile), options);
     const info = client.getServerVersion();
     ensure(info?.name === source.identity.name && info.version === source.identity.version &&
       client.getServerCapabilities()?.tools, 'incompatible');

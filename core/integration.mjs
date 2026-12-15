@@ -12,6 +12,7 @@ import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { server } from '../lab/memory/fixture.mjs';
 import { connect, request } from './client.mjs';
 import { nonce, operationKey, revisionKey } from './contract.mjs';
+import { examine } from './executor.mjs';
 import { openGateway } from './gateway.mjs';
 import { dashboard } from './http.mjs';
 import { Core } from './manager.mjs';
@@ -164,6 +165,22 @@ test('Özel stdio geçidi: izin olmadan boş, canlı liste bildirimi, eski liste
   assert.deepEqual(core.scope().routes, []);
   assert.deepEqual((await list()).tools, []);
   assert.equal((await run(['cagir', size], 2)).error, 'forbidden');
+});
+
+test('Bağlantı kurulurken iptal: kaynakları temizlemeden önce gerçek stdio süreci kapanır', async t => {
+  const events = [];
+  const cancel = new AbortController();
+  const connect = Client.prototype.connect;
+  t.mock.method(Client.prototype, 'connect', function (...args) {
+    this.onclose = () => events.push('close');
+    const pending = connect.apply(this, args);
+    cancel.abort();
+    return pending;
+  });
+  const studio = profiles()[0];
+  const source = { ...studio, prepare: () => ({ ...studio.prepare(), dispose: () => events.push('dispose') }) };
+  await assert.rejects(examine(source, { signal: cancel.signal }), /cancelled/);
+  assert.deepEqual(events, ['close', 'dispose']);
 });
 
 test('Beklenmeyen sunucu kimliği veya liste değişimi gerçek araç çağrısından önce durur', async t => {

@@ -31,6 +31,7 @@ try {
         Start-Sleep -Milliseconds 250
         $app.Refresh()
         if ($app.HasExited) { throw 'Kenet açılış sırasında kapandı.' }
+        if ($app.MainWindowTitle -eq 'Kenet · Bağlantı kesildi') { throw 'Pencere açıldı ancak Core yanıt vermedi.' }
     } until ($app.MainWindowTitle -eq 'Kenet · Araç merkezi' -or [DateTime]::UtcNow -ge $limit)
     if ($app.MainWindowTitle -ne 'Kenet · Araç merkezi') { throw 'Ana pencere Core durumunu doğrulayamadı.' }
     if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(15000) -or $app.ExitCode -ne 0) {
@@ -47,3 +48,4 @@ if (Get-Process -Name node -ErrorAction SilentlyContinue | Where-Object { $_.Pat
 $hash = (Get-FileHash -LiteralPath $setup.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hash  $($setup.Name)" | Set-Content -LiteralPath (Join-Path $bundle 'SHA256SUMS.txt') -Encoding ascii
 "Kenet Windows x64 · $($setup.Name) · SHA-256: $hash" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+Write-Host "::notice::Kenet Windows x64 · Kurulum dosyasının SHA-256 değeri: $hash"

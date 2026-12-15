@@ -1,0 +1,18 @@
+{
+  "problemMatcher": [
+    {
+      "owner": "kenet-tests",
+      "pattern": [{
+        "regexp": "^\\s*((?:✖ (?!failing tests)|test at .{0,140}checks\\.mjs:|AssertionError\\b|test tests::\\w+ \\.\\.\\. FAILED).{0,240})",
+        "message": 1
+      }]
+    },
+    {
+      "owner": "kenet-build",
+      "pattern": [{
+        "regexp": "^\\s*((?:error(?:\\[E[0-9]+\\])?:|Error[ :]|failed to |thread .{1,100} panicked at |= help: message:|Kenet uygulama yapılandırması derlenemedi:).{0,460})",
+        "message": 1
+      }]
+    }
+  ]
+}

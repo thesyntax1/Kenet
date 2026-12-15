@@ -37,6 +37,8 @@ jobs:
           node-version: '24.24.0'
           architecture: x64
           package-manager-cache: false
+      - name: Sınama ve derleme hatalarını GitHub denetiminde göster
+        run: Write-Host '::add-matcher::desktop/ci-errors.json'
       - name: Rust MSVC
         run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --no-self-update
       - name: Tauri CLI
@@ -55,7 +57,13 @@ jobs:
       - name: Windows kurulum programı oluştur
         run: npm run bundle
       - name: Geçici Windows makinesinde kur, sınamaları tekrarla ve pencereyi doğrula
-        run: ./verify-windows.ps1
+        run: |
+          try { & '.\verify-windows.ps1' }
+          catch {
+            $line = $_.InvocationInfo.ScriptLineNumber
+            Write-Host "::error file=desktop/verify-windows.ps1,line=$($line)::Windows kurulum veya pencere sınaması başarısız."
+            throw
+          }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: Kenet-Windows-x64
