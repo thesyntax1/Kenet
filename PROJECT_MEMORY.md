@@ -1,11 +1,11 @@
 # Kenet · Proje hafızası
 
-**Yapay zekân, araçların, kontrol sende.** Bu dosya kararları ve doğrulama sınırlarını taşır; kullanıcı verisi, test kodu, oturum sırrı veya sohbet dökümü içermez. [Tarayıcı deneyi](README.md) · [Bağımsız MCP fizibilitesi](lab/memory/README.md) · [Kenet Studio: geliştirici araçları](lab/studio/README.md)
+**Yapay zekân, araçların, kontrol sende.** Bu dosya kararları ve doğrulama sınırlarını taşır; kullanıcı verisi, test kodu, oturum sırrı veya sohbet dökümü içermez. [Core: araç merkezi](core/README.md) · [Tarayıcı deneyi](README.md) · [Bağımsız MCP fizibilitesi](lab/memory/README.md) · [Kenet Studio: geliştirici araçları](lab/studio/README.md)
 
 ## Hedef ve sınırlar
 
 - Hedef, mevcut Arena Agent deneyimini kullanan, düşük donanımda çalışabilen Türkçe bir masaüstü araç ve hesap yöneticisi. Model bulutta çalışacak. Kullanıcı, izin verdiği araçların sonuçlarını sohbete tek tek taşımayacak.
-- Yerel ve uzak MCP, bir hizmette birden fazla hesap, proje bazlı yetkiler, geri alma ve işlem geçmişi uzun vadeli hedefler. Şu an **yalnızca Faz 0** var; gerçek hizmet veya hesap bağlı değil.
+- Yerel ve uzak MCP, bir hizmette birden fazla hesap, proje bazlı yetkiler, geri alma ve işlem geçmişi uzun vadeli hedefler. Faz 0 deneylerinden sonra **Faz 1’in ilk salt okunur yöneticisi** çalışıyor. Gerçek hizmet veya kullanıcı hesabı bağlı değil.
 - Supabase üzerinden aktarım, tarayıcı çerezi kopyalama, kişisel bilgisayarda herkese açık port, sınırsız komut çalıştırma, belgelenmemiş oturum erişimi ve ayrı ücretli model API’si bu yolun parçası değil.
 - Bir katalogda araç olması onu yetkilendirmez. Bir MCP sunucusunu başlatabilmek de onu Arena’nın araç listesine eklemez. Kimlik, seçili hesap, kapsam, girdiler ve tekrar deneme kuralları yalnızca model kararına bırakılmamalı.
 
@@ -18,7 +18,8 @@
 | 0.3.0 (`8f94307`) | İzinli araç keşfi: test kodu, HEX renk ve zar. `npm run tools` gerçek `tools/list` alır; `npm run request -- renk` gibi bir çağrı sonucu doğrular. | Yalnızca üç sabit sentetik araç. Bu, genel bir MCP eklenti sistemi veya serbest dilde model yönlendirmesi değil. |
 | 0.4.0 (`2961fc4`) | `npm run listen -- --all` yalnızca bir sonraki izni bekler; kısa kesintide sekme önce aynı isteğin durumunu kontrol eder. `npm run status` bağlantı ve alındı durumunu gösterir. | Dinleyici en fazla dört dakika bekler, tek izinle sınırlıdır. Tekrar koruması aynı işlem kimliği, veri klasörü ve sınırlı süre için geçerlidir. |
 | [v0.5 fizibilitesi](lab/memory/README.md) (`fe6fd56`) | Bu sohbette asistan, depodaki ayrı deney komutuyla yayımlanmış Memory MCP sunucusunu çalıştırdı. Dokuz araç arasından yalnız `open_nodes` çağrıldı. Kullanıcı sonucu sohbete taşımadı. | Ayrı süreç, aynı bulut makinesi. Masaüstü bağlantısı veya Arena araç menüsüne kayıt değil. Tarayıcı uygulaması ve ZIP hâlâ v0.4.0. |
-| [Studio · araç seti 01](lab/studio/README.md) | Üç salt okunur geliştirici aracı: arayüz boyutu, modül haritası, bağımlılık kilidi. Panelde tek veya toplu kontrol ve JSON indirme. Asistan aynı çalışma alanında güncel raporu kopyalama gerekmeksizin aldı. | Yalnızca Kenet Faz 0’ın belirlenmiş 18 proje dosyası. Gerçek proje ölçümü, ancak bir kullanıcı hesabı, başka cihaz veya dış ağ deneyi değil. |
+| [Studio · araç seti 01](lab/studio/README.md) (`13c165e`) | Üç salt okunur geliştirici aracı: arayüz boyutu, modül haritası, bağımlılık kilidi. Panelde tek veya toplu kontrol ve JSON indirme. Asistan aynı çalışma alanında güncel raporu kopyalama gerekmeksizin aldı. | Yalnızca Kenet Faz 0’ın belirlenmiş 18 proje dosyası. Gerçek proje ölçümü, ancak bir kullanıcı hesabı, başka cihaz veya dış ağ deneyi değil. |
+| [Core · Faz 1 başlangıcı](core/README.md) | Tek panel ve yerel stdio MCP geçidiyle Studio + iki ayrı Memory örnek projesi. İzinli araç keşfi, sağlık kontrolü, tam hedef seçimi ve iptal. | Linux geliştirme ortamı. Beş izin adayı, tümü varsayılan olarak kapalı. Hesap eşleştirmesi, Windows istemcisi veya Web Agent’a doğrudan kayıt değil. |
 
 Canlı v0.2 kontrolü: 2/2 sonuç alındı. Son kayıt `sequence=2`, `stage=matched`; kod, özet ve bekleyen istek süresi alanları boştu. Test değerleri proje hafızasına aktarılmadı. Bu sonuç yalnızca açık tarayıcı sekmesi → önizleme sunucusu → stdio MCP istemcisi yolunu doğrular.
 
@@ -42,7 +43,18 @@ Studio ölçümü: 16 arayüz dosyası 180.770 bayt (176,5 KiB), yazı tipleri 1
 
 Studio doğrulaması: Node 22.22.3 üzerinde depoda ve temiz kurulumda **12/12** test, aynı stdio oturumunda **20/20** okuma. Geçici kopyada kapsam dışına giden sembolik bağlantı, bilinmeyen içe aktarım, döngü ve sürüm uyuşmazlığı raporlandı. Dosyalar düzeltildiğinde aynı oturumda bulgular kalktı. Chromium 158 ile üç görünüm 33 ekran genişliğinde denetlendi. **20/20** tek araç yenilemesi, toplu ölçüm, JSON indirme, 12 kayıt sınırı, hızlı çift tıklama ve ölçüm hatasında eski raporu koruma sınandı. Kök projenin **60/60** testi geçti. Studio, v0.4 paketine eklenmemiş ayrı bir çalışmadır.
 
-## Mimari kararlar
+## Güncel adım · Kenet Core
+
+`kenet-core` sürümü `0.1.0-alpha.1` ayrı bir bileşendir. [Kurulum ve komutlar](core/README.md): Linux’ta Node 24.2+, kök ve `lab/memory` bağımlılıkları; depo kökünden `node core/serve.mjs` (panel 4323). `node core/run.mjs liste`, `ara <sorgu>`, `cagir <bağlantı__araç>` aynı kullanıcıya ait yerel stdio geçidine gider. İzin yalnızca Core panelinden açılır. İstemci komutunun sonucu doğrudan okuması mümkündür; kullanıcı sonuç yapıştırmaz. Paneldeki **Çalıştır** ayrı bir çağrıdır. Tek başına izin vermek aracı çağırmaz veya sohbeti uyandırmaz.
+
+- Studio gerçek Kenet dosyalarını ölçer. Atlas ve Pusula, Memory MCP 2.2.3 üzerinde ayrı **sentetik** projelerdir. İki sunucu uygulaması, üç bağlantı, 3+9+9=21 araç kaydı. Beş tam hedefe izin verilebilir; diğer 16 kayıt geçide çıkmaz. `open_nodes` tek başına belirsizdir, tek proje açıkken de tahmin yapılmaz. `atlas__open_nodes` ve `pusula__open_nodes` bağlantıyı ve sabit okuma argümanını seçer. Sunucu kendi yetkisini tanımlayamaz.
+- Panel ile yerel geçit tek izin durumu kullanır. İzin değişince MCP listesi değişikliği bildirilir. En fazla 15 dakika, 20 deneme, 60 saniye sekme teması kesintisi, bir eşzamanlı işlem. Her okumadan önce aynı alt süreçte kimlik, ping ve `tools/list` denetlenir. İzin değişirse geç sonuç döndürülmez. Bozuk bağlantı kendi izinlerini kaybeder; tarama düzelince otomatik açılmaz. Genel komut, serbest yol, URL, kalıcı sır veya harici aracı yoktur.
+- Depoda ve iki kilit dosyasından temiz kurulumda Node 24.24.0 ile **17/17** Core testi, her kurulumda farklı alt süreçlerle **20/20** karışık okuma, 21. istekte ret. Depodaki son seride süreç kurma ve kapatma dahil en az/ortalama/en çok **207/232/279 ms**. Aynı makinede eşzamanlı başka testlerle çalışan temiz kopyada **264/361/572 ms**. Eski deneyler: Faz 0 **60/60**, Studio **12/12**, Memory **8/8**. v0.4 kaynak paketi değişmedi.
+- [Ölçek testi](core/scale.mjs): tek sağlayıcı, 100 farklı sentetik profil, gerçek stdio süreçleriyle **100/100** keşif. İlk tarama **11,887 s**, son tarama **12,938 s**, en fazla iki eşzamanlı tarama. Yalnızca seçilen iki profil listelendi, **2/2** hedefli okuma, iptalden sonra boş liste. Bu **100 farklı hizmet, 100 gerçek hesap veya eski bilgisayardaki hız** anlamına gelmez.
+- Chromium 158 ile geçici test panelinde izinli/kapalı durumlar 47 ekran genişliğinde denetlendi. İkinci sekme engeli, doğru projeye MCP ve panelden okuma, işlem günlüğü, filtreler, çift tıklama, yanıt öncesi iptal, hata sonrası yalnız sorunlu sunucunun devre dışı kalması ve sayfa yenilemesinde iptal gözlendi. Ayrı başlatılan temiz sunucuda Node 22 CLI doğru projelere ulaştı. Aynı sokete ikinci yönetici açılmadı. Kapanışta soket temizlendi ve yeniden başlatmada izin taşınmadı.
+- Kullanıcıya açılan geliştirme önizlemesinde üç bağlantı hazırdı; ilk gerçek CLI `liste` sonucu **boştu**. Test izinleri ve önceki tarayıcı izinleri aktarılmadı. Tarama sonrası Core altında açık araç süreci görülmedi. Tüm olumlu izin testleri izole test oturumlarında yapıldı. Unix soketinin aynı işletim sistemi kullanıcısına açık olması asistan veya kullanıcı kimlik doğrulaması değildir.
+
+## Faz 0 mimari kararları
 
 - İzinli modda yalnızca açık sekme `crypto.getRandomValues` ile yeni örnek üretir. HTTP yüzeyi izin verme, yoklama, yanıt, doğrulama ve iptalle sınırlıdır. İstek başlatma ve alındı işlemleri özel süreçte kalır. İki modun MCP araçları ayrı çalışır.
 - SQLite tek makinedeki iki süreci eşgüdümler. Örnek tek kullanımlıktır. `matched` için hem sekmenin hem de çıktıyı gerçekten alan istemcinin özeti eşleşmelidir. Bilet kimlik doğrulaması değildir; bu tasarım gerçek hesaplar için kullanılamaz.
