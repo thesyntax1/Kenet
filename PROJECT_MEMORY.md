@@ -15,13 +15,15 @@
 | --- | --- | --- |
 | 0.1.0 (`b68ace0`) | Kullanıcı önizlemede tek örnek üretti. Asistan aynı geliştirme ortamında stdio MCP istemcisini çalıştırdı. Kod eşleşti, ikinci okuma reddedildi. | Başlangıç her seferinde tarayıcıdaydı. `/tek` ve `npm run read` ile korunuyor. |
 | 0.2.0 (`36214ca`) | Kullanıcının izinli önizleme sekmesinde asistan iki ayrı `kenet_test_kodu_iste` çağrısı yaptı. Aynı izinle 1. ve 2. istek farklı kodlar döndürdü. Arada yeni bir kullanıcı işlemi gerekmedi. | İstemci asistanın başlattığı yerel stdio sürecidir. İzin sinyali tek başına sohbeti uyandırmaz. |
-| 0.3.0 | İzinli araç keşfi: test kodu, HEX renk ve zar. `npm run tools` gerçek `tools/list` alır; `npm run request -- renk` gibi bir çağrı sonucu doğrular. | Yalnızca üç sabit sentetik araç. Bu, genel bir MCP eklenti sistemi veya serbest dilde model yönlendirmesi değil. |
+| 0.3.0 (`8f94307`) | İzinli araç keşfi: test kodu, HEX renk ve zar. `npm run tools` gerçek `tools/list` alır; `npm run request -- renk` gibi bir çağrı sonucu doğrular. | Yalnızca üç sabit sentetik araç. Bu, genel bir MCP eklenti sistemi veya serbest dilde model yönlendirmesi değil. |
 
 Canlı v0.2 kontrolü: 2/2 sonuç alındı. Son kayıt `sequence=2`, `stage=matched`; kod, özet ve bekleyen istek süresi alanları boştu. Test değerleri proje hafızasına aktarılmadı. Bu sonuç yalnızca açık tarayıcı sekmesi → önizleme sunucusu → stdio MCP istemcisi yolunu doğrular.
 
 v0.2 mühendislik kontrolü: Node 22.22.3 üzerinde 22/22 test ve kaynak ZIP’inden temiz kurulum geçti. Geçici Chromium 158 tarayıcısı ve ayrı CLI süreçleriyle aynı izinde **20/20** sentetik sonuç eşleşti, 21. istek reddedildi. İkinci sekme, izin kaldırma, sayfa yenileme, kapalı sekme, yanıt vermeyen sekme, hatalı özet ve kayıp alındı senaryoları sınandı. Bu sayılar yerel kontrollü deneydir; gerçek hesap, uzak ağ veya kullanıcı bilgisayarı başarı oranı değildir.
 
 v0.3 mühendislik kontrolü: depoda ve ZIP’ten temiz kurulumda 32/32 test geçti. Aynı stdio bağlantısında `notifications/tools/list_changed` ile boş liste → iki izinli araç → boş liste → farklı tek araç geçişi görüldü. Geçici Chromium sekmesinde kod izni olmadan renk ve zar alındı; kod çağrısı reddedildi. Ayrı izinde üç araç arasında dönüşümlü **20/20** doğrulama, 21. çağrıda ret. Bu sonuçlar sentetik tarayıcı testleridir.
+
+Canlı v0.3 kontrolü: ilk izin sinyali geldi ancak liste sorulduğunda izin kapanmıştı (`closed`, boş liste). Nedeni kesinleşmedi; bu aşamada araç çalışmadı. İkinci denemede geçici, en fazla dört dakika bekleyen bir deney istemcisi önceden açıldı. Yeni izinde MCP liste değişikliği bildirimiyle üç aracı keşfetti. Aynı stdio bağlantısında aynı izin sürümüne bağlı olarak her aracı bir kez çağırdı ve **3/3 doğrulamadan** sonra kapandı. Sekme de üçüncü alındıyı gösterdi. Kullanıcı sonuçları sohbete taşımadı. Deney istemcisi bu denemeye özeldi; depodaki `npm run tools -- --watch` yalnızca listeyi izler, araçları otomatik çalıştırmaz.
 
 ## Mimari kararlar
 
