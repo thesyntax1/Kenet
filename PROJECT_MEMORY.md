@@ -14,7 +14,9 @@
 | Sürüm | Deney | Sınır |
 | --- | --- | --- |
 | 0.1.0 (`b68ace0`) | Kullanıcı önizlemede tek örnek üretti. Asistan aynı geliştirme ortamında stdio MCP istemcisini çalıştırdı. Kod eşleşti, ikinci okuma reddedildi. | Başlangıç her seferinde tarayıcıdaydı. `/tek` ve `npm run read` ile korunuyor. |
-| 0.2.0 | Tek izinli sekme, `npm run request` çağrıldığında yeni bir kod üretip doğruluyor. Açık sekme dışında otomatik çalışan üretici yok. | `kenet_test_kodu_iste` yalnızca deney sunucusuyla aynı ortamda çalışan stdio sürecinde. Sohbeti uyandırmaz. |
+| 0.2.0 (`36214ca`) | Kullanıcının izinli önizleme sekmesinde asistan iki ayrı `kenet_test_kodu_iste` çağrısı yaptı. Aynı izinle 1. ve 2. istek farklı kodlar döndürdü. Arada yeni bir kullanıcı işlemi gerekmedi. | İstemci asistanın başlattığı yerel stdio sürecidir. İzin sinyali tek başına sohbeti uyandırmaz. |
+
+Canlı v0.2 kontrolü: 2/2 sonuç alındı. Son kayıt `sequence=2`, `stage=matched`; kod, özet ve bekleyen istek süresi alanları boştu. Test değerleri proje hafızasına aktarılmadı. Bu sonuç yalnızca açık tarayıcı sekmesi → önizleme sunucusu → stdio MCP istemcisi yolunu doğrular.
 
 v0.2 mühendislik kontrolü: Node 22.22.3 üzerinde 22/22 test ve kaynak ZIP’inden temiz kurulum geçti. Geçici Chromium 158 tarayıcısı ve ayrı CLI süreçleriyle aynı izinde **20/20** sentetik sonuç eşleşti, 21. istek reddedildi. İkinci sekme, izin kaldırma, sayfa yenileme, kapalı sekme, yanıt vermeyen sekme, hatalı özet ve kayıp alındı senaryoları sınandı. Bu sayılar yerel kontrollü deneydir; gerçek hesap, uzak ağ veya kullanıcı bilgisayarı başarı oranı değildir.
 
