@@ -8,7 +8,7 @@ Bu, [Kenet Core](../core/README.md) için Türkçe bir masaüstü penceresi. Bil
 
 ## Kurulum dosyasını alma
 
-1. GitHub’da **Actions → Kenet Windows x64** sayfasına git. Doğru dal ve commit için **başarılı** çalıştırmayı aç. [İş akışı](../.github/workflows/kenet-windows.yml) ilk kez GitHub’a gönderildiğinde de tetiklenir. Henüz gönderilmemiş bir dal için indirilecek dosya yoktur.
+1. Depoya erişimi olan GitHub hesabınla **Actions → Kenet Windows x64** sayfasına git. Doğru dal ve commit için **başarılı** çalıştırmayı aç. [Bu alfanın ilk başarılı derlemesi](https://github.com/thesyntax1/Kenet/actions/runs/49589192925) `c71bc33` kodunu kullanır. Arşiv süresi dolduysa daha yeni başarılı bir çalıştırma veya yeni bir derleme gerekir.
 2. **Artifacts → Kenet-Windows-x64** arşivini indir ve aç. İçinde `Kenet_…_x64-setup.exe` ve `SHA256SUMS.txt` bulunur. Bunlar yedi gün saklanır. `kenet-faz0.zip` eski tarayıcı deneyinin kaynaklarıdır, Windows kurulumu değildir.
 3. İstersen dosyanın bulunduğu klasörde PowerShell ile `Get-FileHash .\*_x64-setup.exe -Algorithm SHA256` çalıştır. Değeri aynı çalıştırmanın GitHub özetindeki SHA-256 ile karşılaştır. Farklıysa çalıştırma.
 4. Yalnızca güvendiğin derlemenin kurulumunu aç. Hedef geçerli kullanıcıdır; Kenet’i Başlat menüsünden açabilirsin. Kaldırmak için Windows’un **Ayarlar → Uygulamalar** bölümünü kullan.
@@ -38,9 +38,9 @@ Gömülü arayüz → Tauri / Rust → özel stdin ve stdout → Kenet Core
 
 ## Derleme ve doğrulama
 
-**GitHub Actions:** İş akışı dosyasını veya `desktop/` altındaki kodu değiştiren dal gönderimlerinde otomatik çalışır. İş akışı varsayılan dala girdikten sonra **Run workflow** ile dal seçerek elle de başlatılabilir. Özel depoda Windows çalıştırmaları Actions kotası tüketebilir. İş akışı yalnızca depoyu okur; GitHub Release yayımlamaz ve kullanıcı bilgisayarında hiçbir şey çalıştırmaz.
+**GitHub Actions:** [İş akışı](../.github/workflows/kenet-windows.yml) kendi dosyasını veya `desktop/` altındaki kodu değiştiren dal gönderimlerinde otomatik çalışır. İş akışı varsayılan dala girdikten sonra **Run workflow** ile dal seçerek elle de başlatılabilir. Özel depoda Windows çalıştırmaları Actions kotası tüketebilir. İş akışı yalnızca depoyu okur; GitHub Release yayımlamaz ve kullanıcı bilgisayarında hiçbir şey çalıştırmaz.
 
-Windows işçisi paketi hazırlar, gerçek MCP süreçlerini ve Rust köprüsünü sınar, kilitli bağımlılıklarla Türkçe NSIS kurulumunu derler. [Windows denetimi](verify-windows.ps1) geçici GitHub makinesinde kurulumu yapar, **kurulan** kaynaklardan testleri tekrarlar, uygulamayı başlatır ve Core durumunun yüklendiğini pencere başlığından kontrol eder. Kapanışı ve yardımcı sürecin sonlandığını kontrol etmeden dosyayı yayıma hazırlamaz. Bu adımların tanımlanmış olması başarılı bir Windows çalıştırması anlamına gelmez.
+Windows işçisi paketi hazırlar, gerçek MCP süreçlerini ve Rust köprüsünü sınar, kilitli bağımlılıklarla Türkçe NSIS kurulumunu derler. [Windows denetimi](verify-windows.ps1) geçici GitHub makinesinde kurulumu yapar, **kurulan** kaynaklardan testleri tekrarlar, uygulamayı başlatır ve Core durumunun yüklendiğini pencere başlığından kontrol eder. Kapanışı ve yardımcı sürecin sonlandığını kontrol etmeden arşivi yüklemez. Bu adımlar `c71bc33` için GitHub’ın `windows-2025` makinesinde geçti. Bu sonuç Windows 10/11’de her donanımda sorunsuz çalışacağı anlamına gelmez.
 
 **Sadece geliştirme için:** Windows x64 üzerinde resmî Node.js **24.24.0** dağıtımı (`LICENSE` dahil), npm, Rust MSVC, Visual Studio C++ Build Tools, Windows SDK ve WebView2 gerekir. İş akışındaki sürümler referanstır. Depo kökünden:
 
