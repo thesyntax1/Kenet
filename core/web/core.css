@@ -389,6 +389,31 @@ dialog::backdrop {background:#18264660;backdrop-filter:blur(3px)}
   .filters {gap:6px}
   .filter {padding-inline:6px;gap:5px}
 }
+/* Keep the last tool and the revoke button in reach on short laptop displays. */
+@media (min-width:941px) and (max-height:880px) {
+  main {padding-bottom:16px}
+  .mast {height:64px}
+  .intro {margin:24px 0 20px}
+  .workspace {margin-top:16px}
+}
+@media (min-width:941px) and (max-height:820px) {
+  .mast {height:clamp(54px,8vh,64px)}
+  h1 {font-size:30px}
+  .intro {margin:clamp(12px,calc(7vh - 32px),25px) 0 clamp(12px,calc(6vh - 27px),22px)}
+  .meta {margin-top:6px}
+  .server {padding-block:clamp(10px,calc(5vh - 22px),18px) 10px;gap:clamp(7px,calc(5vh - 25px),14px)}
+  .sub {padding-top:7px;min-height:26px}
+  .workspace {margin-top:14px}
+  .bar {padding-block:clamp(9px,calc(4vh - 17px),16px)}
+  .columns {height:34px}
+  .inventory {min-height:calc(clamp(54px,10vh - 11px,70px) * 5 + 88px)}
+  #tools li {min-height:clamp(54px,10vh - 11px,70px)}
+  #diagram {height:clamp(92px,calc(26vh - 72px),142px)}
+  .session {padding-block:14px}
+  #hint {margin:5px 0 8px;line-height:1.5;min-height:39px}
+  .session dl>div {min-height:clamp(30px,4.7vh,38px)}
+  #revoke {min-height:36px;margin-top:12px}
+}
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after {transition:none!important;animation:none!important}
 }

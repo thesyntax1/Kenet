@@ -40,6 +40,13 @@ export async function examine(source, { entry, signal: cancel, authorize } = {})
   try {
     signal.throwIfAborted();
     resources = source.prepare();
+    if (process.platform === 'win32') {
+      // The profiles clear the SDK's inherited environment. Keep the Windows
+      // loader's system directory, not the user's shell or search path.
+      const system = process.env.SystemRoot;
+      ensure(system, 'runtime');
+      Object.assign(resources.profile.env, { SYSTEMROOT: system, WINDIR: system, PATHEXT: '.EXE' });
+    }
     client.setNotificationHandler('notifications/tools/list_changed', () => changed.abort());
     await client.connect(new StdioClientTransport(resources.profile), options);
     const info = client.getServerVersion();

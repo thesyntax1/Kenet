@@ -1,3 +1,5 @@
+import { desktop, request } from './transport.js';
+
 const $ = id => document.getElementById(id);
 const dialog = document.querySelector('dialog');
 const clock = new Intl.DateTimeFormat('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -5,7 +7,6 @@ const number = new Intl.NumberFormat('tr-TR', { maximumFractionDigits: 1 });
 const normalize = text => text.trim().toLocaleLowerCase('tr-TR').replaceAll('ı', 'i').normalize('NFD').replace(/\p{M}/gu, '');
 const random = size => [...crypto.getRandomValues(new Uint8Array(size))].map(x => x.toString(16).padStart(2, '0')).join('');
 const owner = random(24); // Per page, never in storage, URL, markup or the MCP connection.
-const common = { 'X-Kenet-Core': owner };
 const explanations = {
   runtime: 'Bu sunucu Node.js 24 gerektiriyor.', package: 'Memory paketi kurulu değil.',
   incompatible: 'Sunucu kimliği veya araç tanımı beklenenle eşleşmedi.',
@@ -154,9 +155,15 @@ function session() {
   $('access-badge').classList.toggle('on', mine);
   $('duration').textContent = mine ? 'Kalan süre' : 'İzin süresi';
   $('quota').textContent = other ? '—' : `${state.used} / ${state.limits.calls}`;
-  $('hint').textContent = other ? 'Başka bir sekme izinleri yönetiyor. İzinler kapandığında buradan yeni bir oturum açabilirsin.' :
-    mine ? 'Panel ve yerel MCP istemcileri izinli araçları kullanabilir. Sekmeyi açık tut.' :
-      'Açtığın araçları bu panel ve aynı çalışma alanındaki MCP istemcileri kullanabilir.';
+  if (desktop) {
+    document.title = mine ? 'Kenet · İzin açık' : 'Kenet · Araç merkezi';
+    $('hint').textContent = mine ? 'Yalnız bu pencereden okuma yapabilirsin. Pencereyi kapatınca tüm izinler kalkar.' :
+      'İzin verdiğin aracı yalnız bu pencerede çalıştırabilirsin. Arena’ya veri gönderilmez.';
+  } else {
+    $('hint').textContent = other ? 'Başka bir sekme izinleri yönetiyor. İzinler kapandığında buradan yeni bir oturum açabilirsin.' :
+      mine ? 'Panel ve yerel MCP istemcileri izinli araçları kullanabilir. Sekmeyi açık tut.' :
+        'Açtığın araçları bu panel ve aynı çalışma alanındaki MCP istemcileri kullanabilir.';
+  }
   $('revoke').disabled = !mine || pending?.action === 'kapat';
   for (const line of document.querySelectorAll('[data-wire]')) {
     line.classList.toggle('lit', allowed.some(t => line.dataset.wire === 'out' || t.source === line.dataset.wire));
@@ -168,7 +175,19 @@ function render() {
   $('scan').disabled = !!pending || state?.mode === 'other' || !!working();
   $('scan').classList.toggle('spinning', working() === 'scan');
   $('scan').querySelector('span').textContent = working() === 'scan' ? 'Taranıyor…' : online ? 'Yeniden tara' : 'Bağlan';
-  $('history').disabled = !state || state.mode === 'other';
+  $('history').disabled = !state || state.mode === 'other' || (desktop && !online);
+  if (desktop) {
+    // Do not present a stale green health check or a stale grant after losing
+    // contact with the local process. Only a fresh state can restore the view.
+    $('servers').hidden = document.querySelector('.workspace').hidden = !online;
+    if (!online) {
+      $('clock').hidden = true;
+      $('summary').textContent = 'Yerel bağlantı kesildi';
+      document.title = 'Kenet · Bağlantı kesildi';
+      dialog.close();
+      return;
+    }
+  }
   if (!state) return;
   if (!$('names').children.length) $('names').append(...state.sources.map(s => new Option(s.title, s.id)));
   servers();
@@ -189,14 +208,11 @@ async function action(kind, route) {
     warning('');
     render();
   }
-  const headers = { ...common };
-  if (!read && state) headers['X-Kenet-Revision'] = state.revision;
-  if (kind === 'cagir') headers['X-Kenet-Operation'] = random(16);
   try {
-    const response = await fetch(`/api/${kind}` + (route ? `/${route}` : ''), {
-      method: read ? 'GET' : 'POST', headers, signal: AbortSignal.timeout(kind === 'tara' ? 24_000 : 14_000)
+    const result = await request({
+      action: desktop && read && !state ? 'baslat' : kind, owner, route,
+      revision: route ? state.revision : undefined, operation: kind === 'cagir' ? random(16) : undefined
     });
-    const result = await response.json();
     if (version !== generation) return;
     const next = result.state;
     if (!Array.isArray(next?.tools) || !Array.isArray(next.sources) || !next.limits || !Array.isArray(next.events)) throw Error();
@@ -210,7 +226,7 @@ async function action(kind, route) {
     online = true;
     pending = null;
     if (refresh) render();
-    if (!response.ok || result.error) return warning(explanations[result.error] ?? explanations.unverified);
+    if (result.error) return warning(explanations[result.error] ?? explanations.unverified);
     if (kind === 'cagir') {
       if (result.report?.route !== route || typeof result.report.review !== 'boolean') throw Error();
       open('result', result.report);
@@ -223,11 +239,16 @@ async function action(kind, route) {
     online = false;
     pending = null;
     render();
-    warning('Sunucu durumu doğrulanamadı. İşlem tekrarlanmadı. Bağlantı yeniden kontrol edilecek.');
+    warning(desktop ? 'Kenet Core yanıt vermedi. İşlem tekrarlanmadı. Bağlantı düzelmezse uygulamayı kapatıp yeniden aç.' :
+      'Sunucu durumu doğrulanamadı. İşlem tekrarlanmadı. Bağlantı yeniden kontrol edilecek.');
   } finally {
     if (version === generation) {
       clearTimeout(timer);
-      timer = setTimeout(() => action('durum'), !online || state?.mode !== 'free' || state?.busy ? 3000 : 15_000);
+      // A free desktop session has no other clients to poll for.
+      if (!desktop || !online || state?.mode !== 'free' || state?.busy) {
+        const delay = !online || state?.busy ? 3000 : desktop ? 12_000 : state?.mode === 'free' ? 15_000 : 3000;
+        timer = setTimeout(() => action('durum'), delay);
+      }
     }
   }
 }
@@ -255,7 +276,7 @@ function eventLabel(event) {
     scan: `Tarama · ${event.ready}/${event.total} bağlantı hazır`, grant: 'İzin açıldı', revoke: 'İzin kaldırıldı',
     released: 'Tüm izinler kaldırıldı', verified: 'Sonuç doğrulandı', review: 'İnceleme gerekli',
     isolated: 'Sunucunun izinleri kaldırıldı', stopped: 'İşlem durduruldu',
-    expired: 'İzin süresi doldu', idle: 'Sekme bağlantısı kesildi', limit: 'Çağrı sınırına ulaşıldı'
+    expired: 'İzin süresi doldu', idle: desktop ? 'Pencereyle iletişim kesildi' : 'Sekme bağlantısı kesildi', limit: 'Çağrı sınırına ulaşıldı'
   })[event.type] ?? 'Oturum kapandı';
 }
 function historyView() {
@@ -278,9 +299,13 @@ function open(type, data) {
   if (type === 'history') historyView();
   if (type === 'guide') modalContent('Nasıl çalışır?',
     el('h3', '1. Bağlantıyı incele'), el('p', 'Kartlar son MCP kontrolünü gösterir. Yeniden tara, sunuculara ping gönderir ve araç listesini yeniler. Hiçbir aracı çalıştırmaz.'),
-    el('h3', '2. Bir araca izin ver'), el('p', 'Anahtarı açınca yalnız o araç yerel MCP listesine eklenir. Bu çalışma alanındaki MCP istemcileri de onu kullanabilir. Açık görevler iki kez görünür: Atlas ve Pusula ayrı örnek projelerdir.'),
-    el('h3', '3. Çalıştır veya izni kaldır'), el('p', 'Çalıştır, tek bir okuma yapar. İzinler birlikte en fazla 15 dakika ve 20 deneme içindir. Sekmeyi kapatınca veya 60 saniye temas kesilince erişim kapanır. İptal, teslim edilmiş bir sonucu geri alamaz.'),
-    el('p', 'Bu deney bilgisayarına veya hesaplarına bağlanmaz. Arena menüsüne uygulama eklemez ve sohbeti kendiliğinden başlatmaz.'));
+    el('h3', '2. Bir araca izin ver'), el('p', desktop ?
+      'Studio yalnızca uygulamayla gelen Kenet örneğini inceler. Atlas ve Pusula iki ayrı örnek projedir. Anahtarı açmak yalnızca seçtiğin araç için okuma izni verir.' :
+      'Anahtarı açınca yalnız o araç yerel MCP listesine eklenir. Bu çalışma alanındaki MCP istemcileri de onu kullanabilir. Açık görevler iki kez görünür: Atlas ve Pusula ayrı örnek projelerdir.'),
+    el('h3', '3. Çalıştır veya izni kaldır'), el('p', 'Çalıştır, tek bir okuma yapar. İzinler birlikte en fazla 15 dakika ve 20 deneme içindir. ' +
+      (desktop ? 'Pencereyi' : 'Sekmeyi') + ' kapatınca veya 60 saniye temas kesilince erişim kapanır. İptal, teslim edilmiş bir sonucu geri alamaz.'),
+    el('p', desktop ? 'Kenet Masaüstü · Alfa. Bu sürüm harici istemcilere açılmaz. Arena Agent veya gerçek bir hizmet hesabı bağlı değil.' :
+      'Bu deney bilgisayarına veya hesaplarına bağlanmaz. Arena menüsüne uygulama eklemez ve sohbeti kendiliğinden başlatmaz.'));
   if (type === 'server') {
     const s = source(data), ok = available(data);
     const tools = state.tools.filter(t => t.source === data);
@@ -343,9 +368,9 @@ addEventListener('pagehide', () => {
   clearTimeout(timer);
   generation++;
   if (state?.mode === 'mine' || pending?.action === 'izin') {
-    fetch('/api/kapat', { method: 'POST', headers: common, keepalive: true }).catch(() => {});
+    request({ action: 'kapat', owner }, true).catch(() => {});
   }
 });
 addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
-setInterval(countdown, 1000);
+setInterval(() => { if (state?.mode === 'mine') countdown(); }, 1000);
 action('durum');

@@ -2,13 +2,16 @@ import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fonts } from '../lab/studio/catalog.mjs';
 import { readInput } from '../lab/studio/measure.mjs';
-import { codeOf, validOwner } from './contract.mjs';
+import { validOwner } from './contract.mjs';
+import { createPanel } from './panel.mjs';
 
 function assets(preview) {
   const files = new Map();
-  for (const [file, mime] of [['index.html', 'text/html'], ['core.css', 'text/css'], ['app.js', 'text/javascript']]) {
+  for (const [file, mime] of [['index.html', 'text/html'], ['core.css', 'text/css'], ['app.js', 'text/javascript'], ['transport.js', 'text/javascript']]) {
     let data = readFileSync(new URL(`./web/${file}`, import.meta.url));
-    if (file === 'index.html') data = Buffer.from(data.toString().replaceAll('@location@', preview ? 'Bulut çalışma alanı' : 'Yerel çalışma alanı'));
+    if (file === 'index.html') data = Buffer.from(data.toString()
+      .replace('@edition@', 'Core').replace('@icon@', 'cloud')
+      .replace('@location@', preview ? 'Bulut çalışma alanı' : 'Yerel çalışma alanı'));
     files.set(file === 'index.html' ? '/' : `/${file}`, { data, type: mime + '; charset=utf-8' });
   }
   for (const file of ['mark.svg', ...fonts]) {
@@ -18,24 +21,13 @@ function assets(preview) {
   return files;
 }
 
-function limiter(max) {
-  const times = [];
-  return () => {
-    const now = performance.now();
-    while (times.length && now - times[0] >= 60_000) times.shift();
-    if (times.length >= max) return false;
-    times.push(now);
-    return true;
-  };
-}
-
 const status = {
   invalid: 400, forbidden: 403, locked: 409, busy: 409, changed: 409, duplicate: 409, limit: 429, rate: 429, timeout: 504
 };
 
 export function dashboard(core, { preview = false } = {}) {
   const files = assets(preview);
-  const scan = limiter(6), start = limiter(60);
+  const dispatch = createPanel(core);
   const actions = new Map([['/api/tara', { action: 'tara' }], ['/api/kapat', { action: 'kapat' }]]);
   for (const route of core.routes.keys()) {
     for (const action of ['izin', 'kaldir', 'cagir']) actions.set(`/api/${action}/${route}`, { action, route });
@@ -66,29 +58,15 @@ export function dashboard(core, { preview = false } = {}) {
       req.resume();
       return send(400, { error: 'no_input' });
     }
-    if (read) {
-      core.heartbeat(owner);
-      return send(200, { state: core.view(owner) });
+    let controller;
+    if (target?.action === 'cagir') {
+      controller = new AbortController();
+      res.once('close', () => { if (!res.writableFinished) controller.abort(); });
     }
-    const { action, route } = target;
-    // Removal and heartbeat are never starved by a busy read or rate limit.
-    if ((action === 'tara' && !scan()) || (['izin', 'cagir'].includes(action) && !start())) {
-      return send(429, { error: 'rate', state: core.view(owner) });
-    }
-    const revision = req.headers['x-kenet-revision'];
-    try {
-      let report;
-      if (action === 'tara') await core.scan(owner);
-      else if (action === 'kapat') core.release(owner);
-      else if (action === 'cagir') {
-        const controller = new AbortController();
-        res.once('close', () => { if (!res.writableFinished) controller.abort(); });
-        report = await core.fromPanel(owner, { route, revision, operation: req.headers['x-kenet-operation'], signal: controller.signal });
-      } else core.setAccess(owner, revision, route, action === 'izin');
-      send(200, { state: core.view(owner), report });
-    } catch (error) {
-      const reason = codeOf(error);
-      send(status[reason] ?? 503, { error: reason, state: core.view(owner) });
-    }
+    const result = await dispatch({
+      ...(read ? { action: 'durum' } : target), owner, signal: controller?.signal,
+      revision: req.headers['x-kenet-revision'], operation: req.headers['x-kenet-operation']
+    });
+    send(result.error ? status[result.error] ?? 503 : 200, result);
   });
 }

@@ -80,7 +80,8 @@ test('HTTP: sabit dosyalar, gövdesiz istek ve tek izin sahibi. Genel MCP, URL v
   assert.match(page.headers.get('content-security-policy'), /connect-src 'self'/);
   assert.equal(page.headers.get('cache-control'), 'no-store');
   assert.equal(page.headers.get('access-control-allow-origin'), null);
-  for (const path of ['/app.js', '/core.css', '/mark.svg', '/fonts/manrope-latin-ext.woff2']) assert.equal((await get(path)).status, 200);
+  for (const path of ['/app.js', '/transport.js', '/core.css', '/mark.svg', '/fonts/manrope-latin-ext.woff2']) assert.equal((await get(path)).status, 200);
+  assert.match(await (await get('/transport.js')).text(), /desktop = false/);
   for (const path of ['/mcp', '/mcp.mjs', '/.kenet/core/mcp.sock', '/package.json', '/api/tara', '/api/izin/' + size, '/api/cagir/' + size]) {
     assert.equal((await get(path)).status, 404);
   }

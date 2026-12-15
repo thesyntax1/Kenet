@@ -21,7 +21,7 @@ Core birden fazla MCP bağlantısının araçlarını keşfeder. Panelden seçil
 
 ## Geliştirme ortamında çalıştırma
 
-Tam paket **Linux, Node.js 24.2+ ve npm** ile sınandı. Özel geçit Unix soketi kullanır. Bu aşamada Windows masaüstü kurulumu yok. Komutları depo kökünde çalıştır. Bulut önizlemesini kullanmak için kendi bilgisayarına kurulum yapmana gerek yok.
+Aşağıdaki geliştirme sunucusu ve CLI **Linux, Node.js 24.2+ ve npm** ile sınandı. Özel geçit Unix soketi kullanır. [Windows masaüstü alfası](../desktop/README.md) aynı yöneticiyi ayrı bir pencere ve özel süreç kanalıyla kullanır; bu Unix geçidini başlatmaz. Komutları depo kökünde çalıştır. Bulut önizlemesini kullanmak için kendi bilgisayarına kurulum yapmana gerek yok.
 
 ```sh
 npm ci --ignore-scripts --no-fund --no-audit

@@ -11,6 +11,7 @@
 </head>
 <body>
   <svg class="sprites" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3.5" width="20" height="14" rx="2.5"/><path d="M12 18v2.5M8 21h8"/></symbol>
     <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 19a5 5 0 1 1-1-9.9 7 7 0 0 1 13.6 1.7A4.2 4.2 0 0 1 18 19z"/></symbol>
     <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a2.8 2.8 0 1 1 4.2 2.4c-1.1.65-1.4 1.4-1.4 2.1M12 17h.01"/></symbol>
     <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
@@ -37,9 +38,9 @@
   </svg>
   <header class="mast">
     <div class="wrap flex between">
-      <div class="brand flex"><img src="/mark.svg" width="30" height="30" alt="">Kenet<span>Core</span></div>
+      <div class="brand flex"><img src="/mark.svg" width="30" height="30" alt="">Kenet<span>@edition@</span></div>
       <div class="nav flex">
-        <span class="place flex"><svg class="icon"><use href="#i-cloud"/></svg>@location@</span>
+        <span class="place flex"><svg class="icon"><use href="#i-@icon@"/></svg>@location@</span>
         <button id="guide" aria-label="Nasıl çalışır?"><svg class="icon"><use href="#i-help"/></svg><span>Nasıl çalışır?</span></button>
       </div>
     </div>
@@ -51,7 +52,7 @@
         <p class="meta flex"><span id="summary">Sunucular denetleniyor…</span><span class="flex" id="clock" hidden><svg class="icon"><use href="#i-clock"/></svg><span id="time"></span></span></p>
       </div>
       <div class="actions flex">
-        <button class="btn" id="history"><svg class="icon"><use href="#i-log"/></svg>İşlem günlüğü</button>
+        <button class="btn" id="history" disabled><svg class="icon"><use href="#i-log"/></svg>İşlem günlüğü</button>
         <button class="btn primary" id="scan" disabled><svg class="icon"><use href="#i-refresh"/></svg><span>Yeniden tara</span></button>
       </div>
     </div>
@@ -104,7 +105,7 @@
         </div>
         <div class="session">
           <div class="flex between"><h2 id="access-title">Oturum izinleri</h2><span id="access-badge">Kapalı</span></div>
-          <p id="hint">Açtığın araçları bu panel ve aynı çalışma alanındaki MCP istemcileri kullanabilir.</p>
+          <p id="hint">Araçlar kapalı başlar. İzin vermek aracı çalıştırmaz.</p>
           <dl>
             <div><dt><svg class="icon"><use href="#i-shield"/></svg>Erişim türü</dt><dd>Salt okunur</dd></div>
             <div><dt><svg class="icon"><use href="#i-clock"/></svg><span id="duration">İzin süresi</span></dt><dd id="left">15 dakika</dd></div>

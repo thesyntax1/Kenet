@@ -1,0 +1,67 @@
+name: Kenet Windows x64
+
+on:
+  workflow_dispatch:
+  # Also usable on the working branch before the workflow is on main.
+  push:
+    branches: ['**']
+    paths:
+      - '.github/workflows/kenet-windows.yml'
+      - 'desktop/**'
+      - '!desktop/**/*.md'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kenet-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Derle, kur ve doğrula
+    runs-on: windows-2025
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: desktop
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.1-x86_64-pc-windows-msvc
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          architecture: x64
+          package-manager-cache: false
+      - name: Rust MSVC
+        run: rustup toolchain install $env:RUSTUP_TOOLCHAIN --profile minimal --no-self-update
+      - name: Tauri CLI
+        run: npm ci --ignore-scripts --no-fund --no-audit
+      - name: Yerel arayüz ve kilitli MCP paketleri
+        run: npm run stage
+      - name: Paket içinden beş aracı sına
+        run: npm test
+      - name: Rust ile Core arasındaki özel kanalı sına
+        working-directory: desktop/src-tauri
+        run: |
+          $test = Join-Path $env:RUNNER_TEMP 'kenet-bridge-check.exe'
+          rustc --edition 2021 --test src/bridge.rs -o $test
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $test
+      - name: Windows kurulum programı oluştur
+        run: npm run bundle
+      - name: Geçici Windows makinesinde kur, sınamaları tekrarla ve pencereyi doğrula
+        run: ./verify-windows.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Kenet-Windows-x64
+          path: |
+            desktop/src-tauri/target/release/bundle/nsis/*_x64-setup.exe
+            desktop/src-tauri/target/release/bundle/nsis/SHA256SUMS.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7

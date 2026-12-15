@@ -1,0 +1,17 @@
+[package]
+name = "kenet"
+version = "0.1.0-alpha.1"
+description = "Kenet Masaüstü — yerel MCP araç merkezi"
+edition = "2021"
+rust-version = "1.92"
+publish = false
+
+[build-dependencies]
+tauri-build = "=2.8.1"
+
+[dependencies]
+tauri = "=2.13.1"
+
+[profile.release]
+strip = true
+opt-level = "s"
