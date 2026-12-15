@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="tr" data-mode="@mode@" data-stage="idle">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8fb">
+  <meta name="description" content="Kenet Faz 0: tarayıcıda oluşturulan tek kullanımlık sentetik kod için yerel MCP okuma deneyi.">
+  <title>Bağlantı testi · Kenet</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="k" viewBox="0 0 40 40"><path fill="currentColor" stroke="none" d="M2 6Q2 3 5 3H12V15L2 25ZM2 30 29 3H40L22.8 20.1 39.8 37H26.9L16.4 26.5 6 37H2Z"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a2.8 2.8 0 1 1 4.2 2.4c-1.1.65-1.4 1.1-1.4 2.1M12 17h.01"/></symbol>
+    <symbol id="download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2.7c2.3 1.7 5.3 2.9 8 3.4V12c0 5-4.1 8-8 9.5C8.1 20 4 17 4 12V6c2.8-.5 5.7-1.6 8-3.3Z"/><path d="m8.7 12 2.2 2.2 4.4-4.5"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol>
+    <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.3"/><path d="M12 6.8V12l3.5 2.2"/></symbol>
+    <symbol id="refresh" viewBox="0 0 24 24"><path d="M3.7 10a8.5 8.5 0 1 1 .7 6M3.5 4v6h6"/></symbol>
+    <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9-1h7"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+  </svg>
+  <header class="mast">
+    <nav aria-label="Kenet">
+      <div class="identity"><svg class="brandmark" aria-hidden="true"><use href="#k"/></svg><span>Kenet</span><span class="phase">Faz 0</span></div>
+      <div class="links">
+        <button class="plain" id="explain" aria-label="Nasıl çalışır?"><svg class="icon"><use href="#help"/></svg><span>Nasıl çalışır?</span></button>
+        <a @download@ class="outline" href="/kenet-faz0.zip" download="Kenet-Faz0.zip" aria-label="Kaynak kodunu ZIP olarak indir"><svg class="icon"><use href="#download"/></svg><span>Kaynak kodu</span></a>
+      </div>
+    </nav>
+  </header>
+  <main>
+    <div class="intro">
+      <div class="headline"><h1>Bağlantı testi</h1><span class="pill" role="status"><i></i><span id="status">Teste hazır</span></span></div>
+      <p id="introLine">Tarayıcında bir kod oluştur ve MCP aracının aynı kodu okuyabildiğini doğrula.</p>
+    </div>
+    <section class="experiment" aria-label="Tek kullanımlık kod deneyi">
+      <div class="board">
+        <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+        <div class="visual">
+          <svg viewBox="0 0 900 215" class="diagram" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+            <defs>
+              <linearGradient id="face" x1="0" y1="0" x2=".7" y2="1"><stop stop-color="#ecf1fc"/><stop offset=".54" stop-color="#fff"/><stop offset="1" stop-color="#f7faff"/></linearGradient>
+              <linearGradient id="silver" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#c5d1e6"/><stop offset=".09" stop-color="#eef3fc"/><stop offset=".48" stop-color="#d4dff1"/><stop offset=".54" stop-color="#b2c3df"/><stop offset=".9" stop-color="#c8d6ed"/><stop offset="1" stop-color="#c2cee4"/></linearGradient>
+              <linearGradient id="blue" x1=".2" y1="0" x2=".8" y2="1"><stop stop-color="#6387ff"/><stop offset=".55" stop-color="#4264fc"/><stop offset="1" stop-color="#2549df"/></linearGradient>
+              <linearGradient id="edge"><stop stop-color="#274dda"/><stop offset=".1" stop-color="#4167ff"/><stop offset=".45" stop-color="#274df5"/><stop offset=".51" stop-color="#173ace"/><stop offset=".69" stop-color="#1431c4"/><stop offset=".96" stop-color="#203cc3"/><stop offset="1" stop-color="#223fc7"/></linearGradient>
+              <filter id="glow" x="-60%" y="-110%" width="220%" height="320%"><feGaussianBlur stdDeviation="12"/></filter>
+              <path id="lid" d="M-86-11-18-49Q0-59 18-49L86-11Q104 0 86 11L18 49Q0 59-18 49L-86 11Q-104 0-86-11Z"/>
+              <path id="thickness" d="M-95 0V19Q-95 25-86 30L-18 68Q0 78 18 68L86 30Q95 25 95 19V0Z"/>
+              <g id="tray">
+                <use href="#lid" y="28" fill="#5876a7" opacity=".24" filter="url(#glow)"/>
+                <use href="#thickness" fill="url(#silver)" stroke="#bdcbe0" stroke-width="1.2"/>
+                <use href="#lid" fill="url(#face)" stroke="#c5d0e2" stroke-width="1.3"/>
+                <use href="#lid" transform="scale(.96)" fill="none" stroke="white" stroke-width="1.6"/>
+              </g>
+              <g id="wires" fill="none" stroke-linejoin="round">
+                <path d="M224 121H376" stroke="#b7c7e5" stroke-width="2.2"/>
+                <path d="M206 92H253L279 106H337L378 83H406M202 151H250L276 136H336L373 157H406" stroke="#c4d1e9" stroke-width="1.5"/>
+                <path d="M203 76H256L283 91H310L352 67H375M205 167H253L280 151H300L337 172H367" stroke="#d2ddef" stroke-width="1.5"/>
+                <g fill="#fff" stroke="#b0c3e5" stroke-width="1.5"><circle cx="310" cy="91" r="3.2"/><circle cx="300" cy="151" r="3.2"/><circle cx="375" cy="67" r="3.2"/><circle cx="367" cy="172" r="3.2"/></g>
+                <path d="M0 121H140M0 96H85L111 110H165M0 146H83L111 131H163" stroke="#d6e0f2" stroke-width="1.5"/>
+              </g>
+              <g id="wireActive" fill="none"><path d="M219 121H375" stroke="currentColor" stroke-width="2.6"/><path d="M207 92H253L279 106H337L378 83H406M202 151H250L276 136H336L373 157H406" stroke="currentColor" opacity=".65" stroke-width="1.4"/></g>
+            </defs>
+            <use href="#wires"/><use href="#wires" transform="translate(900 0) scale(-1 1)"/>
+            <g class="first-path"><use href="#wireActive"/><circle class="pulse" cx="219" cy="121" r="5.5" stroke="white" stroke-width="2" fill="currentColor"/></g>
+            <g class="second-path"><use href="#wireActive" transform="translate(900 0) scale(-1 1)"/><circle class="pulse" cx="524" cy="121" r="5.5" stroke="white" stroke-width="2" fill="currentColor"/></g>
+            <g transform="translate(160 106) scale(.79)">
+              <use href="#tray" y="8"/>
+              <use href="#tray" y="-4"/>
+              <g class="accent left" transform="translate(0 -4) matrix(.92 .52 -.92 .52 0 0)" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="-31" y="-26" width="62" height="52" rx="7"/><path d="M-31-10H31"/>
+                <path d="M-22-18H-21M-13-18H-12" stroke-width="3.8"/><path d="m-9 0-7 7 7 7M9 0l7 7-7 7" stroke-width="4.4"/>
+              </g>
+              <path d="m54 33 19-10" stroke="#849abd" stroke-width="4" stroke-linecap="round"/>
+            </g>
+            <g transform="translate(450 91) scale(1.04)">
+              <use href="#lid" y="38" fill="#4b71f4" filter="url(#glow)" opacity=".45"/>
+              <use href="#thickness" y="23" fill="url(#silver)" stroke="#a7bae7"/>
+              <use href="#lid" y="23" fill="#d1dcff" stroke="#a5bafb" stroke-width="1.5"/>
+              <use href="#thickness" y="14" fill="#7599ff" stroke="#d9edff" stroke-width="2"/>
+              <use href="#lid" y="15" fill="#4c80ff" stroke="#3162fa" filter="url(#glow)"/>
+              <use href="#thickness" y="6" fill="url(#edge)" stroke="#2342ca" stroke-width="1.4"/>
+              <use href="#thickness" fill="url(#edge)"/>
+              <use href="#lid" fill="url(#blue)" stroke="#3a5bee" stroke-width="1.5"/>
+              <use href="#lid" transform="scale(.974)" stroke="#eef3ff" opacity=".45" stroke-width="1.5" fill="none"/>
+              <g transform="translate(1 -2) matrix(1 -.08 -.14 .79 0 0)" color="#fff"><use x="-31" y="-31" width="62" height="62" href="#k"/></g>
+              <g fill="none" stroke-linecap="round"><path d="m42 45 18-10" stroke="#132fbb" stroke-width="5"/><path d="m42 45 18-10" stroke="#aaeaff" stroke-width="2.1"/></g>
+            </g>
+            <g transform="translate(740 106) scale(.79)">
+              <use href="#tray" y="8"/>
+              <use href="#tray" y="-4"/>
+              <g class="accent right" transform="translate(0 -6) matrix(1 -.08 -.14 .85 0 0)" fill="none" stroke="currentColor" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M-35 1 -7 -27 A12.5 12.5 0 1 1 11 -9 L-9 11 M-25 9 0-16 A12.5 12.5 0 1 1 18 2 L2 18 Q-2 22 2 26 L10 34"/>
+                <path d="M34-3 9 22 A12.5 12.5 0 0 1 -9 4 L11-16"/>
+              </g>
+              <path d="m-73 22 3 1.7m6 3.3 3 1.6m6 3.4 3 1.6" stroke="#849abd" stroke-width="4" stroke-linecap="round"/>
+            </g>
+          </svg>
+          <ul class="stations" aria-label="Veri yolu">
+            <li><i></i>Tarayıcı</li><li><i></i>Kenet</li><li><i></i>MCP aracı</li>
+          </ul>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="panel">
+          <div class="field">
+            <div class="field-head"><span>Test kodu</span><span id="timer" hidden><svg class="icon"><use href="#clock"/></svg><span id="left"></span></span></div>
+            <div class="value" aria-label="Henüz kod üretilmedi" role="group"><b>–</b><b>–</b><b>–</b><b>–</b><span></span><b>–</b><b>–</b><b>–</b><b>–</b></div>
+          </div>
+          <div class="actions">
+            <button type="button" class="outline" id="cancel" hidden>İptal et</button>
+            <button type="button" class="primary" id="main"><span id="mainLabel">Testi başlat</span><svg class="icon"><use href="#arrow"/></svg></button>
+          </div>
+        </div>
+        <div id="notice" aria-live="polite" hidden></div>
+      </div>
+    </section>
+    <div class="foot">
+      <p><svg class="icon"><use href="#shield"/></svg>Bu test hesaplarına veya dosyalarına erişmez.</p>
+      <button type="button" id="history" class="plain"><svg class="icon"><use href="#terminal"/></svg>Test günlüğü</button>
+    </div>
+    <noscript>Bu deneyi çalıştırmak için JavaScript'i etkinleştirmen gerekiyor.</noscript>
+  </main>
+  <dialog id="guide" aria-labelledby="guide-heading">
+    <div class="dialog-header"><h2 id="guide-heading">Nasıl çalışır?</h2><button class="dismiss" aria-label="Kapat" autofocus><svg class="icon"><use href="#close"/></svg></button></div>
+    <ol>
+      <li><strong>Tarayıcı bir kod üretir.</strong><p>“Testi başlat” dediğinde tarayıcında rastgele 8 rakam üretilir ve bu sayfanın sunucusuna gönderilir. Bu, giriş veya doğrulama şifresi değildir.</p></li>
+      <li><strong>MCP aracı kodu bir kez okur.</strong><p class="for-preview">Bu sohbete sadece “hazır” yaz. Asistan, önizleme ortamında MCP aracını çağıracak. Bunun yerine “Sohbetsiz dene” dersen kodu asistan değil test uygulaması okur.</p><p class="for-local">Bir başka terminalde proje klasöründen <code>npm run read</code> komutunu çalıştır. Ya da bu ekrandaki “Sohbetsiz dene” düğmesine bas.</p></li>
+      <li><strong>İki sonucu karşılaştır.</strong><p>Tarayıcı ile MCP istemcisi kodun özetini ayrı ayrı hesaplar. Eşleşmeyi burada görebilirsin. Bekleyen kod 15 dakika sonra geçersiz olur. İstersen daha erken iptal edebilirsin.</p></li>
+    </ol>
+    <aside>Bu, tarayıcı ile deneme sunucusundaki bir MCP aracı arasındaki akışı sınar. Arena'ya kalıcı bir araç eklemez, bilgisayarındaki programlara bağlanmaz.</aside>
+  </dialog>
+  <dialog id="events" aria-labelledby="events-heading">
+    <div class="dialog-header"><h2 id="events-heading">Test günlüğü</h2><button class="dismiss" aria-label="Kapat" autofocus><svg class="icon"><use href="#close"/></svg></button></div>
+    <p class="sub">Yalnızca bu sekmedeki adımlar gösterilir. Kodun günlüğe yazılmaz.</p>
+    <ul id="log"></ul>
+  </dialog>
+</body>
+</html>
