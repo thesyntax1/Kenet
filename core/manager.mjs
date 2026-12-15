@@ -144,7 +144,7 @@ export class Core {
 
   // Local operator only. Rebuild from reviewed profiles, never from a server's
   // tools/list. Commit storage synchronously before publishing a new revision.
-  // A discovery-only bookmark changes no routes, but still consumes the revision.
+  // A local HTTP entry changes no Core routes, but still consumes the revision.
   updateCatalog(revision, { add, health, remove, persist }) {
     this.tick();
     ensure(!this.#closed, 'closed');
@@ -164,6 +164,12 @@ export class Core {
     if (add) this.#health.set(add.id, health);
     this.#record(remove ? 'removed' : 'added');
     this.#changed();
+  }
+
+  // Desktop-only audit entry. A single-use HTTP read never joins the Core
+  // grant or gateway. No addresses, arguments, proofs or results in history.
+  noteLocalRead(source, method, sent, received) {
+    this.#record(received ? 'local_result' : sent ? 'local_unknown' : 'local_skipped', { source, method });
   }
 
   setAccess(owner, revision, route, enable) {

@@ -283,6 +283,8 @@ function eventLabel(event) {
     released: 'Tüm izinler kaldırıldı', verified: 'Sonuç doğrulandı', review: 'İnceleme gerekli',
     isolated: 'Sunucunun izinleri kaldırıldı', stopped: 'İşlem durduruldu',
     added: 'Bağlantı kaydedildi', removed: 'Bağlantı kaldırıldı',
+    local_result: 'Yerel MCP yanıtı alındı', local_skipped: 'Yerel araç çağrılmadı',
+    local_unknown: 'Yerel MCP sonucu doğrulanamadı',
     expired: 'İzin süresi doldu', idle: desktop ? 'Pencereyle iletişim kesildi' : 'Sekme bağlantısı kesildi', limit: 'Çağrı sınırına ulaşıldı'
   })[event.type] ?? 'Oturum kapandı';
 }
@@ -293,7 +295,10 @@ function historyView() {
     const detail = el('div');
     detail.append(el('b', eventLabel(event)));
     if (event.route) detail.append(el('code', event.route));
-    if (event.source) detail.append(el('small', source(event.source)?.title ?? 'Kaldırılan bağlantı'));
+    if (event.method) detail.append(el('code', event.method));
+    if (event.source) detail.append(el('small', source(event.source)?.title ??
+      state.library?.items.find(item => item.id === event.source)?.title ??
+      (event.source === 'example' ? 'Kenet örneği' : 'Kaldırılan bağlantı')));
     if (event.via) detail.append(el('small', (event.via === 'mcp' ? 'MCP istemcisi' : 'Panel') +
       (event.ms !== undefined ? ` · ${event.ms} ms` : ' · ' + (explanations[event.reason] ?? explanations.unverified))));
     row.append(el('time', clock.format(event.at)), detail);
@@ -306,12 +311,12 @@ function open(type, data) {
   if (type === 'history') historyView();
   if (type === 'guide') modalContent('Nasıl çalışır?',
     el('h3', '1. Bağlantıyı incele'), el('p', desktop ?
-      'Bağlantı ekle ile bir şehir saati ekleyebilir veya bu bilgisayardaki bir HTTP MCP sunucusunun araç adlarını görebilirsin. Yeniden tara yalnızca paketli sunucuları denetler.' :
+      'Bağlantılar → Örnekle dene ile başlayabilirsin. Kendi yerel HTTP MCP sunucunu eklediğinde Araçları listele ile uygun bir araç seç. Her çağrıya ayrı onay vermen gerekir.' :
       'Kartlar son MCP kontrolünü gösterir. Yeniden tara, sunuculara ping gönderir ve araç listesini yeniler. Hiçbir aracı çalıştırmaz.'),
     el('h3', '2. Bir araca izin ver'), el('p', desktop ?
       'Studio yalnızca uygulamayla gelen Kenet örneğini inceler. Atlas ve Pusula iki ayrı örnek projedir. Anahtarı açmak yalnızca seçtiğin araç için okuma izni verir.' :
       'Anahtarı açınca yalnız o araç yerel MCP listesine eklenir. Bu çalışma alanındaki MCP istemcileri de onu kullanabilir. Açık görevler iki kez görünür: Atlas ve Pusula ayrı örnek projelerdir.'),
-    el('h3', '3. Çalıştır veya izni kaldır'), el('p', 'Çalıştır, tek bir okuma yapar. İzinler birlikte en fazla 15 dakika ve 20 deneme içindir. ' +
+    el('h3', '3. Çalıştır veya izni kaldır'), el('p', 'Çalıştır, tek bir okuma yapar. Araç merkezindeki izinler birlikte en fazla 15 dakika ve 20 deneme içindir. ' +
       (desktop ? 'Pencereyi' : 'Sekmeyi') + ' kapatınca veya 60 saniye temas kesilince erişim kapanır. İptal, teslim edilmiş bir sonucu geri alamaz.'),
     el('p', desktop ? 'Kenet Masaüstü · Alfa. Bu sürüm harici istemcilere açılmaz. Arena Agent veya gerçek bir hizmet hesabı bağlı değil.' :
       'Bu deney bilgisayarına veya hesaplarına bağlanmaz. Arena menüsüne uygulama eklemez ve sohbeti kendiliğinden başlatmaz.'));
@@ -364,7 +369,8 @@ dialog.onclick = event => {
 };
 dialog.onclose = () => {
   if (dialog.open) return;
-  if (['baglanti_sina', 'baglanti_listele'].includes(pending?.action)) action('kapat', undefined, {});
+  const cancel = directory?.dismiss() || ['baglanti_sina', 'baglanti_listele', 'baglanti_ornek', 'baglanti_hazirla', 'baglanti_cagir'].includes(pending?.action);
+  if (online && cancel) action('kapat', undefined, {});
   modal = null;
   $('modal-body').replaceChildren();
 };
@@ -398,7 +404,7 @@ if (desktop) {
 addEventListener('pagehide', () => {
   clearTimeout(timer);
   generation++;
-  if (state?.mode === 'mine' || pending?.action === 'izin' || pending?.action?.startsWith('baglanti_')) {
+  if (directory?.dismiss() || state?.mode === 'mine' || pending?.action === 'izin' || pending?.action?.startsWith('baglanti_')) {
     request({ action: 'kapat', owner }, true).catch(() => {});
   }
 });

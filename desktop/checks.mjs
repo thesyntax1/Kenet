@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { pathToFileURL } from 'node:url';
 import { createInterface } from 'node:readline';
 import test from 'node:test';
 import pkg from './package.json' with { type: 'json' };
@@ -75,11 +76,11 @@ function start(t, data) {
 test('Paket kendi Node sürümünü, yerel arayüzü ve yalnızca gerekli bileşenleri taşır', () => {
   const ui = name => readFileSync(join(import.meta.dirname, 'frontend', name), 'utf8');
   assert.equal(execFileSync(node, ['-v'], { ...options(tmpdir()), encoding: 'utf8' }).trim(), 'v' + pkg.engines.node);
-  assert.match(ui('index.html'), /Bu bilgisayar · Alfa 2/);
+  assert.match(ui('index.html'), /Bu bilgisayar · Alfa 3/);
   assert.match(ui('index.html'), /id="directory"/);
   assert.doesNotMatch(ui('index.html'), /@\w+@/);
   assert.match(ui('transport.js'), /\.invoke\('panel'/);
-  assert.doesNotMatch(ui('app.js') + ui('transport.js') + ui('directory.js'), /\bfetch\(|\/api\/|WebSocket/);
+  assert.doesNotMatch(ui('app.js') + ui('transport.js') + ui('directory.js') + ui('read-ui.js'), /\bfetch\(|\/api\/|WebSocket/);
   assert.deepEqual(readdirSync(runtime, { withFileTypes: true }).filter(e => e.isDirectory()).map(e => e.name).sort(),
     ['core', 'desktop', 'lab', 'node_modules', 'site']);
   for (const file of ['NODE-LICENSE.txt', 'site/fonts/OFL-manrope.txt', 'core/panel.mjs', 'lab/memory/node_modules/@modelcontextprotocol/server-memory/LICENSE']) {
@@ -308,11 +309,20 @@ async function localServer(t) {
     for await (const chunk of req) body += chunk;
     const msg = JSON.parse(body || '{}');
     peer.messages.push({ path: req.url, headers: req.headers, method: msg.method ?? req.method, body });
-    if (req.method === 'DELETE') return res.writeHead(204).end();
+    if (req.method === 'DELETE') {
+      if (peer.hold === 'DELETE') { peer.started.resolve(); return; }
+      return res.writeHead(204).end();
+    }
+    if (msg.method === 'tools/call') {
+      if (peer.mode === 'lose') return res.destroy();
+      if (peer.mode === 'moved') return res.writeHead(307, { Location: '/other' }).end();
+      if (peer.mode === 'auth_on_call') return res.writeHead(401).end();
+      if (peer.mode === 'huge') return res.writeHead(200, { 'content-type': 'application/json' }).end('x'.repeat(270000));
+    }
     if (peer.mode === 'redirect') return res.writeHead(307, { Location: '/elsewhere' }).end();
     if (peer.mode === 'auth') return res.writeHead(401).end('ignored');
     if (peer.mode === 'large') return res.writeHead(200, { 'content-type': 'application/json' }).end('x'.repeat(270000));
-    if (peer.mode === 'hold') { peer.started.resolve(); return; }
+    if (peer.mode === 'hold' || peer.hold === msg.method) { peer.started.resolve(); return; }
     if (peer.mode === 'slow' && msg.method === 'tools/list') return;
     if (peer.mode === 'chunks') {
       res.writeHead(200, { 'content-type': 'application/json' });
@@ -322,10 +332,13 @@ async function localServer(t) {
     if (msg.method === 'notifications/initialized') return res.writeHead(202).end();
     const init = msg.method === 'initialize';
     const names = peer.mode === 'duplicate' ? ['read', 'read'] : ['read', 'delete_everything'];
+    if (msg.method === 'tools/list') peer.onList?.();
     const result = init ? {
-      protocolVersion: '2025-11-25', serverInfo: { name: 'local-example', version: '1.0.0' },
+      protocolVersion: '2025-11-25', serverInfo: peer.info ?? { name: 'local-example', version: '1.0.0' },
       capabilities: { tools: {} }, instructions: 'untrusted-server-content'
-    } : { tools: names.map(name => ({ name, description: 'untrusted-server-content', inputSchema: { type: 'object' } })) };
+    } : msg.method === 'tools/call' ? peer.answer(msg.params) : {
+      tools: peer.tools ?? names.map(name => ({ name, description: 'untrusted-server-content', inputSchema: { type: 'object' } }))
+    };
     if (!init && peer.mode === 'paged') result.nextCursor = '2';
     if (!init && peer.mode === 'max') result.tools = Array.from({ length: 128 }, (_, i) =>
       ({ name: `tool_${i}`.padEnd(128, 'x'), inputSchema: { type: 'object' } }));
@@ -334,6 +347,7 @@ async function localServer(t) {
       [{ jsonrpc: '2.0', method: 'notifications/tools/list_changed' }, answer] : answer);
     const sse = peer.mode === 'sse';
     if (init) res.setHeader('mcp-session-id', 'temporary-only');
+    if (peer.mode === 'rotate' && msg.method === 'tools/list') res.setHeader('mcp-session-id', 'different');
     res.writeHead(200, { 'content-type': sse ? 'text/event-stream' : 'application/json' });
     res.end(sse ? `event: message\ndata: ${frame}\n\n` : frame);
   });
@@ -487,3 +501,348 @@ test('İkinci süreç ve bozuk kayıt: düzenleme kapalıdır, özgün veritaban
     await blocked();
     assert.ok(before.equals(readFileSync(file)));
   }));
+
+const empty = { type: 'object', properties: {}, additionalProperties: false };
+const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false };
+const statusTool = { name: 'get_status', annotations, inputSchema: empty };
+const sumTool = { name: 'get-sum', annotations, inputSchema: {
+  type: 'object', properties: { a: { type: 'number' }, b: { type: 'number' } }, required: ['a', 'b']
+} };
+const content = text => ({ content: [{ type: 'text', text }] });
+const calls = peer => peer.messages.filter(m => m.method === 'tools/call');
+
+async function readyPeer(t) {
+  const peer = await localServer(t);
+  peer.tools = [statusTool, sumTool, { ...statusTool, name: 'delete_everything' }];
+  peer.answer = ({ name, arguments: args }) => content(name === 'get-sum' ? String(args.a + args.b) : 'ok');
+  return peer;
+}
+
+async function review(send, target, tool = 'get_status', values = {}) {
+  const list = await send('baglanti_listele', target);
+  assert.equal(list.error, undefined);
+  assert.match(list.listing, /^[0-9a-f]{32}$/);
+  const preview = await send('baglanti_hazirla', { ...target, listing: list.listing, tool, values });
+  assert.equal(preview.error, undefined);
+  const { confirmation } = preview;
+  assert.equal(confirmation.source, target.source);
+  assert.equal(confirmation.name, tool);
+  assert.deepEqual(confirmation.args, values);
+  assert.equal(confirmation.ttl, 60_000);
+  assert.notEqual(list.listing, confirmation.ticket);
+  return { ...target, ticket: confirmation.ticket };
+}
+
+test('Bağımsız örnek süreç: gerçek SDK ile durum, sürüm ve iki sayının toplamı yalnızca birer onayla gelir', async t => {
+  const example = spawn(node, ['--no-global-search-paths', 'desktop/example.mjs'], options(tmpdir()));
+  const exit = once(example, 'close');
+  t.after(async () => { example.kill(); await exit; });
+  const first = await createInterface({ input: example.stdout })[Symbol.asyncIterator]().next();
+  const port = Number(/Port: (\d+)$/.exec(first.value)?.[1]);
+  assert.ok(port > 1023);
+  const browser = await fetch(`http://127.0.0.1:${port}/mcp`, { method: 'POST', body: '{}',
+    headers: { origin: 'https://example.invalid', 'content-type': 'application/json' } });
+  assert.equal(browser.status, 403);
+  const { send } = start(t);
+  const saved = await add(send, (await send('baslat')).state.revision, { title: 'Örnek', kind: 'http', port });
+  const target = { source: saved.saved, revision: saved.state.revision };
+  for (const [tool, values, expected] of [
+    ['get_status', {}, { status: 'Hazır' }], ['get_server_version', {}, { version: '1.0.0' }],
+    ['get-sum', { a: -17, b: 28 }, { total: 11 }]
+  ]) {
+    const request = await review(send, target, tool, values);
+    const { reading, error, state } = await send('baglanti_cagir', request);
+    assert.equal(error, undefined);
+    assert.equal(reading.name, tool);
+    assert.deepEqual(reading.result, expected);
+    assert.equal(state.mode, 'free');
+    assert.equal(state.events[0].type, 'local_result');
+    assert.deepEqual(state.tools.map(t => t.route), routes);
+    assert.equal((await send('baglanti_cagir', request)).error, 'stale');
+  }
+});
+
+test('Yerel tek okuma: liste, kaydetme ve ipucu yetki değildir; yalnızca sabit şema ve eylemler sunulur', async t => {
+  const peer = await readyPeer(t);
+  peer.tools.push(
+    { ...statusTool, name: 'get_server_status', annotations: { readOnlyHint: true } },
+    { ...statusTool, name: 'get_health', annotations: { ...annotations, destructiveHint: true } },
+    { ...statusTool, name: 'health_check', execution: { taskSupport: 'optional' } },
+    { ...statusTool, name: 'get_version', inputSchema: { type: 'object', properties: { path: { type: 'string' } } } },
+    { ...statusTool, name: 'get_server_version', outputSchema: { ...empty, $ref: 'other' } },
+    { ...sumTool, name: 'get_sum', inputSchema: { ...sumTool.inputSchema, 'x-mcp-header': 'not-allowed' } }
+  );
+  const { send } = start(t);
+  const { revision } = (await send('baslat')).state;
+  const trial = await send('baglanti_sina', { revision, config: peer.config });
+  assert.deepEqual(trial.inspection.compatible.map(t => t.name), ['get_status', 'get-sum']);
+  assert.equal(trial.listing, undefined);
+  assert.equal(calls(peer).length, 0);
+  const saved = await send('baglanti_kaydet', { revision, ticket: trial.ticket });
+  const target = { revision: saved.state.revision, source: saved.saved };
+  for (const [ticket, code] of [[keys(16), 'stale'], [trial.ticket, 'stale']]) {
+    assert.equal((await send('baglanti_cagir', { ...target, ticket })).error, code);
+  }
+  const list = async () => (await send('baglanti_listele', target)).listing;
+  assert.equal((await send('baglanti_cagir', { ...target, ticket: await list() })).error, 'stale');
+  const listing = await list();
+  const prepare = (tool, values) => send('baglanti_hazirla', { ...target, listing, tool, values });
+  for (const input of [{ a: 1, b: 2, path: 'x' }, { a: 1e6, b: 3 }, { a: '1', b: '3' }, { a: 0.5, b: 1 }]) {
+    assert.equal((await prepare('get-sum', input)).error, 'invalid');
+  }
+  assert.equal((await prepare('delete_everything', {})).error, 'unsupported');
+  assert.equal((await prepare('get_status', {})).error, 'stale');
+  assert.equal((await send('baglanti_hazirla', { ...target, listing: await list(), tool: 'get_status', values: { a: 1, b: 2 } })).error, 'invalid');
+  const request = await review(send, target);
+  for (const swap of [{ tool: 'get-sum' }, { port: peer.config.port }, { arguments: {} }, { operation: keys(16) }]) {
+    assert.equal((await send('baglanti_cagir', { ...request, ...swap })).error, 'invalid');
+  }
+  assert.equal((await send('baglanti_cagir', { ...request, owner: keys(24) })).error, 'forbidden');
+  await send('kapat');
+  assert.equal((await send('baglanti_cagir', request)).error, 'stale');
+  assert.equal(calls(peer).length, 0);
+});
+
+test('Aynı MCP adı, iki port: hedef kilidi, çift tıklama, JSON ve olay akışı, yeniden açılış', async t => {
+  const a = await readyPeer(t), b = await readyPeer(t);
+  b.config.title = 'Diğer ekip';
+  b.mode = 'sse';
+  await withStorage(t, async (launch, file) => {
+    const app = launch();
+    const { send } = app;
+    const first = await add(send, (await send('baslat')).state.revision, a.config);
+    const second = await add(send, first.state.revision, b.config);
+    const target = { source: second.saved, revision: second.state.revision };
+    const select = { a: 472, b: -19 };
+    const wrong = await review(send, target, 'get-sum', select);
+    assert.equal((await send('baglanti_cagir', { ...wrong, source: first.saved })).error, 'changed');
+    const request = await review(send, target, 'get-sum', select);
+    assert.equal(calls(a).length + calls(b).length, 0);
+    const both = await Promise.all([send('baglanti_cagir', request), send('baglanti_cagir', request)]);
+    assert.equal(both.filter(r => r.error === 'busy' || r.error === 'stale').length, 1);
+    const ok = both.find(r => r.reading);
+    assert.deepEqual(ok.reading.result, { total: 453 });
+    assert.equal(ok.reading.source, target.source);
+    assert.equal(calls(a).length, 0);
+    assert.equal(calls(b).length, 1);
+    assert.deepEqual(b.messages.slice(-5).map(m => m.method), ['initialize', 'notifications/initialized', 'tools/list', 'tools/call', 'DELETE']);
+    assert.deepEqual(JSON.parse(calls(b)[0].body).params, { name: 'get-sum', arguments: select });
+    assert.equal(calls(b)[0].headers['mcp-session-id'], 'temporary-only');
+    assert.ok(b.messages.every(m => m.headers['x-kenet-example'] === undefined));
+    assert.equal(calls(b)[0].headers.authorization, undefined);
+    assert.equal(calls(b)[0].headers.cookie, undefined);
+    assert.ok(!JSON.stringify(ok.state).includes('"total":453'));
+    const stale = await review(send, target);
+    await app.close();
+    for (const value of [stale.ticket, 'get-sum', 'temporary-only', 'get_status']) {
+      assert.equal(readFileSync(file).includes(value), false);
+    }
+    const opened = launch();
+    const state = (await opened.send('baslat')).state;
+    assert.equal((await opened.send('baglanti_cagir', { ...stale, revision: state.revision })).error, 'stale');
+    assert.equal(calls(b).length, 1);
+  });
+});
+
+test('Onaydan sonra kimlik, izin ipucu, açıklama, şema veya liste değişirse çağrı gönderilmez', async t => {
+  const peer = await readyPeer(t);
+  const { send } = start(t);
+  const saved = await add(send, (await send('baslat')).state.revision, peer.config);
+  const target = { source: saved.saved, revision: saved.state.revision };
+  for (const change of [
+    () => { peer.info = { name: 'different', version: '1.0.0' }; },
+    () => { peer.info = { name: 'local-example', version: '1.0.1' }; },
+    () => { peer.tools[0] = { ...statusTool, annotations: { ...annotations, readOnlyHint: false } }; },
+    () => { peer.tools[0] = { ...statusTool, description: 'untrusted-server-content' }; },
+    () => { peer.tools[0] = { ...statusTool, inputSchema: { ...empty, additionalProperties: true } }; },
+    () => { peer.tools.push(sumTool); },
+    () => { peer.mode = 'change'; }
+  ]) {
+    peer.info = undefined; peer.tools = [statusTool];
+    const approved = await review(send, target);
+    change();
+    const reply = await send('baglanti_cagir', approved);
+    assert.equal(reply.error, 'definition');
+    assert.equal(reply.state.events[0].type, 'local_skipped');
+    assert.equal(reply.reading, undefined);
+    assert.equal((await send('baglanti_cagir', approved)).error, 'stale');
+  }
+  assert.equal(calls(peer).length, 0);
+});
+
+test('Yanlış sonuç, metin dışı içerik veya sunucu hatası ne gösterilir ne de tekrarlanır', async t => {
+  const peer = await readyPeer(t);
+  const { send } = start(t);
+  const saved = await add(send, (await send('baslat')).state.revision, peer.config);
+  const target = { source: saved.saved, revision: saved.state.revision };
+  const args = { a: 6, b: 7 };
+  const poison = 'untrusted-server-content';
+  let sent = 0;
+  for (const [wrong, code] of [
+    [content('12'), 'bad_result'], [content(`<script>${poison}</script>`), 'bad_result'],
+    [{ ...content('13'), isError: true }, 'tool_error'], [{ ...content('13'), structuredContent: { sum: 13 } }, 'bad_result'],
+    [{ content: [{ type: 'image', data: 'YQ==', mimeType: 'image/png' }] }, 'bad_result'],
+    [{ content: [...content('13').content, ...content(poison).content] }, 'bad_result']
+  ]) {
+    peer.answer = () => wrong;
+    const approved = await review(send, target, 'get-sum', args);
+    const reply = await send('baglanti_cagir', approved);
+    assert.equal(reply.error, code);
+    assert.equal(reply.reading, undefined);
+    assert.equal(reply.state.events[0].type, 'local_unknown');
+    assert.ok(!JSON.stringify(reply).includes(poison));
+    assert.equal((await send('baglanti_cagir', approved)).error, 'stale');
+    assert.equal(calls(peer).length, ++sent);
+  }
+});
+
+test('Tek okuma öncesi iptal gönderimi, sonrasındaki iptal geç sonucu engeller', async t => {
+  const peer = await readyPeer(t);
+  const { send } = start(t);
+  const saved = await add(send, (await send('baslat')).state.revision, peer.config);
+  const target = { source: saved.saved, revision: saved.state.revision };
+  for (const phase of ['tools/list', 'tools/call']) {
+    const approved = await review(send, target);
+    peer.started = Promise.withResolvers(); peer.hold = phase;
+    const pending = send('baglanti_cagir', approved);
+    await Promise.race([peer.started.promise, pending]);
+    assert.equal((await send('baglanti_sil', target)).error, 'busy');
+    assert.equal((await send('izin', { revision: target.revision, route: atlas })).error, 'busy');
+    await send('kapat');
+    const result = await pending;
+    assert.equal(result.error, phase === 'tools/list' ? 'cancelled' : 'uncertain');
+    assert.equal(result.reading, undefined);
+    assert.equal(calls(peer).length, phase === 'tools/list' ? 0 : 1);
+    assert.equal((await send('baglanti_cagir', approved)).error, 'stale');
+    peer.hold = undefined;
+  }
+});
+
+test('Listeleme ve onay süreleri ayrıdır; son istekten hemen önce süre tekrar denetlenir', async t => {
+  const peer = await readyPeer(t);
+  const { Connections } = await import(pathToFileURL(join(runtime, 'desktop/connections.mjs')));
+  const { Core } = await import(pathToFileURL(join(runtime, 'core/manager.mjs')));
+  const dir = mkdtempSync(join(tmpdir(), 'Kenet onay '));
+  let now = 0;
+  const manager = new Connections(dir, [], () => now);
+  const core = new Core({ sources: [] });
+  t.after(() => { manager.close(); core.close(); rmSync(dir, { recursive: true, force: true }); });
+  const owner = keys(24);
+  const send = (action, fields) => manager.dispatch(core, { owner, revision: core.scope().revision, action, ...fields });
+  const trial = await send('baglanti_sina', { config: peer.config });
+  const { saved: source } = await send('baglanti_kaydet', { ticket: trial.ticket });
+  const { listing } = await send('baglanti_listele', { source });
+  now += 120_000;
+  await assert.rejects(send('baglanti_hazirla', { source, listing, tool: 'get_status', values: {} }), /stale/);
+  const expired = await review(send, { source });
+  now += 60_000;
+  await assert.rejects(send('baglanti_cagir', expired), /stale/);
+  const late = await review(send, { source });
+  peer.onList = () => { now += 60_001; };
+  await assert.rejects(send('baglanti_cagir', late), /stale/);
+  assert.equal(calls(peer).length, 0);
+});
+
+test('Uygulamadan örnek: sabit ayrı süreç, geçici adres, aynı onay denetimi ve kalıcı kayıt yok', async t => {
+  const { send } = start(t);
+  const { revision } = (await send('baslat')).state;
+  const startExample = async () => {
+    const trial = await send('baglanti_ornek', { revision });
+    assert.equal(trial.error, undefined);
+    assert.equal(trial.ticket, undefined);
+    assert.equal(trial.sample.id, 'example');
+    assert.equal(trial.sample.kind, 'http');
+    assert.ok(trial.sample.port > 1023);
+    assert.equal(trial.state.library.items.length, 0);
+    assert.equal(trial.state.revision, revision);
+    assert.deepEqual(trial.inspection.compatible.map(tool => tool.kind).sort(), ['status', 'sum', 'version']);
+    return trial;
+  };
+  for (const fields of [{ port: 1444 }, { command: 'x' }, { config: istanbul }]) {
+    assert.equal((await send('baglanti_ornek', { revision, ...fields })).error, 'invalid');
+  }
+  const { listing, sample } = await startExample();
+  assert.deepEqual(Object.keys(sample).sort(), ['id', 'kind', 'port', 'title']);
+  const otherLocalClient = await fetch(`http://127.0.0.1:${sample.port}/mcp`, {
+    method: 'POST', body: '{}', headers: { 'content-type': 'application/json' }
+  });
+  assert.equal(otherLocalClient.status, 403);
+  assert.equal((await send('baglanti_sil', { revision, source: sample.id })).error, 'invalid');
+  const request = { revision, source: sample.id, tool: 'get-sum', values: { a: 17, b: 25 } };
+  const first = await send('baglanti_hazirla', { ...request, listing });
+  assert.equal(first.confirmation.port, sample.port);
+  await send('kapat');
+  const run = ticket => send('baglanti_cagir', { revision, source: sample.id, ticket });
+  assert.equal((await run(first.confirmation.ticket)).error, 'stale');
+  const next = await startExample();
+  const second = await send('baglanti_hazirla', { ...request, listing: next.listing });
+  const result = await run(second.confirmation.ticket);
+  assert.deepEqual(result.reading.result, { total: 42 });
+  assert.deepEqual(result.state.library.items, []);
+  assert.equal(result.state.mode, 'free');
+  assert.equal((await run(second.confirmation.ticket)).error, 'stale');
+  // Leaving while a third peer is still open exercises worker EOF cleanup.
+  await startExample();
+});
+
+test('Yapılandırılmış örnek: belirli sürüm, kapalı şehir seçimi, iki biçimin ve seçilen verinin eşleşmesi', async t => {
+  const peer = await readyPeer(t);
+  peer.info = { name: 'mcp-servers/everything', version: '2.4.0' };
+  const shape = properties => ({ ...empty, properties, required: Object.keys(properties) });
+  peer.tools = [{ name: 'get-structured-content', annotations,
+    inputSchema: shape({ location: { type: 'string', enum: ['New York', 'Chicago', 'Los Angeles'] } }),
+    outputSchema: shape({ temperature: { type: 'number' }, conditions: { type: 'string' }, humidity: { type: 'number' } })
+  }];
+  const { send } = start(t);
+  const saved = await add(send, (await send('baslat')).state.revision, peer.config);
+  const target = { source: saved.saved, revision: saved.state.revision };
+  assert.equal((await send('baglanti_listele', target)).listing, undefined);
+  peer.info.version = '2.4.1';
+  const { listing } = await send('baglanti_listele', target);
+  const tool = peer.tools[0].name;
+  const invalid = await send('baglanti_hazirla', { ...target, listing, tool, values: { location: 'Ankara' } });
+  assert.equal(invalid.error, 'invalid');
+  assert.equal(calls(peer).length, 0);
+  const chicago = { temperature: 36, conditions: 'Light rain / drizzle', humidity: 82 };
+  const ny = { temperature: 33, conditions: 'Cloudy', humidity: 82 };
+  const extra = { ...chicago, note: 'untrusted-server-content' };
+  for (const [value, mirror] of [[ny, ny], [chicago, ny], [extra, extra], [chicago, chicago]]) {
+    peer.answer = () => ({ ...content(JSON.stringify(mirror)), structuredContent: value });
+    const approved = await review(send, target, tool, { location: 'Chicago' });
+    const answer = await send('baglanti_cagir', approved);
+    if (value !== chicago || mirror !== chicago) {
+      assert.equal(answer.error, 'bad_result');
+      assert.equal(answer.reading, undefined);
+    } else assert.deepEqual(answer.reading.result, { temperature: 36, condition: 'Hafif yağmur', humidity: 82 });
+  }
+  assert.equal(calls(peer).length, 4);
+});
+
+test('Kopan, yönlendiren, giriş isteyen, büyük veya geç yanıt: gönderim belirsizse bile tekrar yok', async t => {
+  const peer = await readyPeer(t);
+  const { send } = start(t);
+  const saved = await add(send, (await send('baslat')).state.revision, peer.config);
+  const target = { source: saved.saved, revision: saved.state.revision };
+  let sent = 0;
+  for (const mode of ['rotate', 'lose', 'moved', 'auth_on_call', 'huge', 'cleanup']) {
+    const request = await review(send, target);
+    peer.mode = mode;
+    if (mode === 'cleanup') { peer.started = Promise.withResolvers(); peer.hold = 'DELETE'; }
+    const pending = send('baglanti_cagir', request);
+    if (mode === 'cleanup') {
+      // The tool has replied correctly, but cancellation wins before delivery.
+      await Promise.race([peer.started.promise, pending]);
+      await send('kapat');
+    }
+    const reply = await pending;
+    const neverSent = mode === 'rotate';
+    assert.equal(reply.error, neverSent ? 'incompatible' : 'uncertain', mode);
+    assert.equal(reply.state.events[0].type, neverSent ? 'local_skipped' : 'local_unknown');
+    assert.equal(reply.reading, undefined);
+    assert.equal((await send('baglanti_cagir', request)).error, 'stale');
+    if (!neverSent) sent++;
+    assert.equal(calls(peer).length, sent, mode);
+    assert.ok(peer.messages.every(m => m.path === '/mcp' && !m.headers.authorization));
+    peer.mode = 'json';
+  }
+});

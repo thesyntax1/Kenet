@@ -1,6 +1,6 @@
 [package]
 name = "kenet"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 description = "Kenet Masaüstü — yerel MCP araç merkezi"
 edition = "2021"
 rust-version = "1.92"

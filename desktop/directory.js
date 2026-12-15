@@ -1,11 +1,19 @@
 // Loaded only by the packaged panel. No URLs, credentials or command lines
 // are submitted to Core. Network access is limited by the native worker.
+import { localReader } from './read-ui.js';
+
 const messages = {
+  example_closed: 'Örnek sunucu çalışmıyor. Denemeyi baştan başlatabilirsin.',
+  definition: 'Sunucu bilgisi veya araç listesi onaydan sonra değişti. İstek gönderilmedi.',
+  unsupported: 'Bu araç için tanımlı bir okuma yok.',
+  bad_result: 'Sunucunun yanıtı beklenen sonuçla eşleşmedi. İçerik gösterilmedi.',
+  tool_error: 'Araç hata bildirdi. Yanıtın içeriği gösterilmedi.',
+  uncertain: 'İstek sunucuya ulaşmış olabilir. Sonuç doğrulanamadı.',
   storage: 'Kişisel kayıtlara erişilemiyor. Diğer Kenet pencerelerini kapatıp uygulamayı yeniden aç.',
   invalid: 'Adı ve bağlantı bilgilerini kontrol et.', taken: 'Bu ad kullanılıyor. Farklı bir ad seç.',
   exists: 'Bu saat dilimi veya port zaten kayıtlı.', capacity: 'Kayıt sınırına ulaştın. Önce bir bağlantıyı kaldır.',
   clock_limit: 'En fazla beş şehir saati ekleyebilirsin. Önce birini kaldır.',
-  granted: 'Bağlantı düzenlemeden önce açık izinleri kaldır.', stale: 'Sınamanın süresi doldu. Geri dönüp tekrar sına.',
+  granted: 'Bağlantı düzenlemeden önce açık izinleri kaldır.', stale: 'Bu onay artık geçerli değil. Yeniden sına veya araç listesini yenile.',
   offline: 'Bağlantı kurulamadı. Sunucunun çalıştığını ve portu kontrol et.',
   incompatible: 'Beklenen MCP yanıtı alınamadı. Sunucu Streamable HTTP ve araç listelemeyi desteklemeli.',
   too_large: 'Liste desteklenen boyutu aşıyor. Tek sayfada en fazla 128 araç gösterilebilir.',
@@ -14,8 +22,8 @@ const messages = {
 };
 const address = item => `http://127.0.0.1:${item.port}/mcp`;
 
-export function setupDirectory({ $, el, icon, tile, button, facts, toast, normalize, explanations,
-  render, setFilter, server, edit, show }) {
+export function setupDirectory(ui) {
+  const { $, el, icon, tile, button, facts, toast, normalize, explanations, render, setFilter, server, edit, show } = ui;
   const dialog = document.querySelector('dialog');
   const search = $('find-connection');
   let library, state, busy, onDirectory = false, mine = false;
@@ -44,6 +52,10 @@ export function setupDirectory({ $, el, icon, tile, button, facts, toast, normal
     return error;
   };
 
+  const reader = localReader({
+    ...ui, dialog, action, buttons, note, alert, message, address, reload: item => guard(() => inspect(item, true))
+  });
+
   function select(value) {
     if (!state || value === onDirectory) return;
     onDirectory = value;
@@ -71,7 +83,7 @@ export function setupDirectory({ $, el, icon, tile, button, facts, toast, normal
       label.append(el('b', item.title), el('small', item.kind ? location(item) : item.subtitle));
       name.append(tile(local ? 'http' : profile.icon, 'mini'), label);
       detail.append(name, el('span', local ? 'Yerel HTTP' : item.kind ? 'Dünya saati' : 'Yerleşik'),
-        el('span', local ? 'Yalnız keşif' : ok ? 'Hazır' : 'Sorun var', 'pill ' + (local ? 'limited' : ok ? 'ok' : 'issue')),
+        el('span', local ? 'İsteğe bağlı' : ok ? 'Hazır' : 'Sorun var', 'pill ' + (local ? 'limited' : ok ? 'ok' : 'issue')),
         icon('chevron'));
       row.append(detail);
       return row;
@@ -110,7 +122,7 @@ export function setupDirectory({ $, el, icon, tile, button, facts, toast, normal
       $('directory-revoke').disabled = $('revoke').disabled;
       $('directory-note').textContent = !library.available ? messages.storage :
         `${active} araç için okuma izni açık. Değişiklik yapmadan önce izinleri kaldır.`;
-      $('add-clock').disabled = $('add-http').disabled = busy;
+      $('add-clock').disabled = $('add-http').disabled = $('try-example').disabled = busy;
       list();
     }
   }
@@ -131,7 +143,7 @@ export function setupDirectory({ $, el, icon, tile, button, facts, toast, normal
       if (reply.error) { error.textContent = message(reply.error); revoke.disabled = false; }
       else next();
     }, 'btn primary');
-    show('Açık izinlerin var', el('p', 'Bağlantı değişikliği için önce mevcut oturumu kapatmalısın. Kayıtların silinmez.'),
+    show('Açık izinlerin var', el('p', 'Devam etmek için önce mevcut oturumu kapatmalısın. Kayıtların silinmez.'),
       error, buttons(action('Vazgeç', () => dialog.close()), revoke));
   }
 
@@ -194,7 +206,7 @@ export function setupDirectory({ $, el, icon, tile, button, facts, toast, normal
     }
     setting.htmlFor = input.id;
     const scope = clock ? 'Kenet, saati bu bilgisayardan okur. İnternet gerekmez. Aracı çalıştırmak için kaydettikten sonra izin vermelisin.' :
-      'Yalnızca güvendiğin, giriş gerektirmeyen bir Streamable HTTP sunucusu kullan. Sınama, araç adlarını alır. Hiçbir araç çalıştırılmaz.';
+      'Yalnızca güvendiğin, giriş gerektirmeyen bir Streamable HTTP sunucusu kullan. Sınama yalnızca araçları listeler.';
     const submit = action('Bağlantıyı sına', null, 'btn primary');
     submit.type = 'submit';
     fields.append(nameLabel, name, setting, control, note('shield', scope), error, submit);
@@ -241,39 +253,37 @@ export function setupDirectory({ $, el, icon, tile, button, facts, toast, normal
     }
     const clock = item.kind === 'clock';
     const error = alert();
-    const controls = [action(ticket ? 'Geri' : 'Kapat', () => ticket ? form(item.kind, item) : dialog.close())];
-    if (ticket) {
-      const save = action('Bağlantıyı kaydet', async () => {
-        save.disabled = true;
-        controls[0].disabled = true;
-        const reply = await edit('baglanti_kaydet', { ticket });
-        if (!reply || !save.isConnected || !dialog.open) return;
-        if (reply.error) { error.textContent = message(reply.error); controls[0].disabled = false; return; }
-        dialog.close();
-        if (clock) setFilter(reply.saved);
-        else { search.value = ''; mine = false; select(true); list(); }
-        toast(`${item.title} eklendi. ${clock ? 'Okuma izni kapalı.' : 'Yalnızca araç adları listelenebilir.'}`);
-      }, 'btn primary');
-      controls.push(save);
-    }
-    show(ticket ? 'Bağlantıyı doğrula' : item.title,
-      note('tick', clock ? 'Sınama geçti. Kaydettikten sonra araca ayrıca izin verebilirsin.' :
-        'Araç listesi alındı. Bu sunucunun araçları çalıştırılamaz.', 'success'),
+    const back = action('Geri', () => form(item.kind, item));
+    const save = action('Bağlantıyı kaydet', async () => {
+      save.disabled = true;
+      back.disabled = true;
+      const reply = await edit('baglanti_kaydet', { ticket });
+      if (!reply || !save.isConnected || !dialog.open) return;
+      if (reply.error) { error.textContent = message(reply.error); back.disabled = false; return; }
+      dialog.close();
+      if (clock) setFilter(reply.saved);
+      else { search.value = ''; mine = false; select(true); list(); }
+      toast(`${item.title} eklendi. ${clock ? 'Okuma izni kapalı.' : 'Henüz hiçbir araca izin verilmedi.'}`);
+    }, 'btn primary');
+    const description = clock ? 'Sınama geçti. Kaydettikten sonra araca ayrıca izin verebilirsin.' :
+      inspection.compatible.length ? `Tek seferlik okumaya uygun ${inspection.compatible.length} araç var. Kaydetmek izin vermez.` :
+        'Araç listesi alındı. Bu sunucu için yalnızca listeleme destekleniyor.';
+    show('Bağlantıyı doğrula', note('tick', description, 'success'),
       facts([['Bağlantı adı', item.title], ['Hedef', location(item)], ['Sunucunun bildirdiği ad', `${name} · ${version}`]]),
-      el('h3', `Keşfedilen araçlar · ${names.length}`), tools, error, buttons(...controls));
+      el('h3', `Keşfedilen araçlar · ${names.length}`), tools, error, buttons(back, save));
   }
 
   async function inspect(item, refresh = false) {
     const error = alert();
     const load = action('Araçları listele', () => guard(() => inspect(item, true)), 'btn primary');
-    show(item.title, note('http', 'Araçlar yalnızca sen istediğinde listelenir. Uygulama açılışında bu adrese bağlanılmaz.'),
-      facts([['Tür', 'Streamable HTTP'], ['Adres', address(item)], ['Erişim', 'Yalnız keşif']]), error, load);
+    show(item.title, note('http', 'Yalnızca sen istediğinde bağlantı kurulur. Desteklenen bir aracı çalıştırmak için her seferinde ayrı onay gerekir.'),
+      facts([['Tür', 'Streamable HTTP'], ['Adres', address(item)], ['Erişim', 'Kalıcı izin yok']]), error, load);
     if (refresh) {
       load.disabled = true;
       load.textContent = 'Listeleniyor…';
       const reply = await edit('baglanti_listele', { source: item.id });
       if (!reply || !load.isConnected || !dialog.open) return;
-      if (!reply.error) return review(item, reply.inspection);
+      if (!reply.error) return reader.list(item, reply, library.inputLimits);
       error.textContent = message(reply.error);
       load.disabled = false; load.textContent = 'Tekrar dene';
     }
@@ -310,11 +320,12 @@ export function setupDirectory({ $, el, icon, tile, button, facts, toast, normal
   $('new-connection').onclick = () => startAdding();
   $('add-clock').onclick = () => startAdding('clock');
   $('add-http').onclick = () => startAdding('http');
+  $('try-example').onclick = () => guard(() => reader.example(library.inputLimits));
   const clear = action('Tüm araçları göster', () => setFilter('all'), 'link show-all');
   clear.prepend(icon('grid'));
   $('tools').after(clear);
   $('all-connections').onclick = () => { mine = false; list(); };
   $('my-connections').onclick = () => { mine = true; list(); };
   search.oninput = list;
-  return { update, select, addRemoval };
+  return { update, select, addRemoval, dismiss: reader.dismiss };
 }

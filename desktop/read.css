@@ -1,0 +1,88 @@
+/* One local MCP request: choose, preview, approve and review its result. */
+.sample-link {
+  grid-column: 1 / -1;
+  justify-content: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  padding: 6px 12px;
+}
+.choices #try-example { width: auto; padding: 8px 3px; font-size: 13px; gap: 5px; align-items: center; }
+.choices #try-example .icon { color: currentColor; margin: 0; width: 14px; height: 14px; }
+dialog:has(.read-target) { max-width: min(510px, calc(100% - 32px)); }
+.callout.caution { background: #fff6e6; color: #845114; }
+.callout.caution .icon { color: #ae650d; }
+.read-target {
+  padding: 11px 13px;
+  gap: 11px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  margin: 0 0 12px;
+}
+.read-target div, .pick-read span { min-width: 0; display: grid; gap: 2px; }
+.read-target code, .pick-read code, .read-result code, .read-request code { overflow-wrap: anywhere; }
+.read-target b { font-size: 14px; }
+.read-target small, .proof-time, .read-result ~ small { display: block; color: var(--muted); font-size: 12px; }
+#modal-body .read-intro { margin: 5px 0 13px; }
+.compatible, .unsupported ul { list-style: none; padding: 0; margin: 0; }
+.compatible { display: grid; gap: 7px; }
+.pick-read {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 13px;
+  color: var(--blue);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: white;
+  cursor: pointer;
+  text-align: left;
+}
+.pick-read:hover { background: #f1f5ff; border-color: var(--blue); }
+.pick-read b { color: var(--ink); font-size: 14px; }
+.pick-read svg:last-child { margin-left: auto; }
+.unsupported { margin: 14px 0; }
+.unsupported summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+  min-height: 34px;
+}
+.unsupported summary::-webkit-details-marker { display: none; }
+.unsupported summary svg:last-child { margin-left: auto; }
+.unsupported[open] summary svg:last-child { transform: rotate(90deg); }
+.operands { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.operands label { margin-top: 0; }
+.read-form input + small, .read-form select + small, .operands + small { margin-top: 6px; }
+.read-form { margin-top: 15px; }
+.read-form small { color: var(--muted); }
+.read-request { margin: 12px 0; padding-left: 12px; border-left: 3px solid var(--blue); display: grid; gap: 3px; }
+.read-request small { color: var(--muted); margin-top: 3px; }
+.read-request code:last-child { font-size: 14px; color: var(--ink); }
+.proof-time { margin: 12px auto 0; font-variant-numeric: tabular-nums; }
+.read-result {
+  text-align: center;
+  background: #f1f5ff;
+  color: #2046c5;
+  border-radius: 14px;
+  padding: 17px;
+  margin: 14px 0;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.read-result strong { display: block; font-size: 28px; letter-spacing: -.65px; line-height: 1.3; margin: 6px 0; }
+@media (max-height: 630px) and (min-width: 521px) {
+  .read-target { margin: 0 0 5px; padding: 6px 10px; }
+  .pick-read { padding-block: 8px; }
+  #modal-body .read-intro, #modal-body .read-request + .callout { font-size: 13px; line-height: 1.4; }
+  #modal-body .read-request, #modal-body .unsupported { margin: 7px 0 0; }
+  .read-form { margin-top: 8px; }
+  .read-result { padding: 10px; margin: 9px 0; }
+  .proof-time { margin-top: 8px; }
+}

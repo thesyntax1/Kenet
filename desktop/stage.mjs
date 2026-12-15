@@ -53,10 +53,12 @@ for (const dir of [frontend, runtime]) {
 const text = name => readFileSync(source(name), 'utf8');
 writeFileSync(join(frontend, 'index.html'), text('core/web/index.html')
   .replace('@edition@', 'Masaüstü').replace('@icon@', 'monitor')
-  .replace('@location@', 'Bu bilgisayar · Alfa 2')
+  .replace('@location@', 'Bu bilgisayar · Alfa 3')
   .replace('<!-- desktop-directory -->', text('desktop/directory.html')));
-writeFileSync(join(frontend, 'core.css'), text('core/web/core.css') + '\n' + text('desktop/directory.css'));
+writeFileSync(join(frontend, 'core.css'),
+  ['core/web/core.css', 'desktop/directory.css', 'desktop/read.css'].map(text).join('\n'));
 copy('desktop/directory.js', frontend, 'directory.js');
+copy('desktop/read-ui.js', frontend, 'read-ui.js');
 copy('core/web/app.js', frontend, 'app.js');
 copy('desktop/transport.js', frontend, 'transport.js');
 for (const asset of ['mark.svg', ...fonts]) copy(`site/${asset}`, frontend, asset);
@@ -65,6 +67,7 @@ for (const asset of ['mark.svg', ...fonts]) copy(`site/${asset}`, frontend, asse
 // restricted to the same 18 inputs here as in the browser experiment.
 for (const file of [
   'desktop/worker.mjs', 'desktop/connections.mjs', 'desktop/storage.mjs', 'desktop/discovery.mjs',
+  'desktop/local-tools.mjs', 'desktop/example.mjs',
   'desktop/clock/contract.mjs', 'desktop/clock/profile.mjs', 'desktop/clock/server.mjs',
   'core/contract.mjs', 'core/executor.mjs', 'core/manager.mjs', 'core/panel.mjs', 'core/profiles.mjs',
   'lab/studio/catalog.mjs', 'lab/studio/client.mjs', 'lab/studio/contract.mjs', 'lab/studio/mcp.mjs', 'lab/studio/measure.mjs',
