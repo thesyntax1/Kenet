@@ -65,6 +65,8 @@ npm run demo -- open_nodes Güney    # beklenen: forbidden, çıkış 2
 
 **Öneri:** Gerçek hesap bağlantısını beklet. Önce Arena’dan desteklenen yöntemi doğrula. Ardından yalnızca ayrı onayla, başka cihazda tek zararsız okuma, yanlış cihaz ve kapsam reddi, iptal ve sonucun aynı sohbete dönüşünü sına. Önizlemeyi kalıcı bir hizmet veya hesap taşıyıcısı kabul etme.
 
-### Arena’ya sorulabilecek soru (gönderilmedi)
+## İmzalı yerel deneme ve açık soru
 
-> Does the signed-in web Agent Mode at arena.ai/agent support registering a user-operated, authenticated MCP server or applying for an approved connector? If not, is a short-lived, user-approved test between a coding-session preview and an outbound-only desktop companion supported for synthetic data? We would not automate the Arena UI, access session cookies or use a separate model API. Which documented interfaces and limits apply?
+[İki süreçli prova](../pairing/README.md), bir sentetik Atlas yanıtının beklenen anahtarla ve tam o istek için imzalandığını denetliyor. Anahtarları tanıştıran program da aynı makinede. Bu, başka bir bilgisayarı veya Arena hesabını doğrulamıyor.
+
+[Arena’ya sorulabilecek kısa İngilizce soru ve yanıtı değerlendirme ölçütleri](../pairing/ARENA.md) hazırlandı, **gönderilmedi**. Genel iletişim adresi ile onaylı bağlantı başvuru kanalı aynı şey değil.
