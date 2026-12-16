@@ -58,3 +58,8 @@ node --test desktop/bridge/checks.mjs
 Dokuz sınama: adres/jeton doğrulaması, onaylı rota, onaysız rota, yeniden gönderilen iş,
 iznin kaldırılması, yanlış jeton, dinleyici açılmaması ve gerçek `Core` ile uçtan uca
 makbuz. Röle yalnız `127.0.0.1` üzerinde, rastgele portta ve süreç içi açılır.
+
+Bu dosya `node:crypto` ve `node:http` dışında bir şey yüklemez. `Core` sınaması depo
+bağımlılıkları (zod) varsa çalışır; masaüstü CI işi bunları kurmadığı için orada
+atlanır. `/proc/net/tcp` denetimi de yalnız Linux'ta çalışır. Böylece Linux'ta
+bağımlılıklarla **9/9**, Windows işçisinde **7/7 + 2 atlanan** görünür.

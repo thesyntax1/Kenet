@@ -3,12 +3,19 @@
 // Authority stays in the running Core: a job can only name a route that is in
 // the current, revisioned grant, and every call consumes the same one-time
 // operation path as a click in the window.
-import { codeOf, CoreError, nonce } from '../../core/contract.mjs';
+import { randomBytes } from 'node:crypto';
 
 const ID = /^[0-9a-f]{32}$/;
 const ROUTE = /^[a-z][a-z0-9-]{0,23}__[a-zA-Z0-9_.-]{1,96}$/;
 const TOKEN = /^[0-9A-Za-z_-]{32,128}$/;
 const LOOPBACK = new Set(['127.0.0.1', 'localhost', '::1']);
+// The Core throws short local codes as messages. Anything else stays opaque, so
+// an exception text, a server definition or upstream content never crosses the
+// relay. This file intentionally imports no app module: the desktop test runs
+// without the repository's dependencies installed.
+const LOCAL = /^[a-z][a-z0-9_]{0,30}$/;
+const nonce = () => randomBytes(16).toString('hex');
+const localCode = error => (typeof error?.message === 'string' && LOCAL.test(error.message) ? error.message : 'unverified');
 
 export class BridgeError extends Error {
   constructor(code) {
@@ -92,8 +99,7 @@ export function createBridge({ core, owner, relay, token, fetch: send = globalTh
       if (signal.aborted) return;
       stats.errors++;
       // Only local codes cross the relay, never an exception message.
-      const code = error instanceof CoreError ? codeOf(error) : 'unverified';
-      await reply({ id: job.id, error: code }, signal);
+      await reply({ id: job.id, error: localCode(error) }, signal);
     }
   }
 
