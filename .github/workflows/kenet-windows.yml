@@ -71,6 +71,23 @@ jobs:
             Write-Host "::error file=desktop/verify-windows.ps1,line=$($line)::Windows kurulum veya pencere sınaması başarısız."
             throw
           }
+      - name: Kurulu pencerede vazgeçmeyi ve tek çağrıyı sına
+        id: window
+        shell: powershell
+        timeout-minutes: 4
+        run: .\verify-ui.ps1
+      - name: Pencere sonucunu doğrula
+        env:
+          WINDOW_SUM: ${{ steps.window.outputs.window_sum }}
+        run: |
+          if ($env:WINDOW_SUM -cne '42') { throw 'Pencere sonucu doğrulanamadı.' }
+          $result = "Kenet · WebView2 · get-sum · 17 + 25 = $env:WINDOW_SUM"
+          @(
+            "### $result"
+            'Windows UI Automation kurulu Kenet penceresinde ilk istekten vazgeçti, ikinci isteği bir kez çalıştırdı.'
+            'Geçici örnek her iki durumda da durdu. Uygulama kapanınca kurulu yardımcı süreç kalmadı.'
+          ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          Write-Host "::notice::$result · sha=$env:GITHUB_SHA · run=$env:GITHUB_RUN_ID/$env:GITHUB_RUN_ATTEMPT"
       - name: Kurulu Kenet’in sentetik Atlas sonucunu raporla
         if: env.KENET_ATLAS_PROBE == 'true'
         env:
