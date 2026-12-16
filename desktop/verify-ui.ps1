@@ -70,6 +70,41 @@ function Review-Sum([string] $First, [string] $Second) {
     Wait-Helpers 2 # Installed Core and the temporary example server.
 }
 
+# WebView2 may group adjacent text in one accessible name or expose it
+# under a code element. Count event rows, not individual text controls.
+function Row-Text($Row) {
+    $nodes = $Row.FindAll([TreeScope]::Descendants, [Condition]::TrueCondition)
+    $names = @($Row.Current.Name) + @($nodes | ForEach-Object { $_.Current.Name })
+    return ($names -join ' ') -replace '\s+', ' '
+}
+
+function Check-History([int] $Reads) {
+    $script:stage = "history-$Reads-ready"
+    [void](Wait-Control ([ControlType]::Button) '^Örnekle dene$')
+    Press-Button 'history' '^İşlem günlüğü$'
+    $script:stage = "history-$Reads-open"
+    [void](Wait-Control ([ControlType]::Text) 'Tarama · 3/3 bağlantı hazır')
+    $condition = [PropertyCondition]::new([AutomationElement]::ControlTypeProperty, [ControlType]::ListItem)
+    $rows = $window.FindAll([TreeScope]::Descendants, $condition)
+    $script:stage = "history-$Reads-rows-$($rows.Count)"
+    if ($rows.Count -ne (1 + $Reads)) { throw 'Beklenmeyen işlem sayısı.' }
+    $script:stage = "history-$Reads-scan"
+    $scan = Row-Text ($rows[$Reads])
+    if ($scan -cnotmatch 'Tarama · 3/3 bağlantı hazır' -or $scan -cmatch 'get-sum') {
+        throw 'Başlangıç taraması bekleniyordu.'
+    }
+    if ($Reads -eq 1) {
+        $script:stage = 'history-result'
+        $latest = Row-Text ($rows[0])
+        if ($latest -cnotmatch 'Yerel MCP yanıtı alındı') { throw 'Sonuç kaydı bulunamadı.' }
+        $script:stage = 'history-method'
+        if ($latest -cnotmatch 'get-sum') { throw 'Yanlış araç.' }
+        $script:stage = 'history-source'
+        if ($latest -cnotmatch 'Kenet örneği') { throw 'Yanlış bağlantı.' }
+    }
+    Press-Button 'close-history' '^Kapat$'
+}
+
 try {
     Add-Type -AssemblyName UIAutomationTypes
     Add-Type -AssemblyName UIAutomationClient
@@ -94,12 +129,7 @@ try {
     Review-Sum '7' '15'
     Press-Button 'decline' '^Vazgeç$'
     Wait-Helpers 1
-    Press-Button 'history' '^İşlem günlüğü$'
-    $stage = 'check-decline'
-    [void](Wait-Control ([ControlType]::Text) 'Tarama · 3/3 bağlantı hazır')
-    $sum = [PropertyCondition]::new([AutomationElement]::NameProperty, 'get-sum')
-    if ($window.FindFirst([TreeScope]::Descendants, $sum)) { throw 'Vazgeçilen işlem günlüğe çağrı olarak geçti.' }
-    Press-Button 'close-history' '^Kapat$'
+    Check-History 0
 
     Review-Sum '17' '25'
     Press-Button 'confirm-once' '^Bir kez çalıştır$'
@@ -112,14 +142,7 @@ try {
     Wait-Helpers 1
     # The receipt has both a title-bar and a footer button that dismiss it.
     Press-Button 'close-result' '^Kapat$' 2
-    Press-Button 'history' '^İşlem günlüğü$'
-    $stage = 'check-history'
-    # Wait-Control requires exactly one match. Check the same history as
-    # above, including the scan, not just the receipt's fixed '1 çağrı' text.
-    [void](Wait-Control ([ControlType]::Text) 'Tarama · 3/3 bağlantı hazır')
-    [void](Wait-Control ([ControlType]::Text) '^Yerel MCP yanıtı alındı$')
-    [void](Wait-Control ([ControlType]::Text) '^get-sum$')
-    Press-Button 'close-history' '^Kapat$'
+    Check-History 1
     $stage = 'close'
     if (-not $app.CloseMainWindow() -or -not $app.WaitForExit(15000) -or $app.ExitCode -ne 0) {
         throw 'Sınama penceresi normal kapanmadı.'

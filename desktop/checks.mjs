@@ -790,9 +790,10 @@ test('Listeleme ve onay süreleri ayrıdır; son istekten hemen önce süre tekr
   assert.equal(calls(peer).length, 0);
 });
 
-test('Uygulamadan örnek: sabit ayrı süreç, geçici adres, aynı onay denetimi ve kalıcı kayıt yok', async t => {
+test('Uygulamadan örnek: sabit ayrı süreç, geçici adres, tek çağrı kaydı ve kalıcı kayıt yok', async t => {
   const { send } = start(t);
-  const { revision } = (await send('baslat')).state;
+  const { revision, events } = (await send('baslat')).state;
+  assert.deepEqual(events.map(e => e.type), ['scan']);
   const startExample = async () => {
     const trial = await send('baglanti_ornek', { revision });
     assert.equal(trial.error, undefined);
@@ -816,18 +817,25 @@ test('Uygulamadan örnek: sabit ayrı süreç, geçici adres, aynı onay denetim
   assert.equal(otherLocalClient.status, 403);
   assert.equal((await send('baglanti_sil', { revision, source: sample.id })).error, 'invalid');
   const request = { revision, source: sample.id, tool: 'get-sum', values: { a: 17, b: 25 } };
-  const first = await send('baglanti_hazirla', { ...request, listing });
+  const first = await send('baglanti_hazirla', { ...request, listing, values: { a: 7, b: 15 } });
   assert.equal(first.confirmation.port, sample.port);
-  await send('kapat');
+  assert.deepEqual(first.state.events, events);
+  assert.deepEqual((await send('kapat')).state.events, events);
   const run = ticket => send('baglanti_cagir', { revision, source: sample.id, ticket });
   assert.equal((await run(first.confirmation.ticket)).error, 'stale');
   const next = await startExample();
   const second = await send('baglanti_hazirla', { ...request, listing: next.listing });
+  assert.deepEqual(second.state.events, events);
   const result = await run(second.confirmation.ticket);
   assert.deepEqual(result.reading.result, { total: 42 });
   assert.deepEqual(result.state.library.items, []);
   assert.equal(result.state.mode, 'free');
-  assert.equal((await run(second.confirmation.ticket)).error, 'stale');
+  const [{ at }] = result.state.events;
+  assert.ok(Number.isSafeInteger(at));
+  assert.deepEqual(result.state.events, [{ type: 'local_result', at, source: 'example', method: 'get-sum' }, ...events]);
+  const replay = await run(second.confirmation.ticket);
+  assert.equal(replay.error, 'stale');
+  assert.deepEqual(replay.state.events, result.state.events);
   // Leaving while a third peer is still open exercises worker EOF cleanup.
   await startExample();
 });
