@@ -105,7 +105,9 @@ Windows işçisi paketi hazırlar, gerçek MCP süreçlerini ve Rust köprüsün
 
 [Paket testleri](checks.mjs) ayrıca yardımcıdan gelen günlük kaydının alanlarını denetler. Vazgeçilen ve daha önce kullanılmış onaylar reddedilmeli; ikinci çağrı kaydı oluşmamalı. Kararları test programı verir. [Kenet Lab’in ayrı Edge deneyi](../lab/pairing/README.md) bu pencereyi kullanmaz.
 
-[Alfa 3 · Windows doğrulaması](https://github.com/thesyntax1/Kenet/actions/runs/49837732913/job/153562638140) (`e9a59a2`, `windows-2025`) derleme dahil **12 dk 4 sn** sürdü. Paket testleri **23/23**, Rust testleri **2/2**, kurulumdan sonraki testler ek Atlas deneyiyle **24/24** geçti. Kurulu pencerede yukarıdaki iki deneme ve normal kapanış doğrulandı. Bu, kullanıcının bilgisayarında veya her Windows 10/11 sisteminde doğrulama anlamına gelmez.
+[Alfa 3 · Windows doğrulaması](https://github.com/thesyntax1/Kenet/actions/runs/49837732913/job/153562638140) (`e9a59a2`, `windows-2025`) derleme dahil **12 dk 4 sn** sürdü. Paket testleri **23/23**, Rust testleri **2/2**, kurulumdan sonraki testler ek Atlas deneyiyle **24/24** geçti. Kurulu pencerede yukarıdaki iki deneme ve normal kapanış doğrulandı. Bu, her Windows 10/11 sisteminde doğrulama anlamına gelmez.
+
+**Kullanıcının kendi bilgisayarında ilk çalıştırma (bildirim):** 16 Aralık 2026 akşamı aynı arşiv kuruldu. Tarama **3/3 bağlantı hazır** ve **21 araç** buldu. `atlas__open_nodes` için izin açıldıktan sonra tek okuma **19 açık görev** döndürdü; işlem günlüğünde taramaya ek yalnız bir çağrı satırı vardı. Bu adımlar senin makinende de aynı sırayla denenebilir; sayı senin örnek projenden gelir, sabit değildir.
 
 ### İsteğe bağlı kurulum testi · Atlas
 
