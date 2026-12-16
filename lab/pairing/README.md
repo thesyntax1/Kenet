@@ -67,3 +67,23 @@ node --test lab/pairing/checks.mjs lab/pairing/panel-checks.mjs
 [Denetimler](checks.mjs) farklı anahtarları, geçerli imzalı ama kapsam dışı mesajları, değiştirilmiş sayıyı, yanlış istek özetini, eski çerçeveleri, eşzamanlı çift onayı, iptali ve zaman sınırını sınar. Gerçek stdio trafiği ayrıca gözlenir. İki süreçli komut ve onay girdisi de test edilir.
 
 [Panel testleri](panel-checks.mjs) taslağı, pencerelerin ayrılmasını, mükerrer kararı, iptali, bağlantı kesintisini, süre sonunu ve kayıtların silinmesini denetler. Son test gerçek HTTP istekleriyle önce reddeder, ardından yeni isteğe izin verir; ekrana gidecek veriyle terminale iletilen sonucu karşılaştırır. Eski Node sürümünde veya Memory kurulmadığında entegrasyon testleri atlanır; bu tam doğrulama değildir.
+
+### Gerçek tarayıcıyla otomatik prova
+
+[Tarayıcı testi](browser/check.mjs) kendi panelini geçici bir yerel portta açar. Açık önizlemeye veya kişisel tarayıcı oturumuna bağlanmaz. Kararları otomasyon verir; e-posta uygulaması açılmaz. Yukarıdaki iki bağımlılık kurulumuna ek olarak, depo kökünde:
+
+```sh
+npm ci --prefix lab/pairing/browser --include=dev --ignore-scripts --no-fund --no-audit
+npm test --prefix lab/pairing/browser
+```
+
+Windows’ta kurulu **Microsoft Edge** kullanılır. Linux’ta `KENET_CHROMIUM` ortam değişkenini uyumlu bir Chromium çalıştırılabilir dosyasının tam yoluna ayarla. Test bağımlılığı `playwright-core` tarayıcı indirmez. Yedi ekran görüntüsünü saklamak istersen `KENET_LAB_SCREENSHOTS` için henüz oluşturulmamış bir klasör yolu ver.
+
+| Deneme | Tarayıcıda ve terminalde beklenen |
+| --- | --- |
+| İptal | Hazırlık yanıtı geç gelse bile istek iptal edilmiş kalır. |
+| Ret | İkinci sekme araya giremez. İlk sekme reddeder, sayı dönmez. |
+| Süre sonu | Test gerçekten 60 saniyelik izin süresinin dolmasını bekler. Onay gönderilmez. |
+| Onay ve yanıt kaybı | Çift tıklama tek onay gönderir. Tamamlanan okumaya ait HTTP yanıtı düşürülür. **Durumu kontrol et** yalnızca sorgu yapar; sayı ve referans ilk yanıtla eşleşir. |
+
+[Windows iş akışı](../../.github/workflows/kenet-lab.yml) atlanan testi kabul etmez. Dört kararın durumu ve referansı terminalle eşleşince son sentetik sayıyı raporlar. [Başarılı Edge çalıştırması](https://github.com/thesyntax1/Kenet/actions/runs/49833163769/job/153546368111) **29/29** test ve yukarıdaki dört denemeyi geçti. **Kenet-Lab-Windows-Edge** arşivinde ekran görüntüleri bulunur, kurulum dosyası değil. Bu sonuç bir kullanıcı onayı veya [kurulu Windows penceresi](../../desktop/README.md) sınaması değildir.

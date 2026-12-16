@@ -8,9 +8,9 @@ Bu, [Kenet Core](../core/README.md) için Türkçe bir masaüstü penceresi. Bil
 
 ## Kurulum dosyasını alma
 
-1. Depoya erişimi olan GitHub hesabınla [Alfa 3 · Windows x64 arşivini indir](https://github.com/thesyntax1/Kenet/actions/runs/49608246962/artifacts/16911534655) veya [başarılı çalıştırmada](https://github.com/thesyntax1/Kenet/actions/runs/49608246962) (`c0e64ff`) **Artifacts → Kenet-Windows-x64** seç. GitHub’ın gösterdiği saklama sonu **22 Aralık 2026, 18:01 UTC**. Sonrasında daha yeni başarılı bir derleme gerekir. [Alfa 2](https://github.com/thesyntax1/Kenet/actions/runs/49601056637) yerel HTTP araçlarını yalnızca listeleyebilir.
+1. Depoya erişimi olan GitHub hesabınla [Alfa 3 · Windows x64 arşivini indir](https://github.com/thesyntax1/Kenet/actions/runs/49837732913/artifacts/17020541857) veya [başarılı çalıştırmada](https://github.com/thesyntax1/Kenet/actions/runs/49837732913) (`e9a59a2`) **Artifacts → Kenet-Windows-x64** seç. GitHub’ın gösterdiği saklama sonu **23 Aralık 2026, 16:01 UTC**. Sonrasında daha yeni başarılı bir derleme gerekir. [Alfa 2](https://github.com/thesyntax1/Kenet/actions/runs/49601056637) yerel HTTP araçlarını yalnızca listeleyebilir.
 2. ZIP’i aç. İçinde `Kenet_…_x64-setup.exe` ve `SHA256SUMS.txt` bulunur. `kenet-faz0.zip` eski tarayıcı deneyinin kaynaklarıdır, Windows kurulumu değildir.
-3. Dosyanın bulunduğu klasörde PowerShell ile `Get-FileHash .\*_x64-setup.exe -Algorithm SHA256` çalıştırabilirsin. Değeri aynı çalıştırmanın GitHub özetindeki SHA-256 ile karşılaştır. Farklıysa çalıştırma. `c0e64ff` derlemesindeki **EXE** için değer `fe5e5ba2e2b7432c3a415f4f2a04614b28940c273c212fd68ef1f5e98b38b4f2`.
+3. Dosyanın bulunduğu klasörde PowerShell ile `Get-FileHash .\*_x64-setup.exe -Algorithm SHA256` çalıştırabilirsin. Değeri aynı çalıştırmanın GitHub özetindeki SHA-256 ile karşılaştır. Farklıysa çalıştırma. GitHub’ın `e9a59a2` derlemesindeki **kurulum EXE’si** için bildirdiği değer `565aef6e65fa4202f21a3572385aa55944ce310ade4fe38ceb0825511334b503`.
 4. Yalnızca güvendiğin derlemenin kurulumunu aç. Hedef geçerli kullanıcıdır; Kenet’i Başlat menüsünden açabilirsin. Kaldırmak için Windows’un **Ayarlar → Uygulamalar** bölümünü kullan.
 
 Bu sürümde **yayıncı imzası yok**. SHA-256 bir dosya bütünlüğü kontrolüdür, imza veya güvenlik denetimi değildir. Bir güvenlik uyarısını atlatma. Windows 7/8, 32 bit ve ARM64 bu paketin hedefi değil. Gerçek bilgisayardaki performans ve uyumluluk ayrıca denenmeli.
@@ -96,17 +96,26 @@ Gömülü arayüz → Tauri / Rust → özel stdin ve stdout → Masaüstü yard
 
 Windows işçisi paketi hazırlar, gerçek MCP süreçlerini ve Rust köprüsünü sınar, kilitli bağımlılıklarla Türkçe NSIS kurulumunu derler. [Windows denetimi](verify-windows.ps1) geçici GitHub makinesinde kurulumu yapar, **kurulan** kaynaklardan testleri tekrarlar, uygulamayı başlatır ve Core durumunun yüklendiğini pencere başlığından kontrol eder. Uygulamanın normal kapandığını, bağlantı dosyasının kullanıcı dizininde oluştuğunu ve yardımcı sürecin sonlandığını kontrol etmeden arşivi yüklemez.
 
-[Alfa 3 · Windows doğrulaması](https://github.com/thesyntax1/Kenet/actions/runs/49608246962/job/152770088227) 7 dakika 3 saniyede geçti: `windows-2025`, kurulum öncesi ve sonrası [23 paket testi](checks.mjs), 2 Rust testi ve kurulu uygulamanın açılış/kapanış denetimi. Bu, kullanıcının bilgisayarında veya Windows 10/11’in her donanımında doğrulama anlamına gelmez.
+### Kurulu pencerede otomatik ilk deneme
+
+[Pencere testi](verify-ui.ps1) kurulu `kenet.exe` dosyasını ikinci kez açar. Windows UI Automation ile yalnızca başlattığı pencerenin denetimlerini kullanır. WebView2 için erişilebilirlik etkinleştirilir; hata ayıklama portu açılmaz ve arayüze betik eklenmez. Test betiği kurulum paketine girmez.
+
+- **7 + 15 → Vazgeç:** Gönderilecek değerler kontrol edilir. Örnek süreç durmalı, işlem günlüğünde yalnızca ilk tarama kalmalı.
+- **17 + 25 → Bir kez çalıştır:** Yeni bir örnek açılır. Pencerede `17 + 25`, `42` ve örneğin kapatıldığı görülmeli. Günlükte taramaya ek olarak **Kenet örneği** için yalnızca bir başarılı `get-sum` çağrısı görünmeli. Pencere normal kapandıktan sonra paketli yardımcı süreç kalmamalı.
+
+[Paket testleri](checks.mjs) ayrıca yardımcıdan gelen günlük kaydının alanlarını denetler. Vazgeçilen ve daha önce kullanılmış onaylar reddedilmeli; ikinci çağrı kaydı oluşmamalı. Kararları test programı verir. [Kenet Lab’in ayrı Edge deneyi](../lab/pairing/README.md) bu pencereyi kullanmaz.
+
+[Alfa 3 · Windows doğrulaması](https://github.com/thesyntax1/Kenet/actions/runs/49837732913/job/153562638140) (`e9a59a2`, `windows-2025`) derleme dahil **12 dk 4 sn** sürdü. Paket testleri **23/23**, Rust testleri **2/2**, kurulumdan sonraki testler ek Atlas deneyiyle **24/24** geçti. Kurulu pencerede yukarıdaki iki deneme ve normal kapanış doğrulandı. Bu, kullanıcının bilgisayarında veya her Windows 10/11 sisteminde doğrulama anlamına gelmez.
 
 ### İsteğe bağlı kurulum testi · Atlas
 
-[Atlas test raporu](https://github.com/thesyntax1/Kenet/actions/runs/49615297062) (`8da9b63`, deneme 1) **GitHub’ın geçici Windows makinesinden** geldi. Asistan sonucu aynı sohbetten GitHub üzerinden okudu. Bu bir kurulum testi, kişisel bilgisayara uzak erişim değil. Kendi bilgisayarında Kenet’i açtığında araç sonuçları GitHub’a veya sohbete gönderilmez.
+Bu ek test **GitHub’ın geçici Windows makinesinde**, pencere denemesinden ayrı bir oturumda çalışır. Asistan [ilk](https://github.com/thesyntax1/Kenet/actions/runs/49615297062) ve [ikinci](https://github.com/thesyntax1/Kenet/actions/runs/49837732913) sonucu GitHub denetimlerinden okudu. Bu bir kurulum testi, kişisel bilgisayara uzak erişim değil. Kendi bilgisayarında Kenet’i açtığında araç sonuçları GitHub’a veya sohbete gönderilmez.
 
 - [İş akışını](../.github/workflows/kenet-windows.yml) tetikleyen bir dal gönderiminde son commit mesajı `[kenet-atlas]` ve bir boşlukla başlarsa ek test yalnız ilk denemede çalışır. Varsayılan dal, olağan gönderimler, elle başlatma ve yeniden çalıştırma bu testi seçmez. Mesajdan araç veya argüman alınmaz.
 - [Test istemcisi](checks.mjs), diğer testlerden ayrı bir oturumda **kurulan** `node.exe` ve Kenet yardımcısıyla özel kanal üzerinden konuşur. Yalnız `atlas__open_nodes` izni verir. Gerçek Memory MCP sunucusu o oturum için rastgele üretilmiş **sentetik** açık görev sayısını okur. Başka pencere kimliğiyle istek, Pusula’ya erişim, aynı işlemin tekrarı ve izin kaldırıldıktan sonra yeni çağrı reddedilmelidir.
 - Yardımcı kapandığında testten yalnızca doğrulanmış bir tam sayı (1–99) çıkar. Kurulum ve ayrı pencere denetimi de geçince çalışma özetine ve GitHub denetim bildirimine sayı, commit SHA’sı, çalıştırma ve deneme numarası yazılır. Yalnızca başarılı işte, beklenen kimliklerle eşleşen **tek** bildirimi sonuç kabul et. Rapor depoya erişimi olanlarca görülebilir; gerçek hesap verisi için kullanılmaz.
 
-`8da9b63` ile üretilen kurulum, ilk Alfa 3 arşivinden ayrı bir derlemedir. [Proje hafızasında](../PROJECT_MEMORY.md) her derlemenin kendi SHA-256 değeri var. Daha sonra geçici Memory klasörü için eklenen temizleme düzeltmesi (`cb5667d`) yalnız kaynakta; bu iki kuruluma dahil değil.
+Yukarıdaki `e9a59a2` kurulumu, geçici Memory klasörünün Windows’ta kısa süre kilitli kalması için eklenen düzeltmeyi (`cb5667d`) içerir. Yalnızca dizin silme işlemi yeniden denenebilir, araç çağrısı değil. [Önceki Alfa 3 derlemeleri](../PROJECT_MEMORY.md) (`c0e64ff`, `8da9b63`) bu düzeltmeyi içermez. Sürüm adı aynı olsa da her derlemenin SHA-256 değeri farklıdır.
 
 ### Yerel derleme
 
