@@ -132,3 +132,7 @@ npm run build
 Çıktı: `src-tauri/target/release/bundle/nsis/`. Yalnızca `kenet.exe` dosyasını kopyalamak yeterli değildir; `runtime/` yanında olmalıdır. `npm run build` önce `npm run stage` ve `npm test`, sonra `npm run bundle` çalıştırır. [Hazırlama](stage.mjs) üretilen `frontend/` ve `src-tauri/runtime/` klasörlerini sıfırlar; bu klasörlere kendi dosyalarını koyma. Depo kökü ve `lab/memory` bağımlılıkları kilit dosyalarıyla doğrudan paket dizinlerine kurulur. Mevcut `node_modules`, `.kenet`, `.env`, tarayıcı oturumu ve çalışma dizinindeki diğer dosyalar kopyalanmaz.
 
 Linux x64’te aynı Node dağıtımıyla `npm run stage` ve `npm test` yardımcı süreci sınar. `desktop/src-tauri` içinde `rustc --edition 2021 --test src/bridge.rs -o /tmp/kenet-bridge-check` ardından `/tmp/kenet-bridge-check` özel kanalı sınar. Bu testler Tauri penceresini veya Windows kurulumunu doğrulamaz.
+
+## Köprü prototipi (pakete girmez)
+
+[Bir bulut ajanının bu bilgisayardaki araçları kullanması](../PROJECT_MEMORY.md) için gereken istemci yarısı [bridge](bridge/README.md) klasöründe prototip olarak duruyor. Yalnız dışarı doğru yoklama yapar, dinleyici açmaz; gelen iş yalnız açık oturum iznindeki aracı çağırabilir ve makbuz penceredeki tıklamayla aynı yoldan geçer. Kurulum paketine eklenmez, hiçbir adrese bağlanmaz ve Arena tarafında onaylı bir bağlantı olmadan tek başına işe yaramaz. Sınaması: `node --test bridge/checks.mjs`.

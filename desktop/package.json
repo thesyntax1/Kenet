@@ -8,7 +8,7 @@
   },
   "scripts": {
     "stage": "tauri icon icon.svg --output src-tauri/gen/icons && node stage.mjs",
-    "test": "node --test checks.mjs",
+    "test": "node --test checks.mjs bridge/checks.mjs",
     "bundle": "tauri build --ci --bundles nsis -- --locked",
     "build": "npm run stage && npm test && npm run bundle"
   },

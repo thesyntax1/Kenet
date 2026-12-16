@@ -26,6 +26,10 @@ revoking permissions, and returning results, or point me to the right team?
 Thanks!
 ```
 
+## İstemci yarısı hazır
+
+[Köprü prototipi](../../desktop/bridge/README.md) aynı sorunun bilgisayar tarafını sınıyor: dışarı doğru uzun yoklama, HTTPS, oturumluk jeton, aynı anda tek iş, sonucun 32 karakterlik iş kimliğiyle bir kez dönmesi, yerel dinleyici yok. Yani Arena tarafında onaylı bir uç nokta ve kayıt akışı açılırsa, bu istemci o akışa bağlanabilir. Prototip hiçbir yere bağlanmıyor ve kurulum paketine girmiyor; jeton kimlik doğrulaması değil.
+
 ## Yanıtta ne arıyoruz?
 
 - **Web Agent:** Kendi MCP sunucunu ekleme yöntemi veya onaylı bağlantı için resmî başvuru yolu. Ayrı bir API istemcisi aynı sohbet değil.

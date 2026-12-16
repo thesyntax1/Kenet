@@ -150,6 +150,14 @@ Studio doğrulaması: Node 22.22.3 üzerinde depoda ve temiz kurulumda **12/12**
 - `listen` açık izni devralmaz. İzin sırasını ve sürümünü kontrol eder; kaçırılmış iznin yerine sonraki izne geçmez. Bir hata veya iptal kalan çağrıları durdurur. Kısa kesintide yalnızca durum sorguları ve sunucunun hâlâ beklediği aynı veri yeniden iletilebilir; `tools/call` otomatik tekrarlanmaz.
 - `request -- --id …` ile verilen işlem kimliği SQLite işlemi içinde ayrılır. İzin kalkınca deneme ayrıntıları silinir; işlem özeti ilk iznin süre sınırına kadar tekrar kullanımını engeller. Kimliksiz her yeni komut ayrı işlemdir. `confirmed` başarı değildir; sadece `matched` istemci alındısını kanıtlar.
 
+## Köprü prototipi · dışa bağlanan istemci
+
+- **Amaç:** Bir bulut ajanının bu bilgisayardaki araçları kullanabilmesi için gereken istemci yarısını, kişisel bilgisayarda port açmadan denemek. [Köprü istemcisi](desktop/bridge/client.mjs) yalnız dışarı doğru uzun yoklama yapar (`GET /isler`, `POST /yanit`); dinleyici açmaz, adres veya sonuç saklamaz.
+- **Yetki köprüde değil:** Gelen iş yalnız açık oturum iznindeki bir rotayı adlandırabilir. Çağrı, penceredeki tıklamayla aynı `Core` yolundan (`scope()`, `fromPanel()`) geçer; 15 dakika, 20 çağrı, tek kullanımlık işlem ve sürüm denetimi aynen uygulanır. Ayrı bir "uzak izin" kavramı yok.
+- **Taşıma kuralları:** HTTPS zorunlu; düz HTTP yalnız `127.0.0.1` sınama rölesi için. Jeton 32–128 karakter ve yönlendirme izlenmiyor (`redirect: 'error'`). Aynı iş kimliği yeniden gelirse çalıştırılmaz; `401/403` kalıcı hatadır, yeniden denenmez. Hata olarak yalnız yerel kodlar döner.
+- **Sınama:** Linux x64 / Node 24.24.0 üzerinde [köprü testleri](desktop/bridge/checks.mjs) **9/9** geçti: adres ve jeton doğrulaması, onaylı rota, onaysız rota (çekirdeğe hiç gitmiyor), yeniden gönderilen işin tek okuma kalması, izin kaldırılınca reddetme, yanlış jetonda durma, `/proc/net/tcp` ile **ek dinleyici açılmaması** ve gerçek `Core` ile uçtan uca makbuz (olay günlüğünde `via=panel` tek `verified`). Masaüstü `npm test` artık bu dosyayı da çalıştırır; Windows işçisinde `/proc` denetimi atlanır.
+- **Sınır:** Bu kod kurulum paketine girmiyor (`desktop/stage.mjs` açık listesi) ve hiçbir yere bağlanmıyor. Jeton kimlik doğrulaması değil; yalnız yanlış köprüye veri gitmesini engeller. Kurulu Windows uygulaması hâlâ yalnız özel borudan konuşuyor; köprüyü pencereye bağlamak, görünür bir kullanıcı anahtarı ve ayrı Windows denetimi gerektiren ayrı bir adım. Arena tarafında onaylı uç nokta, kayıt ve iptal akışı yok.
+
 ## Araştırma ve sonraki eşikler
 
 - [Arena bağlantıları](https://arena.ai/blog/connectors-in-agent-mode) ve [yardım belgesinde](https://help.arena.ai/articles/6934758149-connect-your-apps-to-arena) bu sohbet türü için kullanıcı tanımlı MCP kaydını doğrulamadık. Bu, desteğin imkânsız olduğunun kanıtı değil. Ayrı API istemcisi aynı ürün yolu sayılmaz.
