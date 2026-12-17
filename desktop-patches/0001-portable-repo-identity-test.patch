@@ -1,0 +1,28 @@
+diff --git a/tests/test_v195_hackathon.py b/tests/test_v195_hackathon.py
+index 158ec47..7b1922e 100644
+--- a/tests/test_v195_hackathon.py
++++ b/tests/test_v195_hackathon.py
+@@ -7,6 +7,7 @@
+ import base64
+ import io
+ import json
++import subprocess
+ import time
+ from pathlib import Path
+ 
+@@ -270,7 +271,14 @@ def test_workspace_git_info_and_url_normalization():
+     info = web_app._workspace_git_info(repo_root)
+     assert info["is_repo"] is True
+     assert bool(info["branch"])
+-    assert info["github_url"] == "https://github.com/PlayzAe/arena.ai-desktop"
++    # The checkout may be a fork: derive the expected URL from this repository
++    # instead of hard-coding the upstream one. A clone without a GitHub origin
++    # legitimately reports None.
++    remote = subprocess.run(
++        ["git", "-C", str(repo_root), "remote", "get-url", "origin"],
++        capture_output=True, text=True, check=False,
++    ).stdout.strip()
++    assert info["github_url"] == web_app._normalize_github_url(remote)
+ 
+ 
+ def test_builtin_terminal_session_executes_and_tracks_cd(tmp_path):
