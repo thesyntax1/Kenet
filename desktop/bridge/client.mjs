@@ -43,13 +43,20 @@ function jobOf(body) {
 
 // `core` is the same manager the window uses. Nothing else is imported from the
 // app, so a future transport can reuse this file unchanged.
-export function createBridge({ core, owner, relay, token, fetch: send = globalThis.fetch, wait = 20_000 }) {
+export function createBridge({ core, owner, relay, token, routes, fetch: send = globalThis.fetch, wait = 20_000 }) {
   if (typeof owner !== 'string' || !/^[0-9a-f]{48}$/.test(owner)) throw new BridgeError('owner');
   if (typeof token !== 'string' || !TOKEN.test(token)) throw new BridgeError('token');
+  // Two separate layers. The window grant is one; this list is the other, and it
+  // is chosen while the key is turned on, so a granted route is still unreadable
+  // from outside unless it was named here.
+  if (!Array.isArray(routes) || !routes.length || routes.length > 32
+    || !routes.every(route => typeof route === 'string' && ROUTE.test(route))
+    || new Set(routes).size !== routes.length) throw new BridgeError('routes');
   const base = relayOrigin(relay);
   const auth = { authorization: `Bearer ${token}`, accept: 'application/json' };
   const stats = { jobs: 0, calls: 0, denied: 0, errors: 0 };
   const seen = new Set();
+  const open = new Set(routes);
 
   async function request(path, init, signal) {
     const timeout = AbortSignal.timeout(wait + 5_000);
@@ -82,7 +89,7 @@ export function createBridge({ core, owner, relay, token, fetch: send = globalTh
     seen.add(job.id);
     if (seen.size > 128) seen.delete(seen.values().next().value);
     const scope = core.scope();
-    if (!scope.routes.includes(job.route)) {
+    if (!open.has(job.route) || !scope.routes.includes(job.route)) {
       stats.denied++;
       await reply({ id: job.id, error: 'forbidden' }, signal);
       return;

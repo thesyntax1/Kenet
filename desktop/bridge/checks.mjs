@@ -54,20 +54,23 @@ test('a relay must be HTTPS or loopback HTTP, without credentials or query', () 
   }
 });
 
-test('a bridge needs a page owner and a bounded token', () => {
+test('a bridge needs a page owner, a bounded token and named routes', () => {
   const core = stand([]);
   for (const bad of ['', 'a'.repeat(47), 'A'.repeat(48)]) {
-    assert.throws(() => createBridge({ core, owner: bad, relay: 'https://r.example', token: token() }), BridgeError);
+    assert.throws(() => createBridge({ core, owner: bad, relay: 'https://r.example', token: token(), routes: [route] }), BridgeError);
   }
   for (const bad of ['', 'kisa', 'x'.repeat(16), 'a b'.repeat(20)]) {
-    assert.throws(() => createBridge({ core, owner: owner(), relay: 'https://r.example', token: bad }), BridgeError);
+    assert.throws(() => createBridge({ core, owner: owner(), relay: 'https://r.example', token: bad, routes: [route] }), BridgeError);
+  }
+  for (const bad of [undefined, [], ['yok'], [route, route], Array(33).fill(route)]) {
+    assert.throws(() => createBridge({ core, owner: owner(), relay: 'https://r.example', token: token(), routes: bad }), BridgeError);
   }
 });
 
 test('an approved route returns one report over the outbound poll', async t => {
   const relay = await serve(t, { token: token(), wait: 300 });
   const core = stand([route]);
-  const bridge = createBridge({ core, owner: owner(), relay: relay.url, token: relay.token, wait: 300 });
+  const bridge = createBridge({ core, owner: owner(), relay: relay.url, token: relay.token, routes: [route], wait: 300 });
   const stop = new AbortController();
   const running = bridge.run(stop.signal);
   t.after(() => { stop.abort(); return running.catch(() => {}); });
@@ -79,10 +82,23 @@ test('an approved route returns one report over the outbound poll', async t => {
   assert.equal(bridge.stats.calls, 1);
 });
 
+test('a granted route that was not named for the bridge is still refused', async t => {
+  const relay = await serve(t, { token: token(), wait: 300 });
+  const core = stand([route, 'pusula__open_nodes']);
+  const bridge = createBridge({ core, owner: owner(), relay: relay.url, token: relay.token, routes: ['pusula__open_nodes'], wait: 300 });
+  const stop = new AbortController();
+  const running = bridge.run(stop.signal);
+  t.after(() => { stop.abort(); return running.catch(() => {}); });
+  const job = relay.push(route);
+  const reply = await until(() => relay.replies.find(item => item.id === job.id));
+  assert.deepEqual(reply, { id: job.id, error: 'forbidden' });
+  assert.equal(core.calls.length, 0);
+});
+
 test('an unapproved route is refused without reaching the Core', async t => {
   const relay = await serve(t, { token: token(), wait: 300 });
   const core = stand([]);
-  const bridge = createBridge({ core, owner: owner(), relay: relay.url, token: relay.token, wait: 300 });
+  const bridge = createBridge({ core, owner: owner(), relay: relay.url, token: relay.token, routes: [route], wait: 300 });
   const stop = new AbortController();
   const running = bridge.run(stop.signal);
   t.after(() => { stop.abort(); return running.catch(() => {}); });
@@ -96,7 +112,7 @@ test('an unapproved route is refused without reaching the Core', async t => {
 test('a redelivered job never becomes a second read', async t => {
   const relay = await serve(t, { token: token(), wait: 300 });
   const core = stand([route]);
-  const bridge = createBridge({ core, owner: owner(), relay: relay.url, token: relay.token, wait: 300 });
+  const bridge = createBridge({ core, owner: owner(), relay: relay.url, token: relay.token, routes: [route], wait: 300 });
   const stop = new AbortController();
   const running = bridge.run(stop.signal);
   t.after(() => { stop.abort(); return running.catch(() => {}); });
@@ -111,7 +127,7 @@ test('a redelivered job never becomes a second read', async t => {
 test('removing the grant stops the next job', async t => {
   const relay = await serve(t, { token: token(), wait: 300 });
   const core = stand([route]);
-  const bridge = createBridge({ core, owner: owner(), relay: relay.url, token: relay.token, wait: 300 });
+  const bridge = createBridge({ core, owner: owner(), relay: relay.url, token: relay.token, routes: [route], wait: 300 });
   const stop = new AbortController();
   const running = bridge.run(stop.signal);
   t.after(() => { stop.abort(); return running.catch(() => {}); });
@@ -127,7 +143,7 @@ test('removing the grant stops the next job', async t => {
 test('a wrong token ends the bridge instead of retrying', async t => {
   const relay = await serve(t, { token: token(), wait: 300 });
   const core = stand([route]);
-  const bridge = createBridge({ core, owner: owner(), relay: relay.url, token: token(), wait: 300 });
+  const bridge = createBridge({ core, owner: owner(), relay: relay.url, token: token(), routes: [route], wait: 300 });
   await assert.rejects(bridge.run(new AbortController().signal), error => error instanceof BridgeError && error.message === 'forbidden');
   assert.equal(core.calls.length, 0);
 });
@@ -138,7 +154,7 @@ test('the client adds no listening socket', { skip: process.platform !== 'linux'
   const before = listening();
   const relay = await serve(t, { token: token(), wait: 300 });
   const core = stand([route]);
-  const bridge = createBridge({ core, owner: owner(), relay: relay.url, token: relay.token, wait: 300 });
+  const bridge = createBridge({ core, owner: owner(), relay: relay.url, token: relay.token, routes: [route], wait: 300 });
   const stop = new AbortController();
   const running = bridge.run(stop.signal);
   t.after(() => { stop.abort(); return running.catch(() => {}); });
@@ -165,7 +181,7 @@ test('the same manager, grant and receipt serve the bridge', { skip: !Core && 'd
   assert.ok(core.scope().routes.includes(route));
 
   const relay = await serve(t, { token: token(), wait: 300 });
-  const bridge = createBridge({ core, owner: key, relay: relay.url, token: relay.token, wait: 300 });
+  const bridge = createBridge({ core, owner: key, relay: relay.url, token: relay.token, routes: [route], wait: 300 });
   const stop = new AbortController();
   const running = bridge.run(stop.signal);
   t.after(() => { stop.abort(); return running.catch(() => {}); });

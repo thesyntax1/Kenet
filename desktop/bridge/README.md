@@ -13,7 +13,8 @@ yok. Bu kod hiçbir yere bağlanmaz, hiçbir adresi kaydetmez ve kullanıcı ça
 - Bilgisayardan **dışarı** doğru uzun yoklamalı (`GET /isler?bekle=…`) istek açar.
 - Hiçbir port dinlemez. Kişisel bilgisayarda açılan bir dinleyici, genel adres veya
   tünel yoktur; sınama bunu `/proc/net/tcp` ile ayrıca doğrular.
-- Gelen iş yalnızca **açık oturum iznindeki** bir rotayı adlandırabilir. Yetki
+- Gelen iş yalnızca **açık oturum iznindeki** ve ayrıca **köprüye açık diye seçilmiş**
+  bir rotayı adlandırabilir. Yetki
   köprüde değil, çalışan `Core`'dadır: `scope()` ve `fromPanel()` kullanılır, yani
   penceredeki tıklamayla aynı tek kullanımlık makbuz yolu işler.
 - Sonuç, isteği veren köprüye `POST /yanit` ile bir kez döner. Günlük, sonuç değeri
@@ -28,6 +29,8 @@ yok. Bu kod hiçbir yere bağlanmaz, hiçbir adresi kaydetmez ve kullanıcı ça
 
 - Taşıma HTTPS olmalı. Düz HTTP yalnız `127.0.0.1` / `localhost` sınama rölesi için
   kabul edilir; başka bir adres `relay_origin` ile reddedilir.
+- `createBridge` çağrısı bir `routes` listesi ister (1–32 benzersiz rota). Oturum izni
+  olsa bile listede olmayan rota dışarıdan okunamaz.
 - Her iki istek de `Authorization: Bearer <jeton>` taşır. Jeton 32–128 karakter,
   yalnız `A-Z a-z 0-9 _ -`. Yönlendirme izlenmez (`redirect: 'error'`), böylece jeton
   başka bir kaynağa taşınmaz.
@@ -55,11 +58,22 @@ yok. Bu kod hiçbir yere bağlanmaz, hiçbir adresi kaydetmez ve kullanıcı ça
 node --test desktop/bridge/checks.mjs
 ```
 
-Dokuz sınama: adres/jeton doğrulaması, onaylı rota, onaysız rota, yeniden gönderilen iş,
-iznin kaldırılması, yanlış jeton, dinleyici açılmaması ve gerçek `Core` ile uçtan uca
-makbuz. Röle yalnız `127.0.0.1` üzerinde, rastgele portta ve süreç içi açılır.
+On sınama: adres/jeton/rota doğrulaması, onaylı rota, köprüye adı verilmemiş rota,
+onaysız rota, yeniden gönderilen iş, iznin kaldırılması, yanlış jeton, dinleyici
+açılmaması ve gerçek `Core` ile uçtan uca makbuz. Röle yalnız `127.0.0.1` üzerinde, rastgele portta ve süreç içi açılır.
 
 Bu dosya `node:crypto` ve `node:http` dışında bir şey yüklemez. `Core` sınaması depo
 bağımlılıkları (zod) varsa çalışır; masaüstü CI işi bunları kurmadığı için orada
 atlanır. `/proc/net/tcp` denetimi de yalnız Linux'ta çalışır. Böylece Linux'ta
-bağımlılıklarla **9/9**, Windows işçisinde **7/7 + 2 atlanan** görünür.
+bağımlılıklarla **10/10**, Windows işçisinde **8/8 + 2 atlanan** görünür.
+
+## Kendi elinle prova
+
+```bash
+node desktop/bridge/simulate.mjs
+```
+
+Gerçek `Core`, gerçek örnek profiller ve yalnız `127.0.0.1` üzerindeki sentetik röle ile
+tek okuma yapar: tarama, izin, iş, sonuç, günlükte tek `verified` olay, izin kaldırılınca
+`forbidden`. Arena değildir; hiçbir adrese bağlanmaz. Tasarım gerekçeleri:
+[karar kaydı](KARAR.md).
