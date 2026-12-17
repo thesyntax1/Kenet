@@ -6,14 +6,18 @@ kopyalanıp yapıştırılacak biçimde hazır.
 
 ## Nereye gönderilir
 
-1. **Yardım Merkezi (önerilen):** <https://help.arena.ai/> → sağ alttaki mesaj/iletişim
-   düğmesi → yeni konuşma → konu **Other** → metni yapıştır → kendi e-posta adresinle
-   gönder. Yanıt aynı sohbete ve e-postaya düşer.
-2. **E-posta (yedek):** Kullanım koşulları §16.4’te genel sorular için verilen
-   `privacy@arena.ai`. Bağlantı başvurularını aldığı doğrulanmadı; konu satırına
-   “Custom MCP server in Agent Mode” yaz ve metni aynen gönder.
+17 Aralık 2026 kontrolü: Yardım Merkezi’nde genel soru için görünür bir iletişim düğmesi
+ya da form yok. Hata bildirimi için verilen Google Formu yalnız teknik hata kaydı içindir;
+genel soru için kullanılmamalı.
+
+1. **E-posta (önerilen):** Kullanım koşulları §16.4’te genel sorular için verilen
+   `privacy@arena.ai`. Konu: “Custom MCP server support in Agent Mode”. Metnin sonuna
+   “Please route this to the Agent Mode / Connectors team.” satırı eklenir.
+2. **Yardım Merkezi düğmesi (varsa):** <https://help.arena.ai/> sayfasında sağ altta
+   mesaj düğmesi varsa (reklam engelleyici kapalı, gizli pencere) aynı metin oradan
+   gönderilebilir. Görünmüyorsa 1. adım geçerli.
 3. **Ürün içi geri bildirim:** Agent Mode’da bir yanıtın altındaki geri bildirim
-   düğmesi. Kısa soru için uygun, ayrıntılı yanıt için değil.
+   düğmesi. Kısa not için uygun, ayrıntılı yanıt için değil.
 
 Depo bağlantısı, anahtar, ekran görüntüsü veya günlük **ekleme**; soru bunlar olmadan
 anlaşılır. Herkese açık bir geliştirici başvuru kanalı bulunamadı (17 Aralık 2026).
@@ -44,6 +48,8 @@ I'd also like to know:
 
 No access to anyone's account is needed for a first test; I would start with
 synthetic data on my own machine.
+
+Please route this to the Agent Mode / Connectors team.
 
 Thanks!
 ```
