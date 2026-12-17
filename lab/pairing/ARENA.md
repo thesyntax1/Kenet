@@ -1,39 +1,69 @@
-# Arena’ya soru · Gönderilmedi
+# Arena’ya soru · Gönderime hazır
 
-**Ne soruyoruz?** Bu sohbet, bilgisayarında tek seferlik izin verdiğin bir işlemi başlatıp sonucunu sen kopyalamadan alabilir mi?
+Kullanıcı 17 Aralık 2026’da göndermeyi onayladı. Asistanın e-posta veya Yardım Merkezi
+formuna erişimi yok; gönderimi kullanıcı kendi hesabından yapar. Aşağıdaki metin
+kopyalanıp yapıştırılacak biçimde hazır.
 
-[Arena kullanım koşulları §16.4](https://help.arena.ai/articles/5629909088-terms-of-use) genel sorular için `privacy@arena.ai` adresini veriyor. Bu adresin bağlantı başvurularını aldığı doğrulanmadı. Metin doğru ekibe yönlendirme de istiyor. Depo, hesap, anahtar, ekran görüntüsü veya günlük eklemeye gerek yok.
+## Nereye gönderilir
 
-[İzin provası panelinde](README.md) **Taslağı gör** ile metni inceleyebilir, **E-postada aç** ile bir ileti oluşturabilirsin. E-posta uygulaman açılmazsa **Metni kopyala** ile gövdeyi al. Panel iletiyi göndermez; gönderip göndermemek sana kalmış.
+1. **Yardım Merkezi (önerilen):** <https://help.arena.ai/> → sağ alttaki mesaj/iletişim
+   düğmesi → yeni konuşma → konu **Other** → metni yapıştır → kendi e-posta adresinle
+   gönder. Yanıt aynı sohbete ve e-postaya düşer.
+2. **E-posta (yedek):** Kullanım koşulları §16.4’te genel sorular için verilen
+   `privacy@arena.ai`. Bağlantı başvurularını aldığı doğrulanmadı; konu satırına
+   “Custom MCP server in Agent Mode” yaz ve metni aynen gönder.
+3. **Ürün içi geri bildirim:** Agent Mode’da bir yanıtın altındaki geri bildirim
+   düğmesi. Kısa soru için uygun, ayrıntılı yanıt için değil.
 
-**Subject:** Custom MCP connectors for Agent Mode on the Arena website
+Depo bağlantısı, anahtar, ekran görüntüsü veya günlük **ekleme**; soru bunlar olmadan
+anlaşılır. Herkese açık bir geliştirici başvuru kanalı bulunamadı (17 Aralık 2026).
+
+## Konu
+
+```text
+Custom MCP server support in Agent Mode
+```
+
+## Gönderilecek metin
 
 ```text
 Hi Arena team,
 
-Can an active chat in Agent Mode on the Arena website call a user-hosted,
-authenticated MCP server? If connectors need approval, how can a developer
-apply?
+I'm building a small Windows desktop app that exposes a few read-only local MCP
+tools. It only makes outbound connections, never opens a port, and needs a click
+in its own window before any single tool call. Each result is bound to one
+operation and one session; nothing is stored on a server.
 
-I'd like to test one user-approved read of synthetic data from a desktop
-app that only makes outbound connections. The result should return to the
-same chat without automating the UI, accessing browser cookies or using a
-separate model API.
+Question: can an active Agent Mode chat on the Arena website call a user-hosted
+MCP server? If connectors need approval, is there a developer application or a
+waitlist I can join?
 
-Is this supported? Could you share the docs for pairing, setting and
-revoking permissions, and returning results, or point me to the right team?
+I'd also like to know:
+- how a tool result is returned to the same open chat, and
+- how a user revokes access, and what the agent sees after revocation.
+
+No access to anyone's account is needed for a first test; I would start with
+synthetic data on my own machine.
 
 Thanks!
 ```
 
-## İstemci yarısı hazır
+## Yanıtta ne arıyoruz
 
-[Köprü prototipi](../../desktop/bridge/README.md) aynı sorunun bilgisayar tarafını sınıyor: dışarı doğru uzun yoklama, HTTPS, oturumluk jeton, aynı anda tek iş, sonucun 32 karakterlik iş kimliğiyle bir kez dönmesi, yerel dinleyici yok. Yani Arena tarafında onaylı bir uç nokta ve kayıt akışı açılırsa, bu istemci o akışa bağlanabilir. Prototip hiçbir yere bağlanmıyor ve kurulum paketine girmiyor; jeton kimlik doğrulaması değil.
+- **Web Agent:** Kendi MCP sunucunu ekleme yöntemi veya onaylı bağlantı için resmî
+  başvuru yolu. Ayrı bir API istemcisi aynı sohbet değil.
+- **İzin:** Bilgisayarda dışarıya port açmadan doğru cihazı ve hesabı eşleştirme,
+  işlemi sınırlandırma ve izni geri alma yöntemi.
+- **Dönüş:** Sonucun kopyalanmadan isteği yapan açık sohbete ulaşacağı desteklenen
+  arayüz.
 
-## Yanıtta ne arıyoruz?
+Başvuru yolunun bulunması erişim verildiği anlamına gelmez. Cihazlar arasındaki ilk
+sentetik deneme için ayrıca izin gerekir.
 
-- **Web Agent:** Kendi MCP sunucunu ekleme yöntemi veya onaylı bağlantı için resmî başvuru yolu. Ayrı bir API istemcisi aynı sohbet değil.
-- **İzin:** Bilgisayarda dışarıya port açmadan doğru cihazı ve hesabı eşleştirme, işlemi sınırlandırma ve izni geri alma yöntemi.
-- **Dönüş:** Sonucun kopyalanmadan isteği yapan açık sohbete ulaşacağı desteklenen arayüz.
+## Bizde hazır olan
 
-Başvuru yolunun bulunması, erişim verildiği anlamına gelmez. [Yerel provadan](README.md) farklı olarak cihazlar arasındaki ilk sentetik deneme için ayrıca izin gerekir.
+[Köprü prototipi](../../desktop/bridge/README.md) sorunun bilgisayar tarafını sınıyor:
+dışarı doğru uzun yoklama, HTTPS, oturumluk jeton, köprüye açık rota listesi, aynı anda
+tek iş, sonucun 32 karakterlik iş kimliğiyle bir kez dönmesi, yerel dinleyici yok.
+Prototip hiçbir yere bağlanmıyor ve kurulum paketine girmiyor; jeton kimlik
+doğrulaması değil. Tasarım gerekçeleri: [karar kaydı](../../desktop/bridge/KARAR.md).
