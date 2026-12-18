@@ -1,0 +1,16134 @@
+/* Arena Desktop — local interface controller
+ * Unofficial client shell. No direct requests to arena.ai.
+ * The only optional simulated data lives behind ?demo=1.
+ *
+ * AUTO-GENERATED — edit source files in js/ instead.
+ * Rebuild: python scripts/build-js.py
+ */
+(() => {
+  'use strict';
+
+  if (window.__arenaDesktopApp) return;
+  window.__arenaDesktopApp = true;
+
+  // ═══ 01-core.js ═══
+  const DEMO = new URLSearchParams(window.location.search).get('demo') === '1';
+  const $ = (selector, root = document) => root.querySelector(selector);
+  const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
+  const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+
+  /* ---------------------------------------------------------------------- */
+  /* Icons: static, local SVG only. Never derived from server/model text.   */
+  /* ---------------------------------------------------------------------- */
+  const ICONS = {
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    pin: '<path d="M9 4h6l-1 6 3 3H7l3-3z"/><path d="M12 13v7"/>',
+    'panel-left': '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/>',
+    'panel-right': '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M15 4v16"/>',
+    layers: '<path d="m12 3 9 5-9 5-9-5 9-5Z"/><path d="m3 13 9 5 9-5"/>',
+    search: '<circle cx="11" cy="11" r="6.8"/><path d="m16 16 4.2 4.2"/>',
+    clock: '<circle cx="12" cy="12" r="8.7"/><path d="M12 7.6v4.9l3.2 1.8"/>',
+    refresh: '<path d="M20 11a8 8 0 1 0-2.1 6.5"/><path d="M20 4v7h-7"/>',
+    folder: '<path d="M3.5 6.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8.8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z"/>',
+    settings: '<circle cx="12" cy="12" r="3.2"/><path d="M19.2 13.5a7.7 7.7 0 0 0 0-3l2-1.6-2-3.4-2.4 1a8.4 8.4 0 0 0-2.6-1.5L14 2.5h-4L9.8 5a8.4 8.4 0 0 0-2.6 1.5l-2.4-1-2 3.4 2 1.6a7.7 7.7 0 0 0 0 3l-2 1.6 2 3.4 2.4-1A8.4 8.4 0 0 0 9.8 19l.2 2.5h4l.2-2.5a8.4 8.4 0 0 0 2.6-1.5l2.4 1 2-3.4-2-1.6Z"/>',
+    help: '<circle cx="12" cy="12" r="8.7"/><path d="M9.6 9.2a2.5 2.5 0 1 1 3.5 2.3c-.7.35-1.1.9-1.1 1.7v.4"/><path d="M12 17.2h.01"/>',
+    globe: '<circle cx="12" cy="12" r="8.7"/><path d="M3.6 12h16.8M12 3.3c2.2 2.3 3.4 5.3 3.4 8.7s-1.2 6.4-3.4 8.7c-2.2-2.3-3.4-5.3-3.4-8.7S9.8 5.6 12 3.3Z"/>',
+    x: '<path d="m6 6 12 12M18 6 6 18"/>',
+    'chevron-down': '<path d="m6.5 9 5.5 5.5L17.5 9"/>',
+    'chevron-right': '<path d="m9 6.5 5.5 5.5L9 17.5"/>',
+    'arrow-up': '<path d="M12 19V5M6.5 10.5 12 5l5.5 5.5"/>',
+    stop: '<rect x="6.5" y="6.5" width="11" height="11" rx="1.6" fill="currentColor" stroke="none"/>',
+    shield: '<path d="M12 3.2 19 6v5.1c0 4.4-2.9 7.8-7 9.6-4.1-1.8-7-5.2-7-9.6V6l7-2.8Z"/><path d="m9.2 12 1.9 1.9 3.8-4"/>',
+    'shield-alert': '<path d="M12 3.2 19 6v5.1c0 4.4-2.9 7.8-7 9.6-4.1-1.8-7-5.2-7-9.6V6l7-2.8Z"/><path d="M12 8v4.5"/><path d="M12 16h.01"/>',
+    'wifi-off': '<path d="m3 3 18 18M8.6 15.3a5.2 5.2 0 0 1 6.8 0M5.5 12.2a10.2 10.2 0 0 1 4-2M14.2 9.9a10.2 10.2 0 0 1 4.3 2.3M2.5 8.8A15.8 15.8 0 0 1 7 6.4M12 5c2.1 0 4.1.5 6 1.4M12 20h.01"/>',
+    flask: '<path d="M9 3h6M10 3v6.1l-5 8.2A2 2 0 0 0 6.7 20h10.6a2 2 0 0 0 1.7-2.7l-5-8.2V3"/><path d="M7.3 14h9.4"/>',
+    trophy: '<path d="M7.5 4h9v5a4.5 4.5 0 0 1-9 0V4Z"/><path d="M7.5 5.5H4.7a2.8 2.8 0 0 0 2.9 4M16.5 5.5h2.8a2.8 2.8 0 0 1-2.9 4M12 13.6v3M8.8 20h6.4M10 20l.6-3.4M14 20l-.6-3.4"/>',
+    'thumbs-up': '<path d="M6.8 10.2v9.3H4.3a.8.8 0 0 1-.8-.8v-7.7a.8.8 0 0 1 .8-.8h2.5ZM6.8 12.4l3.9-7.3c1.3-.2 2.4.8 2.3 2l-.6 3.1h5.9c1 0 1.7 1 1.4 1.9l-1.4 5.4a2 2 0 0 1-2 1.5H8.5c-.9 0-1.7-.7-1.7-1.7v-4.9Z"/>',
+    'thumbs-down': '<path d="M17.2 13.8V4.5h2.5a.8.8 0 0 1 .8.8v7.7a.8.8 0 0 1-.8.8h-2.5ZM17.2 11.6l-3.9 7.3c-1.3.2-2.4-.8-2.3-2l.6-3.1H5.7c-1 0-1.7-1-1.4-1.9l1.4-5.4a2 2 0 0 1 2-1.5h7.8c.9 0 1.7.7 1.7 1.7v4.9Z"/>',
+    scale: '<path d="M12 4v16M7.5 20h9M12 4 6 6.4M12 4l6 2.4M6 6.4 3.4 12a3.4 3.4 0 0 0 5.2 0L6 6.4ZM18 6.4 15.4 12a3.4 3.4 0 0 0 5.2 0L18 6.4Z"/>',
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    trash: '<path d="M4.8 7h14.4M9.2 7V4.6h5.6V7M7.2 7l.9 13h7.8l.9-13M10 10.5v6M14 10.5v6"/>',
+    layout: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9h17M9 9v10.5"/>',
+    chart: '<path d="M4 20V4M4 20h16"/><path d="M8 16v-4M12.5 16V7.5M17 16v-6"/>',
+    gamepad: '<path d="M8.5 8.2h7a4.5 4.5 0 0 1 4.3 3.2l1 3.4a2.4 2.4 0 0 1-4.2 2.1l-1.2-1.5H8.6l-1.2 1.5a2.4 2.4 0 0 1-4.2-2.1l1-3.4a4.5 4.5 0 0 1 4.3-3.2Z"/><path d="M8 11v3M6.5 12.5h3M16 11.5h.01M18 13.5h.01"/>',
+    bug: '<rect x="7" y="7.5" width="10" height="12" rx="5"/><path d="M9.5 7.5a2.5 2.5 0 0 1 5 0M4 11h3M17 11h3M4 16h3M17 16h3M8.5 19l-2 2M15.5 19l2 2"/>',
+    'git-branch': '<circle cx="6" cy="5" r="2"/><circle cx="18" cy="6" r="2"/><circle cx="6" cy="19" r="2"/><path d="M6 7v10M8 7c4 0 4.5-1 8-1"/>',
+    'file-text': '<path d="M7 3.5h7l4 4V20H7z"/><path d="M14 3.5V8h4M9.5 12h5M9.5 15.5h5"/>',
+    image: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="9.5" r="1.5"/><path d="m4 17 4.6-4.5 3.3 3 2.4-2.1 5.7 5"/>',
+    video: '<rect x="3.5" y="5.5" width="12.5" height="13" rx="2"/><path d="m16 10 4.5-2.5v9L16 14"/>',
+    code: '<path d="m8.5 8-4 4 4 4M15.5 8l4 4-4 4M13.5 5l-3 14"/>',
+    'search-plus': '<circle cx="10.5" cy="10.5" r="6.4"/><path d="m15.3 15.3 4.2 4.2M10.5 7.8v5.4M7.8 10.5h5.4"/>',
+    copy: '<rect x="8.2" y="8.2" width="11.3" height="11.3" rx="2"/><path d="M15.8 8.2V6a1.8 1.8 0 0 0-1.8-1.8H6A1.8 1.8 0 0 0 4.2 6v8a1.8 1.8 0 0 0 1.8 1.8h2.2"/>',
+    check: '<path d="m5 12.4 4.4 4.4L19 7"/>',
+    package: '<path d="m12 3 8 4.3v9.4L12 21l-8-4.3V7.3L12 3Z"/><path d="m4.3 7.5 7.7 4 7.7-4M12 11.5V21"/>',
+    sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
+    download: '<path d="M12 3.5v11M7.5 10.5 12 15l4.5-4.5M4 19.5h16"/>',
+    external: '<path d="M13 4h7v7M20 4l-8 8"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/>',
+    terminal: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="m7.2 9 2.8 2.7L7.2 14.5M12.4 15h4.2"/>',
+    plug: '<path d="M9 3v5M15 3v5M6.8 8h10.4v3.4a5.2 5.2 0 0 1-10.4 0V8Z"/><path d="M12 16.6V21"/>',
+    cloud: '<path d="M17.5 18.2a4.2 4.2 0 0 0 .6-8.36A6.2 6.2 0 0 0 6.5 7.7 5.2 5.2 0 0 0 6.8 18z"/>',
+    braces: '<path d="M8 4H7a3 3 0 0 0-3 3v2.5A2.5 2.5 0 0 1 1.8 12 2.5 2.5 0 0 1 4 14.5V17a3 3 0 0 0 3 3h1M16 4h1a3 3 0 0 1 3 3v2.5a2.5 2.5 0 0 0 2.2 2.5A2.5 2.5 0 0 0 20 14.5V17a3 3 0 0 1-3 3h-1"/>',
+    info: '<circle cx="12" cy="12" r="8.7"/><path d="M12 10.5v5.2M12 7.8h.01"/>',
+    alert: '<path d="M10.3 4.6a2 2 0 0 1 3.4 0l7.4 12.7a2 2 0 0 1-1.7 3H4.6a2 2 0 0 1-1.7-3L10.3 4.6Z"/><path d="M12 9v4M12 16.4h.01"/>',
+    lock: '<rect x="4.8" y="10" width="14.4" height="10.5" rx="2"/><path d="M8.2 10V7.5a3.8 3.8 0 0 1 7.6 0V10M12 14v2.4"/>',
+    user: '<circle cx="12" cy="8.5" r="3.7"/><path d="M4.8 20a7.2 7.2 0 0 1 14.4 0"/>',
+    login: '<path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4M9 8l4 4-4 4M13 12H3.5"/>',
+    logout: '<path d="M10 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h4M15 8l4 4-4 4M19 12H9"/>',
+    mail: '<rect x="3.5" y="5.2" width="17" height="14" rx="2"/><path d="m4.5 7 7.5 6 7.5-6"/>',
+    file: '<path d="M7 3.5h7l4 4V20H7z"/><path d="M14 3.5V8h4"/>',
+    archive: '<rect x="3.5" y="4.5" width="17" height="5" rx="1.2"/><path d="M5 9.5V20h14V9.5M9.5 13h5"/>',
+    spark: '<path d="M12 2.8c.55 5.35 3.85 8.65 9.2 9.2-5.35.55-8.65 3.85-9.2 9.2-.55-5.35-3.85-8.65-9.2-9.2 5.35-.55 8.65-3.85 9.2-9.2Z"/>',
+    swords: '<path d="M4.5 4.5 15 15M19.5 4.5 9 15M4.5 4.5v3.2M4.5 4.5h3.2M19.5 4.5v3.2M19.5 4.5h-3.2M13.8 13.8 19 19M10.2 13.8 5 19"/>',
+    columns: '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M12 4.5v15"/>',
+    message: '<path d="M20.5 12a8.3 8.3 0 0 1-12 7.2L4 20.5l1.4-4.2A8.3 8.3 0 1 1 20.5 12Z"/>',
+    type: '<path d="M5 5h14M12 5v14M9.5 19h5"/>',
+    play: '<circle cx="12" cy="12" r="8.7"/><path d="m10 8.5 5 3.5-5 3.5v-7Z"/>',
+    'arrow-down': '<path d="M12 5v14M6.5 13.5 12 19l5.5-5.5"/>',
+    compress: '<path d="M9.5 3.5 4 9M4 4.8V9h4.2M14.5 3.5 20 9M20 4.8V9h-4.2M9.5 20.5 4 15M4 19.2V15h4.2M14.5 20.5 20 15M20 19.2V15h-4.2"/>',
+    'file-code': '<path d="M7 3.5h7l4 4V20H7z"/><path d="M14 3.5V8h4"/><path d="m10 12.5-2 1.5 2 1.5M14 12.5l2 1.5-2 1.5"/>'
+  };
+
+  function icon(name, className = '') {
+    const body = ICONS[name] || ICONS.info;
+    return `<svg${className ? ` class="${className}"` : ''} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
+  }
+
+  function iconEl(name, className = '') {
+    const span = document.createElement('span');
+    span.className = `icon${className ? ` ${className}` : ''}`;
+    span.setAttribute('aria-hidden', 'true');
+    span.innerHTML = icon(name);
+    return span;
+  }
+
+  function hydrateIcons(root = document) {
+    $$('[data-icon]', root).forEach((node) => {
+      if (node.dataset.iconReady === '1' || node.querySelector('svg')) return;
+      node.innerHTML = icon(node.dataset.icon);
+      node.dataset.iconReady = '1';
+      node.setAttribute('aria-hidden', 'true');
+    });
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Typewriter loading phrases                                            */
+  /* ---------------------------------------------------------------------- */
+  // Theme: Dark, Light or Match Windows. index.html applies the saved
+  // choice before the first paint; this keeps it in sync afterwards.
+  const THEME_KEY = 'arena.theme';
+  const _reduceMotionQuery = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  const _lightQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: light)') : null;
+  function themeChoice() {
+    try { return localStorage.getItem(THEME_KEY) || 'dark'; } catch { return 'dark'; }
+  }
+  function applyTheme(choice = themeChoice()) {
+    try { localStorage.setItem(THEME_KEY, choice); } catch { /* storage unavailable */ }
+    const resolved = choice === 'system' ? (_lightQuery?.matches ? 'light' : 'dark') : choice;
+    const root = document.documentElement;
+    const swap = () => {
+      root.dataset.theme = resolved;
+      document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', resolved);
+    };
+    if (document.startViewTransition && root.dataset.theme !== resolved && !_reduceMotionQuery?.matches) document.startViewTransition(swap);
+    else swap();
+  }
+  _lightQuery?.addEventListener?.('change', () => { if (themeChoice() === 'system') applyTheme('system'); });
+
+  // Appearance preferences (Settings → Appearance), kept on this computer.
+  function uiPref(key) { try { return localStorage.getItem(`arena.${key}`) || ''; } catch { return ''; } }
+  const UI_PREF_KEYS = ["showReasoning", "smoothStream", "textSize", "reduceMotion"];
+  function setUiPref(key, value) {
+    try { localStorage.setItem(`arena.${key}`, value); } catch { /* storage unavailable */ }
+    applyUiPrefs();
+    const current = (state.appSettings && state.appSettings.ui_prefs) || {};
+    const prefs = { ...current, [key]: value };
+    state.appSettings = { ...(state.appSettings || {}), ui_prefs: prefs };
+    API.saveSettings({ ui_prefs: prefs }).catch(() => {});
+  }
+  function hydrateUiPrefs() {
+    const server = (state.appSettings && state.appSettings.ui_prefs) || {};
+    const merged = { ...server };
+    for (const key of UI_PREF_KEYS) {
+      if (server[key] !== undefined) {
+        try { localStorage.setItem(`arena.${key}`, String(server[key])); } catch { /* storage unavailable */ }
+      } else if (uiPref(key) !== "") {
+        merged[key] = uiPref(key);
+      }
+    }
+    if (Object.keys(merged).length !== Object.keys(server).length) {
+      state.appSettings = { ...(state.appSettings || {}), ui_prefs: merged };
+      API.saveSettings({ ui_prefs: merged }).catch(() => {});
+    }
+    applyUiPrefs();
+    if (typeof scheduleChatRender === "function") scheduleChatRender();
+  }
+  function applyUiPrefs() {
+    const root = document.documentElement;
+    root.style.setProperty('--msg-size', `${Number(uiPref('textSize')) || 15}px`);
+    if (uiPref('reduceMotion') === '1') root.dataset.motion = 'reduce'; else delete root.dataset.motion;
+  }
+  applyUiPrefs();
+
+  /* Design-system rows (Settings screen): a-group > a-setting, a-radio-row, a-seg. */
+  function settingRow(title, desc, control) {
+    return el('div', { class: 'a-setting' },
+      el('span', { class: 'a-setting__text' }, el('b', { text: title }), desc ? el('small', { text: desc }) : null),
+      control || null);
+  }
+  function settingGroup(label, ...rows) {
+    return [label ? el('p', { class: 'a-group__label', text: label }) : null, el('div', { class: 'a-group' }, ...rows.filter(Boolean))];
+  }
+  function settingSwitch(label, checked, onChange) {
+    const input = el('input', { class: 'a-switch', type: 'checkbox', role: 'switch', 'aria-label': label, checked });
+    input.addEventListener('change', () => onChange(input.checked));
+    return input;
+  }
+  function segmentedControl(label, options, value, onChange) {
+    const group = el('div', { class: 'a-seg', role: 'radiogroup', 'aria-label': label });
+    options.forEach(([id, text]) => {
+      const button = el('button', { class: 'a-seg__item', type: 'button', role: 'radio', 'aria-checked': String(id === value), text });
+      button.addEventListener('click', () => {
+        group.querySelectorAll('.a-seg__item').forEach((node) => node.setAttribute('aria-checked', String(node === button)));
+        onChange(id);
+      });
+      group.appendChild(button);
+    });
+    return group;
+  }
+
+  // Thinking glyph: the logo's point rising between its two blades.
+  // While a reply streams the chat is rebuilt every frame, so the
+  // animation phase comes from the clock, not from when the node was made.
+  const THINK_SVG = '<svg viewBox="0 0 32 32" fill="currentColor" focusable="false"><path class="think-blade" d="M4 27 12.6 5h3.1L8.6 27z"/><path class="think-blade" d="M28 27 19.4 5h-3.1l7.1 22z"/><circle class="think-point" cx="16" cy="21" r="2.6"/></svg>';
+  function thinkGlyph() {
+    const node = el('span', { class: 'think-glyph', 'aria-hidden': 'true' });
+    node.innerHTML = THINK_SVG;
+    node.style.setProperty('--phase', `${-Math.round(performance.now() % 1280)}ms`);
+    return node;
+  }
+
+  function createThinkingTypewriter() {
+    return el('span', { class: 'thinking-line', role: 'status' }, thinkGlyph(), el('span', { text: 'Thinking' }));
+  }
+
+  // Wrap the characters revealed in the last ~420 ms in fading spans. Each
+  // run keeps fading across re-renders because its delay is set from the
+  // moment it arrived. Counts are rendered characters, so markdown syntax
+  // makes this approximate, which is fine for a fade.
+  function fadeTail(root, runs) {
+    const now = performance.now();
+    const live = (runs || []).filter((run) => now - run.t < 420);
+    if (!live.length) return;
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    let ri = live.length - 1;
+    let need = live[ri].n;
+    for (let i = nodes.length - 1; i >= 0 && ri >= 0; i -= 1) {
+      let node = nodes[i];
+      while (node && node.data.length && ri >= 0) {
+        const len = node.data.length;
+        const take = Math.min(need, len);
+        const tail = take < len ? node.splitText(len - take) : node;
+        const span = document.createElement('span');
+        span.className = 'tok';
+        span.style.animationDelay = `${-Math.round(now - live[ri].t)}ms`;
+        tail.replaceWith(span);
+        span.appendChild(tail);
+        need -= take;
+        if (need <= 0) { ri -= 1; need = ri >= 0 ? live[ri].n : 0; }
+        if (take >= len) break;
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Small DOM and formatting helpers                                      */
+  /* ---------------------------------------------------------------------- */
+  function append(parent, child) {
+    if (child === null || child === undefined || child === false) return;
+    if (Array.isArray(child)) {
+      child.forEach((item) => append(parent, item));
+      return;
+    }
+    if (child instanceof Node) {
+      parent.appendChild(child);
+      return;
+    }
+    parent.appendChild(document.createTextNode(String(child)));
+  }
+
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props || {})) {
+      if (value === null || value === undefined || value === false) continue;
+      if (key === 'class' || key === 'className') node.className = String(value);
+      else if (key === 'text') node.textContent = String(value);
+      else if (key === 'style' && typeof value === 'object') Object.assign(node.style, value);
+      else if (key === 'dataset' && typeof value === 'object') Object.assign(node.dataset, value);
+      else if (key.startsWith('on') && typeof value === 'function') node.addEventListener(key.slice(2).toLowerCase(), value);
+      else if (value === true) node.setAttribute(key, '');
+      else node.setAttribute(key, String(value));
+    }
+    children.forEach((child) => append(node, child));
+    return node;
+  }
+
+  function clear(node) {
+    if (node) node.replaceChildren();
+    return node;
+  }
+
+  function announce(text) {
+    const region = $('#liveRegion');
+    if (!region) return;
+    region.textContent = '';
+    window.setTimeout(() => { region.textContent = text; }, 20);
+  }
+
+  function textValue(value) {
+    if (value === null || value === undefined) return '';
+    if (typeof value === 'string') return value;
+    if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+    if (Array.isArray(value)) return value.map((item) => textValue(typeof item === 'object' ? (item?.text ?? item?.content ?? '') : item)).filter(Boolean).join('\n');
+    if (typeof value === 'object') return textValue(value.text ?? value.content ?? value.message ?? '');
+    return '';
+  }
+
+  function safeUrl(raw, { image = false } = {}) {
+    if (typeof raw !== 'string') return null;
+    const value = raw.trim();
+    if (!value) return null;
+    if (image && value.startsWith('data:image/')) {
+      if (/^data:image\/(png|jpe?g|webp|gif);/i.test(value)) return value;
+      return null;
+    }
+    if (image && /^blob:/i.test(value)) return value;
+    if (value.startsWith('/') && !value.startsWith('//')) return value;
+    try {
+      const parsed = new URL(value, window.location.href);
+      if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.href;
+    } catch { /* invalid URL */ }
+    return null;
+  }
+
+  function hostOf(raw) {
+    const safe = safeUrl(raw);
+    if (!safe) return '';
+    try { return new URL(safe, window.location.href).host.replace(/^www\./, ''); } catch { return ''; }
+  }
+
+  function safeColor(raw) {
+    if (typeof raw !== 'string') return '';
+    const value = raw.trim();
+    if (/^#[0-9a-f]{3,8}$/i.test(value)) return value;
+    if (/^rgba?\(\s*[\d.%\s,/]+\)$/i.test(value)) return value;
+    if (/^hsla?\(\s*[\d.%\s,/deg]+\)$/i.test(value)) return value;
+    return '';
+  }
+
+  function initialLetters(name, max = 2) {
+    const clean = String(name || 'Arena Desktop').replace(/[^\p{L}\p{N}\s._-]/gu, ' ').trim();
+    const words = clean.split(/[\s._-]+/).filter(Boolean);
+    if (!words.length) return 'AD';
+    return words.slice(0, max).map((word) => word[0]).join('').toUpperCase();
+  }
+
+  // Arena's model catalog carries no per-model icon: the website draws the
+  // organization's logo. Keep the same local brand marks (static SVG only);
+  // an icon_url from the catalog, when Arena provides one, wins.
+  const ORG_LOGOS = {
+    google: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.1z" fill="#4285F4"/><path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/><path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18A10.96 10.96 0 0 0 1 12c0 1.77.42 3.45 1.18 4.93l3.66-2.84z" fill="#FBBC05"/><path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/></svg>',
+    openai: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M22.28 9.37a6.17 6.17 0 0 0-.53-5.07 6.24 6.24 0 0 0-6.73-2.98A6.2 6.2 0 0 0 10.36 0a6.24 6.24 0 0 0-5.95 4.33A6.17 6.17 0 0 0 .27 8.06a6.24 6.24 0 0 0 .77 7.32 6.17 6.17 0 0 0 .53 5.07 6.24 6.24 0 0 0 6.73 2.98A6.2 6.2 0 0 0 12.96 24a6.24 6.24 0 0 0 5.95-4.33 6.17 6.17 0 0 0 4.14-3.73 6.24 6.24 0 0 0-.77-6.57z" fill="#10B981"/></svg>',
+    anthropic: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M13.83 2H16.7l6.3 20h-2.87l-1.46-4.83H12.6L14.04 14h4.5L15.27 4.37 10.15 22H7.28L13.83 2zM1 22L7.2 2h2.87l-1.85 5.97L4.69 22H1z" fill="#F97316"/></svg>',
+    xai: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M3 3l7.5 9L3 21h2.2l6.3-7.56L17.8 21H21l-7.8-9.36L20.4 3h-2.2l-5.7 6.84L6.2 3H3z" fill="#D946EF"/></svg>',
+    meta: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M6.91 4.24C5.21 4.24 3.76 5.6 2.73 7.74 1.46 10.38.87 13.59.87 15.46c0 2.74 1.16 4.3 3.24 4.3 1.62 0 3.15-1.34 4.88-4.28.73-1.23 1.44-2.67 2.15-4.28l.98-2.27c.89-2.04 1.92-3.87 3.12-5.14A5.87 5.87 0 0 1 19.35 2c2.39 0 3.78 1.74 3.78 4.45 0 3.09-1.4 6.63-3.52 8.92a8.97 8.97 0 0 1-2.8 2.22" fill="none" stroke="#06B6D4" stroke-width="2"/></svg>',
+    mistral: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="2" y="2" width="5" height="5" fill="#F7D046"/><rect x="9.5" y="2" width="5" height="5" fill="#F7D046"/><rect x="17" y="2" width="5" height="5" fill="#EF4444"/><rect x="2" y="9.5" width="5" height="5" fill="#F7D046"/><rect x="9.5" y="9.5" width="5" height="5" fill="#EF4444"/><rect x="17" y="9.5" width="5" height="5" fill="#F7D046"/><rect x="2" y="17" width="5" height="5" fill="#EF4444"/><rect x="9.5" y="17" width="5" height="5" fill="#F7D046"/><rect x="17" y="17" width="5" height="5" fill="#F7D046"/></svg>',
+    deepseek: '<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="10" fill="#3B82F6"/><text x="12" y="16" text-anchor="middle" fill="white" font-size="12" font-weight="700" font-family="sans-serif">D</text></svg>',
+    alibaba: '<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="10" fill="#F59E0B"/><text x="12" y="16" text-anchor="middle" fill="white" font-size="11" font-weight="700" font-family="sans-serif">Q</text></svg>',
+    nvidia: '<svg viewBox="0 0 24 24" width="18" height="18"><path d="M9.2 9.48v-.72c.04 0 .08 0 .14-.01 2.1-.14 3.66 1.71 3.66 1.71s-1.74 2.04-3.52 2.04c-.11 0-.2-.01-.28-.03V9.48zm0-2.97v1.68l.06-.01c2.68-.2 4.63 2.2 4.63 2.2s-2.35 2.72-4.47 2.72a2.5 2.5 0 0 1-.22-.01v1.1c.06 0 .13.01.2.01 2.54 0 4.42-1.3 6.22-2.82a17.4 17.4 0 0 1 1.37 1.12c-2.06 1.66-6.86 3.22-7.77 3.22h-.02v1.26C11.5 16.96 18 13.18 18 13.18a21.88 21.88 0 0 0-4.06-3.84c1.3-1.14 2.82-1.85 2.82-1.85A16.67 16.67 0 0 0 9.2 6.51z" fill="#76B900"/></svg>'
+  };
+
+  function orgLogoSvg(org, color) {
+    const key = String(org || '').trim().toLowerCase();
+    if (ORG_LOGOS[key]) return ORG_LOGOS[key];
+    const initial = (key || '?')[0].toUpperCase();
+    const colors = { minimax: '#14B8A6', zai: '#8B5CF6', stepfun: '#EC4899', bytedance: '#00D1FF', tencent: '#2B82EE', amazon: '#FF9900', microsoft: '#00BCF2', ibm: '#054ADA', cohere: '#F43F5E' };
+    const fill = safeColor(color) || colors[key] || '#C7C2BC';
+    return `<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="12" r="10" fill="${fill}"/><text x="12" y="16" text-anchor="middle" fill="white" font-size="11" font-weight="700" font-family="sans-serif">${initial}</text></svg>`;
+  }
+
+  function inferOrgFromModelName(name) {
+    const text = String(name || '').toLowerCase();
+    if (/gpt|openai|chatgpt|o[0-9]\b/.test(text)) return 'openai';
+    if (/claude|anthropic/.test(text)) return 'anthropic';
+    if (/gemini|gemma|google/.test(text)) return 'google';
+    if (/grok|xai/.test(text)) return 'xai';
+    if (/llama|meta/.test(text)) return 'meta';
+    if (/mistral|mixtral|codestral/.test(text)) return 'mistral';
+    if (/deepseek/.test(text)) return 'deepseek';
+    if (/qwen|alibaba|tongyi/.test(text)) return 'alibaba';
+    if (/nvidia|nemotron/.test(text)) return 'nvidia';
+    if (/command|cohere/.test(text)) return 'cohere';
+    if (/minimax/.test(text)) return 'minimax';
+    return '';
+  }
+
+  function modelIconNode(model) {
+    const iconUrl = safeUrl(model?.icon_url || model?.iconUrl || model?.logo_url || '', { image: true });
+    const org = model?.org || model?.org_display || inferOrgFromModelName(model?.name || model?.modelName || '');
+    const wrap = el('span', { class: 'model-org-logo', 'aria-hidden': 'true' });
+    if (iconUrl) {
+      const img = el('img', { src: iconUrl, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+      img.addEventListener('error', () => { wrap.innerHTML = orgLogoSvg(org, model?.color); }, { once: true });
+      wrap.appendChild(img);
+    } else if (org) {
+      wrap.innerHTML = orgLogoSvg(org, model?.color);
+    } else {
+      return null;
+    }
+    return wrap;
+  }
+
+  const CONNECTOR_DOMAINS = {
+    github: 'github.com', googledrive: 'drive.google.com', drive: 'drive.google.com',
+    googledocs: 'docs.google.com', docs: 'docs.google.com', googlesheets: 'docs.google.com',
+    googleslides: 'docs.google.com', gmail: 'mail.google.com', googlecalendar: 'calendar.google.com',
+    calendar: 'calendar.google.com', notion: 'notion.so', linear: 'linear.app',
+    dropbox: 'dropbox.com', vercel: 'vercel.com', supabase: 'supabase.com', slack: 'slack.com',
+    figma: 'figma.com', airtable: 'airtable.com', hubspot: 'hubspot.com',
+    salesforce: 'salesforce.com', stripe: 'stripe.com', discord: 'discord.com',
+    spotify: 'spotify.com', youtube: 'youtube.com', asana: 'asana.com', jira: 'atlassian.com',
+    confluence: 'atlassian.com', gitlab: 'gitlab.com', zoom: 'zoom.us', outlook: 'outlook.live.com'
+  };
+
+  function connectorFallbackLogoUrl(item) {
+    const key = String(item?.slug || item?.id || item?.preset_id || item?.name || '')
+      .toLowerCase().replace(/[^a-z0-9]/g, '');
+    const domain = CONNECTOR_DOMAINS[key];
+    return domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=64` : '';
+  }
+
+  // Bundled brand marks (Simple Icons, CC0) for connectors and MCP servers:
+  // crisp at any size and tinted for the theme. Loaded once, when the app is
+  // idle. Brands Simple Icons doesn't carry keep Arena's logo or the favicon.
+  let _brandIcons = null;
+  let _brandLoading = null;
+  function loadBrandIcons() {
+    if (!_brandLoading) {
+      _brandLoading = fetch('/static/brand-icons.json')
+        .then((r) => (r.ok ? r.json() : null))
+        .catch(() => null)
+        .then((data) => { _brandIcons = data && data.keys ? data : { icons: [], keys: {} }; return _brandIcons; });
+    }
+    return _brandLoading;
+  }
+  function brandMarkFor(item) {
+    if (!_brandIcons) return null;
+    const keys = [item?.slug, item?.id, item?.preset_id, item?.preset, item?.name]
+      .map((k) => String(k || '').toLowerCase().replace(/[^a-z0-9]/g, '')).filter(Boolean);
+    for (const k of keys) {
+      const index = _brandIcons.keys[k];
+      if (index != null) return _brandIcons.icons[index];
+    }
+    return null;
+  }
+  function brandMarkNode(mark) {
+    const [title, hex, path] = mark;
+    if (!/^[0-9a-fA-F]{6}$/.test(hex) || !/^[0-9A-Za-z .,\-]+$/.test(path)) return null;
+    const n = parseInt(hex, 16);
+    const lum = (0.2126 * ((n >> 16) & 255) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+    const node = el('span', {
+      class: `arena-connector-logo brand-tile${lum < 0.2 ? ' is-dark-brand' : ''}${lum > 0.8 ? ' is-light-brand' : ''}`,
+      'aria-hidden': 'true', title
+    });
+    node.style.setProperty('--brand', `#${hex}`);
+    node.innerHTML = `<svg viewBox="0 0 24 24" fill="currentColor" focusable="false"><path d="${path}"/></svg>`;
+    return node;
+  }
+
+  function connectorLogoNode(item) {
+    const mark = brandMarkFor(item);
+    const markNode = mark && brandMarkNode(mark);
+    if (markNode) return markNode;
+    const fallback = () => el('span', {
+      class: 'arena-connector-logo is-fallback', 'aria-hidden': 'true',
+      text: initialLetters(item?.name || item?.slug || '?')
+    });
+    const logoUrl = safeUrl(item?.logo_url || item?.logoUrl || '', { image: true }) || connectorFallbackLogoUrl(item);
+    if (!logoUrl) return fallback();
+    const img = el('img', { class: 'arena-connector-logo', src: logoUrl, alt: '', loading: 'lazy', referrerpolicy: 'no-referrer' });
+    img.addEventListener('error', () => { img.replaceWith(fallback()); }, { once: true });
+    return img;
+  }
+
+  function accountAvatarNode(extraClass = '') {
+    const node = el('span', {
+      class: `avatar${extraClass ? ` ${extraClass}` : ''}${state.demo ? ' is-demo' : state.authenticated ? '' : ' is-anonymous'}`
+    });
+    fillAvatarNode(node);
+    return node;
+  }
+
+  function fillAvatarNode(node) {
+    if (!node) return;
+    const displayName = state.fullName || state.email || 'Arena';
+    const url = state.authenticated && !state.demo ? safeUrl(state.avatarUrl || '', { image: true }) : '';
+    if (url) {
+      if (node.dataset.avatarUrl === url && node.querySelector('img')) return;
+      node.dataset.avatarUrl = url;
+      node.textContent = '';
+      const img = el('img', { src: url, alt: '', referrerpolicy: 'no-referrer' });
+      img.addEventListener('error', () => {
+        delete node.dataset.avatarUrl;
+        node.textContent = initialLetters(displayName, 2);
+      }, { once: true });
+      node.appendChild(img);
+      return;
+    }
+    delete node.dataset.avatarUrl;
+    node.textContent = state.authenticated ? initialLetters(displayName, 2) : '—';
+  }
+
+  function relativeTime(raw) {
+    if (!raw) return '';
+    const date = new Date(raw);
+    if (Number.isNaN(date.getTime())) return String(raw);
+    const diff = Date.now() - date.getTime();
+    const minute = 60 * 1000;
+    const hour = 60 * minute;
+    const day = 24 * hour;
+    if (diff < 55 * 1000 && diff > -60 * 1000) return "just now";
+    if (diff < hour) return `${Math.max(1, Math.round(diff / minute))} minutes ago`;
+    if (diff < day) return `${Math.round(diff / hour)} hours ago`;
+    if (diff < 2 * day) return "yesterday";
+    if (diff < 7 * day) return `${Math.round(diff / day)} days ago`;
+    try {
+      return new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'short' }).format(date);
+    } catch { return date.toLocaleDateString(); }
+  }
+
+  function formatClock(raw) {
+    const date = raw ? new Date(raw) : new Date();
+    if (Number.isNaN(date.getTime())) return '';
+    try {
+      return new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit' }).format(date);
+    } catch { return ''; }
+  }
+
+  function truncate(value, length = 54) {
+    const text = textValue(value).replace(/\s+/g, ' ').trim();
+    return text.length > length ? `${text.slice(0, Math.max(1, length - 1))}…` : text;
+  }
+
+  function baseName(path) {
+    if (!path) return '';
+    const parts = String(path).replace(/[\\/]+$/, '').split(/[\\/]/);
+    return parts[parts.length - 1] || String(path);
+  }
+
+  function errorMessage(error) {
+    if (!error) return "An unknown error.";
+    if (error instanceof ApiError) return error.message;
+    if (error.name === 'AbortError') return "Request has been stopped.";
+    if (error instanceof TypeError) {
+      return "The local application server is unavailable. Check that the application is running and try again.";
+    }
+    return String(error.message || error);
+  }
+
+  async function copyText(value) {
+    const text = String(value ?? '');
+    try {
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(text);
+        return true;
+      }
+    } catch { /* fall through to legacy method */ }
+    try {
+      const area = el('textarea', { class: 'sr-only', readonly: true });
+      area.value = text;
+      document.body.appendChild(area);
+      area.select();
+      const ok = document.execCommand('copy');
+      area.remove();
+      return ok;
+    } catch { return false; }
+  }
+
+  function showButtonFeedback(button, label = "Copied and copied") {
+    if (!button) return;
+    const original = button.dataset.originalLabel || button.textContent.trim();
+    button.dataset.originalLabel = original;
+    button.textContent = label;
+    window.setTimeout(() => {
+      if (button.isConnected) button.textContent = original;
+    }, 1500);
+  }
+
+  function focusFirst(root) {
+    if (!root) return;
+    const candidate = root.querySelector('[data-autofocus], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])');
+    if (candidate) {
+      try { candidate.focus({ preventScroll: true }); } catch { candidate.focus(); }
+    }
+  }
+
+  function trapFocus(event, container) {
+    if (event.key !== 'Tab' || !container) return;
+    const focusable = $$('button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])', container)
+      .filter((node) => node.offsetParent !== null || node === document.activeElement);
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const anchor = el('a', { href: url, download: filename });
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 2500);
+  }
+
+  // ═══ 02-api.js ═══
+  /* ---------------------------------------------------------------------- */
+  /* API layer: relative URLs only, no token, no arena.ai requests.         */
+  /* ---------------------------------------------------------------------- */
+  class ApiError extends Error {
+    constructor(message, status = 0, details = null) {
+      super(message);
+      this.name = 'ApiError';
+      this.status = status;
+      this.details = details;
+    }
+  }
+
+  function extractError(payload, status) {
+    let message = '';
+    if (typeof payload === 'string') {
+      const trimmed = payload.trim();
+      const looksLikeMarkup = /^<!doctype|^<html|<\/body>|<\/html>/i.test(trimmed);
+      if (!looksLikeMarkup && trimmed.length <= 500) message = trimmed;
+    } else if (payload && typeof payload === 'object') {
+      const value = payload.error ?? payload.detail ?? payload.message ?? payload.status_message;
+      if (typeof value === 'string') message = value.slice(0, 700);
+      else if (value && typeof value === 'object') message = textValue(value.message ?? value.detail ?? value.error).slice(0, 700);
+    }
+    if (!message) message = status ? `Server returned an error ${status}. Check that the local application is running.` : "It was not possible to execute the request.";
+    return message;
+  }
+
+  async function parseResponsePayload(response) {
+    const text = await response.text().catch(() => '');
+    if (!text) return null;
+    try { return JSON.parse(text); } catch { return text; }
+  }
+
+  let _apiToken = document.querySelector('meta[name="api-token"]')?.content || '';
+  const _previewToken = document.querySelector('meta[name="preview-token"]')?.content || '';
+
+  // Workspace file preview URL. The read-only key is part of the path, so the
+  // page's relative CSS/JS/images load too, in the app, an iframe or a browser.
+  function previewLink(path, { absolute = false } = {}) {
+    const rel = String(path || '').replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
+    const url = _previewToken
+      ? `/preview/${encodeURIComponent(_previewToken)}/${rel}`
+      : `/api/workspace/preview/${rel}?token=${encodeURIComponent(_apiToken)}`;
+    return absolute ? new URL(url, window.location.origin).href : url;
+  }
+
+  // Open a site preview: its own WebView2 window in the desktop app (arena.site
+  // pages refuse to load inside frames), a new browser tab otherwise.
+  function openPreview(url, title = 'Preview') {
+    const href = new URL(String(url || ''), window.location.origin).href;
+    const api = window.pywebview?.api;
+    if (api?.open_preview) {
+      Promise.resolve(api.open_preview(href, title)).then((ok) => {
+        if (!ok) window.open(href, '_blank', 'noopener');
+      }).catch(() => window.open(href, '_blank', 'noopener'));
+      return;
+    }
+    window.open(href, '_blank', 'noopener');
+  }
+
+  const liveApi = {
+    async request(path, { method = 'GET', body, signal } = {}) {
+      const options = {
+        method,
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { Accept: 'application/json', 'X-Arena-Token': _apiToken },
+        signal
+      };
+      if (body !== undefined) {
+        options.headers['Content-Type'] = 'application/json';
+        options.body = JSON.stringify(body);
+      }
+      let response;
+      try {
+        response = await fetch(path, options);
+      } catch (error) {
+        if (error?.name === 'AbortError') throw error;
+        throw new ApiError("The local application server is unavailable. Check that the application is running and try again.", 0, error);
+      }
+      const payload = await parseResponsePayload(response);
+      if (!response.ok) throw new ApiError(extractError(payload, response.status), response.status, payload);
+      return payload ?? {};
+    },
+    getStatus() { return this.request('/api/status'); },
+    getSettings() { return this.request('/api/settings'); },
+    saveSettings(body) { return this.request('/api/settings', { method: 'POST', body }); },
+    login() { return this.request('/api/login', { method: 'POST', body: { method: 'window' } }); },
+    loginCookie(cookie) { return this.request('/api/login', { method: 'POST', body: { method: 'manual', cookie } }); },
+    loginPoll() { return this.request('/api/login/poll'); },
+    engineShow() { return this.request('/api/engine/show', { method: 'POST', body: {} }); },
+    engineHide() { return this.request('/api/engine/hide', { method: 'POST', body: {} }); },
+    logout() { return this.request('/api/logout', { method: 'POST', body: {} }); },
+    getModels(modality, mode, force = false) { return this.request(`/api/models?mode=${encodeURIComponent(mode || '')}&modality=${encodeURIComponent(modality)}${force ? '&force=1' : ''}`); },
+    setMode(mode) { return this.request('/api/mode', { method: 'POST', body: { mode } }); },
+    setModality(modality) { return this.request('/api/modality', { method: 'POST', body: { modality } }); },
+    newChat() { return this.request('/api/new', { method: 'POST', body: {} }); },
+    getChats() { return this.request('/api/chats'); },
+    getArenaChats() { return this.request('/api/arena-chats?limit=50'); },
+    openArenaChat(id, type, title) { return this.request(`/api/arena-chats/${encodeURIComponent(id)}/open`, { method: 'POST', body: { type, title } }); },
+    archiveArenaChat(id, type) { return this.request(`/api/arena-chats/${encodeURIComponent(id)}/archive`, { method: 'POST', body: { type } }); },
+    vote(chatId, body) { return this.request(`/api/chats/${encodeURIComponent(chatId)}/vote`, { method: 'POST', body }); },
+    getChat(id) { return this.request(`/api/chats/${encodeURIComponent(id)}`); },
+    refreshChat(id) { return this.request(`/api/chats/${encodeURIComponent(id)}/refresh`, { method: 'POST', body: {} }); },
+    deleteChat(id) { return this.request(`/api/chats/${encodeURIComponent(id)}/delete`, { method: 'POST', body: {} }); },
+    compactChat(id, body = {}) { return this.request(`/api/chats/${encodeURIComponent(id)}/compact`, { method: 'POST', body }); },
+    getMemory() { return this.request('/api/memory'); },
+    saveMemory(body) { return this.request('/api/memory', { method: 'POST', body }); },
+    updateCheck(force = false) { return this.request(`/api/update-check${force ? '?force=1' : ''}`); },
+    updateDownload() { return this.request('/api/update/download', { method: 'POST', body: {} }); },
+    updateStatus() { return this.request('/api/update/status'); },
+    updateApply() { return this.request('/api/update/apply', { method: 'POST', body: {} }); },
+    whatsNew() { return this.request('/api/update/whatsnew'); },
+    clearWhatsNew() { return this.request('/api/update/whatsnew', { method: 'DELETE' }); },
+    exportSettings() { return this.request('/api/settings/export'); },
+    importSettings(bundle) { return this.request('/api/settings/import', { method: 'POST', body: bundle }); },
+    diagnostics() { return this.request('/api/diagnostics'); },
+    diagnosticsRun() { return this.request('/api/diagnostics/run'); },
+    getUsage() { return this.request('/api/usage'); },
+    getPulse() { return this.request('/api/usage/pulse'); },
+    syncProject(chatId) { return this.request(`/api/chats/${encodeURIComponent(chatId)}/sync-project`, { method: 'POST', body: {} }); },
+    getGateway() { return this.request('/api/gateway'); },
+    startGateway() { return this.request('/api/gateway/start', { method: 'POST', body: {} }); },
+    stopGateway() { return this.request('/api/gateway/stop', { method: 'POST', body: {} }); },
+    getComponents() { return this.request('/api/components'); },
+    installComponent(id, method) { return this.request('/api/components/install', { method: 'POST', body: { id, method } }); },
+    getQuestions() { return this.request('/api/questions'); },
+    answerQuestion(id, answer) { return this.request(`/api/questions/${encodeURIComponent(id)}`, { method: 'POST', body: { answer } }); },
+    getMediaChoices() { return this.request('/api/media-choices'); },
+    answerMediaChoice(id, body) { return this.request(`/api/media-choices/${encodeURIComponent(id)}`, { method: 'POST', body }); },
+    searchChats(q) { return this.request(`/api/search?q=${encodeURIComponent(q)}`); },
+    forkChat(id, messageIndex) { return this.request(`/api/chats/${encodeURIComponent(id)}/fork`, { method: 'POST', body: { message_index: messageIndex } }); },
+    restoreCheckpoint(id) { return this.request(`/api/checkpoints/${encodeURIComponent(id)}/restore`, { method: 'POST', body: {} }); },
+    workspaceSnapshot(paths) { return this.request('/api/workspace/snapshot', { method: 'POST', body: { paths } }); },
+    getElo() { return this.request('/api/elo'); },
+    getAutomations() { return this.request('/api/automations'); },
+    saveAutomation(body) { return this.request('/api/automations', { method: 'POST', body }); },
+    deleteAutomation(id) { return this.request(`/api/automations/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+    runAutomation(id) { return this.request(`/api/automations/${encodeURIComponent(id)}/run`, { method: 'POST', body: {} }); },
+    getHistory() { return this.request('/api/history'); },
+    getPermissions() { return this.request('/api/permissions'); },
+    decidePermission(id, decision) {
+      return this.request(`/api/permissions/${encodeURIComponent(id)}`, { method: 'POST', body: { decision } });
+    },
+    getPermissionMode() { return this.request('/api/permission-mode'); },
+    setPermissionMode(mode) { return this.request('/api/permission-mode', { method: 'POST', body: { mode } }); },
+    getWorkspace() { return this.request('/api/workspace'); },
+    setWorkspace(path) { return this.request('/api/workspace/set', { method: 'POST', body: { path } }); },
+    clearWorkspace() { return this.request('/api/workspace/set', { method: 'POST', body: { clear: true } }); },
+    runLocal(path) { return this.request('/api/workspace/run-local', { method: 'POST', body: { path } }); },
+    runLocalState(id) { return this.request(`/api/workspace/run-local/${encodeURIComponent(id)}`); },
+    stopRunLocal(id) { return this.request(`/api/workspace/run-local/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
+    async uploadAttachment(file, kind, modality) {
+      const form = new FormData();
+      form.append('file', file, file.name);
+      form.append('kind', kind || 'evaluation');
+      if (modality) form.append('modality', modality);
+      let response;
+      try {
+        response = await fetch('/api/uploads', {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store',
+          headers: { Accept: 'application/json', 'X-Arena-Token': _apiToken }, body: form
+        });
+      } catch (error) {
+        throw new ApiError("The local application server is unavailable. The file was not uploaded.", 0, error);
+      }
+      const payload = await parseResponsePayload(response);
+      if (!response.ok) throw new ApiError(extractError(payload, response.status), response.status, payload);
+      return payload ?? {};
+    },
+    saveWorkspace(chatId, lane) { return this.request('/api/workspace/save', { method: 'POST', body: { chat_id: chatId, lane } }); },
+    openWorkspace(path) { return this.request('/api/workspace/open', { method: 'POST', body: { path } }); },
+    getWorkspaceTree(path = '.') { return this.request(`/api/workspace/tree?path=${encodeURIComponent(path)}`); },
+    async uploadToWorkspace(files) {
+      const fd = new FormData();
+      for (const f of files) fd.append('files', f, f.webkitRelativePath || f.name);
+      const resp = await fetch('/api/workspace/upload', { method: 'POST', body: fd, credentials: 'same-origin', headers: { 'X-Arena-Token': _apiToken } });
+      if (!resp.ok) throw new ApiError('Upload failed', resp.status);
+      return resp.json();
+    },
+    getWorkspaceFile(path) { return this.request(`/api/workspace/file?path=${encodeURIComponent(path)}`); },
+    getWorkspaceStamp(path = '.') { return this.request(`/api/workspace/stamp?path=${encodeURIComponent(path)}`); },
+    saveWorkspaceFile(path, content) { return this.request('/api/workspace/file', { method: 'POST', body: { path, content } }); },
+    getChatProject(chatId) { return this.request(`/api/chats/${encodeURIComponent(chatId)}/project`); },
+    async downloadWorkspaceFile(path) {
+      let response;
+      try {
+        response = await fetch(`/api/workspace/download?path=${encodeURIComponent(path)}`, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Arena-Token': _apiToken } });
+      } catch (error) {
+        throw new ApiError('The local application server is unavailable.', 0, error);
+      }
+      if (!response.ok) {
+        const payload = await parseResponsePayload(response);
+        throw new ApiError(extractError(payload, response.status), response.status, payload);
+      }
+      return response.blob();
+    },
+    getConnectors() { return this.request('/api/connectors'); },
+    reloadConnectors() { return this.request('/api/connectors/reload', { method: 'POST', body: {} }); },
+    getRuntimes() { return this.request('/api/connectors/runtimes'); },
+    detectConnectorApp(presetId) { return this.request(`/api/connectors/detect/${encodeURIComponent(presetId)}`); },
+    setupConnectorApp(presetId, values = {}) { return this.request(`/api/connectors/setup/${encodeURIComponent(presetId)}`, { method: 'POST', body: values }); },
+    installRuntime(key, method) { return this.request(`/api/connectors/runtimes/${encodeURIComponent(key)}/install`, { method: 'POST', body: { method } }); },
+    openConnectorConfig() { return this.request('/api/connectors/config/open', { method: 'POST', body: {} }); },
+    installConnectorPreset(presetId, values, connect = true) { return this.request('/api/connectors/preset', { method: 'POST', body: { preset_id: presetId, values, connect } }); },
+    addConnectorCli(body) { return this.request('/api/connectors/cli', { method: 'POST', body }); },
+    connectConnector(name) { return this.request(`/api/connectors/${encodeURIComponent(name)}/connect`, { method: 'POST', body: {} }); },
+    disconnectConnector(name) { return this.request(`/api/connectors/${encodeURIComponent(name)}/disconnect`, { method: 'POST', body: {} }); },
+    setConnectorEnabled(name, enabled) { return this.request(`/api/connectors/${encodeURIComponent(name)}/enabled`, { method: 'POST', body: { enabled } }); },
+    deleteConnector(name) { return this.request(`/api/connectors/${encodeURIComponent(name)}/delete`, { method: 'POST', body: {} }); },
+    getArenaConnectors() { return this.request('/api/arena-connectors'); },
+    openNativeAgent(message) { return this.request('/api/agent/native', { method: 'POST', body: { message } }); },
+    connectArenaConnector(slug) { return this.request(`/api/arena-connectors/${encodeURIComponent(slug)}/connect`, { method: 'POST', body: {} }); },
+    pollArenaConnector(slug) { return this.request(`/api/arena-connectors/${encodeURIComponent(slug)}/connect/poll`); },
+    disconnectArenaConnector(slug) { return this.request(`/api/arena-connectors/${encodeURIComponent(slug)}/disconnect`, { method: 'POST', body: {} }); },
+    saveMedia(url, format = '') {
+      const body = format ? { url, format } : { url };
+      return this.request('/api/media/save', { method: 'POST', body });
+    },
+    getLocalModels() { return this.request('/api/local-models'); },
+    searchLocalModels(q, limit = 10) { return this.request(`/api/local-models/search?q=${encodeURIComponent(q)}&limit=${encodeURIComponent(limit)}`); },
+    getSkills() { return this.request('/api/skills?all=1'); },
+    getSkill(slug) { return this.request(`/api/skills/${encodeURIComponent(slug)}`); },
+    importSkill(body) { return this.request('/api/skills/import', { method: 'POST', body }); },
+    pickSkillFile() { return this.request('/api/skills/pick', { method: 'POST', body: {} }); },
+    updateSkill(slug, body) { return this.request(`/api/skills/${encodeURIComponent(slug)}`, { method: 'PATCH', body }); },
+    deleteSkill(slug) { return this.request(`/api/skills/${encodeURIComponent(slug)}`, { method: 'DELETE' }); },
+    searchPapers(q, limit = 6) { return this.request(`/api/research/papers?q=${encodeURIComponent(q)}&limit=${encodeURIComponent(limit)}`); },
+    getGitChanges(path = '') { return this.request(`/api/workspace/git/changes${path ? `?path=${encodeURIComponent(path)}` : ''}`); },
+    getHardware(force = false) { return this.request(`/api/hardware${force ? '?force=1' : ''}`); },
+    getChatContext(chatId = '') {
+      return this.request(chatId ? `/api/chats/${encodeURIComponent(chatId)}/context` : '/api/context');
+    },
+    pinChat(chatId, pinned) {
+      return this.request(`/api/chats/${encodeURIComponent(chatId)}/pin`, { method: 'POST', body: { pinned: Boolean(pinned) } });
+    },
+    getLocalModelJob() { return this.request('/api/local-models/job'); },
+    downloadLocalModel(body) { return this.request('/api/local-models/download', { method: 'POST', body }); },
+    runGgufModel(path, switchToOwn = true) {
+      return this.request('/api/local-models/run-gguf', { method: 'POST', body: { path, switch_to_own: Boolean(switchToOwn) } });
+    },
+    pickGgufFile() { return this.request('/api/local-models/pick-gguf', { method: 'POST', body: {} }); },
+    startLocalModels() { return this.request('/api/local-models/start', { method: 'POST', body: {} }); },
+    activateLocalModels(switchToOwn = true) {
+      return this.request('/api/local-models/activate', { method: 'POST', body: { start: true, switch_to_own: Boolean(switchToOwn) } });
+    },
+    getWorkspaceGit() { return this.request('/api/workspace/git'); },
+    startTerminal(shell = '') {
+      return this.request('/api/terminal/start', { method: 'POST', body: shell ? { shell } : {} });
+    },
+    resetTerminal(shell = '') {
+      return this.request('/api/terminal/reset', { method: 'POST', body: shell ? { shell } : {} });
+    },
+    sendTerminalInput(data) {
+      return this.request('/api/terminal/input', { method: 'POST', body: { data } });
+    },
+    interruptTerminal() {
+      return this.request('/api/terminal/interrupt', { method: 'POST', body: {} });
+    },
+    getDoctor() { return this.request('/api/doctor'); },
+    async workspaceZip(path) {
+      let response;
+      try {
+        response = await fetch(`/api/workspace/zip?path=${encodeURIComponent(path)}`, { credentials: 'same-origin', cache: 'no-store', headers: { 'X-Arena-Token': _apiToken } });
+      } catch (error) {
+        throw new ApiError("The local application server is unavailable.", 0, error);
+      }
+      if (!response.ok) {
+        const payload = await parseResponsePayload(response);
+        throw new ApiError(extractError(payload, response.status), response.status, payload);
+      }
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        const payload = await response.json().catch(() => null);
+        throw new ApiError(extractError(payload, response.status), response.status, payload);
+      }
+      return response.blob();
+    },
+    async stop(chatId) { return this.request('/api/stop', { method: 'POST', body: chatId ? { chat_id: chatId } : {} }); },
+    getAccounts() { return this.request('/api/accounts'); },
+    switchAccount(id) { return this.request('/api/accounts/switch', { method: 'POST', body: { id } }); },
+    addAccount() { return this.request('/api/accounts/add', { method: 'POST', body: {} }); },
+    removeAccount(id) { return this.request('/api/accounts/remove', { method: 'POST', body: { id } }); },
+    async streamChat(body, onEvent, signal) {
+      let response;
+      try {
+        response = await fetch('/api/chat', {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream, application/json', 'X-Arena-Token': _apiToken },
+          body: JSON.stringify(body),
+          signal
+        });
+      } catch (error) {
+        if (error?.name === 'AbortError') throw error;
+        throw new ApiError("The local application server is unavailable. Check that the application is running and try again.", 0, error);
+      }
+      if (!response.ok) {
+        const payload = await parseResponsePayload(response);
+        throw new ApiError(extractError(payload, response.status), response.status, payload);
+      }
+      if (!response.body) throw new ApiError("The server opened an empty response stream.", response.status);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder('utf-8');
+      const parser = new SSEParser(onEvent, (raw) => {
+        onEvent({ type: 'notice', message: "A damaged flow event was missed." });
+      });
+      try {
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          parser.push(decoder.decode(value, { stream: true }));
+        }
+        parser.push(decoder.decode());
+        parser.flush();
+      } finally {
+        try { reader.releaseLock(); } catch { /* already released */ }
+      }
+    }
+  };
+
+  /**
+   * SSE parser for fetch + ReadableStream.
+   * Handles partial chunks, CRLF boundaries, UTF-8 decoding, multiline data.
+   */
+  class SSEParser {
+    constructor(onEvent, onMalformed) {
+      this.buffer = '';
+      this.onEvent = onEvent;
+      this.onMalformed = onMalformed;
+      this.closed = false;
+    }
+    push(chunk) {
+      if (this.closed) return;
+      this.buffer += chunk;
+      this.buffer = this.buffer.replace(/\r\n/g, '\n');
+      let index;
+      while ((index = this.buffer.indexOf('\n\n')) !== -1) {
+        const block = this.buffer.slice(0, index);
+        this.buffer = this.buffer.slice(index + 2);
+        this.parseBlock(block);
+      }
+    }
+    flush() {
+      if (this.buffer.trim()) this.parseBlock(this.buffer);
+      this.buffer = '';
+    }
+    parseBlock(block) {
+      const dataLines = [];
+      for (const line of block.split('\n')) {
+        if (!line || line.startsWith(':')) continue;
+        const colon = line.indexOf(':');
+        const field = colon === -1 ? line : line.slice(0, colon);
+        let value = colon === -1 ? '' : line.slice(colon + 1);
+        if (value.startsWith(' ')) value = value.slice(1);
+        if (field === 'data') dataLines.push(value);
+      }
+      if (!dataLines.length) return;
+      const raw = dataLines.join('\n');
+      if (raw.trim() === '[DONE]') {
+        this.onEvent({ type: 'done' });
+        return;
+      }
+      try {
+        const data = JSON.parse(raw);
+        if (!data || typeof data !== 'object') return;
+        if (!data.type && (data.error || data.detail)) data.type = 'error';
+        this.onEvent(data);
+      } catch (error) {
+        if (this.onMalformed) this.onMalformed(raw, error);
+      }
+    }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  // ═══ 03-demo.js ═══
+  /* Demo backend (only with ?demo=1). Every event here is simulated locally. */
+  /* ---------------------------------------------------------------------- */
+  function demoArtwork(title, hue = 145, subline = 'Arena Desktop · demo') {
+    const safeTitle = String(title).replace(/[<>&"]/g, '');
+    const safeSub = String(subline).replace(/[<>&"]/g, '');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="800" height="500" viewBox="0 0 800 500"><defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="hsl(${hue} 34% 13%)"/><stop offset="1" stop-color="hsl(${hue + 36} 24% 7%)"/></linearGradient><radialGradient id="glow" cx=".68" cy=".2" r=".8"><stop offset="0" stop-color="hsl(${hue} 54% 66%)" stop-opacity=".42"/><stop offset="1" stop-color="hsl(${hue} 54% 54%)" stop-opacity="0"/></radialGradient></defs><rect width="800" height="500" fill="url(#bg)"/><rect width="800" height="500" fill="url(#glow)"/><circle cx="640" cy="240" r="128" fill="none" stroke="hsl(${hue} 42% 68%)" stroke-opacity=".27"/><circle cx="640" cy="240" r="84" fill="none" stroke="hsl(${hue} 42% 68%)" stroke-opacity=".42"/><circle cx="640" cy="240" r="18" fill="hsl(${hue} 54% 73%)" fill-opacity=".9"/><path d="M75 384h400M75 358h286M75 332h322" stroke="hsl(${hue} 22% 50%)" stroke-opacity=".45" stroke-width="2" stroke-linecap="round"/><text x="75" y="174" fill="#edf2ed" font-family="Segoe UI, Arial, sans-serif" font-size="34" font-weight="600">${safeTitle}</text><text x="75" y="214" fill="hsl(${hue} 25% 69%)" font-family="Segoe UI, Arial, sans-serif" font-size="17">${safeSub}</text><rect x="75" y="284" width="122" height="29" rx="6" fill="hsl(${hue} 30% 44%)" fill-opacity=".28"/><text x="91" y="304" fill="hsl(${hue} 42% 82%)" font-family="Segoe UI, Arial, sans-serif" font-size="13">simulated media</text></svg>`;
+    return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+  }
+
+  function demoModel(id, name, org, color, rank, score, capabilities = []) {
+    return { id, name, org, org_display: org, color, rank, arena_score: score, capabilities };
+  }
+
+  const demoModels = {
+    text: [
+      demoModel('atlas-3', 'Atlas 3', 'Nordic Labs', '#9fc7f4', 1, 1385, ["Text", "Reasoning", "200K context"]),
+      demoModel('sable-r1', 'Sable R1', 'Sable AI', '#bda7eb', 2, 1364, ["Text", "Reasoning", "Code"]),
+      demoModel('lumen-2-pro', 'Lumen 2 Pro', 'Tessera', '#eac28f', 3, 1320, ["Text", "Long context"]),
+      demoModel('kestrel-max', 'Kestrel Max', 'Monolith', '#98d6b1', 4, 1298, ["Text", "Fast"]),
+      demoModel('northstar-mini', 'Northstar Mini', 'Fjord', '#a6d9d6', 5, 1240, ["Text", "Economical"]),
+      demoModel('meridian-2', 'Meridian 2', 'Arcadia', '#e1adad', 6, 1198, ["Text", "Instructions"])
+    ],
+    code: [
+      demoModel('forge-1-coder', 'Forge 1 Coder', 'Monolith', '#97d9b8', 1, 1392, ["Code", "Tools"]),
+      demoModel('atlas-3', 'Atlas 3', 'Nordic Labs', '#9fc7f4', 2, 1360, ["Code", "Reasoning"]),
+      demoModel('kestrel-code', 'Kestrel Code', 'Sable AI', '#c1b1ec', 3, 1318, ["Code", "Fast"]),
+      demoModel('lumen-dev', 'Lumen Dev', 'Tessera', '#ebc48f', 4, 1272, ["Code", "Files"])
+    ],
+    search: [
+      demoModel('compass-search', 'Compass Search', 'Arcadia', '#a9c7ef', 1, 1330, ["Search", "Sources"]),
+      demoModel('atlas-search', 'Atlas Search', 'Nordic Labs', '#9fc7f4', 2, 1296, ["Search", "Reasoning"]),
+      demoModel('scout-mini', 'Scout Mini', 'Fjord', '#a6d9d6', 3, 1215, ["Search", "Economical"])
+    ],
+    image: [
+      demoModel('prism-canvas', 'Prism Canvas', 'Tessera', '#e5b48e', 1, 1310, ["Images"]),
+      demoModel('aurora-image', 'Aurora Image', 'Sable AI', '#bfa8e9', 2, 1278, ["Images"]),
+      demoModel('lumen-sketch', 'Lumen Sketch', 'Nordic Labs', '#a7d8c2', 3, 1224, ["Images"])
+    ],
+    video: [
+      demoModel('reelforge', 'ReelForge', 'Monolith', '#e3b58f', 1, 1200, ["Video · preview"]),
+      demoModel('motionlite', 'MotionLite', 'Arcadia', '#a9c7ef', 2, 1168, ["Video · preview"])
+    ]
+  };
+
+  const demoStore = {
+    authenticated: true,
+    email: 'demo@local.invalid',
+    engineOpen: false,
+    offline: false,
+    loading: false,
+    sessionError: null,
+    permissionMode: 'acceptEdits',
+    workspace: 'C:\\ArenaWorkspace\\foto-studio',
+    mode: 'direct',
+    modality: 'text',
+    chats: [],
+    messages: {},
+    cloudChats: [],
+    cloudMessages: {},
+    connectors: [],
+    pendingPermissions: [],
+    mediaChoices: [],
+    loginAt: 0,
+    pendingAdd: false,
+    activeChatId: null,
+    activeStream: null,
+    streams: new Set(),
+    currentAccountId: 'demo-acc-1',
+    accounts: [
+      { id: 'demo-acc-1', email: 'demo@local.invalid', name: 'Demo User', avatar_url: null, expired: false },
+      { id: 'demo-acc-2', email: 'second@local.invalid', name: 'Second User', avatar_url: null, expired: false },
+      { id: 'demo-acc-3', email: 'old@local.invalid', name: 'Old User', avatar_url: null, expired: true }
+    ],
+    serial: 0,
+    settings: {}
+  };
+
+  (function seedDemoChats() {
+    const now = Date.now();
+    const landingId = 'demo-chat-landing';
+    const testsId = 'demo-chat-tests';
+    const searchId = 'demo-chat-search';
+    const imageId = 'demo-chat-image';
+    demoStore.messages[landingId] = [
+      {
+        role: 'user', created_at: new Date(now - 2.4 * 3600e3).toISOString(),
+        content: "Put together a landing structure for a small photo studio. We need a calm visual language, no noise, and an adaptive grid. Suggest two directions."
+      },
+      {
+        role: 'assistant', lane: 'a', model_id: 'atlas-3', model_name: 'Atlas 3', created_at: new Date(now - 2.3 * 3600e3).toISOString(),
+        content: "### direction A - \"quiet gallery\"\n\nMain idea: photos are an interface. Minimum text, lots of air and one clear scenario.\n\n1.  ** first screen :** series of 3 frames, studio name and one button.\n2.  ** work :** grid 2 x 2 with different proportions.\n3.  ** about studio :** short manifesto and contact.\n4.  ** palette :** warm graphite, paper, one low accent.\n\n```css\n.hero {\n  display: grid;\n  grid-template-columns: minmax(0, 1.2fr) minmax(220px, .8fr);\n  gap: clamp(1rem, 4vw, 4rem);\n}\n\n@media (max-width: 760px) {\n  .hero { grid-template-columns: 1fr; }\n}\n```\n\nI do not promise a ready site before launch: first it is necessary to agree on the structure and photos.",
+        reasoning: "Comparing two calm approaches. For a photo studio, the rhythm of the grid and the quality of the shots are more important than decorative effects.",
+        sources: []
+      },
+      {
+        role: 'assistant', lane: 'b', model_id: 'sable-r1', model_name: 'Sable R1', created_at: new Date(now - 2.3 * 3600e3).toISOString(),
+        content: "### Direction B — \"Magazine Story\"\n\nRestrained editorial grid, large typography, and thoughtful captions for the works.\n\n- Top row: studio name, city, contact.\n- Large headline-story instead of an advertising slogan.\n- Asymmetrical pairs of photos.\n- The mobile version maintains the feeling of a magazine rather than turning into cards.\n\n**Next step:** choose one hero scenario and select 6–9 photos for the first screen.",
+        sources: []
+      }
+    ];
+    demoStore.messages[testsId] = [
+      { role: 'user', created_at: new Date(now - 26 * 3600e3).toISOString(), content: "Check the approach to tests for the Flask endpoint. Which cases should be added?" },
+      { role: 'assistant', lane: 'a', model_id: null, model_name: 'Agent', created_at: new Date(now - 25.7 * 3600e3).toISOString(), content: "Add checks for a successful JSON response, an incorrect request body, an empty set, and a backend failure. Do not mix the network client and the Flask test client. In the demo, this is an illustrative example, not an actual run." }
+    ];
+    demoStore.messages[searchId] = [
+      { role: 'user', created_at: new Date(now - 3.2 * 86400e3).toISOString(), content: "Collect sources on WebView2 and pywebview — only for illustrating demo mode." },
+      { role: 'assistant', lane: 'a', model_id: 'compass-search', model_name: 'Compass Search', created_at: new Date(now - 3.1 * 86400e3).toISOString(), content: "Below are **simulated demo-mode sources**. These are not the results of actual search.", sources: [
+        { title: "Demonstration source on WebView2", url: 'https://example.com/demo/webview2', snippet: "Example of a source card." },
+        { title: "Demonstration source on pywebview", url: 'https://example.com/demo/pywebview', snippet: "Example of a source card." }
+      ] }
+    ];
+    demoStore.messages[imageId] = [
+      { role: 'user', created_at: new Date(now - 4.5 * 86400e3).toISOString(), content: "Come up with three calm covers for a podcast." },
+      { role: 'assistant', lane: 'a', model_id: 'prism-canvas', model_name: 'Prism Canvas', created_at: new Date(now - 4.4 * 86400e3).toISOString(), content: "Here is a sample demo cover. Real image generation was not performed.", media: [
+        { kind: 'image', url: demoArtwork("Quiet Echo", 155, "demo image · not generated"), title: "Quiet Echo · demo cover" }
+      ] }
+    ];
+    const secondId = 'demo-chat-second-account';
+    demoStore.messages[secondId] = [
+      { role: 'user', created_at: new Date(now - 1.2 * 3600e3).toISOString(), content: "A chat that belongs to the second demo account." },
+      { role: 'assistant', lane: 'a', model_id: 'atlas-3', model_name: 'Atlas 3', created_at: new Date(now - 1.1 * 3600e3).toISOString(), content: "This dialogue is only listed while the second demo account is current." }
+    ];
+    demoStore.chats = [
+      { id: secondId, title: "Second account notes", updated_at: new Date(now - 1.1 * 3600e3).toISOString(), mode: 'direct', modality: 'text', account: 'demo-acc-2' },
+      { id: landingId, title: "Landing page for a photo studio", updated_at: new Date(now - 2.3 * 3600e3).toISOString(), mode: 'side-by-side', modality: 'text' },
+      { id: testsId, title: "Check approach to tests", updated_at: new Date(now - 25.7 * 3600e3).toISOString(), mode: 'agent', modality: 'text' },
+      { id: searchId, title: "Sources: WebView2 and pywebview", updated_at: new Date(now - 3.1 * 86400e3).toISOString(), mode: 'direct', modality: 'search' },
+      { id: imageId, title: "Cover options", updated_at: new Date(now - 4.4 * 86400e3).toISOString(), mode: 'direct', modality: 'image' }
+    ];
+    const cloudEvalId = 'demo-cloud-evaluation';
+    const cloudAgentId = 'demo-cloud-agent';
+    demoStore.cloudMessages[cloudEvalId] = [
+      { role: 'user', created_at: new Date(now - 5.2 * 86400e3).toISOString(), content: "This dialogue seems to have been created on the arena.ai website." },
+      {
+        role: 'assistant', lane: 'a', model_id: 'atlas-3', model_name: 'Atlas 3',
+        created_at: new Date(now - 5.1 * 86400e3).toISOString(),
+        reasoning: "In the demo, I check that the reasoning remains a normal paragraph and that each word is not moved to a separate line.",
+        content: "When imported, this demonstration dialogue will also appear in the local history of Arena Desktop. The actual request to arena.ai was not performed."
+      }
+    ];
+    demoStore.cloudChats = [
+      {
+        id: cloudEvalId, eval_id: cloudEvalId, type: 'evaluation', title: "Dialogue from the arena.ai website · demo",
+        updated_at: new Date(now - 5.1 * 86400e3).toISOString(), created_at: new Date(now - 5.2 * 86400e3).toISOString(),
+        mode: 'direct', modality: 'text', message_count: 2, local_chat_id: null, source: 'arena'
+      },
+      {
+        id: cloudAgentId, eval_id: cloudAgentId, type: 'agentic', title: 'Arena Agent · demo',
+        updated_at: new Date(now - 6.4 * 86400e3).toISOString(), created_at: new Date(now - 6.5 * 86400e3).toISOString(),
+        mode: 'agent', modality: 'text', message_count: 4, local_chat_id: null, source: 'arena'
+      }
+    ];
+    demoStore.connectors = [{
+      id: 'filesystem', name: 'filesystem', preset_id: 'filesystem', source: 'official', transport: 'stdio',
+      enabled: true, running: false, status: 'stopped',
+      description: "Demo entry of the official MCP Filesystem. The real process does not run in preview.",
+      command_display: 'npx -y @modelcontextprotocol/server-filesystem C:\\ArenaWorkspace\\foto-studio',
+      tools: [], tools_count: 0, error: null
+    }];
+    demoStore.arenaConnectors = [
+      { slug: 'github', name: 'GitHub', description: 'Work with repos, issues, and pull requests.', auth_status: 'connected' },
+      { slug: 'google-drive', name: 'Drive', description: 'Find and manage files in Google Drive.', auth_status: 'connected' },
+      { slug: 'google-docs', name: 'Docs', description: 'Create, read, and edit Google Docs.', auth_status: 'disconnected' },
+      { slug: 'notion', name: 'Notion', description: 'Look up your documents.', auth_status: 'disconnected' },
+      { slug: 'gmail', name: 'Gmail', description: 'Connect your email account.', auth_status: 'disconnected' },
+      { slug: 'linear', name: 'Linear', description: 'Track issues, projects, and cycles.', auth_status: 'disconnected' },
+      { slug: 'google-calendar', name: 'Calendar', description: 'Connect your Google Calendar.', auth_status: 'disconnected' },
+      { slug: 'google-slides', name: 'Slides', description: 'Read and edit slides in your presentations.', auth_status: 'disconnected' },
+      { slug: 'google-sheets', name: 'Sheets', description: 'Read, edit, and format your spreadsheets.', auth_status: 'disconnected' },
+      { slug: 'dropbox', name: 'Dropbox', description: 'Browse, read, and organize your Dropbox files.', auth_status: 'disconnected' },
+      { slug: 'vercel', name: 'Vercel', description: 'Manage deployments and projects.', auth_status: 'disconnected' },
+      { slug: 'supabase', name: 'Supabase', description: 'Manage your Postgres database and auth.', auth_status: 'disconnected' }
+    ].map((item) => ({ ...item, logo_url: null, connected: item.auth_status === 'connected' }));
+    demoStore.arenaConnectorPending = {};
+    demoStore.activeChatId = null;
+  })();
+
+  const demoRouter = {
+    ...demoModel('demo-max-router', "Max Router (demo)", "Demo", '#a9c4ae', 0, null, ["Router"]),
+    provider: 'boss-bandit', user_selectable: true, is_router: true, fixed: true
+  };
+
+  function demoFindModel(id) {
+    if (!id) return null;
+    if (String(id) === String(demoRouter.id)) return demoRouter;
+    for (const list of Object.values(demoModels)) {
+      const found = list.find((model) => String(model.id) === String(id));
+      if (found) return found;
+    }
+    return null;
+  }
+
+  function demoDefaultModels(modality) {
+    return demoModels[modality] || demoModels.text;
+  }
+
+  function demoValidateSelection(mode, modality) {
+    if (modality === 'video' && mode !== 'battle') throw new ApiError('Video is available only in Battle Mode; Arena selects both models.', 400);
+    if (modality === 'auto' && mode !== 'battle') throw new ApiError('Auto is available only in Battle Mode.', 400);
+    if (mode === 'agent' && modality !== 'text') throw new ApiError('Agent Mode is text-only; its model is assigned automatically.', 400);
+  }
+
+  const demoAgentIdentity = { id: 'agent', name: 'Agent', org: "Automatic model selection", org_display: "Automatic model selection", color: '#a9c4ae', capabilities: [] };
+
+  const demoWorkspaceTreeData = {
+    '.': [
+      { name: 'src', path: 'src', is_dir: true, size: 0 },
+      { name: 'tests', path: 'tests', is_dir: true, size: 0 },
+      { name: 'README.md', path: 'README.md', is_dir: false, size: 421 },
+      { name: 'page.html', path: 'page.html', is_dir: false, size: 512 },
+      { name: 'notes.txt', path: 'notes.txt', is_dir: false, size: 188 }
+    ],
+    src: [
+      { name: 'app.py', path: 'src/app.py', is_dir: false, size: 1320 },
+      { name: 'normalize.py', path: 'src/normalize.py', is_dir: false, size: 640 }
+    ],
+    tests: [
+      { name: 'test_normalize.py', path: 'tests/test_normalize.py', is_dir: false, size: 512 }
+    ]
+  };
+
+  const demoWorkspaceFileData = {
+    'README.md': "# Photo Studio (demo)\n\nThis is a demonstration file in the browser. The real local folder was not read.",
+    'page.html': "<!doctype html>\n<title>Demo page</title>\n<style>body{font-family:system-ui;background:#101418;color:#e8f0e9;padding:24px}h1{color:#9fd8ae}</style>\n<h1>Demo HTML preview</h1>\n<p>Rendered in a sandboxed frame.</p>",
+    'notes.txt': "Demo notes: check the light, the grid, and the mobile version. No actions were performed on the computer.",
+    'src/app.py': "# Demo file\n\ndef main() -> None:\n    print(\"Arena Desktop demo\")\n",
+    'src/normalize.py': 'def normalize_name(value: str) -> str:\n    return " ".join(value.strip().split()).casefold()\n',
+    'tests/test_normalize.py': "def test_demo() -> None:\n    assert True  # Demo file was not run\n"
+  };
+
+  function demoClone(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
+
+  function demoConnectorPresets() {
+    const ws = demoStore.workspace;
+    const installed = new Set(demoStore.connectors.map((server) => server.preset_id || server.name));
+    const presets = [
+      { id: 'filesystem', name: 'Filesystem', vendor: 'Model Context Protocol', description: "Files inside the selected working folder.", requirements: 'Node.js (npx)', docs: 'https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem', Fields: [{ key: 'path', label: "Access folder", type: 'text', default: ws }], command: `npx -y @modelcontextprotocol/server-filesystem ${ws}` },
+      { id: 'git', name: 'Git', vendor: 'Model Context Protocol', description: "History, status, diff, and branches of the local repository.", requirements: 'uv (uvx), Git', docs: 'https://github.com/modelcontextprotocol/servers/tree/main/src/git', Fields: [{ key: 'path', label: "Repository folder", type: 'text', default: ws }], command: `uvx mcp-server-git --repository ${ws}` },
+      { id: 'fetch', name: 'Fetch', vendor: 'Model Context Protocol', description: "Loading web pages as text/Markdown.", requirements: 'uv (uvx)', docs: 'https://github.com/modelcontextprotocol/servers/tree/main/src/fetch', Fields: [], command: 'uvx mcp-server-fetch' },
+      { id: 'memory', name: 'Memory', vendor: 'Model Context Protocol', description: "Agent's local long-term memory.", requirements: 'Node.js (npx)', docs: 'https://github.com/modelcontextprotocol/servers/tree/main/src/memory', Fields: [], command: 'npx -y @modelcontextprotocol/server-memory' },
+      { id: 'time', name: 'Time', vendor: 'Model Context Protocol', description: "Current time and time zones.", requirements: 'uv (uvx)', docs: 'https://github.com/modelcontextprotocol/servers/tree/main/src/time', Fields: [], command: 'uvx mcp-server-time' },
+      { id: 'sequential_thinking', name: 'Sequential Thinking', vendor: 'Model Context Protocol', description: "Structured step-by-step reasoning.", requirements: 'Node.js (npx)', docs: 'https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking', Fields: [], command: 'npx -y @modelcontextprotocol/server-sequential-thinking' },
+      { id: 'everything', name: "Everything (MCP demo)", vendor: 'Model Context Protocol', description: "Official test MCP server.", requirements: 'Node.js (npx)', docs: 'https://github.com/modelcontextprotocol/servers/tree/main/src/everything', Fields: [], command: 'npx -y @modelcontextprotocol/server-everything' },
+      { id: 'github', name: 'GitHub', vendor: 'GitHub', description: "Official GitHub MCP: repositories, issues, pull requests, and code.", requirements: 'Docker; GitHub Personal Access Token', docs: 'https://github.com/github/github-mcp-server', Fields: [{ key: 'token', label: 'GitHub Personal Access Token', type: 'password', required: false, help: "No token is required in the demo." }, { key: 'read_only', label: "Read-only (recommended)", type: 'checkbox', default: true }], command: 'docker run -i --rm -e GITHUB_PERSONAL_ACCESS_TOKEN -e GITHUB_READ_ONLY=1 ghcr.io/github/github-mcp-server' },
+      { id: 'playwright', name: 'Playwright', vendor: 'Microsoft', description: "Official browser MCP Microsoft.", requirements: 'Node.js (npx)', docs: 'https://github.com/microsoft/playwright-mcp', Fields: [], command: 'npx -y @playwright/mcp@latest', category: 'Browser & web' },
+      { id: 'blender', name: 'Blender', vendor: 'blender-mcp (ahujasid)', category: 'Design & 3D', description: "Create and change 3D scenes, objects and materials in Blender.", requirements: 'uv (uvx); Blender with the BlenderMCP add-on', docs: 'https://github.com/ahujasid/blender-mcp', Fields: [], command: 'uvx blender-mcp', detectable: true, found: 'C:\\Program Files\\Blender Foundation\\Blender 4.5\\blender.exe' },
+      { id: 'godot', name: 'Godot', vendor: 'godot-mcp (Coding-Solo)', category: 'Design & 3D', description: "Launch the Godot editor, run projects, capture debug output and edit scenes.", requirements: 'Node.js (npx); Godot 4', docs: 'https://github.com/Coding-Solo/godot-mcp', Fields: [], command: 'npx -y @coding-solo/godot-mcp', detectable: true, found: '' },
+      { id: 'tripo', name: 'Tripo 3D', vendor: 'Tripo AI', category: 'Design & 3D', kind: 'remote', description: "Generate 3D models from text or images.", requirements: 'Node.js (npx); your account on the service', docs: 'https://studio.tripo3d.ai', Fields: [{ key: 'url', label: 'Server URL', type: 'text', default: 'https://studio.tripo3d.ai/mcp' }], command: 'npx -y mcp-remote https://studio.tripo3d.ai/mcp' },
+      { id: 'higgsfield', name: 'Higgsfield', vendor: 'Higgsfield AI', category: 'Design & 3D', kind: 'remote', description: "Generate images and cinematic video clips.", requirements: 'Node.js (npx); your account on the service', docs: 'https://higgsfield.ai', Fields: [{ key: 'url', label: 'Server URL', type: 'text', default: 'https://higgsfield.ai/mcp' }], command: 'npx -y mcp-remote https://higgsfield.ai/mcp' },
+      { id: 'linear', name: 'Linear', vendor: 'Linear', category: 'Productivity', kind: 'remote', description: "Find, create and update issues, projects and cycles.", requirements: 'Node.js (npx); your account on the service', docs: 'https://linear.app/docs/mcp', Fields: [{ key: 'url', label: 'Server URL', type: 'text', default: 'https://mcp.linear.app/mcp' }], command: 'npx -y mcp-remote https://mcp.linear.app/mcp' }
+    ];
+    // A sample of the hosted catalog (the real app lists all of them).
+    [['canva', 'Canva', 'Design & 3D', 'oauth', 'canva.com'], ['notion_remote', 'Notion', 'Productivity', 'oauth', 'notion.so'],
+      ['slack_remote', 'Slack', 'Communication', 'client', 'slack.com'], ['hubspot', 'HubSpot', 'Sales & CRM', 'client', 'hubspot.com'],
+      ['shopify', 'Shopify', 'Business', 'open', 'shopify.com'], ['gmail_remote', 'Gmail', 'Communication', 'open', 'mail.google.com'],
+      ['paypal', 'PayPal', 'Finance', 'oauth', 'paypal.com'], ['stripe_remote', 'Stripe', 'Finance', 'key', 'stripe.com'],
+      ['deepwiki', 'DeepWiki', 'Developer', 'open', 'deepwiki.com'], ['zapier', 'Zapier', 'Productivity', 'oauth', 'zapier.com']
+    ].forEach(([id, name, category, auth, domain]) => presets.push({
+      id, name, category, auth, kind: 'remote', vendor: domain, description: `${name} through its hosted MCP server.`,
+      requirements: auth === 'oauth' || auth === 'client' ? 'Node.js (npx); your account on the service' : 'Nothing to install',
+      docs: `https://${domain}`, logo_url: `https://www.google.com/s2/favicons?domain=${domain}&sz=64`,
+      Fields: [{ key: 'url', label: 'Server URL', type: 'text', default: `https://${domain}/mcp` }],
+      command: auth === 'oauth' || auth === 'client' ? `npx -y mcp-remote https://${domain}/mcp` : `https://${domain}/mcp`
+    }));
+    presets.forEach((preset) => { if (preset.id === 'tripo') Object.assign(preset, { kind: 'local', auth: '', command: 'uvx tripo-mcp', requirements: 'uv (uvx); Blender with the Tripo AI add-on', Fields: [] }); });
+    presets.forEach((preset) => { if (['higgsfield', 'linear'].includes(preset.id)) preset.auth = 'oauth'; });
+    const runtimeOf = { npx: 'node', uvx: 'uv', docker: 'docker' };
+    return presets.map((preset) => {
+      const runtime = runtimeOf[preset.command.split(' ')[0]];
+      const needs = runtime ? [runtime] : [];
+      return {
+        category: 'Developer', kind: 'local', ...preset, installed: installed.has(preset.id),
+        logo_url: preset.logo_url || (DEMO_LOGOS[preset.id] ? `https://www.google.com/s2/favicons?domain=${DEMO_LOGOS[preset.id]}&sz=64` : ''),
+        needs, missing: needs.filter((key) => !DEMO_RUNTIMES[key].found)
+      };
+    });
+  }
+
+  function demoConnectorSummary(server) {
+    const tools = Array.isArray(server.tools) ? server.tools : [];
+    const domain = DEMO_LOGOS[server.preset_id || server.name];
+    return { ...demoClone(server), id: server.name, tools, tools_count: tools.length,
+      logo_url: domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=64` : '' };
+  }
+
+  const DEMO_LOGOS = {
+    blender: 'blender.org', godot: 'godotengine.org', playwright: 'playwright.dev', github: 'github.com', git: 'git-scm.com',
+    tripo: 'tripo3d.ai', higgsfield: 'higgsfield.ai', linear: 'linear.app', filesystem: 'modelcontextprotocol.io',
+    memory: 'modelcontextprotocol.io', fetch: 'modelcontextprotocol.io', time: 'modelcontextprotocol.io',
+    sequential_thinking: 'modelcontextprotocol.io', everything: 'modelcontextprotocol.io'
+  };
+  const DEMO_RUNTIMES = {
+    node: { label: 'Node.js', found: 'C:\\Program Files\\nodejs\\npx.cmd', url: 'https://nodejs.org/en/download', installable: true },
+    uv: { label: 'uv', found: '', url: 'https://docs.astral.sh/uv/getting-started/installation/', installable: true },
+    docker: { label: 'Docker', found: '', url: 'https://docs.docker.com/get-started/get-docker/', installable: true }
+  };
+
+  function demoConnectorsPayload() {
+    return {
+      ok: true,
+      demo: true,
+      config_path: 'C:\\Users\\Demo\\.arena-personal\\mcp.json',
+      config_error: null,
+      servers: demoStore.connectors.map(demoConnectorSummary),
+      presets: demoConnectorPresets(),
+      runtimes: DEMO_RUNTIMES,
+      transports: { stdio: true, http: false }
+    };
+  }
+
+  function demoToolsFor(server) {
+    const byPreset = {
+      filesystem: ['list_allowed_directories', 'list_directory', 'read_text_file'],
+      git: ['git_status', 'git_log', 'git_diff_unstaged'],
+      fetch: ['fetch'],
+      memory: ['search_nodes', 'create_entities'],
+      time: ['get_current_time', 'convert_time'],
+      sequential_thinking: ['sequentialthinking'],
+      everything: ['echo', 'add', 'get-sum'],
+      github: ['search_repositories', 'get_me', 'list_issues'],
+      playwright: ['browser_navigate', 'browser_snapshot']
+    };
+    return (byPreset[server.preset_id] || ['demo_echo']).map((name) => ({ name, description: "Demo tool", annotations: {} }));
+  }
+
+  function demoConnectServer(server) {
+    server.running = true;
+    server.status = 'connected';
+    server.error = null;
+    server.tools = demoToolsFor(server);
+    return demoConnectorSummary(server);
+  }
+
+  // ═══ 04-demo-api.js ═══
+  const demoApi = {
+    async getSettings() { await sleep(40); return { ...demoStore.settings }; },
+    async saveSettings(body) { Object.assign(demoStore.settings, body || {}); await sleep(40); return { ok: true }; },
+    async getStatus() {
+      await sleep(180);
+      const current = demoStore.accounts.find((a) => a.id === demoStore.currentAccountId) || null;
+      return {
+        authenticated: demoStore.authenticated,
+        email: demoStore.authenticated && current ? current.email : demoStore.email,
+        full_name: demoStore.authenticated && current ? current.name : null,
+        avatar_url: null,
+        loading: false,
+        engine_loading: false,
+        generating: demoStore.streams.size > 0,
+        generating_chat_ids: [...demoStore.streams].map((stream) => stream.chatId).filter(Boolean),
+        accounts: demoStore.accounts.map((a) => ({ ...a, current: a.id === demoStore.currentAccountId && demoStore.authenticated })),
+        current_account_id: demoStore.authenticated ? demoStore.currentAccountId : null,
+        offline: demoStore.offline,
+        session_error: demoStore.sessionError,
+        mode: demoStore.mode,
+        modality: demoStore.modality,
+        desktop: true,
+        engine: demoStore.engineOpen,
+        permission_mode: demoStore.permissionMode,
+        workspace: demoStore.workspace,
+        workspace_chosen: true,
+        app_version: '5.6.1',
+        pending_permissions: demoStore.pendingPermissions.length,
+        demo: true
+      };
+    },
+    async login() { demoStore.pendingAdd = false; demoStore.loginAt = Date.now(); await sleep(220); return { ok: true, pending: true }; },
+    async addAccount() { demoStore.pendingAdd = true; demoStore.loginAt = Date.now(); await sleep(220); return { ok: true, pending: true }; },
+    async getAccounts() {
+      await sleep(60);
+      return { accounts: demoStore.accounts.map((a) => ({ ...a, current: a.id === demoStore.currentAccountId && demoStore.authenticated })), current_id: demoStore.authenticated ? demoStore.currentAccountId : null };
+    },
+    async switchAccount(id) {
+      await sleep(160);
+      const account = demoStore.accounts.find((a) => a.id === id);
+      if (!account) throw new ApiError('That account is not saved in this app.', 404, { accounts: demoStore.accounts });
+      if (account.expired) throw new ApiError('arena.ai rejected this session. Sign in to it again.', 401, { expired: true, accounts: demoStore.accounts.map((a) => ({ ...a, current: a.id === demoStore.currentAccountId })) });
+      demoStore.currentAccountId = account.id;
+      demoStore.authenticated = true;
+      demoStore.email = account.email;
+      return { ok: true, accounts: demoStore.accounts.map((a) => ({ ...a, current: a.id === account.id })) };
+    },
+    async removeAccount(id) {
+      await sleep(80);
+      demoStore.accounts = demoStore.accounts.filter((a) => a.id !== id);
+      return { ok: true, accounts: demoStore.accounts.map((a) => ({ ...a, current: a.id === demoStore.currentAccountId && demoStore.authenticated })) };
+    },
+    async loginPoll() {
+      await sleep(260);
+      if (!demoStore.loginAt) return { done: false };
+      if (Date.now() - demoStore.loginAt < 1700) return { done: false, pending: true };
+      if (demoStore.pendingAdd) {
+        demoStore.pendingAdd = false;
+        let added = demoStore.accounts.find((a) => a.id === 'demo-acc-added');
+        if (!added) {
+          added = { id: 'demo-acc-added', email: 'added@local.invalid', name: 'Added User', avatar_url: null, expired: false };
+          demoStore.accounts.push(added);
+        }
+        added.expired = false;
+        demoStore.currentAccountId = added.id;
+        demoStore.email = added.email;
+      } else if (!demoStore.currentAccountId || !demoStore.accounts.some((a) => a.id === demoStore.currentAccountId)) {
+        demoStore.currentAccountId = 'demo-acc-1';
+        if (!demoStore.accounts.some((a) => a.id === 'demo-acc-1')) {
+          demoStore.accounts.unshift({ id: 'demo-acc-1', email: 'demo@local.invalid', name: 'Demo User', avatar_url: null, expired: false });
+        }
+        demoStore.email = 'demo@local.invalid';
+      }
+      demoStore.authenticated = true;
+      return { done: true, ok: true, authenticated: true };
+    },
+    async engineShow() { demoStore.engineOpen = true; await sleep(160); return { ok: true, engine: true, demo: true }; },
+    async engineHide() { demoStore.engineOpen = false; await sleep(120); return { ok: true, engine: false, demo: true }; },
+    async logout() {
+      demoStore.accounts = demoStore.accounts.filter((a) => a.id !== demoStore.currentAccountId);
+      demoStore.currentAccountId = null;
+      demoStore.authenticated = false;
+      demoStore.email = '';
+      await sleep(180);
+      return { ok: true };
+    },
+    async getModels(modality, mode) {
+      await sleep(150);
+      demoValidateSelection(mode || demoStore.mode, modality || demoStore.modality);
+      if ((mode || demoStore.mode) === 'battle' || (modality || demoStore.modality) === 'video') return [];
+      if ((mode || demoStore.mode) === 'agent') return [];
+      const list = demoDefaultModels(modality).slice();
+      return ((mode || demoStore.mode) === 'direct' && (modality || demoStore.modality) === 'text')
+        ? [demoRouter, ...list] : list;
+    },
+    async setMode(mode) {
+      const pair = normalizeSelection(mode, demoStore.modality);
+      demoStore.mode = pair.mode;
+      demoStore.modality = pair.modality;
+      await sleep(180);
+      return { ok: true, mode: pair.mode, modality: pair.modality };
+    },
+    async setModality(modality) {
+      const next = demoStore.mode === 'agent' ? 'text' : modality;
+      demoValidateSelection(demoStore.mode, next);
+      demoStore.modality = next;
+      await sleep(160);
+      return { ok: true, modality: next };
+    },
+    async newChat() {
+      demoStore.serial += 1;
+      const id = `demo-chat-${Date.now()}-${demoStore.serial}`;
+      demoStore.activeChatId = id;
+      demoStore.messages[id] = [];
+      demoStore.chats.unshift({ id, title: "New chat", updated_at: new Date().toISOString(), mode: demoStore.mode, modality: demoStore.modality, account: demoStore.currentAccountId || 'demo-acc-1' });
+      await sleep(130);
+      return { ok: true, chat_id: id };
+    },
+    async getChats() {
+      await sleep(100);
+      const current = demoStore.currentAccountId || 'demo-acc-1';
+      return demoStore.chats.filter((chat) => (chat.account || 'demo-acc-1') === current).map((chat) => ({ ...chat }));
+    },
+    async getArenaChats() {
+      await sleep(120);
+      if (!demoStore.authenticated) throw new ApiError("Logged out of the profile in the demo.", 401);
+      return {
+        ok: true,
+        entries: demoStore.cloudChats.map((entry) => {
+          const local = demoStore.chats.find((chat) => chat.id === entry.eval_id || chat.eval_id === entry.eval_id);
+          return { ...entry, local_chat_id: local?.id || null, local_mode: local?.mode || null };
+        })
+      };
+    },
+    async openArenaChat(id, type) {
+      await sleep(160);
+      const existing = demoStore.chats.find((chat) => chat.id === id || chat.eval_id === id);
+      if (existing) return { ok: true, chat_id: existing.id, imported: false, demo: true };
+      const entry = demoStore.cloudChats.find((item) => item.eval_id === id || item.id === id);
+      if (!entry) throw new ApiError("Demo chat arena.ai not found.", 404);
+      const chat = {
+        id: entry.eval_id, eval_id: entry.eval_id, title: entry.title, updated_at: entry.updated_at,
+        created_at: entry.created_at, mode: entry.mode, modality: entry.modality, source: 'arena',
+        agent_backend: type === 'agentic' ? 'arena' : null
+      };
+      demoStore.chats.unshift(chat);
+      demoStore.messages[chat.id] = demoClone(demoStore.cloudMessages[entry.eval_id] || []);
+      return { ok: true, chat_id: chat.id, imported: true, demo: true };
+    },
+    async uploadAttachment(file, kind) {
+      await sleep(260);
+      const mediaType = file?.type || 'application/octet-stream';
+      if (kind === 'agent') {
+        return { ok: true, kind: 'agent', filename: file?.name || 'file', mediaType, url: 'demo://agent-file', size: file?.size || 0, demo: true };
+      }
+      return { ok: true, kind: 'evaluation', name: file?.name || 'file', contentType: mediaType, url: 'demo://file', size: file?.size || 0, demo: true };
+    },
+    async downloadWorkspaceFile(path) {
+      await sleep(60);
+      return new Blob([`Demo content of ${path}`], { type: 'text/plain' });
+    },
+    async vote(chatId, body) {
+      await sleep(240);
+      const messages = demoStore.messages[chatId] || [];
+      // Pairs appear either as one dual record (text_b) or as consecutive
+      // lane records 'a' + 'b' written by the demo stream.
+      const pairs = [];
+      for (let i = 0; i < messages.length; i += 1) {
+        const item = messages[i];
+        if (!item || item.role !== 'assistant') continue;
+        if ('text_b' in item) pairs.push(item);
+        else if (item.lane === 'a') {
+          const next = messages[i + 1];
+          if (next && next.role === 'assistant' && next.lane === 'b') pairs.push(item);
+        }
+      }
+      const pairIndex = Number.isInteger(body?.pair_index) && body.pair_index >= 0 && body.pair_index < pairs.length
+        ? body.pair_index : pairs.length - 1;
+      const msg = pairs[pairIndex];
+      if (!msg) throw new ApiError("There is no paired answer for voting in the demo chat.", 422);
+      if (msg.vote) throw new ApiError("This answer has already been voted on.", 409);
+      msg.vote = body?.value || 'tie';
+      msg.names = { a: "Demo model A", b: "Demo model B" };
+      return { ok: true, vote: msg.vote, names: msg.names, model_a: 'demo-a', model_b: 'demo-b', demo: true };
+    },
+    async getChat(id) {
+      demoStore.activeChatId = id;
+      const chat = demoStore.chats.find((item) => item.id === id);
+      await sleep(110);
+      if (!chat) throw new ApiError("Demo chat not found.", 404);
+      if (chat.mode) demoStore.mode = chat.mode;
+      if (chat.modality) demoStore.modality = chat.modality;
+      const histChars = (demoStore.messages[chat.id] || []).reduce((sum, m) => sum + String(m.text || '').length + String(m.text_b || '').length, 0);
+      return { ...chat, history_chars: histChars };
+    },
+    async refreshChat(id) {
+      await sleep(80);
+      return { ok: true, chat_id: id, added: 0, total: (demoStore.messages[id] || []).length, demo: true };
+    },
+    async deleteChat(id) {
+      const chat = demoStore.chats.find((item) => item.id === id);
+      demoStore.chats = demoStore.chats.filter((item) => item.id !== id);
+      if (chat?.eval_id) demoStore.cloudChats = demoStore.cloudChats.filter((item) => item.eval_id !== chat.eval_id);
+      delete demoStore.messages[id];
+      await sleep(120);
+      return { ok: true, arena: chat?.eval_id || chat?.source === 'arena' ? 'archived' : 'none', demo: true };
+    },
+    async compactChat(id) {
+      await sleep(150);
+      const list = demoStore.messages[id] || (demoStore.messages[id] = []);
+      const notice = "Context compacted \u2014 this conversation continues in a fresh Arena session with a summary of everything above.";
+      list.push({ role: 'notice', compact: true, digest_chars: 1200, text: notice });
+      return { ok: true, digest_chars: 1200, history_chars: 1200, memory_saved: Boolean(demoStore.workspace), notice, demo: true };
+    },
+    async getMemory() {
+      await sleep(80);
+      return { enabled: demoStore.memoryEnabled !== false, folder: demoStore.workspace || null,
+               global: demoStore.memoryGlobal || '', workspace: demoStore.memoryWorkspace ?? '', demo: true };
+    },
+    async saveMemory(body = {}) {
+      await sleep(80);
+      if (typeof body.global === 'string') demoStore.memoryGlobal = body.global;
+      if (typeof body.workspace === 'string') demoStore.memoryWorkspace = body.workspace;
+      if ('enabled' in body) demoStore.memoryEnabled = Boolean(body.enabled);
+      return { ok: true, enabled: demoStore.memoryEnabled !== false, demo: true };
+    },
+    async getPulse() { return { ok: false }; },
+    async syncProject() { return { ok: false }; },
+    async updateDownload() { return { ok: false, error: 'Updates are disabled in demo mode.', demo: true }; },
+    async updateStatus() { return { state: 'idle', demo: true }; },
+    async updateApply() { return { ok: false, demo: true }; },
+    async whatsNew() { return {}; },
+    async clearWhatsNew() { return { ok: true }; },
+    async updateCheck() { await sleep(60); return { enabled: true, current: 'demo', latest: null, update: false, url: null, demo: true }; },
+    async exportSettings() { await sleep(60); return { app: 'Arena Desktop', version: 1, config: {}, memory_global: demoStore.memoryGlobal || '', memory_workspace: demoStore.memoryWorkspace || '', mcp: null, demo: true }; },
+    async importSettings(bundle = {}) { await sleep(60); if (typeof bundle.memory_global === 'string') demoStore.memoryGlobal = bundle.memory_global; return { ok: true, backup: 'demo', demo: true }; },
+    async diagnostics() { await sleep(60); return { text: 'Arena Desktop (demo)\nDiagnostics are illustrative in demo mode.', demo: true }; },
+    async getUsage() {
+      await sleep(40);
+      const today = new Date().toISOString().slice(0, 10);
+      return { today, current_account: 'demo',
+        days: { [today]: { demo: { email: 'demo@local.invalid', sends: 42, by_modality: { text: 38, media: 4 }, models: { 'gpt-x-mini': 20, 'opus-max': 12 }, rate_limits: 1 } } },
+        events: [{ ts: Math.floor(Date.now() / 1000) - 3600, account: 'demo@local.invalid', modality: 'text', model: 'opus-max', wait: 7200, message: "You've reached your Arena daily usage limit." }], demo: true };
+    },
+    async getGateway() {
+      await sleep(40);
+      const s = demoStore.gatewaySession || null;
+      return { enabled: Boolean(demoStore.settings?.gateway_enabled), auto: Boolean(demoStore.settings?.gateway_auto),
+        chosen: null,
+        available: [{ name: 'blender', enabled: true, transport: 'stdio' }, { name: 'roblox_studio', enabled: true, transport: 'stdio' }],
+        workspace: { available: true, folder: 'C:\\Users\\Demo\\Project', exposed: demoStore.settings?.gateway_workspace !== false },
+        session: s || { state: 'off', url: null, servers: [], calls: [], error: null }, demo: true };
+    },
+    async startGateway() {
+      await sleep(300);
+      if (!demoStore.componentsInstalled?.cloudflared) {
+        const err = new Error('cloudflared is not installed');
+        err.details = { code: 'cloudflared_missing' };
+        throw err;
+      }
+      demoStore.gatewaySession = { state: 'on', url: 'https://demo-gateway.trycloudflare.com', pairing: 'demo-pairing-code',
+        servers: ['blender', 'roblox_studio'], started_at: Date.now() / 1000, expires_at: Date.now() / 1000 + 8 * 3600,
+        calls: [{ ts: Date.now() / 1000 - 30, server: 'blender', tool: 'get_scene_info', ok: true, ms: 142 }], error: null };
+      return { ok: true, session: demoStore.gatewaySession, demo: true };
+    },
+    async stopGateway() { await sleep(120); demoStore.gatewaySession = null; return { ok: true, demo: true }; },
+    async getComponents() {
+      await sleep(40);
+      const installed = demoStore.componentsInstalled || {};
+      const jobs = {};
+      if (demoStore.componentJob) jobs[demoStore.componentJob.id] = demoStore.componentJob;
+      return { components: [
+        { id: 'cloudflared', name: 'cloudflared (Cloudflare Tunnel)', purpose: 'Agent Gateway tunnel.', installed: Boolean(installed.cloudflared), version: installed.cloudflared ? '2026.10.7' : null, install_kind: 'download', size_mb: 53, source: 'github.com/cloudflare/cloudflared', note: 'Demo data.' },
+        { id: 'node', name: 'Node.js', purpose: 'npx-based local MCP servers.', installed: true, version: 'v22.0.0', install_kind: 'winget', source: 'winget', note: '' },
+        { id: 'python', name: 'Python', purpose: 'Python MCP servers.', installed: false, version: null, install_kind: 'link', source: 'python.org', note: '' },
+        { id: 'webview2', name: 'Microsoft Edge WebView2 Runtime', purpose: 'App window rendering.', installed: true, version: '141.0.0.0', install_kind: 'bootstrapper', source: 'Microsoft', note: '' }
+      ], jobs, demo: true };
+    },
+    installComponent(id) {
+      demoStore.componentJob = { id, state: 'downloading', progress: 20, error: null };
+      setTimeout(() => { if (demoStore.componentJob) demoStore.componentJob.progress = 65; }, 500);
+      setTimeout(() => {
+        demoStore.componentJob = { id, state: 'done', progress: 100, error: null };
+        demoStore.componentsInstalled = { ...(demoStore.componentsInstalled || {}), [id]: true };
+      }, 1100);
+      return Promise.resolve({ ok: true, demo: true });
+    },
+    async getQuestions() { await sleep(40); return []; },
+    async answerQuestion() { await sleep(40); return { ok: true, demo: true }; },
+    async getMediaChoices() { await sleep(40); return demoClone(demoStore.mediaChoices || []); },
+    async answerMediaChoice(id, body = {}) {
+      await sleep(60);
+      const item = (demoStore.mediaChoices || []).find((choice) => String(choice.id) === String(id));
+      const selected = Number.isFinite(Number(body.selected_index)) ? Number(body.selected_index)
+        : Number(item?.candidates?.[0]?.index || 0);
+      if (item) {
+        item.status = 'completed';
+        item.selected_index = selected;
+        item.selection_method = body.skip ? 'skip' : 'user';
+      }
+      demoStore.mediaChoices = (demoStore.mediaChoices || []).filter((choice) => String(choice.id) !== String(id));
+      return { ok: true, selected_index: selected, selection_method: body.skip ? 'skip' : 'user', demo: true };
+    },
+    async searchChats() { await sleep(40); return []; },
+    async forkChat() { await sleep(40); return { ok: true, chat_id: null, demo: true }; },
+    async restoreCheckpoint() { await sleep(40); return { ok: true, restored: 0, removed: 0, demo: true }; },
+    async workspaceSnapshot() { await sleep(40); return { ok: true, text: '[Attached workspace files]\n\n--- demo.txt ---\nDemo file content.\n\n[/Attached workspace files]', chars: 90, files: 1, demo: true }; },
+    async getElo() { await sleep(40); return { enabled: true, models: {}, demo: true }; },
+    async getAutomations() { await sleep(40); return { items: demoStore.automations || [] }; },
+    async saveAutomation(body) { await sleep(40); const item = { id: body?.id || `demo-auto-${Date.now()}`, ...body }; demoStore.automations = [...(demoStore.automations || []).filter((x) => x.id !== item.id), item]; return { ok: true, item, demo: true }; },
+    async deleteAutomation(id) { await sleep(40); demoStore.automations = (demoStore.automations || []).filter((x) => x.id !== id); return { ok: true, demo: true }; },
+    async runAutomation() { await sleep(40); return { ok: true, demo: true }; },
+    async archiveArenaChat(id) {
+      demoStore.cloudChats = demoStore.cloudChats.filter((item) => item.eval_id !== id && item.id !== id);
+      await sleep(120);
+      return { ok: true, arena: 'archived', demo: true };
+    },
+    async getHistory() {
+      await sleep(130);
+      return (demoStore.messages[demoStore.activeChatId] || []).map((message) => ({ ...message }));
+    },
+    async getPermissions() { await sleep(80); return demoStore.pendingPermissions.map((item) => ({ ...item })); },
+    async decidePermission(id, decision) {
+      const permission = demoStore.pendingPermissions.find((item) => String(item.id) === String(id));
+      demoStore.pendingPermissions = demoStore.pendingPermissions.filter((item) => String(item.id) !== String(id));
+      if (permission?.resolve) permission.resolve(decision);
+      await sleep(160);
+      return { ok: true, decision, demo: true };
+    },
+    async getPermissionMode() { await sleep(90); return { mode: demoStore.permissionMode }; },
+    async setPermissionMode(mode) { demoStore.permissionMode = mode; await sleep(150); return { ok: true, mode }; },
+    async getWorkspace() { await sleep(80); return { path: demoStore.workspace, workspace: demoStore.workspace, panel_root: demoStore.workspace }; },
+    async setWorkspace(path) { demoStore.workspace = path; await sleep(160); return { ok: true, path }; },
+    async runLocal(path) {
+      await sleep(400);
+      return { ok: true, id: 'bg1', folder: path || demoStore.workspace, cmd: 'npm install && npm run dev',
+        running: true, urls: [], log: 'added 312 packages in 9s' };
+    },
+    async runLocalState(id) {
+      await sleep(120);
+      return { ok: true, id, running: true, urls: ['http://localhost:3000'], log: '  - Local: http://localhost:3000' };
+    },
+    async stopRunLocal(id) { await sleep(120); return { ok: true, id, running: false, urls: [], log: '' }; },
+    async clearWorkspace() { demoStore.workspace = 'C:\\Users\\Demo\\ArenaProjects\\workspace'; await sleep(120); return { ok: true, workspace: demoStore.workspace, cleared: true }; },
+    async saveWorkspace(chatId, lane) {
+      await sleep(220);
+      return { ok: true, path: `${demoStore.workspace}\\demo-save-${lane || 'a'}`, demo: true };
+    },
+    async openWorkspace() { await sleep(120); return { ok: true, demo: true, note: "Cannot open demo folder." }; },
+    async getWorkspaceTree(path = '.') {
+      await sleep(90);
+      const key = String(path || '.');
+      if (!(key in demoWorkspaceTreeData)) throw new ApiError("Demo folder not found.", 404);
+      return { root: demoStore.workspace, path: key, entries: demoClone(demoWorkspaceTreeData[key]), truncated: false, demo: true };
+    },
+    async getWorkspaceFile(path) {
+      await sleep(90);
+      const key = String(path || '');
+      if (!(key in demoWorkspaceFileData)) throw new ApiError("Demo file not found or unavailable for preview.", 404);
+      return { path: key, name: key.split('/').pop(), size: demoWorkspaceFileData[key].length, content: demoWorkspaceFileData[key], demo: true };
+    },
+    async saveWorkspaceFile(path, content) {
+      await sleep(120);
+      const key = String(path || '');
+      demoWorkspaceFileData[key] = String(content ?? '');
+      return { ok: true, path: key, name: key.split('/').pop(), size: demoWorkspaceFileData[key].length, demo: true };
+    },
+    async getWorkspaceStamp() {
+      await sleep(40);
+      return { ok: true, stamp: 'demo', path: '.', demo: true };
+    },
+    async getChatProject() {
+      await sleep(60);
+      return { root: demoStore.workspace, rel: '.', name: 'Demo', lane: 'a', mode: 'direct', modality: 'webdev', demo: true };
+    },
+    async getConnectors() { await sleep(110); return demoConnectorsPayload(); },
+    async reloadConnectors() { await sleep(110); return demoConnectorsPayload(); },
+    async getRuntimes() { await sleep(80); return { ok: true, runtimes: DEMO_RUNTIMES }; },
+    async detectConnectorApp(presetId) { await sleep(80); return { ok: true, preset_id: presetId, detectable: true, found: '', runtimes: DEMO_RUNTIMES }; },
+    async setupConnectorApp(presetId, values = {}) { await sleep(120); return { ok: true, installed: true, steps: [{ label: `Demo setup (${presetId})`, ok: true, detail: 'Ready' }], detail: `Demo setup complete for ${presetId}.`, usage: `Click Add below and ask the chat to use ${presetId}.`, runtimes: DEMO_RUNTIMES }; },
+    async installRuntime(key, method) { await sleep(120); if (!method) return { ok: true, choose: ['winget', 'powershell', 'browser'], name: DEMO_RUNTIMES[key]?.label || key, url: DEMO_RUNTIMES[key]?.url }; return { ok: true, runtime: key, label: DEMO_RUNTIMES[key]?.label || key, demo: true }; },
+    async openConnectorConfig() { await sleep(110); return { ok: true, path: 'C:\\Users\\Demo\\.arena-personal\\mcp.json', demo: true }; },
+    async installConnectorPreset(presetId, values, connect = true) {
+      await sleep(180);
+      const preset = demoConnectorPresets().find((item) => item.id === presetId);
+      if (!preset) throw new ApiError("Demo connector not found.", 404);
+      if (demoStore.connectors.some((server) => server.name === presetId)) throw new ApiError(`Connector already exists: ${presetId}`, 400);
+      let command = preset.command;
+      if ((presetId === 'filesystem' || presetId === 'git') && values?.path) command = command.replace(demoStore.workspace, String(values.path));
+      const server = {
+        id: presetId, name: presetId, preset_id: presetId, source: 'official', transport: 'stdio',
+        enabled: true, running: false, status: 'stopped', description: `${preset.description} (demo: the process does not start)`,
+        command_display: command, tools: [], tools_count: 0, error: null
+      };
+      demoStore.connectors.push(server);
+      const summary = connect ? demoConnectServer(server) : demoConnectorSummary(server);
+      return { ...demoConnectorsPayload(), server: summary };
+    },
+    async addConnectorCli(body) {
+      await sleep(180);
+      const name = String(body?.name || '').trim();
+      const command = String(body?.command || '').trim();
+      if (!name || !command) throw new ApiError("Name and CLI command are required.", 400);
+      if (demoStore.connectors.some((server) => server.name === name)) throw new ApiError(`Connector already exists: ${name}`, 400);
+      const server = {
+        id: name, name, preset_id: null, source: 'custom', transport: 'stdio', enabled: true,
+        running: false, status: 'stopped', description: String(body.description || "Custom demo MCP. Command not executed."),
+        command_display: command, tools: [], tools_count: 0, error: null
+      };
+      demoStore.connectors.push(server);
+      const summary = body.connect === false ? demoConnectorSummary(server) : demoConnectServer(server);
+      return { ...demoConnectorsPayload(), server: summary };
+    },
+    async connectConnector(name) {
+      await sleep(180);
+      const server = demoStore.connectors.find((item) => item.name === name);
+      if (!server) throw new ApiError("Demo connector not found.", 404);
+      if (!server.enabled) throw new ApiError("Connector is disabled in demo configuration.", 400);
+      return { ...demoConnectorsPayload(), server: demoConnectServer(server) };
+    },
+    async disconnectConnector(name) {
+      await sleep(100);
+      const server = demoStore.connectors.find((item) => item.name === name);
+      if (server) { server.running = false; server.status = 'stopped'; server.tools = []; }
+      return demoConnectorsPayload();
+    },
+    async setConnectorEnabled(name, enabled) {
+      await sleep(120);
+      const server = demoStore.connectors.find((item) => item.name === name);
+      if (!server) throw new ApiError("Demo connector not found.", 404);
+      server.enabled = Boolean(enabled);
+      if (!enabled) { server.running = false; server.status = 'disabled'; server.tools = []; }
+      else if (server.status === 'disabled') server.status = 'stopped';
+      return demoConnectorsPayload();
+    },
+    async deleteConnector(name) {
+      await sleep(120);
+      demoStore.connectors = demoStore.connectors.filter((server) => server.name !== name);
+      return demoConnectorsPayload();
+    },
+    async getArenaConnectors() {
+      await sleep(110);
+      if (!demoStore.authenticated) throw new ApiError("Login not performed (demo).", 401);
+      return { ok: true, demo: true, source: 'arena', connectors: demoClone(demoStore.arenaConnectors) };
+    },
+    async connectArenaConnector(slug) {
+      await sleep(180);
+      const item = demoStore.arenaConnectors.find((entry) => entry.slug === slug);
+      if (!item) throw new ApiError("Demo connector Arena not found.", 404);
+      demoStore.arenaConnectorPending[slug] = Date.now();
+      return { ok: true, pending: true, slug, demo: true };
+    },
+    async pollArenaConnector(slug) {
+      await sleep(120);
+      const item = demoStore.arenaConnectors.find((entry) => entry.slug === slug);
+      const started = demoStore.arenaConnectorPending[slug] || 0;
+      if (item && started && Date.now() - started > 900) {
+        item.auth_status = 'connected';
+        item.connected = true;
+        delete demoStore.arenaConnectorPending[slug];
+        return { ok: true, done: true, connected: true, slug, demo: true, connectors: demoClone(demoStore.arenaConnectors) };
+      }
+      return { ok: true, done: false, connected: false, slug, demo: true };
+    },
+    async disconnectArenaConnector(slug) {
+      await sleep(140);
+      const item = demoStore.arenaConnectors.find((entry) => entry.slug === slug);
+      if (item) { item.auth_status = 'disconnected'; item.connected = false; }
+      return { ok: true, slug, demo: true, connectors: demoClone(demoStore.arenaConnectors) };
+    },
+    async openNativeAgent() { await sleep(160); return { ok: true, demo: true, url: 'https://arena.ai/agent' }; },
+    async saveMedia(_url, format = '') {
+      await sleep(180);
+      const ext = (format === 'jpg' || format === 'jpeg') ? 'jpg' : 'png';
+      return { ok: true, path: `${demoStore.workspace}\\demo-media.${ext}`, format: ext, demo: true };
+    },
+    async getDoctor() {
+      await sleep(220);
+      return {
+        demo: true,
+        backend: "browser simulation",
+        python: "unavailable in demo",
+        webview2: "checked by the application",
+        desktop_bridge: "simulated only for demo",
+        workspace: demoStore.workspace,
+        official_client: false,
+        note: "Demonstration data. Real diagnostics are only available through the local Flask backend."
+      };
+    },
+    async stop(chatId) {
+      for (const stream of demoStore.streams) {
+        if (!chatId || String(stream.chatId) === String(chatId)) stream.stopped = true;
+      }
+      for (const permission of demoStore.pendingPermissions) {
+        if (permission.resolve && (!chatId || String(permission.chat_id) === String(chatId))) permission.resolve('deny');
+      }
+      await sleep(100);
+      return { ok: true, demo: true };
+    },
+    async streamChat(body, onEvent, signal) {
+      demoStore.loading = true;
+      const chatId = body.chat_id || demoStore.activeChatId;
+      const controller = {
+        stopped: false,
+        signal,
+        chatId,
+        pendingResolvers: new Map()
+      };
+      demoStore.activeStream = controller;
+      demoStore.streams.add(controller);
+      const chat = demoStore.chats.find((item) => item.id === chatId);
+      let modality = body.modality || demoStore.modality;
+      const mode = body.mode || demoStore.mode;
+      if (mode === 'battle' && modality === 'auto') modality = 'text'; // demo router resolves to Text
+      demoStore.modality = modality;
+      demoStore.mode = mode;
+      demoValidateSelection(mode, modality);
+      const allModels = demoDefaultModels(modality);
+      const selectedA = mode === 'agent' ? demoAgentIdentity : (demoFindModel(body.model_id) || allModels[0]);
+      const selectedB = demoFindModel(body.model_id_b) || allModels.find((model) => model.id !== selectedA?.id) || allModels[0];
+      const laneModels = {
+        a: mode === 'battle' ? allModels[0] : selectedA,
+        b: mode === 'battle' ? allModels[1] || allModels[0] : selectedB
+      };
+      const emit = (event) => {
+        if (signal?.aborted) return;
+        try { onEvent(event); } catch (error) { console.error(error); }
+      };
+      const checkStop = () => controller.stopped || Boolean(signal?.aborted);
+      const stoppedNotice = () => {
+        emit({ type: 'notice', message: "Generation stopped. This is a demonstration event." });
+        emit({ type: 'done', stopped: true, demo: true });
+      };
+      const typeOut = async (lane, text, model) => {
+        let index = 0;
+        while (index < text.length) {
+          if (checkStop()) return false;
+          const size = 5 + Math.floor(Math.random() * 18);
+          emit({ type: 'text', model: lane, text: text.slice(index, index + size) });
+          index += size;
+          await sleep(14 + Math.floor(Math.random() * 18));
+        }
+        return true;
+      };
+      const requestPermission = (permission) => new Promise((resolve) => {
+        const record = {
+          ...permission,
+          demo: true,
+          resolve,
+          status: 'pending',
+          chat_id: chatId
+        };
+        demoStore.pendingPermissions.push(record);
+        emit({ type: 'permission', ...permission, chat_id: chatId });
+      });
+
+      try {
+        emit({
+          type: 'meta',
+          mode,
+          modality,
+          chat_id: chatId,
+          models: {
+            a: laneModels.a ? { ...laneModels.a } : null,
+            b: (mode === 'battle' || mode === 'side-by-side') && laneModels.b ? { ...laneModels.b } : null
+          }
+        });
+        emit({ type: 'reasoning', model: 'a', text: "Demo mode: response " });
+        emit({ type: 'reasoning', model: 'a', text: "and events are generated locally. " });
+        emit({ type: 'reasoning', model: 'a', text: "No real request to the models was sent." });
+        await sleep(160);
+
+        const prompt = body.message.toLowerCase();
+        const twoLanes = mode === 'battle' || mode === 'side-by-side';
+        const wantsLanding = /landing|website|page/.test(prompt);
+        const wantsCode = modality === 'code' || /code|python|javascript|function/.test(prompt);
+
+        const textA = wantsCode || modality === 'code'
+          ? `### Demo mode: plan without execution
+
+Below is a **conditional example**, not the result of a real model or sandbox.
+
+1. First, identify the input data and expected behavior.
+2. Isolate the problem with a small test.
+3. Check edge cases and only then change the implementation.
+
+\`\`\`python
+def normalize_name(value: str) -> str:
+    """Safe demonstration example."""
+    return " ".join(value.strip().split()).casefold()
+\`\`\`
+
+The local folder is not fully transferred to the remote sandbox. Files and preview links appear only based on server events.`
+          : wantsLanding
+            ? `### Calm Page Framework
+
+In the demo, I will show the direction, not the finished published result.
+
+- **Hero:** a large photo and a short phrase.
+- **Works:** an airy grid with different proportions.
+- **Approach:** one accent color and lots of white space.
+- **Mobile version:** single-column rhythm without losing air.
+
+\`\`\`css
+.hero {
+  display: grid;
+  gap: clamp(1.25rem, 4vw, 4rem);
+  grid-template-columns: minmax(0, 1.2fr) minmax(220px, .8fr);
+}
+
+@media (max-width: 720px) {
+  .hero { grid-template-columns: 1fr; }
+}
+\`\`\`
+
+The next step is to agree on the structure, content, and images.`
+            : `### Demonstration Response
+
+Thank you, the request has been received. This is a **interface simulation**: text, models, and events are generated locally, without a request to arena.ai.
+
+- Settings can be changed in the input field.
+- A/B responses are displayed side by side in Battle and Side-by-side modes.
+- Permissions and sandbox actions require explicit confirmation.
+
+How can I assist further?`;
+
+        const textB = mode === 'battle'
+          ? `### Second Demonstration Variant
+
+A more compact approach: start with a single scenario and test it in a narrow window.
+
+1. One key screen.
+2. Check at a width of 360 px.
+3. Only after that — additional blocks.
+
+This is **not an Arena model evaluation** and not the result of actual generation.`
+          : wantsLanding
+            ? `### Alternative Presentation
+
+Editorial grid: large typography, photo captions, and one clear contact.
+
+- Studio name instead of an advertising slogan.
+- Series of shots with an asymmetric rhythm.
+- Dark or paper palette.
+
+All content is for demonstration.`
+            : `### Second Direction
+
+You can start with a more structured option: one script, short captions, and a clear next action. This is a simulated demo mode response.`;
+
+        const okA = await typeOut('a', textA);
+        if (!okA) { stoppedNotice(); return; }
+        if (twoLanes) {
+          const okB = await typeOut('b', textB);
+          if (!okB) { stoppedNotice(); return; }
+        }
+
+        if (modality === 'search') {
+          emit({ type: 'source', model: 'a', title: "Demo source: WebView2 overview", url: 'https://example.com/demo/webview2', snippet: "Simulated source card." });
+          emit({ type: 'source', model: 'a', title: "Demo source: pywebview documentation", url: 'https://example.com/demo/pywebview', snippet: "The link is marked as a demonstration." });
+          emit({ type: 'notice', message: "Sources and links in demo mode are simulated." });
+        }
+
+        if (modality === 'image') {
+          emit({ type: 'media', model: 'a', kind: 'image', url: demoArtwork("Calm cover", 162, "demo image · without real generation"), title: "Demo cover · 16:10" });
+          emit({ type: 'notice', message: "Media in demo mode is created locally, not by the arena.ai server." });
+        }
+
+        if (modality === 'video') {
+          emit({ type: 'media', model: 'a', kind: 'video', poster: demoArtwork("Video · demo", 205, "no file was created"), title: "Demonstration video event · without file" });
+          emit({ type: 'notice', message: "The video file was not created. Only a demonstration event is shown." });
+        }
+
+        if (mode === 'agent') {
+          emit({ type: 'agent', stage: 'planning', message: "I am making a demonstration plan. Commands are not executed without permission." });
+          emit({
+            type: 'tool_call', id: 'demo-tool-1', name: 'read_file', model: 'a',
+            title: "Read the project file",
+            path: `${demoStore.workspace}\\app.py`,
+            status: 'running'
+          });
+          await sleep(480);
+          if (checkStop()) { stoppedNotice(); return; }
+          emit({ type: 'tool_result', id: 'demo-tool-1', status: 'ok', output: "Demo: the contents of the file were not read or transmitted." });
+          emit({ type: 'tool_call', id: 'demo-tool-2', tool: 'run_cmd', model: 'a', command: 'npm install && npm run build', status: 'running' });
+          const demoLines = ['added 214 packages, and audited 215 packages in 3s', '', '> demo-site@1.0.0 build', '> vite build',
+            'vite v5.4.0 building for production...', 'transforming (12) src/main.js', '✓ 34 modules transformed.',
+            'dist/index.html                 0.46 kB', 'dist/assets/index-4f2a.css     2.10 kB', 'dist/assets/index-9c1b.js     48.31 kB',
+            '✓ built in 612ms'];
+          for (let i = 1; i <= demoLines.length; i += 3) {
+            await sleep(260);
+            if (checkStop()) { stoppedNotice(); return; }
+            emit({ type: 'tool_progress', id: 'demo-tool-2', output: demoLines.slice(0, i).join('\n') });
+          }
+          emit({ type: 'tool_result', id: 'demo-tool-2', status: 'ok', output: `exit code 0\n${demoLines.join('\n')}` });
+          emit({ type: 'tool_call', id: 'demo-tool-3', tool: 'edit_file', model: 'a', rel: 'src/main.js', status: 'running',
+            diff: "--- src/main.js\n+++ src/main.js\n@@ -1,3 +1,3 @@\n-const title = 'Hello';\n+const title = 'Engineering portfolio';\n render(title);" });
+          emit({ type: 'tool_result', id: 'demo-tool-3', status: 'ok', output: 'Edited src/main.js' });
+          emit({ type: 'tool_call', id: 'demo-tool-4', tool: 'run_cmd', model: 'a', command: 'npm test', status: 'running' });
+          emit({ type: 'tool_result', id: 'demo-tool-4', status: 'error', output: 'exit code 1\nFAIL src/main.test.js\n  expected "Hello" to be "Engineering portfolio"\n[Process exited with code 1]' });
+          const permission = {
+            id: `demo-permission-${Date.now()}`,
+            kind: 'command',
+            category: "Run commands",
+            title: "Run tests in the sandbox?",
+            description: "Demo request. The command will not be executed on your computer.",
+            command: 'python -m pytest -q',
+            cwd: demoStore.workspace,
+            path: demoStore.workspace,
+            diff: null,
+            lane: 'a'
+          };
+          const decision = await requestPermission(permission);
+          if (checkStop() && !decision) { stoppedNotice(); return; }
+          emit({ type: 'permission_done', id: permission.id, decision });
+          if (decision === 'allow' || decision === 'always') {
+            emit({ type: 'tool_result', id: `demo-permission-${permission.id}`, status: 'ok', output: "Demo: check marked as allowed. The command was not executed." });
+            emit({ type: 'text', model: 'a', text: "\n\nPermission granted in demo. **The real command was not executed.** Permission bypass is not used." });
+          } else {
+            emit({ type: 'text', model: 'a', text: "\n\nAction denied. **The command was not run**, the working folder was not changed." });
+            emit({ type: 'notice', message: "Permission denied by the user in the demo scenario." });
+          }
+        }
+
+        if (modality === 'code') {
+          emit({ type: 'sandbox', id: 'demo-sandbox-1', status: 'ready', title: "Demo sandbox", note: "The local folder did not fully load." });
+          emit({ type: 'files_written', model: 'a', lane: 'a', files: [
+            { path: 'src/normalize.py', name: 'normalize.py', note: "simulated file" },
+            { path: 'tests/test_normalize.py', name: 'test_normalize.py', note: "simulated file" }
+          ] });
+          emit({ type: 'preview', model: 'a', lane: 'a', title: "Demonstration preview", url: 'https://example.com/demo/preview' });
+          emit({ type: 'sandbox_done', id: 'demo-sandbox-1', status: 'idle', message: "The demo sandbox completed the simulation." });
+        }
+
+        if (checkStop()) { stoppedNotice(); return; }
+        emit({ type: 'done', demo: true });
+
+        if (chat) {
+          demoStore.messages[chatId] = demoStore.messages[chatId] || [];
+          demoStore.messages[chatId].push({ role: 'user', content: body.message, attachments: Array.isArray(body.attachments) ? body.attachments : [], created_at: new Date().toISOString() });
+          const laneA = { role: 'assistant', lane: 'a', model_id: laneModels.a?.id, model_name: laneModels.a?.name || "Model A", content: textA, created_at: new Date().toISOString() };
+          demoStore.messages[chatId].push(laneA);
+          if (twoLanes) demoStore.messages[chatId].push({ role: 'assistant', lane: 'b', model_id: laneModels.b?.id, model_name: laneModels.b?.name || "Model B", content: textB, created_at: new Date().toISOString() });
+          if (chat.title === "New chat") chat.title = truncate(body.message, 48);
+          chat.updated_at = new Date().toISOString();
+        }
+      } catch (error) {
+        if (!checkStop()) {
+          emit({ type: 'error', message: errorMessage(error) });
+          emit({ type: 'done', demo: true });
+        }
+      } finally {
+        demoStore.streams.delete(controller);
+        demoStore.loading = demoStore.streams.size > 0;
+        if (demoStore.activeStream === controller) demoStore.activeStream = null;
+      }
+    }
+  };
+
+  /* ---------------------------------------------------------------------- */
+  /* Application state                                                     */
+  /* ---------------------------------------------------------------------- */
+  const MODES = [
+    { id: 'battle', label: 'Battle Mode', title: 'Battle Mode', desc: 'Battle 2 anonymous models', icon: 'swords' },
+    { id: 'agent', label: 'Agent Mode', title: 'Agent Mode', desc: 'Built for complex tasks', icon: 'spark' },
+    { id: 'side-by-side', label: 'Side by Side', title: 'Side by Side', desc: 'Compare 2 models of your choice', icon: 'columns' },
+    { id: 'direct', label: 'Direct', title: 'Direct', desc: 'Chat with 1 model at a time', icon: 'message' },
+    { id: 'merge', label: 'Merge', title: 'Merge', desc: 'Two models answer, then one combines them', icon: 'layers' }
+  ];
+  const MODALITIES = [
+    { id: 'video', label: 'Video', icon: 'video', desc: 'Generate Videos' },
+    { id: 'image', label: 'Image', icon: 'image', desc: 'Generate Images' },
+    { id: 'search', label: 'Web Search', icon: 'globe', desc: 'Search the Web' },
+    { id: 'code', label: 'Code', icon: 'code', desc: 'Build Apps and Websites' },
+    { id: 'text', label: 'Text', icon: 'type', desc: 'Try Language and Vision models' },
+    { id: 'auto', label: 'Auto', icon: 'spark', desc: 'Automatically Detect Modality' }
+  ];
+  const PERMISSION_MODES = [
+    { id: 'default', label: 'Ask', short: 'Ask', icon: 'shield', desc: 'Ask before file changes and commands' },
+    { id: 'acceptEdits', label: 'Accept edits', short: 'Accept edits', icon: 'check', desc: 'File edits run automatically, commands still ask' },
+    { id: 'auto', label: 'Auto', short: 'Auto', icon: 'spark', desc: 'Safe actions run automatically' },
+    { id: 'plan', label: 'Plan only', short: 'Plan only', icon: 'file-text', desc: 'Read and plan — no changes' },
+    { id: 'bypassPermissions', label: 'Bypass permissions', short: 'Bypass', icon: 'shield-alert', desc: 'Everything runs without asking', danger: true }
+  ];
+  const VALID_MODES = MODES.map((item) => item.id);
+  const VALID_MODALITIES = MODALITIES.map((item) => item.id);
+  const VALID_PERMISSION_MODES = PERMISSION_MODES.map((item) => item.id);
+
+  const state = {
+    demo: DEMO,
+    booted: false,
+    phase: 'loading',
+    status: null,
+    serverError: null,
+    networkOffline: !navigator.onLine,
+    retrying: false,
+    authenticated: false,
+    email: '',
+    fullName: '',
+    avatarUrl: '',
+    backendReached: false,
+    mode: 'direct',
+    modality: 'text',
+    savedModality: 'auto',
+    layout: { sidebarWidth: 276, workspaceWidth: 332, connectorsShare: 38 },
+    selectionTouched: false,
+    // Agent has two honest backends: Arena's native Agent Mode (opens on the
+    // site, never a Direct chat) and the local folder-tools loop.
+    agentKind: (() => { try { return window.localStorage.getItem('ap-agent-kind') === 'local' ? 'local' : 'native'; } catch { return 'native'; } })(),
+    directTools: (() => { try { return window.localStorage.getItem('ap-direct-tools') !== '0'; } catch { return true; } })(),
+    rateLimitUntil: 0,
+    usageRemaining: null,
+    usageReset: null,
+    usageModality: null,
+    usageSendsToday: 0,
+    usageRateLimitsToday: 0,
+    historyChars: 0,
+    memoryData: null,
+    updateInfo: null,
+    appSettings: null,
+    pendingQuestions: [],
+    pendingMediaChoices: [],
+    answeringMediaChoices: new Set(),
+    activeChatEvalId: null,
+    activeChatSource: 'local',
+    refreshingChatId: null,
+    refreshCheckedAt: {},
+    chatTodos: {},
+    fanoutModels: [],
+    eloModels: null,
+    searchResults: [],
+    _rateLimitTimer: null,
+    appVersion: '',
+    workspaceChosen: false,
+    permissionMode: 'default',
+    workspace: '',
+    desktop: false,
+    engineOpen: false,
+    engineKnown: false,
+    nativeReady: false,
+    dockShare: 0.42,
+    sidebarCollapsed: false,
+    chats: [],
+    chatsLoading: true,
+    chatsError: null,
+    cloudChats: [],
+    cloudChatsLoading: false,
+    cloudChatsError: null,
+    chatFilter: '',
+    workspacePanelOpen: false,
+    workspacePanelRoot: '',
+    workspaceTree: [],
+    workspaceTreeLoaded: false,
+    workspaceTreeLoading: false,
+    workspaceTreeError: null,
+    workspaceTreeTruncated: false,
+    workspaceChildren: {},
+    workspaceLoadingPaths: new Set(),
+    workspaceExpanded: new Set(),
+    workspaceRequest: 0,
+    connectors: null,
+    connectorsLoading: false,
+    connectorsError: null,
+    connectorBusy: new Set(),
+    connectorRequest: 0,
+    arenaConnectors: null,
+    arenaConnectorsLoading: false,
+    arenaConnectorsError: null,
+    arenaConnectorBusy: new Set(),
+    arenaConnectorsOff: new Set(),
+    arenaConnectorRequest: 0,
+    arenaConnectorPoll: null,
+    activeChatId: null,
+    activeChatTitle: '',
+    messages: [],
+    historyLoading: false,
+    historyError: null,
+    view: 'welcome',
+    models: [],
+    modelsLoading: false,
+    modelsError: null,
+    modelsMode: null,
+    modelsModality: null,
+    modelsPromise: null,
+    modelsRequest: 0,
+    modelAId: null,
+    modelBId: null,
+    pendingChanges: 0,
+    transitionQueue: Promise.resolve(),
+    generating: false,
+    remoteBusy: false,
+    stopping: false,
+    stopRequested: false,
+    starting: false,
+    currentStream: null,
+    activeGeneration: null,
+    // Per-chat generation state: several chats can work at once.  The
+    // legacy Fields above mirror the OPEN chat only (kept in sync by
+    // syncGenerationState), while these hold every running chat.
+    generations: new Map(),
+    chatTurns: {},
+    unreadDone: new Set(),
+    accounts: [],
+    currentAccountId: null,
+    accountBusy: false,
+    pendingPermissions: [],
+    permissionCount: 0,
+    decidingPermissions: new Set(),
+    artifacts: [],
+    attachments: [],
+    challenge: null,
+    loginPending: false,
+    settingsTab: 'connection',
+    settingsRerender: null,
+    draft: '',
+    unread: false
+  };
+
+  const API = DEMO ? demoApi : liveApi;
+  const els = {};
+
+  const UNREAD_DONE_KEY = 'arenaDesktop.unreadDone.v1';
+  function loadUnreadDone() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(UNREAD_DONE_KEY) || '[]');
+      if (Array.isArray(raw)) state.unreadDone = new Set(raw.map(String));
+    } catch { /* storage unavailable */ }
+  }
+  function saveUnreadDone() {
+    try { localStorage.setItem(UNREAD_DONE_KEY, JSON.stringify([...state.unreadDone])); } catch { /* noop */ }
+  }
+  function chatIsGenerating(chatId) {
+    return chatId != null && state.generations.has(String(chatId));
+  }
+  function anyGenerationRunning() { return state.generations.size > 0; }
+  function syncGenerationState() {
+    const gen = state.activeChatId ? state.generations.get(String(state.activeChatId)) : null;
+    state.generating = Boolean(gen);
+    state.activeGeneration = gen || null;
+    state.currentStream = gen ? gen.controller : null;
+    state.stopRequested = Boolean(gen && gen.stopRequested);
+    if (!gen) state.stopping = false;
+    updateComposerState();
+    renderChats();
+    renderQueuedBar();
+  }
+  function stashActiveTurns() {
+    if (state.activeChatId && Array.isArray(state.messages) && state.messages.length) {
+      state.chatTurns[String(state.activeChatId)] = state.messages;
+    }
+  }
+  function markChatSeen(chatId) {
+    if (chatId == null) return;
+    if (state.unreadDone.delete(String(chatId))) saveUnreadDone();
+  }
+
+  /* ---------------------------------------------------------------------- */
+  // ═══ 05-state.js ═══
+  /* State normalizers and common UI state                                 */
+  /* ---------------------------------------------------------------------- */
+  function validMode(value) { return VALID_MODES.includes(value) ? value : null; }
+  function validModality(value) {
+    // Older chats and the server's initial state use API aliases. Auto is a
+    // real Battle work type now, not an alias for Text.
+    const canonical = ({ chat: 'text', webdev: 'code' })[value] || value;
+    return VALID_MODALITIES.includes(canonical) ? canonical : null;
+  }
+  function validPermissionMode(value) { return VALID_PERMISSION_MODES.includes(value) ? value : null; }
+
+  function selectionIssue(mode, modality) {
+    // Agent never blocks on the work type: it runs as Text while its
+    // work-type selector is hidden, exactly like arena.ai.
+    if (mode === 'agent') return '';
+    if (modality === 'video' && mode !== 'battle') return 'Video is available only in Battle Mode; Arena selects both models.';
+    if (modality === 'auto' && mode !== 'battle') return 'Auto is available only in Battle Mode.';
+    return '';
+  }
+  function isValidSelection(mode, modality) { return !selectionIssue(mode, modality); }
+  function normalizeSelection(mode, modality) {
+    const nextMode = validMode(mode) || 'battle';
+    let nextModality = validModality(modality) || 'text';
+    if (nextMode === 'agent') nextModality = 'text';
+    else if ((nextModality === 'video' || nextModality === 'auto') && nextMode !== 'battle') nextModality = 'text';
+    return { mode: nextMode, modality: nextModality };
+  }
+  function modalityOptionsForMode(mode) {
+    if (mode === 'agent') return [];
+    if (mode === 'battle') return MODALITIES;
+    return MODALITIES.filter((item) => item.id !== 'video' && item.id !== 'auto');
+  }
+  function allowsManualModels(mode = state.mode, modality = state.modality) {
+    return (mode === 'direct' || twoModels(mode)) && modality !== 'video';
+  }
+  // Side by Side and Merge both pick a model A and a model B.
+  function twoModels(mode = state.mode) { return mode === 'side-by-side' || mode === 'merge'; }
+  function chatLocked() {
+    // After the first message, a chat keeps its mode, modality and models
+    // (like arena.ai): the selection controls only apply to new chats.
+    return Boolean(state.activeChatId)
+      && (state.messages || []).some((turn) => turn && (turn.user || Object.keys(turn.lanes || {}).length));
+  }
+  function lockedNotice(what) {
+    toast(`${what} Recorded after the first message — like on arena.ai. Create a new chat to make changes.`,
+      'info', "Chat already started");
+  }
+  function modeMeta(value) { return MODES.find((item) => item.id === value) || MODES.find((item) => item.id === 'direct'); }
+  function modalityMeta(value) { return MODALITIES.find((item) => item.id === value) || MODALITIES.find((item) => item.id === 'text'); }
+  function permissionMeta(value) { return PERMISSION_MODES.find((item) => item.id === value) || PERMISSION_MODES[0]; }
+
+  function normalizeWorkspace(raw) {
+    if (!raw) return '';
+    if (typeof raw === 'string') return raw;
+    if (typeof raw === 'object') {
+      const value = raw.path ?? raw.workspace ?? raw.directory ?? raw.cwd;
+      return typeof value === 'string' ? value : '';
+    }
+    return '';
+  }
+
+  function normalizeEngine(raw) {
+    if (raw === null || raw === undefined) return { known: false, open: false, share: 0.42 };
+    if (typeof raw === 'boolean') return { known: true, open: raw, share: 0.42 };
+    if (typeof raw === 'string') return { known: true, open: ['open', 'shown', 'docked', 'visible', 'true'].includes(raw.toLowerCase()), share: 0.42 };
+    if (typeof raw === 'object') {
+      const open = Boolean(raw.open ?? raw.shown ?? raw.visible ?? raw.docked ?? raw.is_open);
+      const shareCandidate = Number(raw.share ?? raw.width_share ?? raw.split);
+      return { known: true, open, share: Number.isFinite(shareCandidate) && shareCandidate > 0 ? shareCandidate : 0.42 };
+    }
+    return { known: false, open: false, share: 0.42 };
+  }
+
+  function normalizeStatus(raw) {
+    const data = raw && typeof raw === 'object' ? raw : {};
+    return {
+      authenticated: Boolean(data.authenticated ?? data.logged_in ?? data.auth),
+      email: typeof data.email === 'string' ? data.email : '',
+      full_name: typeof (data.full_name ?? data.fullName ?? data.name) === 'string' ? (data.full_name ?? data.fullName ?? data.name) : '',
+      avatar_url: typeof (data.avatar_url ?? data.avatarUrl) === 'string' ? (data.avatar_url ?? data.avatarUrl) : '',
+      loading: Boolean(data.loading),
+      engine_loading: Boolean(data.engine_loading ?? data.loading),
+      generating: Boolean(data.generating ?? data.busy),
+      offline: Boolean(data.offline),
+      session_error: data.session_error ?? data.sessionError ?? null,
+      mode: validMode(data.mode),
+      modality: validModality(data.modality),
+      desktop: Boolean(data.desktop),
+      engine: data.engine,
+      permission_mode: validPermissionMode(data.permission_mode ?? data.permissionMode),
+      workspace: normalizeWorkspace(data.workspace),
+      workspace_chosen: Boolean(data.workspace_chosen),
+      app_version: typeof data.app_version === 'string' ? data.app_version : '',
+      pending_permissions: Number.isFinite(Number(data.pending_permissions ?? data.pendingPermissions)) ? Number(data.pending_permissions ?? data.pendingPermissions) : 0,
+      generating_chat_ids: Array.isArray(data.generating_chat_ids) ? data.generating_chat_ids : null,
+      accounts: Array.isArray(data.accounts) ? data.accounts : null,
+      current_account_id: data.current_account_id ?? null,
+      challenge: data.challenge ?? null,
+      gateway: data.gateway ?? null
+    };
+  }
+
+  function normalizeChat(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const id = raw.id ?? raw.chat_id ?? raw.uuid;
+    if (!id) return null;
+    return {
+      id: String(id),
+      title: String(raw.title ?? raw.name ?? "New chat"),
+      updated_at: raw.updated_at ?? raw.updatedAt ?? raw.modified_at ?? raw.created_at ?? null,
+      created_at: raw.created_at ?? raw.createdAt ?? null,
+      mode: validMode(raw.mode),
+      modality: validModality(raw.modality),
+      agent_backend: raw.agent_backend === 'arena' ? 'arena' : raw.agent_backend === 'local' ? 'local' : null,
+      pinned: Boolean(raw.pinned ?? raw.starred),
+      source: raw.source === 'arena' ? 'arena' : 'local',
+      eval_id: typeof raw.eval_id === 'string' ? raw.eval_id : null,
+      parent_id: raw.parent_id ? String(raw.parent_id) : null,
+      children: Array.isArray(raw.children) ? raw.children.map((kid) => normalizeChat(kid)).filter(Boolean) : [],
+      raw
+    };
+  }
+
+  function normalizeModel(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const id = raw.id ?? raw.model_id ?? raw.slug ?? raw.model;
+    if (id === null || id === undefined || id === '') return null;
+    const orgValue = raw.org_display ?? raw.org ?? raw.organization ?? raw.provider;
+    const org = typeof orgValue === 'string' ? orgValue : textValue(orgValue?.display_name ?? orgValue?.name ?? '');
+    let capabilities = raw.capabilities ?? raw.tags ?? [];
+    if (typeof capabilities === 'string') capabilities = capabilities.split(/[,;]/).map((item) => item.trim()).filter(Boolean);
+    if (!Array.isArray(capabilities)) capabilities = [];
+    return {
+      id: String(id),
+      name: String(raw.name ?? raw.display_name ?? raw.label ?? id),
+      org,
+      org_display: org,
+      color: safeColor(raw.color),
+      capabilities,
+      provider: String(raw.provider ?? ''),
+      user_selectable: raw.user_selectable !== false,
+      premium: Boolean(raw.premium),
+      is_router: Boolean(raw.is_router),
+      icon_url: typeof (raw.icon_url ?? raw.iconUrl ?? raw.logo_url) === 'string' ? (raw.icon_url ?? raw.iconUrl ?? raw.logo_url) : '',
+      fixed: Boolean(raw.fixed),
+      rank: Number.isFinite(Number(raw.rank)) ? Number(raw.rank) : null,
+      arena_score: Number.isFinite(Number(raw.arena_score ?? raw.score)) ? Number(raw.arena_score ?? raw.score) : null,
+      raw
+    };
+  }
+
+  function modelArray(payload) {
+    const list = Array.isArray(payload) ? payload : (Array.isArray(payload?.models) ? payload.models : []);
+    return list.map(normalizeModel).filter(Boolean);
+  }
+
+  function getModel(id) {
+    if (id === null || id === undefined) return null;
+    return state.models.find((model) => String(model.id) === String(id)) || null;
+  }
+  function currentModelA() { return getModel(state.modelAId); }
+  function currentModelB() { return getModel(state.modelBId); }
+
+  function modelName(id, fallback = "Model") {
+    return getModel(id)?.name || fallback;
+  }
+
+  function ensureModelSelections() {
+    const validIds = new Set(state.models.map((model) => String(model.id)));
+    if (state.modelAId !== null && !validIds.has(String(state.modelAId))) state.modelAId = null;
+    if (state.modelBId !== null && !validIds.has(String(state.modelBId))) state.modelBId = null;
+    if (state.mode === 'battle') {
+      state.modelAId = null;
+      state.modelBId = null;
+      return;
+    }
+    if (state.mode === 'agent') {
+      state.modelAId = null;
+      state.modelBId = null;
+      return;
+    }
+    if (!allowsManualModels() || !state.models.length) return;
+    if (!state.modelAId) state.modelAId = state.models[0].id;
+    if (twoModels()) {
+      if (!state.modelBId || String(state.modelBId) === String(state.modelAId)) {
+        const candidate = state.models.find((model) => String(model.id) !== String(state.modelAId));
+        state.modelBId = candidate ? candidate.id : null;
+      }
+    } else {
+      state.modelBId = null;
+    }
+  }
+
+  function requiredModelsReady() {
+    if (!isValidSelection(state.mode, state.modality)) return false;
+    if (state.mode === 'battle' || state.mode === 'agent') return true;
+    if (state.modelsLoading || state.modelsError) return false;
+    if (!state.models.length) return false;
+    if (!getModel(state.modelAId)) return false;
+    if (twoModels() && (!getModel(state.modelBId) || String(state.modelAId) === String(state.modelBId))) return false;
+    return true;
+  }
+
+  function workspaceName() {
+    return state.workspace ? baseName(state.workspace) : "Choose folder";
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Markdown: a safe DOM renderer. Source text is never assigned to HTML. */
+  /* ---------------------------------------------------------------------- */
+  function appendInline(parent, source, depth = 0) {
+    const text = String(source ?? '');
+    if (depth > 6) {
+      append(parent, text);
+      return;
+    }
+    const pattern = /(`[^`\n]+`|\*\*[^\n]+?\*\*|__[^\n]+?__|~~[^\n]+?~~|\[[^\]\n]+\]\([^)\s]+\)|\*[^*\n]+?\*|_[^_\n]+?_)/g;
+    let last = 0;
+    let match;
+    while ((match = pattern.exec(text)) !== null) {
+      if (match.index > last) append(parent, text.slice(last, match.index));
+      const token = match[0];
+      if (token.startsWith('`')) {
+        parent.appendChild(el('code', { class: 'inline-code', text: token.slice(1, -1) }));
+      } else if (token.startsWith('**') || token.startsWith('__')) {
+        const strong = el('strong');
+        appendInline(strong, token.slice(2, -2), depth + 1);
+        parent.appendChild(strong);
+      } else if (token.startsWith('~~')) {
+        parent.appendChild(el('del', { text: token.slice(2, -2) }));
+      } else if (token.startsWith('*') || token.startsWith('_')) {
+        const emphasis = el('em');
+        appendInline(emphasis, token.slice(1, -1), depth + 1);
+        parent.appendChild(emphasis);
+      } else {
+        const linkMatch = token.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+        if (linkMatch) {
+          const label = linkMatch[1];
+          const url = safeUrl(linkMatch[2]);
+          if (url) {
+            parent.appendChild(el('a', {
+              href: url,
+              target: url.startsWith('/') ? '_self' : '_blank',
+              rel: 'noopener noreferrer',
+              title: url,
+              text: label
+            }));
+          } else {
+            append(parent, label);
+          }
+        } else {
+          append(parent, token);
+        }
+      }
+      last = pattern.lastIndex;
+    }
+    if (last < text.length) append(parent, text.slice(last));
+  }
+
+  function codeBlock(language, code) {
+    const wrapper = el('div', { class: 'code-block' });
+    const copyButton = el('button', {
+      class: 'code-copy', type: 'button', 'data-copy-code': '1',
+      'aria-label': "Copy code"
+    }, iconEl('copy'), el('span', { text: "Copy" }));
+    const head = el('div', { class: 'code-block-head' },
+      el('span', { text: language || 'code' }),
+      copyButton
+    );
+    const pre = el('pre');
+    pre.appendChild(el('code', { text: code }));
+    wrapper.append(head, pre);
+    return wrapper;
+  }
+
+  function isTableDivider(line) {
+    return /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(String(line));
+  }
+
+  function tableCells(line) {
+    let value = String(line).trim();
+    if (value.startsWith('|')) value = value.slice(1);
+    if (value.endsWith('|')) value = value.slice(0, -1);
+    return value.split('|').map((cell) => cell.trim());
+  }
+
+  function renderMarkdown(source) {
+    const fragment = document.createDocumentFragment();
+    const lines = String(source ?? '').replace(/\r\n?/g, '\n').split('\n');
+    let index = 0;
+    let paragraph = [];
+
+    const flushParagraph = () => {
+      if (!paragraph.length) return;
+      const p = el('p');
+      appendInline(p, paragraph.join('\n'));
+      fragment.appendChild(p);
+      paragraph = [];
+    };
+
+    while (index < lines.length) {
+      const line = lines[index];
+      const trimmed = line.trim();
+
+      if (!trimmed) {
+        flushParagraph();
+        index += 1;
+        continue;
+      }
+
+      const fence = line.match(/^\s{0,3}(```|~~~)\s*([^\s`]*)\s*$/);
+      if (fence) {
+        flushParagraph();
+        const marker = fence[1];
+        const language = fence[2] || '';
+        const codeLines = [];
+        index += 1;
+        while (index < lines.length && !new RegExp(`^\\s{0,3}${marker === '```' ? '```' : '~~~'}\\s*$`).test(lines[index])) {
+          codeLines.push(lines[index]);
+          index += 1;
+        }
+        if (index < lines.length) index += 1;
+        fragment.appendChild(codeBlock(language, codeLines.join('\n')));
+        continue;
+      }
+
+      if (isTableDivider(lines[index + 1] || '') && line.includes('|')) {
+        flushParagraph();
+        const headers = tableCells(line);
+        const table = el('table');
+        const thead = el('thead');
+        const headerRow = el('tr');
+        headers.forEach((cell) => {
+          const th = el('th');
+          appendInline(th, cell);
+          headerRow.appendChild(th);
+        });
+        thead.appendChild(headerRow);
+        const tbody = el('tbody');
+        table.append(thead, tbody);
+        index += 2;
+        while (index < lines.length && lines[index].includes('|') && lines[index].trim()) {
+          const cells = tableCells(lines[index]);
+          if (!cells.some(Boolean)) break;
+          const row = el('tr');
+          headers.forEach((_, cellIndex) => {
+            const td = el('td');
+            appendInline(td, cells[cellIndex] || '');
+            row.appendChild(td);
+          });
+          tbody.appendChild(row);
+          index += 1;
+        }
+        fragment.appendChild(table);
+        continue;
+      }
+
+      const heading = line.match(/^\s{0,3}(#{1,6})\s+(.+?)\s*#*\s*$/);
+      if (heading) {
+        flushParagraph();
+        const headingNode = el(`h${Math.min(6, heading[1].length)}`);
+        appendInline(headingNode, heading[2]);
+        fragment.appendChild(headingNode);
+        index += 1;
+        continue;
+      }
+
+      if (/^\s{0,3}([-*_])(?:\s*\1){2,}\s*$/.test(line)) {
+        flushParagraph();
+        fragment.appendChild(el('hr'));
+        index += 1;
+        continue;
+      }
+
+      if (/^\s*>\s?/.test(line)) {
+        flushParagraph();
+        const quote = el('blockquote');
+        const quoteLines = [];
+        while (index < lines.length && /^\s*>\s?/.test(lines[index])) {
+          quoteLines.push(lines[index].replace(/^\s*>\s?/, ''));
+          index += 1;
+        }
+        const p = el('p');
+        appendInline(p, quoteLines.join('\n'));
+        quote.appendChild(p);
+        fragment.appendChild(quote);
+        continue;
+      }
+
+      const unorderedMatch = line.match(/^\s*[-*+]\s+(.+)$/);
+      const orderedMatch = line.match(/^\s*\d+[.)]\s+(.+)$/);
+      if (unorderedMatch || orderedMatch) {
+        flushParagraph();
+        const list = el(orderedMatch ? 'ol' : 'ul');
+        const matcher = orderedMatch ? /^\s*\d+[.)]\s+(.+)$/ : /^\s*[-*+]\s+(.+)$/;
+        while (index < lines.length) {
+          const itemMatch = lines[index].match(matcher);
+          if (!itemMatch) break;
+          const item = el('li');
+          appendInline(item, itemMatch[1]);
+          list.appendChild(item);
+          index += 1;
+        }
+        fragment.appendChild(list);
+        continue;
+      }
+
+      if (/^\s*\|/.test(line) && line.trim().endsWith('|')) {
+        flushParagraph();
+        const pre = el('pre', { class: 'plain-pre', text: line });
+        fragment.appendChild(pre);
+        index += 1;
+        continue;
+      }
+
+      paragraph.push(line);
+      index += 1;
+    }
+    flushParagraph();
+    return fragment;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Source / media / activity normalizers                                 */
+  /* ---------------------------------------------------------------------- */
+  function normalizeSource(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const url = safeUrl(raw.url ?? raw.link ?? raw.href ?? '');
+    const title = String(raw.title ?? raw.name ?? raw.label ?? hostOf(url) ?? "Source");
+    if (!title && !url) return null;
+    return {
+      title: title || "Source",
+      url: url || '',
+      snippet: String(raw.snippet ?? raw.description ?? raw.text ?? ''),
+      domain: hostOf(url)
+    };
+  }
+
+  function normalizeMedia(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const kindRaw = String(raw.kind ?? raw.type ?? raw.media_type ?? '').toLowerCase();
+    const kind = kindRaw.includes('video') ? 'video' : kindRaw.includes('audio') ? 'audio' : 'image';
+    const url = safeUrl(raw.url ?? raw.src ?? raw.media_url ?? raw.file ?? '', { image: true });
+    const poster = safeUrl(raw.poster ?? raw.thumbnail ?? raw.preview ?? '', { image: true });
+    if (!url && !poster) return null;
+    return {
+      kind,
+      url: url || '',
+      poster: poster || '',
+      title: String(raw.title ?? raw.alt ?? raw.name ?? (kind === 'video' ? "Video" : "Image")),
+      alt: String(raw.alt ?? raw.title ?? "Media from server response"),
+      demo: Boolean(raw.demo)
+    };
+  }
+
+  function normalizeMediaChoice(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const attributionByIndex = new Map();
+    const attributionRaw = Array.isArray(raw.attribution) ? raw.attribution : [];
+    attributionRaw.forEach((item, position) => {
+      if (!item || typeof item !== 'object') return;
+      const index = Number.isFinite(Number(item.index)) ? Number(item.index) : position;
+      attributionByIndex.set(index, {
+        index,
+        model_name: textValue(item.model_name ?? item.modelName ?? item.name ?? ''),
+        organization: textValue(item.organization ?? item.org ?? ''),
+        is_private: Boolean(item.is_private ?? item.isPrivate)
+      });
+    });
+    const candidates = (Array.isArray(raw.candidates) ? raw.candidates : []).map((candidate, position) => {
+      if (!candidate || typeof candidate !== 'object') return null;
+      const index = Number.isFinite(Number(candidate.index)) ? Number(candidate.index) : position;
+      const reveal = attributionByIndex.get(index) || {};
+      const hash = textValue(candidate.hash || '');
+      let url = safeUrl(candidate.url ?? candidate.src ?? '', { image: true });
+      if (!url && /^[A-Za-z0-9_-]{43}$/.test(hash)) url = `/api/native-cas/${hash}`;
+      return {
+        index,
+        hash,
+        url,
+        title: textValue(candidate.title ?? candidate.filename ?? `Option ${index + 1}`),
+        model_name: textValue(candidate.model_name ?? candidate.modelName ?? reveal.model_name ?? ''),
+        organization: textValue(candidate.organization ?? candidate.org ?? reveal.organization ?? ''),
+        is_private: Boolean(candidate.is_private ?? candidate.isPrivate ?? reveal.is_private)
+      };
+    }).filter(Boolean);
+    if (!candidates.length) return null;
+    const selectedRaw = raw.selected_index ?? raw.selectedIndex;
+    const selectedIndex = selectedRaw === null || selectedRaw === undefined || selectedRaw === ''
+      ? null : (Number.isFinite(Number(selectedRaw)) ? Number(selectedRaw) : null);
+    const status = textValue(raw.status || (selectedIndex !== null ? 'completed' : 'awaiting_user_response'));
+    return {
+      id: raw.id ? String(raw.id) : null,
+      toolCallId: textValue(raw.tool_call_id ?? raw.toolCallId ?? ''),
+      chatId: raw.chat_id ?? raw.chatId ?? null,
+      kind: 'image',
+      status,
+      prompt: textValue(raw.prompt || ''),
+      filePath: textValue(raw.file_path ?? raw.filePath ?? ''),
+      candidates,
+      selectedIndex,
+      selectionMethod: textValue(raw.selection_method ?? raw.selectionMethod ?? ''),
+      attribution: [...attributionByIndex.values()]
+    };
+  }
+
+  function mediaChoiceIsPending(choice) {
+    return Boolean(choice && choice.selectedIndex === null
+      && !['completed', 'cancelled', 'error'].includes(String(choice.status || '').toLowerCase()));
+  }
+
+  function sameMediaChoice(left, right) {
+    if (!left || !right) return false;
+    if (left.id && right.id && String(left.id) === String(right.id)) return true;
+    return Boolean(left.toolCallId && right.toolCallId && left.toolCallId === right.toolCallId);
+  }
+
+  function mergeMediaChoice(existing, incoming) {
+    if (!existing) return incoming;
+    if (!incoming) return existing;
+    const merged = { ...existing, ...incoming };
+    // A completed stream event can be keyed only by tool-call id; preserve
+    // the broker id already shown in the waiting card whenever possible.
+    merged.id = existing.id || incoming.id;
+    merged.chatId = existing.chatId || incoming.chatId;
+    merged.toolCallId = existing.toolCallId || incoming.toolCallId;
+    if (!incoming.candidates?.length) merged.candidates = existing.candidates;
+    else if (existing.candidates?.length) {
+      const oldByIndex = new Map(existing.candidates.map((candidate) => [candidate.index, candidate]));
+      merged.candidates = incoming.candidates.map((candidate) => {
+        const old = oldByIndex.get(candidate.index) || {};
+        return {
+          ...old,
+          ...candidate,
+          url: candidate.url || old.url || '',
+          model_name: candidate.model_name || old.model_name || '',
+          organization: candidate.organization || old.organization || ''
+        };
+      });
+    }
+    const attribution = new Map();
+    [...(existing.attribution || []), ...(incoming.attribution || [])].forEach((item) => {
+      if (item && Number.isFinite(Number(item.index))) attribution.set(Number(item.index), item);
+    });
+    merged.attribution = [...attribution.values()];
+    merged.candidates = (merged.candidates || []).map((candidate) => {
+      const reveal = attribution.get(candidate.index) || {};
+      return {
+        ...candidate,
+        model_name: candidate.model_name || reveal.model_name || '',
+        organization: candidate.organization || reveal.organization || '',
+        is_private: Boolean(candidate.is_private || reveal.is_private)
+      };
+    });
+    return merged;
+  }
+
+  function upsertLaneMediaChoice(lane, raw) {
+    const incoming = normalizeMediaChoice(raw);
+    if (!incoming || !lane) return null;
+    if (!Array.isArray(lane.mediaChoices)) lane.mediaChoices = [];
+    const existingIndex = lane.mediaChoices.findIndex((choice) => sameMediaChoice(choice, incoming));
+    if (existingIndex >= 0) {
+      lane.mediaChoices[existingIndex] = mergeMediaChoice(lane.mediaChoices[existingIndex], incoming);
+      return lane.mediaChoices[existingIndex];
+    }
+    lane.mediaChoices.push(incoming);
+    return incoming;
+  }
+
+  function applyMediaReveal(lane, event) {
+    if (!lane) return null;
+    if (event?.media_choice?.candidates?.length) return upsertLaneMediaChoice(lane, event.media_choice);
+    if (!Array.isArray(lane.mediaChoices) || !lane.mediaChoices.length) return null;
+    const toolCallId = textValue(event?.tool_call_id ?? event?.toolCallId ?? '');
+    const choice = lane.mediaChoices.find((item) => toolCallId && item.toolCallId === toolCallId)
+      || lane.mediaChoices[lane.mediaChoices.length - 1];
+    if (!choice) return null;
+    const normalized = normalizeMediaChoice({
+      ...choice,
+      candidates: choice.candidates,
+      selected_index: choice.selectedIndex,
+      selection_method: choice.selectionMethod,
+      file_path: choice.filePath,
+      tool_call_id: choice.toolCallId,
+      chat_id: choice.chatId,
+      attribution: event?.attribution || []
+    });
+    const merged = mergeMediaChoice(choice, normalized);
+    const index = lane.mediaChoices.indexOf(choice);
+    if (index >= 0) lane.mediaChoices[index] = merged;
+    return merged;
+  }
+
+  function normalizeActivity(raw, type = 'tool') {
+    if (!raw || typeof raw !== 'object') return null;
+    const input = raw.input && typeof raw.input === 'object' ? raw.input : {};
+    const command = String(raw.command ?? input.command ?? raw.cmd ?? '');
+    const path = String(raw.path ?? input.path ?? input.file_path ?? input.file ?? '');
+    const name = String(raw.name ?? raw.tool ?? raw.title ?? (type === 'sandbox' ? "Sandbox" : "Tool"));
+    const detail = String(raw.detail ?? raw.description ?? raw.message ?? raw.note ?? raw.output ?? '');
+    return {
+      id: raw.id ? String(raw.id) : `activity-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      kind: type,
+      name,
+      command,
+      path,
+      detail,
+      output: String(raw.output ?? ''),
+      status: String(raw.status ?? 'running'),
+      url: safeUrl(raw.url ?? ''),
+      raw
+    };
+  }
+
+  function normalizeArtifact(raw, kind = 'file') {
+    if (typeof raw === 'string') {
+      return { path: raw, name: baseName(raw), url: '', kind, demo: false };
+    }
+    if (!raw || typeof raw !== 'object') return null;
+    const path = String(raw.path ?? raw.file ?? raw.name ?? raw.filename ?? '');
+    const url = safeUrl(raw.url ?? raw.preview ?? raw.href ?? '');
+    if (!path && !url) return null;
+    return {
+      path,
+      name: String(raw.name ?? baseName(path) ?? "File"),
+      url,
+      title: String(raw.title ?? raw.name ?? path ?? "Artifact"),
+      kind,
+      note: String(raw.note ?? raw.description ?? ''),
+      demo: Boolean(raw.demo)
+    };
+  }
+
+  function normalizePermission(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const source = raw.permission && typeof raw.permission === 'object' ? { ...raw, ...raw.permission } : raw;
+    const input = source.input && typeof source.input === 'object' ? source.input : {};
+    const diff = typeof source.diff === 'string' ? source.diff : (source.diff ? textValue(source.diff) : '');
+    return {
+      id: source.id ?? source.permission_id ?? source.request_id ?? null,
+      title: String(source.title ?? source.name ?? (source.command ? "Execute the command?" : "Allow action?")),
+      description: String(source.description ?? source.summary ?? source.reason ?? source.message ?? ''),
+      command: String(source.command ?? input.command ?? source.cmd ?? ''),
+      path: String(source.path ?? input.path ?? input.file_path ?? source.file ?? ''),
+      cwd: String(source.cwd ?? source.workspace ?? ''),
+      category: String(source.category ?? source.permission_type ?? source.scope ?? "actions"),
+      diff,
+      lane: source.model === 'b' || source.lane === 'b' ? 'b' : 'a',
+      chatId: source.chat_id ?? source.chatId ?? null,
+      status: 'pending',
+      demo: Boolean(source.demo),
+      raw: source
+    };
+  }
+
+  function permissionDetail(permission) {
+    const value = permission.command || permission.path || permission.cwd;
+    if (value) return value;
+    if (permission.raw && typeof permission.raw === 'object') {
+      try { return JSON.stringify(permission.raw, null, 2); } catch { return "Details not provided."; }
+    }
+    return "Details not provided by the server.";
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* API-driven loading                                                    */
+  // ═══ 06-data.js ═══
+  /* ---------------------------------------------------------------------- */
+  function setServerError(error) {
+    state.serverError = errorMessage(error);
+    state.backendReached = false;
+    state.phase = 'offline';
+    updateConnectionUI();
+    updateComposerState();
+    if (state.view === 'welcome') renderWelcomeState();
+    renderChats();
+  }
+
+  function clearServerError() {
+    state.serverError = null;
+    state.backendReached = true;
+    state.phase = 'ready';
+  }
+
+  function applyStartModeParam() {
+    try {
+      const wanted = new URLSearchParams(window.location.search).get('mode');
+      if (!wanted || state.activeChatId) return;
+      if (!['battle', 'agent', 'side-by-side', 'merge', 'direct'].includes(wanted)) return;
+      if (wanted !== state.mode) {
+        state.mode = wanted;
+        state.selectionTouched = true;
+        Promise.resolve(API.setMode?.(wanted)).catch(() => {});
+        updateComposerState();
+      }
+    } catch { /* malformed URL: ignore */ }
+  }
+
+  function checkForUpdatesOnce() {
+    if (state.demo || state.updateInfo) return;
+    API.updateCheck().then((info) => {
+      state.updateInfo = info;
+      if (info?.enabled !== false && info?.update && info?.latest) {
+        showUpdateIsland(info.latest, info.url, info);
+      }
+    }).catch(() => {});
+  }
+
+  function showWhatsNewOnce() {
+    if (state.demo) return;
+    API.whatsNew().then((data) => {
+      if (!data?.version) return;
+      const notes = Array.isArray(data.notes) ? data.notes : [];
+      const content = el('div', {},
+        el('p', { class: 'modal-copy', text: `Arena Desktop updated from ${data.from || 'the previous version'} to ${data.version}.` }),
+        notes.length
+          ? el('ul', { class: 'update-notes' }, ...notes.map((n) => el('li', { text: n })))
+          : el('p', { class: 'modal-note', text: 'No release notes were published for this version.' }));
+      setTimeout(() => mountModal({
+        title: `Updated to ${data.version}`, subtitle: 'Here is what is new', content,
+        actions: [{ label: 'Got it', variant: 'primary', autofocus: true }],
+        onClose: () => { API.clearWhatsNew().catch(() => {}); }
+      }), 900);
+    }).catch(() => {});
+  }
+
+  function openUpdateModal(info) {
+    const notes = Array.isArray(info.notes) ? info.notes : [];
+    const hint = el('p', { class: 'modal-note', text: info.can_install
+      ? 'One click: the app downloads the update, closes, installs it and opens again by itself. Your chats and settings stay.'
+      : 'Open the download page to get this version.' });
+    const content = el('div', {},
+      el('p', { class: 'modal-copy', text: `Version ${info.latest} is ready. You have ${info.current}.` }),
+      notes.length ? el('h3', { class: 'modal-section-title', text: 'What is new' }) : null,
+      notes.length ? el('ul', { class: 'update-notes' }, ...notes.map((n) => el('li', { text: n }))) : null,
+      hint);
+    const fill = el('span', { class: 'update-bar-fill' });
+    const bar = el('div', { class: 'update-bar is-wait', hidden: true, role: 'progressbar', 'aria-label': 'Download progress' }, fill);
+    content.appendChild(bar);
+    const install = async () => {
+      bar.hidden = false;
+      const start = await API.updateDownload();
+      if (!start?.ok) throw new Error(start?.error || 'Could not start the download.');
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 400));
+        const st = await API.updateStatus();
+        if (st.state === 'error') throw new Error(st.error || 'Download failed.');
+        if (st.state === 'ready') break;
+        const pct = st.total ? Math.floor((st.done / st.total) * 100) : 0;
+        bar.classList.toggle('is-wait', pct === 0);
+        fill.style.width = `${pct}%`;
+        bar.setAttribute('aria-valuenow', String(pct));
+        const mb = (n) => (n / 1048576).toFixed(1);
+        hint.textContent = st.total ? `Downloading… ${mb(st.done)} of ${mb(st.total)} MB` : 'Starting the download…';
+      }
+      bar.classList.remove('is-wait'); fill.style.width = '100%';
+      hint.textContent = 'Installing and restarting…';
+      const res = await API.updateApply();
+      if (!res?.ok) throw new Error(res?.error || 'Could not start the update.');
+      return false;
+    };
+    mountModal({
+      title: 'Update available', subtitle: `Arena Desktop ${info.latest}`, content,
+      actions: [
+        { label: 'Later' },
+        info.can_install
+          ? { label: 'Update now', variant: 'primary', icon: 'download', autofocus: true, onClick: install }
+          : { label: 'Open download page', variant: 'primary', icon: 'external', onClick: async () => { window.open(info.url, '_blank', 'noopener'); } }
+      ]
+    });
+  }
+
+  function showUpdateIsland(version, url, info) {
+    const existing = document.querySelector('.update-island');
+    if (existing) existing.remove();
+    const island = el('div', { class: 'update-island', title: 'Click to download the update' });
+    island.appendChild(el('span', { class: 'island-dot' }));
+    island.appendChild(el('span', { text: 'Update available \u2014 ' }));
+    island.appendChild(el('span', { class: 'island-ver', text: `v${version}` }));
+    const close = el('span', { class: 'island-close', text: '\u00d7' });
+    close.addEventListener('click', (e) => { e.stopPropagation(); island.remove(); });
+    island.appendChild(close);
+    island.addEventListener('click', () => {
+      if (info?.can_install) openUpdateModal(info);
+      else if (url) window.open(url, '_blank', 'noopener');
+      else openSettings('about');
+    });
+    document.body.appendChild(island);
+  }
+
+  async function exportSettingsFile() {
+    const bundle = await API.exportSettings();
+    const ui = {};
+    try {
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const k = window.localStorage.key(i);
+        if (k && (k.startsWith('arenaDesktop.') || k.startsWith('ap-'))) ui[k] = window.localStorage.getItem(k);
+      }
+    } catch { /* storage unavailable */ }
+    const blob = new Blob([JSON.stringify({ ...bundle, ui }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = el('a', { href: url, download: 'arena-desktop-settings.json' });
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('Settings exported (no account cookies inside).', 'success', 'Settings');
+  }
+
+  async function importSettingsFile(file) {
+    let bundle;
+    try {
+      bundle = JSON.parse(await file.text());
+    } catch {
+      toast('That file is not valid JSON.', 'error', 'Import settings');
+      return;
+    }
+    if (bundle?.ui && typeof bundle.ui === 'object') {
+      try {
+        Object.entries(bundle.ui).forEach(([k, v]) => {
+          if ((k.startsWith('arenaDesktop.') || k.startsWith('ap-')) && typeof v === 'string') window.localStorage.setItem(k, v);
+        });
+      } catch { /* ignore */ }
+    }
+    await API.importSettings(bundle);
+    state.memoryData = null;
+    toast('Settings imported. Restart the app if the folder or tray setting changed.', 'success', 'Settings');
+  }
+
+  async function copyDiagnosticsText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast('Diagnostics copied \u2014 versions and state only, no prompts or cookies.', 'success', 'Diagnostics');
+    } catch {
+      const area = el('textarea', { class: 'input mono memory-field', rows: '14', readonly: true });
+      area.value = text;
+      mountModal({ title: 'Diagnostics', content: area, actions: [{ label: 'Done', variant: 'primary' }] });
+    }
+  }
+
+  async function loadStatus({ initial = false, quiet = false } = {}) {
+    if (!quiet) {
+      if (!state.backendReached) state.phase = 'loading';
+      updateConnectionUI();
+    }
+    try {
+      const raw = await API.getStatus();
+      const status = normalizeStatus(raw);
+      const oldMode = state.mode;
+      const oldModality = state.modality;
+      const wasAuthenticated = state.authenticated;
+      state.status = status;
+      state.backendReached = true;
+      state.serverError = null;
+      state.phase = 'ready';
+      state.authenticated = status.authenticated;
+      state.email = status.email;
+      state.fullName = status.full_name || '';
+      state.avatarUrl = status.avatar_url || '';
+      state.desktop = status.desktop;
+      // status.loading only means the Arena engine/session is loading.
+      // remoteBusy now means "a generation this window does not track"
+      // (e.g. started in another window); chats tracked locally never
+      // block work in other chats.
+      const serverBusyIds = Array.isArray(status.generating_chat_ids)
+        ? status.generating_chat_ids.map(String) : null;
+      state.remoteBusy = serverBusyIds
+        ? serverBusyIds.some((id) => !state.generations.has(id))
+        : Boolean(status.generating && !anyGenerationRunning());
+      if (Array.isArray(status.accounts)) {
+        state.accounts = status.accounts;
+        state.currentAccountId = status.current_account_id
+          || (status.accounts.find((a) => a.current) || {}).id || null;
+      }
+      state.permissionCount = status.pending_permissions;
+      if (status.workspace) state.workspace = status.workspace;
+      state.workspaceChosen = Boolean(status.workspace_chosen);
+      if (status.workspace_missing && !state.missingFolderShown) {
+        state.missingFolderShown = true;
+        toast('The folder you chose no longer exists. Pick another one with the folder button above the message box.', 'warning', 'Folder not found');
+      } else if (!status.workspace_missing) { state.missingFolderShown = false; }
+      if (status.app_version) {
+        state.appVersion = status.app_version;
+        const versionNode = document.querySelector('.status-desktop');
+        if (versionNode) versionNode.textContent = `Arena Desktop · v${status.app_version}`;
+      }
+      // Adopt the server's mode only until the user (or an opened chat) makes
+      // a selection.  After that the composer is authoritative: a slow status
+      // answer must not silently flip Agent back to Direct/Battle.
+      if (!state.selectionTouched && !state.generating && state.pendingChanges === 0) {
+        const selection = normalizeSelection(status.mode || state.mode, status.modality || state.modality);
+        state.mode = selection.mode;
+        state.modality = selection.modality;
+      }
+      if (status.permission_mode) state.permissionMode = status.permission_mode;
+      const engine = normalizeEngine(status.engine);
+      state.engineKnown = engine.known;
+      if (engine.known) {
+        state.dockShare = clamp(engine.share, 0.24, 0.7);
+        state.engineOpen = engine.open;
+        syncDock(false);
+      }
+      if (status.challenge) {
+        state.challenge = typeof status.challenge === 'object' ? status.challenge : { message: textValue(status.challenge) };
+      }
+      state.gateway = status.gateway || null;
+      syncGatewayChip();
+      maybeGatewaySetupPrompt();
+      if (!status.authenticated && !ownMode()) {
+        state.modelAId = null;
+        state.modelBId = null;
+      }
+      updateAllUI();
+      if (initial) {
+        applyStartModeParam();
+        checkForUpdatesOnce();
+        void refreshPulse();
+        setInterval(() => { if (!document.hidden) void refreshPulse(); }, 60000);
+        showWhatsNewOnce();
+      }
+      const authRecovered = !wasAuthenticated && state.authenticated;
+      const missingArenaModels = state.authenticated && !ownMode() && !state.models.length
+        && !state.modelsLoading && state.mode !== 'battle' && state.mode !== 'agent' && state.modality !== 'video';
+      if (!initial && (authRecovered || missingArenaModels || oldMode !== state.mode || oldModality !== state.modality)) {
+        void loadModels(state.modality, { quiet: true, force: authRecovered });
+        if (authRecovered) void loadChats({ silent: true });
+      }
+      return status;
+    } catch (error) {
+      state.backendReached = false;
+      state.phase = 'offline';
+      state.serverError = errorMessage(error);
+      state.status = null;
+      updateAllUI();
+      return null;
+    }
+  }
+
+  async function retryConnection() {
+    if (state.retrying) return;
+    state.retrying = true;
+    state.phase = 'loading';
+    updateConnectionUI();
+    updateComposerState();
+    renderChats();
+    try {
+      const status = await loadStatus();
+      if (status) {
+        await Promise.allSettled([
+          loadChats(),
+          state.authenticated ? loadModels(state.modality) : Promise.resolve(),
+          loadPermissions({ quiet: true }),
+          refreshWorkspacePanel({ force: true })
+        ]);
+        tabNotice("Connection restored.", 'success');
+        announce("Connection to the local server restored.");
+      }
+    } finally {
+      state.retrying = false;
+      updateAllUI();
+    }
+  }
+
+  async function loadPermissions({ quiet = false } = {}) {
+    if (state.serverError || state.networkOffline) return;
+    try {
+      const raw = await API.getPermissions();
+      const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.permissions) ? raw.permissions : []);
+      const normalized = list.map(normalizePermission).filter(Boolean);
+      const seen = new Set();
+      state.pendingPermissions = normalized.filter((item) => {
+        const key = item.id ? String(item.id) : `${item.title}:${item.command}:${item.path}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+      state.permissionCount = state.pendingPermissions.length;
+      renderPendingPermissionsUI();
+      if (!quiet && normalized.length) toast(`Awaiting permissions: ${normalized.length}`, 'warning', "Your decision is needed");
+    } catch (error) {
+      if (!quiet) toast(errorMessage(error), 'error', "Failed to obtain permission");
+    }
+  }
+
+  async function refreshStatusSilently() {
+    if (state.demo) return loadStatus({ quiet: true });
+    return loadStatus({ quiet: true });
+  }
+
+  async function loadChats({ silent = false } = {}) {
+    if (!silent) {
+      state.chatsLoading = true;
+      state.chatsError = null;
+      renderChats();
+    }
+    if (state.serverError) {
+      state.chatsLoading = false;
+      state.chatsError = state.serverError;
+      renderChats();
+      return;
+    }
+    try {
+      const raw = await API.getChats();
+      const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.chats) ? raw.chats : []);
+      const serverChats = list.map(normalizeChat).filter(Boolean);
+      const serverIds = new Set(serverChats.map((chat) => chat.id));
+      const keptLocal = (state.chats || []).filter((chat) =>
+        !serverIds.has(chat.id)
+        && (state.generations.has(chat.id) || chat.id === String(state.activeChatId)));
+      state.chats = [...keptLocal, ...serverChats].sort((a, b) => {
+        if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+        const left = new Date(a.updated_at || a.created_at || 0).getTime();
+        const right = new Date(b.updated_at || b.created_at || 0).getTime();
+        return right - left;
+      });
+      state.chatsLoading = false;
+      state.chatsError = null;
+      if (state.activeChatId) {
+        const active = state.chats.find((chat) => chat.id === String(state.activeChatId));
+        if (active) state.activeChatTitle = active.title;
+      }
+      renderChats();
+      updateTopbarTitle();
+      if (state.view === 'chat') renderChatHead();
+      if (state.authenticated) await loadArenaChats({ silent: true });
+      else { state.cloudChats = []; state.cloudChatsError = null; renderChats(); }
+      return state.chats;
+    } catch (error) {
+      state.chatsLoading = false;
+      state.chatsError = errorMessage(error);
+      renderChats();
+      if (!silent) toast(state.chatsError, 'error', "Chat list unavailable");
+      return [];
+    }
+  }
+
+  function normalizeArenaChat(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const id = raw.eval_id ?? raw.id;
+    if (!id) return null;
+    const apiMode = ({ 'direct-battle': 'direct' })[raw.mode] || raw.mode;
+    return {
+      id: String(id),
+      eval_id: String(id),
+      type: raw.type === 'agentic' ? 'agentic' : 'evaluation',
+      title: String(raw.title ?? raw.name ?? "arena.ai Chat"),
+      updated_at: raw.updated_at ?? raw.modified_at ?? raw.created_at ?? null,
+      created_at: raw.created_at ?? null,
+      mode: raw.type === 'agentic' ? 'agent' : validMode(apiMode),
+      modality: validModality(raw.modality),
+      local_chat_id: raw.local_chat_id ? String(raw.local_chat_id) : null,
+      local_mode: validMode(raw.local_mode) || null,
+      message_count: Number.isFinite(Number(raw.message_count)) ? Number(raw.message_count) : null,
+      raw
+    };
+  }
+
+  async function loadArenaChats({ silent = false } = {}) {
+    if (!state.authenticated) {
+      state.cloudChats = [];
+      state.cloudChatsError = null;
+      state.cloudChatsLoading = false;
+      renderChats();
+      return [];
+    }
+    state.cloudChatsLoading = true;
+    if (!silent) { state.cloudChatsError = null; renderChats(); }
+    try {
+      const raw = await API.getArenaChats();
+      const list = Array.isArray(raw) ? raw : (Array.isArray(raw?.entries) ? raw.entries : []);
+      state.cloudChats = list.map(normalizeArenaChat).filter(Boolean);
+      state.cloudChatsError = raw?.ok === false ? errorMessage(new ApiError(raw.error || "arena.ai history is unavailable", 0, raw)) : null;
+      return state.cloudChats;
+    } catch (error) {
+      state.cloudChatsError = errorMessage(error);
+      if (!silent) toast(state.cloudChatsError, 'error', "arena.ai chats are unavailable");
+      return [];
+    } finally {
+      state.cloudChatsLoading = false;
+      renderChats();
+    }
+  }
+
+  async function openArenaChat(entry) {
+    if (!entry) return;
+    if (entry.local_chat_id) { await openChat(entry.local_chat_id); return; }
+    try {
+      const result = await API.openArenaChat(entry.eval_id || entry.id, entry.type || 'evaluation', entry.title || '');
+      if (result?.external) {
+        toast('Arena Agent chat imported.', 'info');
+        return;
+      }
+      const chatId = result?.chat_id || result?.id;
+      if (!chatId) throw new ApiError("The server did not return the ID of the imported chat.", 0, result);
+      await loadChats({ silent: true });
+      await openChat(chatId);
+      if (result.imported) toast("Chat imported from arena.ai into local history.", 'success');
+    } catch (error) {
+      const url = error?.details?.url;
+      toast(errorMessage(error), 'error', "Failed to open arena.ai chat");
+      if (url && state.demo) window.open(url, '_blank', 'noopener,noreferrer');
+    }
+  }
+
+  async function loadModels(modality = state.modality, { quiet = false, mode = state.mode, force = false } = {}) {
+    const requestId = ++state.modelsRequest;
+    const selectionProblem = selectionIssue(mode, modality);
+    if (selectionProblem || mode === 'battle' || mode === 'agent' || modality === 'video') {
+      state.models = [];
+      state.modelsMode = mode;
+      state.modelsModality = modality;
+      state.modelsLoading = false;
+      state.modelsError = selectionProblem || null;
+      state.modelsPromise = null;
+      ensureModelSelections();
+      renderModelStrip();
+      renderModelsNavCount();
+      updateComposerState();
+      return [];
+    }
+    state.modelsLoading = true;
+    if (!quiet) state.modelsError = null;
+    renderModelStrip();
+    updateComposerState();
+    const promise = (async () => {
+      try {
+        // Signed out: only the user's own provider models (Arena's catalog needs an account).
+        // Own-key mode never asks Arena; signed out there is no Arena catalog either.
+        const signedOut = ownMode() || (state.status && !state.authenticated && !state.demo);
+        // Always await: the finally block below reads `promise`, which only exists after the first await.
+        const raw = await (signedOut ? Promise.resolve([]) : API.getModels(modality, mode, force)).catch((error) => {
+          if (!byokPickerModels(mode, modality).length) throw error;
+          return [];
+        });
+        if (requestId !== state.modelsRequest) return;
+        state.models = modelArray(raw).concat(byokPickerModels(mode, modality));
+        state.modelsMode = mode;
+        state.modelsModality = modality;
+        state.modelsError = null;
+        ensureModelSelections();
+        renderModelStrip();
+        renderModelsNavCount();
+        return state.models;
+      } catch (error) {
+        if (requestId !== state.modelsRequest) return;
+        state.models = [];
+        state.modelsMode = mode;
+        state.modelsModality = modality;
+        state.modelsError = errorMessage(error);
+        state.modelAId = null;
+        state.modelBId = null;
+        renderModelStrip();
+        renderModelsNavCount();
+        if (!quiet) toast(state.modelsError, 'error', "Models unavailable");
+        return [];
+      } finally {
+        if (requestId === state.modelsRequest) {
+          state.modelsLoading = false;
+          if (state.modelsPromise === promise) state.modelsPromise = null;
+          renderModelStrip();
+          updateComposerState();
+        }
+      }
+    })();
+    state.modelsPromise = promise;
+    return promise;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Chat list                                                             */
+  /* ---------------------------------------------------------------------- */
+  function chatMatchesFilter(chat) {
+    const query = state.chatFilter.trim().toLocaleLowerCase('en');
+    return !query || String(chat.title || '').toLocaleLowerCase('en').includes(query);
+  }
+
+  function filteredChats() {
+    return state.chats.filter(chatMatchesFilter);
+  }
+
+  function dedupedArenaChats() {
+    const localIds = new Set(state.chats.map((chat) => String(chat.id)));
+    const localEvalIds = new Set(state.chats.map((chat) => String(chat.eval_id || '')).filter(Boolean));
+    return state.cloudChats.filter((entry) => {
+      if (entry.local_chat_id && localIds.has(String(entry.local_chat_id))) return false;
+      if (entry.eval_id && (localIds.has(String(entry.eval_id)) || localEvalIds.has(String(entry.eval_id)))) return false;
+      return true;
+    });
+  }
+
+  function filteredArenaChats() {
+    return dedupedArenaChats().filter(chatMatchesFilter);
+  }
+
+  function chatGroupTitle(icon, text) {
+    return el('div', { class: 'chat-group-title', role: 'presentation' }, icon ? iconEl(icon) : null, el('span', { text }));
+  }
+
+  // Sidebar groups, like Claude's: Today, Yesterday, Previous 7 days...
+  function chatDayLabel(raw) {
+    const date = new Date(raw || 0);
+    if (Number.isNaN(date.getTime()) || !raw) return "Older";
+    const start = new Date(); start.setHours(0, 0, 0, 0);
+    const days = Math.floor((start - new Date(date.getFullYear(), date.getMonth(), date.getDate())) / 864e5);
+    if (days <= 0) return "Today";
+    if (days === 1) return "Yesterday";
+    if (days < 7) return "Previous 7 days";
+    if (days < 30) return "Previous 30 days";
+    return "Older";
+  }
+
+  function chatStatusEl(chatId) {
+    // Fixed-width status slot: a spinning half-moon while the chat works,
+    // a green check when it finished and has not been opened since.
+    const slot = el('span', { class: 'chat-row-status', 'aria-hidden': 'true' });
+    if (chatIsGenerating(chatId)) {
+      slot.appendChild(el('span', { class: 'run-dot', title: 'Working…' }));
+      slot.removeAttribute('aria-hidden');
+      slot.setAttribute('role', 'status');
+      slot.setAttribute('aria-label', 'Working');
+    } else if (state.unreadDone.has(String(chatId))) {
+      slot.appendChild(el('span', { class: 'done-dot', title: 'Finished — not opened yet' }, iconEl('check')));
+      slot.removeAttribute('aria-hidden');
+      slot.setAttribute('role', 'status');
+      slot.setAttribute('aria-label', 'Finished, not opened yet');
+    }
+    return slot;
+  }
+
+  function localChatRow(chat) {
+    const active = String(state.activeChatId) === String(chat.id);
+    const running = chatIsGenerating(chat.id);
+    const unread = !running && state.unreadDone.has(String(chat.id));
+    const row = el('div', { class: `chat-row${active ? ' is-active' : ''}${running ? ' is-running' : ''}${unread ? ' is-unread' : ''}`, role: 'listitem' });
+    const metaBits = [];
+    if (chat.mode) metaBits.push(modeMeta(chat.mode).label);
+    metaBits.push(relativeTime(chat.updated_at || chat.created_at));
+    const openButton = el('button', {
+      class: 'chat-row-main chat-row-open',
+      type: 'button',
+      'data-chat-open': chat.id,
+      'aria-label': `Open chat: ${chat.title}${running ? ' (working)' : unread ? ' (finished, not opened yet)' : ''}`,
+      'aria-current': active ? 'page' : false
+    },
+      el('span', { class: 'chat-row-title', text: chat.title }),
+      el('span', { class: 'chat-row-meta', text: metaBits.filter(Boolean).join(' · ') })
+    );
+    const pinButton = el('button', {
+      class: `chat-row-pin${chat.pinned ? ' is-pinned' : ''}`, type: 'button',
+      'aria-label': chat.pinned ? `Unpin chat: ${chat.title}` : `Pin chat: ${chat.title}`,
+      title: chat.pinned ? 'Unpin chat' : 'Pin chat to top',
+      onclick: async (ev) => {
+        ev.stopPropagation();
+        const next = !chat.pinned;
+        chat.pinned = next;
+        renderChats();
+        if (!state.demo && API.pinChat) {
+          try { await API.pinChat(chat.id, next); } catch { /* revert next reload */ }
+        }
+      }
+    }, iconEl('pin'));
+    const deleteButton = el('button', {
+      class: 'chat-row-delete', type: 'button', 'data-chat-delete': chat.id,
+      'aria-label': `Delete chat: ${chat.title}`, title: "Delete chat"
+    }, iconEl('trash'));
+    row.append(chatStatusEl(chat.id), openButton, pinButton, deleteButton);
+    return row;
+  }
+
+  function arenaChatRow(entry) {
+    const localId = entry.local_chat_id || null;
+    const active = localId && String(state.activeChatId) === String(localId);
+    const row = el('div', { class: `chat-row${active ? ' is-active' : ''}`, role: 'listitem' });
+    const metaBits = [relativeTime(entry.updated_at || entry.created_at)];
+    if (entry.type === 'agentic') metaBits.push('Agent');
+    else if (entry.local_mode) metaBits.push(modeMeta(entry.local_mode).label);
+    else if (entry.mode) metaBits.push(modeMeta(entry.mode).label);
+    const attrs = {
+      class: 'chat-row-main chat-row-open',
+      type: 'button',
+      'aria-label': `${entry.type === 'agentic' ? 'Open Agent chat' : 'Import and open chat'}: ${entry.title}`,
+      'aria-current': active ? 'page' : false
+    };
+    if (localId) attrs['data-chat-open'] = localId;
+    else {
+      attrs['data-cloud-chat-open'] = entry.eval_id || entry.id;
+      attrs['data-cloud-chat-type'] = entry.type || 'evaluation';
+    }
+    metaBits.push('arena.ai');
+    const openButton = el('button', attrs,
+      el('span', { class: 'chat-row-title', text: entry.title }),
+      el('span', { class: 'chat-row-meta', text: metaBits.filter(Boolean).join(' · ') }));
+    const deleteButton = el('button', {
+      class: 'chat-row-delete', type: 'button',
+      'data-cloud-chat-delete': entry.eval_id || entry.id || '',
+      'aria-label': `Delete chat on Arena: ${entry.title}`, title: "Delete (archive on Arena)"
+    }, iconEl('trash'));
+    row.append(chatStatusEl(localId), openButton, deleteButton);
+    return row;
+  }
+
+  function renderChats() {
+    const listNode = els.chatList;
+    if (!listNode) return;
+    const filtered = filteredChats();
+    const cloudFiltered = filteredArenaChats();
+    const totalVisibleKinds = state.chats.length + dedupedArenaChats().length;
+    renderRailChats();
+    if (els.chatCount) els.chatCount.textContent = totalVisibleKinds ? String(totalVisibleKinds) : '';
+    listNode.setAttribute('aria-busy', String(state.chatsLoading || state.cloudChatsLoading));
+    clear(listNode);
+
+    if (state.chatsLoading && !state.chats.length) {
+      const skeleton = el('div', { class: 'sidebar-skeleton', 'aria-label': "Loading local chats" });
+      for (let index = 0; index < 3; index += 1) skeleton.appendChild(el('span', { class: `skeleton-line${index === 1 ? ' short' : ''}` }));
+      listNode.appendChild(skeleton);
+    } else if (state.chatsError) {
+      listNode.appendChild(el('div', { class: 'sidebar-empty sidebar-error' },
+        el('strong', { text: state.serverError ? "Server unavailable" : "Failed to load local chats" }),
+        el('span', { class: 'inline-error', text: state.chatsError }),
+        el('button', { class: 'button button-small button-quiet', type: 'button', 'data-action': state.serverError ? 'retry-connection' : 'retry-chats' },
+          iconEl('refresh'), el('span', { text: "Retry" }))
+      ));
+    } else if (!filtered.length) {
+      listNode.appendChild(el('div', { class: 'chat-group-note', text: state.chatFilter
+        ? "There is nothing in the local history for this request."
+        : "No local chats yet. Create the first dialogue — it will appear here." }));
+    } else {
+      const groupBy = (() => { try { return localStorage.getItem('ap-chat-group') || 'date'; } catch { return 'date'; } })();
+      const toggleRow = el('div', { class: 'chat-group-toggle', role: 'group', 'aria-label': 'Group chats' },
+        el('button', {
+          class: `chat-group-btn${groupBy === 'date' ? ' is-active' : ''}`, type: 'button',
+          onclick: () => { try { localStorage.setItem('ap-chat-group', 'date'); } catch {} renderChats(); }
+        }, el('span', { text: 'Recent' })),
+        el('button', {
+          class: `chat-group-btn${groupBy === 'folder' ? ' is-active' : ''}`, type: 'button',
+          onclick: () => { try { localStorage.setItem('ap-chat-group', 'folder'); } catch {} renderChats(); }
+        }, el('span', { text: 'Folders' }))
+      );
+      listNode.appendChild(toggleRow);
+
+      const pinned = filtered.filter((c) => c.pinned);
+      const rest = filtered.filter((c) => !c.pinned);
+      const appendChat = (chat) => {
+        listNode.appendChild(localChatRow(chat));
+        const kids = Array.isArray(chat.children) ? chat.children : [];
+        if (kids.length && !state.chatFilter) {
+          const wrap = el('div', { class: 'chat-children' });
+          kids.forEach((kid) => wrap.appendChild(localChatRow(kid)));
+          listNode.appendChild(wrap);
+        }
+      };
+
+      if (pinned.length) {
+        listNode.appendChild(chatGroupTitle('pin', 'Pinned'));
+        pinned.forEach(appendChat);
+      }
+
+      if (groupBy === 'folder') {
+        const byFolder = new Map();
+        rest.forEach((chat) => {
+          const ws = chat.raw && chat.raw.workspace ? baseName(chat.raw.workspace) : 'No folder';
+          if (!byFolder.has(ws)) byFolder.set(ws, []);
+          byFolder.get(ws).push(chat);
+        });
+        byFolder.forEach((group, folderName) => {
+          listNode.appendChild(chatGroupTitle('folder', folderName));
+          group.forEach(appendChat);
+        });
+      } else {
+        let lastDay = '';
+        rest.forEach((chat) => {
+          const day = chatDayLabel(chat.updated_at || chat.created_at);
+          if (day !== lastDay) { listNode.appendChild(chatGroupTitle(null, day)); lastDay = day; }
+          appendChat(chat);
+        });
+      }
+    }
+
+    if (state.chatFilter.trim().length >= 2 && Array.isArray(state.searchResults) && state.searchResults.length) {
+      listNode.appendChild(chatGroupTitle('search', "In messages"));
+      state.searchResults.slice(0, 20).forEach((hit) => {
+        const row = el('button', { class: 'search-hit', type: 'button', title: hit.title || '' },
+          el('span', { class: 'search-hit-title', text: hit.title || 'Chat' }),
+          el('span', { class: 'search-hit-snippet', text: hit.snippet || '' }));
+        row.addEventListener('click', () => { void openChatAtMessage(hit.chat_id, hit.msg_index); });
+        listNode.appendChild(row);
+      });
+    }
+
+    // Own-key mode and arena.ai never mix: no arena.ai history here.
+    if (ownMode()) { listNode.setAttribute('aria-busy', 'false'); return; }
+    listNode.appendChild(chatGroupTitle('cloud', "Only on arena.ai"));
+    if (!state.authenticated) {
+      listNode.appendChild(el('div', { class: 'chat-group-note', text: "Log in to Arena to see the account chats from the website. Local dialogues above are available without logging in." }));
+    } else if (state.cloudChatsLoading || /still loading|waiting for a check/i.test(String(state.cloudChatsError || ''))) {
+      // The arena.ai session is still starting: a loading line, not an error.
+      // watchEngineUntilReady() reloads the list the moment it is ready.
+      listNode.appendChild(el('div', { class: 'chat-group-note' },
+        el('span', { class: 'mini-spinner', 'aria-hidden': 'true' }),
+        el('span', { text: " Loading arena.ai history…" })));
+    } else if (state.cloudChatsError) {
+      listNode.appendChild(el('div', { class: 'sidebar-empty sidebar-error' },
+        el('strong', { text: "arena.ai history is unavailable" }),
+        el('span', { class: 'inline-error', text: state.cloudChatsError }),
+        el('button', { class: 'button button-small button-quiet', type: 'button', 'data-action': 'retry-arena-chats' },
+          iconEl('refresh'), el('span', { text: "Retry" }))
+      ));
+    } else if (!cloudFiltered.length) {
+      listNode.appendChild(el('div', { class: 'chat-group-note', text: state.chatFilter
+        ? "Nothing found on arena.ai for this request in the last 50 chats."
+        : "There are no new chats only on arena.ai. Already imported ones are shown in the local list above." }));
+    } else {
+      cloudFiltered.forEach((entry) => listNode.appendChild(arenaChatRow(entry)));
+    }
+  }
+
+
+  function setChatSearchVisible(visible) {
+    if (!els.chatSearchWrap) return;
+    if (!visible) {
+      state.chatFilter = '';
+      if (els.chatSearch) els.chatSearch.value = '';
+      els.chatSearchWrap.hidden = true;
+      els.clearChatSearch.hidden = true;
+      renderChats();
+      return;
+    }
+    els.chatSearchWrap.hidden = false;
+    openMobileSidebar();
+    const body = $('#recentsBody');
+    if (body) body.hidden = false;
+    els.recentsToggle?.setAttribute('aria-expanded', 'true');
+    window.setTimeout(() => els.chatSearch?.focus(), 20);
+    els.clearChatSearch.hidden = !state.chatFilter;
+  }
+
+  function openMobileSidebar() {
+    document.body.classList.add('mobile-sidebar-open');
+    els.app?.classList.add('mobile-sidebar-open');
+    if (els.sidebarScrim) els.sidebarScrim.hidden = false;
+    els.mobileMenuBtn?.setAttribute('aria-expanded', 'true');
+  }
+
+  function closeMobileSidebar() {
+    document.body.classList.remove('mobile-sidebar-open');
+    els.app?.classList.remove('mobile-sidebar-open');
+    if (els.sidebarScrim) els.sidebarScrim.hidden = true;
+    els.mobileMenuBtn?.setAttribute('aria-expanded', 'false');
+  }
+
+  function setSidebarCollapsed(collapsed) {
+    state.sidebarCollapsed = Boolean(collapsed);
+    // "Collapsed" now means the chat tabs row is hidden; the full list is the drawer.
+    els.app?.classList.toggle('sidebar-collapsed', state.sidebarCollapsed);
+    els.collapseSidebar?.setAttribute('aria-expanded', String(!state.sidebarCollapsed));
+    const railLabel = state.sidebarCollapsed ? "Show the sidebar (Ctrl+B)" : "Hide the sidebar (Ctrl+B)";
+    els.collapseSidebar?.setAttribute('aria-label', railLabel);
+    if (els.collapseSidebar) els.collapseSidebar.title = railLabel;
+    try { localStorage.setItem('arenaPersonal.sidebarCollapsed.v5', state.sidebarCollapsed ? '1' : '0'); } catch { /* storage unavailable */ }
+  }
+
+  function focusComposer() {
+    if (!els.prompt) return;
+    els.prompt.focus();
+    try { els.prompt.setSelectionRange(els.prompt.value.length, els.prompt.value.length); } catch { /* noop */ }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Chat rendering                                                        */
+  // ═══ 07-render.js ═══
+  /* ---------------------------------------------------------------------- */
+  function currentViewTitle() {
+    if (state.view === 'chat') return state.activeChatTitle || "Conversation";
+    return "Home";
+  }
+
+  function updateTopbarTitle() {
+    if (els.app?.dataset.page) return; // a page (Settings, Connectors) keeps its own title
+    if (els.topbarTitle) els.topbarTitle.textContent = currentViewTitle();
+    els.app?.setAttribute('data-view', state.view);
+    if (els.crumbTitle) els.crumbTitle.textContent = currentViewTitle();
+    document.title = `${state.demo ? "Demo · " : ''}${state.view === 'chat' ? `${truncate(state.activeChatTitle || "Conversation", 32)} — ` : ''}Arena Desktop`;
+  }
+
+  function setView(view, { focus = false } = {}) {
+    closePage();
+    state.view = view === 'chat' ? 'chat' : 'welcome';
+    if (els.welcomeView) els.welcomeView.hidden = state.view !== 'welcome';
+    if (els.chatView) els.chatView.hidden = state.view !== 'chat';
+    const mainArea = els.mainArea || document.querySelector('.main-area');
+    if (mainArea) mainArea.classList.toggle('is-welcome', state.view === 'welcome');
+    // One composer, two homes: centered on the welcome screen (like
+    // arena.ai's home page), docked at the bottom inside a chat.
+    const shell = els.composerShell || document.querySelector('.composer-shell');
+    if (shell) {
+      if (state.view === 'welcome' && els.welcomeComposerSlot && shell.parentNode !== els.welcomeComposerSlot) {
+        els.welcomeComposerSlot.appendChild(shell);
+      } else if (state.view === 'chat' && mainArea && shell.parentNode !== mainArea) {
+        mainArea.appendChild(shell);
+      }
+    }
+    updateTopbarTitle();
+    if (focus) {
+      window.setTimeout(() => {
+        if (!els.content) return;
+        if (state.view === 'welcome') els.content.scrollTop = 0;
+        else els.content.scrollTop = els.content.scrollHeight;
+      }, 0);
+    }
+  }
+
+  function renderChatHead() {
+    if (!els.chatTitle) return;
+    const meta = modeMeta(state.mode);
+    const modality = modalityMeta(state.modality);
+    els.chatTitle.textContent = state.activeChatTitle || "Conversation";
+    if (els.chatEyebrow) els.chatEyebrow.textContent = meta.label;
+    clear(els.chatMeta);
+    els.chatMeta.append(
+      el('span', { class: 'meta-chip' }, iconEl('git-branch'), el('span', { text: meta.label })),
+      el('span', { class: 'meta-chip' }, iconEl(modality.icon), el('span', { text: modality.label }))
+    );
+    if (state.mode === 'agent') {
+      els.chatMeta.append(el('span', { class: 'meta-chip' }, iconEl('spark'), el('span', { text: "Automatic model selection" })));
+    } else if (state.mode !== 'battle') {
+      const name = currentModelA()?.name || "No model selected";
+      els.chatMeta.append(el('span', { class: 'meta-chip' }, iconEl('spark'), el('span', { text: name })));
+      if (twoModels()) {
+        els.chatMeta.append(el('span', { class: 'meta-chip' }, iconEl('spark'), el('span', { text: currentModelB()?.name || "Model B not selected" })));
+      }
+    } else {
+      els.chatMeta.append(el('span', { class: 'meta-chip' }, iconEl('spark'), el('span', { text: "Opponents are selected by the server" })));
+    }
+    if (state.workspace) {
+      els.chatMeta.append(el('span', { class: 'meta-chip' }, iconEl('folder'), el('span', { text: workspaceName() })));
+    }
+    if (state.activeChatId && state.messages.length) {
+      const activeSummary = state.chats.find((chat) => String(chat.id) === String(state.activeChatId));
+      const linked = Boolean(state.activeChatEvalId || activeSummary?.eval_id);
+      if (linked) {
+        const refreshing = String(state.refreshingChatId || '') === String(state.activeChatId);
+        const generating = chatIsGenerating(state.activeChatId);
+        const refresh = el('button', {
+          class: 'meta-chip meta-chip-btn', type: 'button', disabled: refreshing || generating,
+          title: generating ? 'Refresh is available when this answer finishes'
+            : 'Download newer turns from arena.ai into this chat',
+          'aria-label': 'Refresh this chat from arena.ai'
+        }, iconEl('refresh'), el('span', { text: refreshing ? 'Refreshing…' : 'Refresh from Arena' }));
+      refresh.setAttribute('aria-label', 'Refresh this chat from arena.ai');
+      refresh.setAttribute('data-tip', refreshing ? 'Refreshing…' : 'Refresh from arena.ai');
+        refresh.addEventListener('click', () => { void refreshActiveChat(); });
+        els.chatMeta.appendChild(refresh);
+      }
+      const exp = el('button', { class: 'meta-chip meta-chip-btn', type: 'button', 'aria-label': 'Download this chat as Markdown', 'data-tip': 'Export as Markdown' },
+        iconEl('download'), el('span', { text: 'Export .md' }));
+      exp.addEventListener('click', () => exportChatMd());
+      els.chatMeta.appendChild(exp);
+    }
+  }
+
+  function renderChallenge() {
+    if (!els.challengeSlot) return;
+    clear(els.challengeSlot);
+    if (!state.challenge) {
+      els.challengeSlot.hidden = true;
+      return;
+    }
+    const raw = state.challenge;
+    const message = typeof raw === 'string' ? raw : String(raw.message ?? raw.title ?? "The server reports a manual login check.");
+    const card = el('div', { class: 'challenge-card', role: 'status' },
+      el('h3', {}, iconEl('shield-alert'), el('span', { text: "Login verification required" })),
+      el('p', { text: `${message} Open a separate arena.ai window and complete the check manually. Automatic bypass is not performed.` }),
+      el('button', { class: 'button button-small', type: 'button', 'data-action': 'engine-show' }, iconEl('panel-right'), el('span', { text: "Open window" })),
+      el('button', { class: 'button button-small button-quiet', type: 'button', 'data-action': 'settings-connection' }, el('span', { text: "Login status" }))
+    );
+    els.challengeSlot.appendChild(card);
+    els.challengeSlot.hidden = false;
+  }
+
+  let challengeModal = null;
+
+  function showChallengeModal() {
+    if (challengeModal) return;
+    const content = el('div', {},
+      el('p', { class: 'modal-note', text: 'Arena paused this message for a quick human check. The arena.ai window with the checkbox was brought to the front: tick the box there (solve the pictures if any) and your message is resent automatically. Nothing is sent until you finish.' }));
+    challengeModal = mountModal({
+      title: 'Human check needed',
+      subtitle: 'arena.ai verification',
+      size: 'small',
+      content,
+      actions: [
+        { label: 'Later', variant: 'quiet', onClick: () => {} },
+        {
+          label: 'Show the check window', variant: 'primary', icon: 'panel-right', autofocus: true,
+          onClick: () => { void showEngine(); }
+        }
+      ],
+      onClose: () => { challengeModal = null; }
+    });
+  }
+
+  function closeChallengeModal() {
+    if (!challengeModal) return;
+    const modal = challengeModal;
+    challengeModal = null;
+    modal.close();
+  }
+
+  // --- Composer QoL (v5.1.6): per-chat drafts, message queue, done sound ---
+  const DRAFTS_KEY = 'arena-drafts-v1';
+  const composerDrafts = (() => {
+    try { return new Map(Object.entries(JSON.parse(localStorage.getItem(DRAFTS_KEY) || '{}'))); }
+    catch { return new Map(); }
+  })();
+
+  function draftKey() { return state.activeChatId ? String(state.activeChatId) : '__home__'; }
+
+  function persistDrafts() {
+    try {
+      const entries = [...composerDrafts.entries()].filter(([, value]) => value).slice(-60);
+      localStorage.setItem(DRAFTS_KEY, JSON.stringify(Object.fromEntries(entries)));
+    } catch { /* storage unavailable */ }
+  }
+
+  function saveComposerDraft() {
+    if (!els.prompt) return;
+    const value = els.prompt.value;
+    if (value) composerDrafts.set(draftKey(), value);
+    else composerDrafts.delete(draftKey());
+    persistDrafts();
+  }
+
+  function restoreComposerDraft() {
+    if (!els.prompt) return;
+    els.prompt.value = composerDrafts.get(draftKey()) || '';
+    state.draft = els.prompt.value;
+    try { resizePrompt(); } catch { /* autosize unavailable */ }
+    updateComposerState();
+    renderQueuedBar();
+  }
+
+  const queuedMessages = new Map(); // chatId -> Array<string> to send sequentially when idle
+
+  function getQueuedList(chatId) {
+    const key = chatId ? String(chatId) : null;
+    if (!key) return [];
+    const cur = queuedMessages.get(key);
+    if (!cur) return [];
+    return Array.isArray(cur) ? cur : [String(cur)];
+  }
+
+  function enqueueMessage(chatId, text) {
+    const key = chatId ? String(chatId) : null;
+    const clean = String(text || '').trim();
+    if (!key || !clean) return 0;
+    const list = getQueuedList(key).slice();
+    list.push(clean);
+    queuedMessages.set(key, list);
+    renderQueuedBar();
+    return list.length;
+  }
+
+  function renderQueuedBar() {
+    const shell = els.composerShell;
+    if (!shell) return;
+    const key = state.activeChatId ? String(state.activeChatId) : null;
+    const list = key ? getQueuedList(key) : [];
+    let bar = document.getElementById('queuedBar');
+    if (!list.length) { bar?.remove(); return; }
+    if (!bar) {
+      bar = el('div', { class: 'queued-bar', id: 'queuedBar' });
+      (els.composerCard || shell).before(bar);
+    }
+    const stamp = `${key}:${list.length}:${list.map((s) => s.slice(0, 16)).join('|')}`;
+    if (bar.dataset.stamp === stamp) return;
+    bar.dataset.stamp = stamp;
+    clear(bar);
+    const rows = el('div', { class: 'queued-bar-list' });
+    list.forEach((txt, idx) => {
+      rows.appendChild(el('div', { class: 'queued-bar-item' },
+        iconEl('clock'),
+        el('span', { class: 'queued-bar-badge', text: `#${idx + 1}` }),
+        el('span', {
+          class: 'queued-bar-text',
+          text: truncate(txt, 84),
+          title: 'Sends automatically when the current answer finishes.'
+        }),
+        el('button', {
+          class: 'icon-button tiny', type: 'button', title: 'Remove from queue', 'aria-label': 'Remove queued message',
+          onclick: () => {
+            const next = getQueuedList(key).filter((_, i) => i !== idx);
+            if (next.length) queuedMessages.set(key, next); else queuedMessages.delete(key);
+            renderQueuedBar();
+            focusComposer();
+          }
+        }, iconEl('x'))));
+    });
+    bar.appendChild(rows);
+    if (list.length > 1) {
+      bar.appendChild(el('button', {
+        class: 'button button-small button-quiet queued-clear-all', type: 'button',
+        onclick: () => { queuedMessages.delete(key); renderQueuedBar(); focusComposer(); }
+      }, el('span', { text: 'Clear all' })));
+    }
+  }
+
+  function flushQueuedMessage(chatId) {
+    const key = chatId ? String(chatId) : null;
+    if (!key || String(state.activeChatId) !== key) return;
+    const list = getQueuedList(key);
+    if (!list.length || chatIsGenerating(key) || state.starting || state.historyLoading) return;
+    const [nextText, ...rest] = list;
+    if (rest.length) queuedMessages.set(key, rest); else queuedMessages.delete(key);
+    renderQueuedBar();
+    // Gentle spacing on arena.ai so consecutive queued messages avoid tripping rate limits.
+    const delayMs = ownMode() ? 120 : 850;
+    window.setTimeout(() => {
+      if (String(state.activeChatId) !== key || chatIsGenerating(key) || state.starting) return;
+      if (els.prompt) els.prompt.value = nextText;
+      void sendMessage();
+    }, delayMs);
+  }
+
+  let doneAudio = null;
+
+  function primeDoneAudio() {
+    if (doneAudio) { if (doneAudio.state === 'suspended') void doneAudio.resume(); return; }
+    try { doneAudio = new (window.AudioContext || window.webkitAudioContext)(); } catch { doneAudio = null; }
+  }
+
+  // A chat finished. If you're looking at the window, the sidebar dot is
+  // enough. If not: the taskbar button flashes, the title shows a mark, and
+  // (unless sounds are off) a short, quiet sound plays.
+  // Code and Agent replies can finish in several rounds (continue, compact,
+  // auto-retry), so wait until nothing is generating anywhere, then tell the
+  // person once: Windows notification, taskbar flash, title mark, sound.
+  let _doneTimer = 0;
+  let _lastDoneAt = 0;
+  function maybePlayDoneSound(generation, { wasStopped = false } = {}) {
+    if (!generation?.done || wasStopped || generation.hadError) return;
+    const title = state.chats.find((c) => String(c.id) === String(generation.chatId))?.title || 'Arena Desktop';
+    clearTimeout(_doneTimer);
+    _doneTimer = setTimeout(() => {
+      const busy = state.generating || (state.chats || []).some((c) => chatIsGenerating(c.id));
+      if (busy || (document.hasFocus() && !document.hidden)) return;
+      if (Date.now() - _lastDoneAt < 15000) return;
+      _lastDoneAt = Date.now();
+      markTitleDone();
+      try { void window.pywebview?.api?.flash_taskbar?.(); } catch { /* browser build */ }
+      void API.request('/api/notify', { method: 'POST', body: { title, text: 'Finished. Open Arena Desktop to read the answer.' } }).catch(() => undefined);
+      const style = soundStyle();
+      if (style === 'off') return;
+      if (!doneAudio) primeDoneAudio();
+      if (doneAudio) playDoneSound(doneAudio, style);
+    }, 2500);
+  }
+
+  function soundStyle() {
+    if (state.appSettings?.notify_sound === false) return 'off';
+    const style = state.appSettings?.notify_sound_style;
+    return ['chime', 'bell', 'pop', 'off'].includes(style) ? style : 'subtle';
+  }
+
+  let _titleMarked = false;
+  function markTitleDone() {
+    if (_titleMarked) return;
+    _titleMarked = true;
+    document.title = `● ${document.title}`;
+    window.addEventListener('focus', () => {
+      _titleMarked = false;
+      document.title = document.title.replace(/^● /, '');
+    }, { once: true });
+  }
+
+  // "subtle": warm marimba tap; "chime": gentle ascending fifth; "bell": soft glassy triad; "pop": crisp water-drop ping.
+  function playDoneSound(ctx, style = 'subtle') {
+    try {
+      if (ctx.state === 'suspended') void ctx.resume();
+      const volume = Math.min(1, Math.max(0, Number(state.appSettings?.notify_volume ?? 0.6)));
+      if (!volume) return;
+      const t = ctx.currentTime + 0.02;
+      const master = ctx.createGain();
+      const gainMap = { chime: 0.2, bell: 0.18, pop: 0.24, subtle: 0.26 };
+      master.gain.value = (gainMap[style] ?? 0.26) * volume;
+      const tone = ctx.createBiquadFilter();
+      tone.type = 'lowpass';
+      tone.frequency.value = style === 'bell' ? 3800 : style === 'chime' ? 3000 : style === 'pop' ? 2400 : 1600;
+      master.connect(tone);
+      tone.connect(ctx.destination);
+      const noteMap = {
+        chime: [[587.3, 0, 0.55], [880.0, 0.11, 0.75]],
+        bell: [[523.25, 0, 0.5], [659.25, 0.08, 0.6], [783.99, 0.16, 0.85]],
+        pop: [[440.0, 0, 0.11], [660.0, 0.04, 0.14]],
+        subtle: [[440.0, 0, 0.15]]
+      };
+      const notes = noteMap[style] || noteMap.subtle;
+      notes.forEach(([freq, offset, tail]) => {
+        [[1, 1], [2.0, 0.1]].forEach(([ratio, level]) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = freq * ratio;
+          const start = t + offset;
+          gain.gain.setValueAtTime(0.0001, start);
+          gain.gain.exponentialRampToValueAtTime(level, start + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0001, start + tail * (ratio > 1 ? 0.45 : 1));
+          osc.connect(gain);
+          gain.connect(master);
+          osc.start(start);
+          osc.stop(start + tail + 0.05);
+        });
+      });
+    } catch { /* audio unavailable */ }
+  }
+
+  // --- Find in chat (Ctrl+F): WebView2 has no built-in page find ---
+  let findHits = [];
+  let findIndex = -1;
+
+  function clearFindHighlights() {
+    document.querySelectorAll('#messageList mark.find-hit').forEach((mark) => {
+      mark.replaceWith(document.createTextNode(mark.textContent));
+    });
+    els.messageList?.normalize();
+    findHits = [];
+    findIndex = -1;
+  }
+
+  function runFind(query) {
+    clearFindHighlights();
+    const counter = document.querySelector('#findBar .find-counter');
+    const needle = String(query || '').trim().toLocaleLowerCase('en');
+    if (!needle || !els.messageList) { if (counter) counter.textContent = ''; return; }
+    const walker = document.createTreeWalker(els.messageList, NodeFilter.SHOW_TEXT, {
+      acceptNode(node) {
+        if (!node.nodeValue || !node.nodeValue.toLocaleLowerCase('en').includes(needle)) return NodeFilter.FILTER_REJECT;
+        const parent = node.parentElement;
+        if (!parent || parent.closest('script,style,mark,button')) return NodeFilter.FILTER_REJECT;
+        return NodeFilter.FILTER_ACCEPT;
+      }
+    });
+    const targets = [];
+    while (walker.nextNode()) targets.push(walker.currentNode);
+    for (const node of targets) {
+      const text = node.nodeValue;
+      const lower = text.toLocaleLowerCase('en');
+      const frag = document.createDocumentFragment();
+      let at = 0;
+      let hit = lower.indexOf(needle, at);
+      while (hit !== -1) {
+        if (hit > at) frag.appendChild(document.createTextNode(text.slice(at, hit)));
+        const mark = document.createElement('mark');
+        mark.className = 'find-hit';
+        mark.textContent = text.slice(hit, hit + needle.length);
+        frag.appendChild(mark);
+        findHits.push(mark);
+        at = hit + needle.length;
+        hit = lower.indexOf(needle, at);
+      }
+      if (at < text.length) frag.appendChild(document.createTextNode(text.slice(at)));
+      node.replaceWith(frag);
+    }
+    if (counter) counter.textContent = findHits.length ? `${findHits.length} found` : 'No matches';
+    if (findHits.length) stepFind(1, true);
+  }
+
+  function stepFind(direction, fresh = false) {
+    findHits = findHits.filter((mark) => mark.isConnected);
+    if (!findHits.length) return;
+    findIndex = fresh ? 0 : (findIndex + direction + findHits.length) % findHits.length;
+    findHits.forEach((mark, i) => mark.classList.toggle('find-hit-current', i === findIndex));
+    findHits[findIndex].scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const counter = document.querySelector('#findBar .find-counter');
+    if (counter) counter.textContent = `${findIndex + 1}/${findHits.length}`;
+  }
+
+  function closeFindBar() {
+    clearFindHighlights();
+    document.getElementById('findBar')?.remove();
+    focusComposer();
+  }
+
+  function toggleFindBar() {
+    let bar = document.getElementById('findBar');
+    if (bar) { closeFindBar(); return; }
+    const input = el('input', { type: 'search', class: 'find-input', placeholder: 'Find in this chat', 'aria-label': 'Find in this chat' });
+    input.addEventListener('input', () => runFind(input.value));
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); stepFind(event.shiftKey ? -1 : 1); }
+      if (event.key === 'Escape') { event.preventDefault(); closeFindBar(); }
+    });
+    bar = el('div', { class: 'find-bar', id: 'findBar' },
+      iconEl('search'), input,
+      el('span', { class: 'find-counter', text: '' }),
+      el('button', { class: 'icon-button tiny', type: 'button', 'aria-label': 'Previous match', style: { transform: 'rotate(180deg)' }, onclick: () => stepFind(-1) }, iconEl('chevron-down')),
+      el('button', { class: 'icon-button tiny', type: 'button', 'aria-label': 'Next match', onclick: () => stepFind(1) }, iconEl('chevron-down')),
+      el('button', { class: 'icon-button tiny', type: 'button', 'aria-label': 'Close find', onclick: () => closeFindBar() }, iconEl('x')));
+    document.body.appendChild(bar);
+    input.focus();
+  }
+
+  function userAttachmentsNode(message) {
+    const items = normalizeUserAttachments(message?.attachments || message?.experimental_attachments);
+    // Live turns carry local previews for freshly attached images.
+    const live = Array.isArray(message?.attachments) ? message.attachments : [];
+    if (!items.length && !live.length) return null;
+    const wrap = el('div', { class: 'user-attachments' });
+    const shown = live.length ? live : items;
+    shown.forEach((item) => {
+      const name = String(item.name || item.filename || 'File');
+      const media = String(item.contentType || item.mediaType || '');
+      const src = item.previewUrl || (media.startsWith('image/') ? safeUrl(item.url, { image: true }) : null);
+      if (src) {
+        wrap.appendChild(el('img', { class: 'user-attachment-image', src, alt: name, title: name, loading: 'lazy' }));
+        return;
+      }
+      const href = item.url && /^https?:\/\//.test(item.url) ? safeUrl(item.url) : null;
+      const chip = el(href ? 'a' : 'span', {
+        class: 'user-attachment-chip',
+        ...(href ? { href, target: '_blank', rel: 'noopener noreferrer' } : {})
+      }, iconEl(media === 'application/pdf' ? 'file-text' : 'file'),
+        el('span', { text: name }),
+        item.size ? el('span', { class: 'user-attachment-size', text: formatBytes(item.size) }) : null);
+      wrap.appendChild(chip);
+    });
+    return wrap;
+  }
+
+  function userMessageNode(message) {
+    const createdAt = message?.created_at || message?.createdAt || message?.timestamp;
+    return el('article', { class: 'message message-user' },
+      el('div', { class: 'user-bubble' },
+        el('div', { class: 'user-meta' },
+          el('span', { text: "You" }),
+          createdAt ? el('time', { text: formatClock(createdAt), datetime: String(createdAt) }) : null
+        ),
+        userAttachmentsNode(message),
+        el('div', { class: 'user-text', text: textValue(message?.content ?? message?.text ?? message?.message ?? '') })
+      )
+    );
+  }
+
+  function renderSources(lane) {
+    if (!Array.isArray(lane.sources) || !lane.sources.length) return null;
+    const sourceNodes = lane.sources.map((source, index) => {
+      const content = el('span', { class: 'source-copy' },
+        el('span', { class: 'source-title', text: source.title || source.domain || "Source" }),
+        source.url ? el('span', { class: 'source-url', text: source.domain || source.url }) : null
+      );
+      const indexEl = el('span', { class: 'source-index', text: String(index + 1) });
+      if (source.url) {
+        return el('a', {
+          class: 'source-card', href: source.url, target: '_blank', rel: 'noopener noreferrer',
+          title: source.url
+        }, indexEl, content, iconEl('external'));
+      }
+      return el('div', { class: 'source-card' }, indexEl, content);
+    });
+    return el('div', { class: 'sources' },
+      el('div', { class: 'sources-title' }, iconEl('search'), el('span', { text: lane.demo ? "Sources · demo" : "Sources" })),
+      el('div', { class: 'source-list' }, sourceNodes)
+    );
+  }
+
+  function renderMedia(lane) {
+    if (!Array.isArray(lane.media) || !lane.media.length) return null;
+    const cards = lane.media.map((media) => {
+      const mediaUrl = media.url || media.poster || '';
+      const isImageCard = media.kind !== 'audio' && media.kind !== 'video' && Boolean(media.url);
+      const actions = el('span', { class: 'media-actions' },
+        isImageCard ? el('button', {
+          class: 'media-save media-save-fmt', type: 'button',
+          'data-save-media': mediaUrl, 'data-save-format': 'png',
+          'aria-label': `Save as PNG: ${media.title}`,
+          title: 'Save as PNG (ready for WhatsApp & Instagram)'
+        }, el('span', { text: 'PNG' })) : null,
+        el('button', {
+          class: 'media-save', type: 'button', 'data-save-media': mediaUrl,
+          'aria-label': `Save media: ${media.title}`, title: "Save original file"
+        }, iconEl('download'))
+      );
+      const caption = el('div', { class: 'media-caption' },
+        el('span', { class: 'media-title', title: media.title, text: media.title }),
+        actions
+      );
+      let frame;
+      if (media.kind === 'audio' && media.url) {
+        frame = el('div', { class: 'media-frame is-audio' },
+          el('audio', { controls: true, preload: 'metadata', src: media.url, 'aria-label': media.alt }));
+      } else if (media.kind === 'video' && media.url) {
+        const video = el('video', {
+          controls: true, preload: 'metadata', poster: media.poster || false,
+          'aria-label': media.alt
+        }, el('source', { src: media.url }));
+        frame = el('div', { class: 'media-frame' }, video);
+      } else if (media.kind === 'video') {
+        frame = el('div', { class: 'media-frame is-placeholder' }, iconEl('video'), el('span', { class: 'media-video-badge' }, iconEl('play'), el('span', { text: "Video · event" })));
+      } else if (media.url) {
+        frame = el('div', { class: 'media-frame' }, el('img', { src: media.url, alt: media.alt, loading: 'lazy', referrerpolicy: 'no-referrer' }));
+      } else {
+        frame = el('div', { class: 'media-frame is-placeholder' }, iconEl('image'));
+      }
+      return el('figure', { class: 'media-card' }, frame, caption);
+    });
+    return el('div', { class: 'media-grid' }, cards);
+  }
+
+  function activityStatus(status) {
+    const value = String(status || '').toLowerCase();
+    if (['ok', 'done', 'success', 'complete', 'completed', 'ready', 'idle'].includes(value)) return { label: "Done", cls: 'is-ok' };
+    if (['error', 'failed', 'denied', 'cancelled'].includes(value)
+      || /^(denied|blocked|cancel|error|fail|stopped)/.test(value)) return { label: "Error", cls: 'is-err' };
+    if (['pending', 'waiting', 'permission'].includes(value)) return { label: "Waiting", cls: 'is-wait' };
+    return { label: status || "In progress", cls: '' };
+  }
+
+  function renderDiffCard(activity) {
+    const raw = activity.raw || {};
+    const adds = raw.add || 0;
+    const dels = raw.del || 0;
+    const verb = raw.verb || 'Edited';
+    const path = raw.path || activity.path || '';
+    const hasError = Boolean(raw.error);
+    const pending = Boolean(raw.pending);
+    const name = verb === 'Deleted' ? 'Delete' : verb === 'Created' || verb === 'Writing' ? 'Write' : 'Update';
+    const stateCls = hasError ? 'is-err' : (pending || !activityStatus(activity.status).cls) ? 'is-run' : 'is-ok';
+    const row = el('div', { class: `tool-row ${stateCls}`, 'data-activity-id': activity.id },
+      el('div', { class: 'tool-head', title: path },
+        el('span', { class: 'tool-dot', 'aria-hidden': 'true' }),
+        el('span', { class: 'tool-name', text: name }),
+        el('span', { class: 'tool-arg' }, el('span', { class: 'tool-paren', text: '(' }),
+          el('span', { class: 'tool-arg-text', text: path }), el('span', { class: 'tool-paren', text: ')' }))));
+    let summary;
+    if (hasError) summary = String(raw.error);
+    else if (verb === 'Deleted') summary = 'Deleted';
+    else if (pending) summary = verb === 'Writing' ? 'Writing…' : 'Editing…';
+    else if (verb === 'Created') summary = `Wrote ${plural(adds, 'line')}`;
+    else summary = `Added ${plural(adds, 'line')}, removed ${plural(dels, 'line')}`;
+    const content = el('div', { class: 'tool-content' }, el('div', { class: `tool-summary${hasError ? ' is-err' : ''}`, text: summary }));
+    const expanded = expandedActivities.has(activity.id);
+    const diffBox = raw.diff && !pending ? renderDiffLines(raw.diff, expanded ? 400 : 8) : null;
+    if (diffBox) {
+      content.appendChild(diffBox);
+      if (!expanded && String(raw.diff).split('\n').length > 12) {
+        content.appendChild(el('button', { class: 'tool-more tool-toggle', type: 'button', 'data-tool-toggle': activity.id, text: '… (click to expand)' }));
+      } else if (expanded) {
+        content.appendChild(el('button', { class: 'tool-more tool-toggle', type: 'button', 'data-tool-toggle': activity.id, text: 'Collapse' }));
+      }
+    }
+    row.appendChild(el('div', { class: 'tool-body' }, el('span', { class: 'tool-elbow', 'aria-hidden': 'true', text: '└' }), content));
+    return row;
+  }
+
+  const _livePreviewFrames = new Map();
+
+  function renderFilePreview(filePath) {
+    const fileName = filePath.split('/').pop() || filePath;
+    const ext = fileName.split('.').pop().toLowerCase();
+    const isHtml = ['html', 'htm'].includes(ext);
+    if (!isHtml) return null;
+    const card = el('div', { class: 'file-preview-card' });
+    const head = el('div', { class: 'file-preview-head' },
+      iconEl('layout'),
+      el('span', { class: 'file-preview-name', text: fileName }),
+      el('span', { class: 'file-preview-badge', text: 'Live Preview' })
+    );
+    card.appendChild(head);
+    const iframe = document.createElement('iframe');
+    iframe.className = 'file-preview-frame';
+    iframe.sandbox = 'allow-scripts allow-modals allow-popups';
+    iframe.loading = 'lazy';
+    iframe.src = previewLink(filePath) + '?t=' + Date.now();
+    iframe.title = `Preview of ${fileName}`;
+    card.appendChild(iframe);
+    _livePreviewFrames.set(filePath, iframe);
+    const actions = el('div', { class: 'file-preview-actions' });
+    const refreshBtn = el('button', { type: 'button' }, iconEl('refresh'), el('span', { text: 'Refresh' }));
+    refreshBtn.addEventListener('click', () => { refreshFilePreview(filePath); });
+    actions.appendChild(refreshBtn);
+    const openBtn = el('button', { type: 'button' }, iconEl('external'), el('span', { text: 'Open preview' }));
+    openBtn.addEventListener('click', () => openPreview(previewLink(filePath, { absolute: true }), fileName));
+    actions.appendChild(openBtn);
+    card.appendChild(actions);
+    return card;
+  }
+
+  function refreshFilePreview(filePath) {
+    const iframe = _livePreviewFrames.get(filePath);
+    if (!iframe) return;
+    iframe.src = previewLink(filePath) + '?t=' + Date.now();
+  }
+
+  function refreshAllHtmlPreviews() {
+    for (const [path] of _livePreviewFrames) refreshFilePreview(path);
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Tool calls, Claude Code style:  ● Bash(npm install)                     */
+  /*                                   ⎿  added 120 packages                 */
+  /* ---------------------------------------------------------------------- */
+
+  const TOOL_LABELS = {
+    run_cmd: 'Bash', bash: 'Bash', shell: 'Bash', execute_command: 'Bash', terminal: 'Bash', run_command: 'Bash',
+    read_file: 'Read', read_files: 'Read', read: 'Read', view: 'Read', cat: 'Read',
+    write_file: 'Write', write: 'Write', create_file: 'Write', write_project: 'Write',
+    edit_file: 'Update', edit: 'Update', str_replace: 'Update', str_replace_editor: 'Update', multi_edit: 'Update',
+    ls: 'List', list_files: 'List', list_dir: 'List', list_directory: 'List',
+    search: 'Search', grep: 'Search', glob: 'Search', find: 'Search',
+    mkdir: 'Create folder', delete: 'Delete', stop_cmd: 'Stop',
+    web_search: 'Web search', search_web: 'Web search', web_fetch: 'Fetch', fetch: 'Fetch', fetch_url: 'Fetch',
+    generate_image: 'Generate image', edit_image: 'Edit image', generate_video: 'Generate video',
+    ask_user: 'Question', propose_plan: 'Plan', set_todos: 'Update todos', todo_write: 'Update todos',
+    delegate_task: 'Task', delete_subagent: 'Delete sub-agent', add_voice: 'Choose voice'
+  };
+  const ARG_KEYS = ['command', 'cmd', 'file_path', 'path', 'filePath', 'pattern', 'query', 'url', 'prompt',
+    'question', 'task', 'description', 'id', 'name'];
+  const COLLAPSED_LINES = 4;
+  const expandedActivities = new Set();
+
+  function toolKey(activity) {
+    const raw = activity.raw || {};
+    return String(raw.tool || activity.name || '').toLowerCase().replace(/^arena__/, '').replace(/^tool-/, '');
+  }
+
+  function toolLabel(activity) {
+    const raw = activity.raw || {};
+    if (raw.child_id) return 'Task';
+    if (raw.mcp) return `${raw.server || 'MCP'} · ${raw.mcp_tool || raw.tool || 'tool'}`;
+    const key = toolKey(activity);
+    if (TOOL_LABELS[key]) return TOOL_LABELS[key];
+    const name = String(activity.name || raw.tool || 'Tool');
+    return name.length > 1 ? name.charAt(0).toUpperCase() + name.slice(1).replace(/_/g, ' ') : name;
+  }
+
+  function parseJsonObject(text) {
+    const value = String(text || '').trim();
+    if (!value.startsWith('{')) return null;
+    try {
+      const obj = JSON.parse(value);
+      return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function pickArg(obj) {
+    for (const key of ARG_KEYS) {
+      const value = obj[key];
+      if (typeof value === 'string' && value.trim()) return value.trim();
+      if (Array.isArray(value) && value.length && typeof value[0] === 'string') return value.join(', ');
+    }
+    if (Array.isArray(obj.questions) && obj.questions[0]) {
+      const q = obj.questions[0];
+      return String(typeof q === 'string' ? q : (q.question || q.text || ''));
+    }
+    const compact = JSON.stringify(obj);
+    return compact === '{}' ? '' : compact;
+  }
+
+  function toolArg(activity) {
+    const raw = activity.raw || {};
+    if (raw.child_id) return raw.model_name || '';
+    const key = toolKey(activity);
+    if (activity.command && key !== 'stop_cmd') return activity.command;
+    const input = raw.input && typeof raw.input === 'object' ? JSON.stringify(raw.input) : String(raw.input || '');
+    const source = input || String(activity.path || raw.path || '');
+    const obj = parseJsonObject(source);
+    if (obj) return pickArg(obj);
+    if (key === 'stop_cmd') return activity.command || '';
+    // Local tools send an absolute path plus a folder-relative one: show the short one.
+    if (raw.rel && raw.rel !== '.' && !raw.mcp) return raw.rel;
+    if (['ask_user', 'propose_plan', 'set_todos'].includes(key)) return '';
+    return source || (raw.rel === '.' ? '.' : '');
+  }
+
+  function toolOutput(activity) {
+    const raw = activity.raw || {};
+    let out = String(activity.output || '');
+    if (!out) {
+      const detail = String(activity.detail || '');
+      const summary = String(raw.summary || '');
+      if (detail && detail !== activity.path && detail !== activity.command && detail !== summary
+        && detail !== String(raw.path || '') && !parseJsonObject(detail)) out = detail;
+    }
+    return out.replace(/\r\n/g, '\n').replace(/\s+$/, '');
+  }
+
+  function lineCount(text) {
+    return text ? text.split('\n').length : 0;
+  }
+
+  function plural(n, word) {
+    return `${n.toLocaleString('en-US')} ${word}${n === 1 ? '' : 's'}`;
+  }
+
+  // Turns raw tool output into what the row shows: an optional one-line
+  // summary (Claude Code's "Read 120 lines") and the body text.
+  function describeOutput(activity, out) {
+    const key = toolKey(activity);
+    const label = toolLabel(activity);
+    if (!out) return { summary: '', body: '' };
+    // Arena Agent's sandbox tools answer with JSON ({stdout, stderr, exitCode}, image records ...).
+    const obj = parseJsonObject(out);
+    if (obj) {
+      const pickText = (value) => (typeof value === 'string' ? value : '');
+      if (!obj.error && obj.file && typeof obj.file.content === 'string') {
+        out = obj.file.content;   // Read: show the file, not the JSON wrapper
+        return { summary: `Read ${plural(lineCount(out), 'line')}`, body: out, folded: true };
+      }
+      if (!obj.error && Array.isArray(obj.files)) {
+        const names = obj.files.map((f) => (typeof f === 'string' ? f : (f && (f.path || f.name)) || '')).filter(Boolean);
+        return { summary: `Listed ${plural(names.length, 'file')}`, body: names.join('\n'), folded: true };
+      }
+      const stdout = pickText(obj.stdout ?? obj.output ?? obj.result ?? obj.text ?? obj.content);
+      const stderr = pickText(obj.stderr);
+      const code = obj.exitCode ?? obj.exit_code ?? obj.returncode ?? obj.code;
+      if (stdout || stderr || typeof obj.stdout === 'string') {
+        out = [stdout, stderr].filter((part) => part.trim()).join('\n');
+        if (label === 'Bash' && Number.isInteger(code)) out = `exit code ${code}\n${out}`;
+      } else if (/^(Generate|Edit) (image|video)$/.test(label)) {
+        const what = label.toLowerCase().includes('video') ? 'video' : 'image';
+        return { summary: obj.error ? String(obj.error) : (typeof obj.message === 'string' && obj.message ? obj.message : `Generated ${what}`), body: '' };
+      } else if (!obj.error && (obj.status === 'success' || obj.success === true || obj.ok === true)
+        && Object.keys(obj).every((k) => ['status', 'success', 'ok', 'hash', 'path', 'bytes', 'size', 'message'].includes(k))) {
+        // Arena Agent's file tools answer {"status":"success","hash":...}: say it plainly.
+        const what = label === 'Write' ? 'Written' : label === 'Update' ? 'Updated' : label === 'Delete' ? 'Deleted' : 'Done';
+        return { summary: obj.message ? String(obj.message) : what, body: '' };
+      } else {
+        out = JSON.stringify(obj, null, 2);
+      }
+    }
+    if (label === 'Bash') {
+      let body = out;
+      let code = null;
+      const head = body.match(/^exit code (-?\d+)\n?/);
+      if (head) {
+        code = Number(head[1]);
+        body = body.slice(head[0].length);
+      }
+      body = body.replace(/\n?\[Process exited with code -?\d+\]\s*$/, '')
+        .replace(/^\(command finished with no output\)$/, '');
+      let summary = !body.trim() ? (code === null || code === 0 ? '(No output)' : `Exit code ${code}`) : '';
+      let folded = false;
+      if (body.trim() && (code === null || code === 0)) {
+        // One line for the result people look for: "built in 1.4s", "added 4 packages ... in 3s".
+        const hit = body.split('\n').map((l) => l.replace(/\x1b\[[0-9;]*m/g, '').trim())
+          .reverse().find((l) => /\bbuilt in [\d.]+m?s\b|^added \d+ packages|\bDone in [\d.]+m?s\b|^\d+ passed|\btests? passed\b/i.test(l));
+        if (hit) { summary = hit.replace(/^[✓✔]\s*/, ''); folded = true; }
+      }
+      return { summary, body, code, folded };
+    }
+    if (label === 'Read' && !/^(Error|FileNotFoundError|ValueError)/.test(out)) {
+      const ranged = out.match(/^\[lines (\d+)-(\d+) of (\d+)\]\n?/);
+      const body = ranged ? out.slice(ranged[0].length) : out;
+      const n = ranged ? Number(ranged[2]) - Number(ranged[1]) + 1 : lineCount(body);
+      return { summary: `Read ${plural(n, 'line')}`, body, folded: true };
+    }
+    if (label === 'List' && key === 'ls') {
+      const n = out === '(empty folder)' ? 0 : lineCount(out);
+      return { summary: `Listed ${plural(n, 'entry').replace('entrys', 'entries')}`, body: n ? out : '', folded: true };
+    }
+    if (label === 'Search' && key === 'search') {
+      const n = out === 'no matches' ? 0 : out.split('\n').filter((l) => /:\d+:/.test(l)).length;
+      return { summary: n ? `Found ${plural(n, 'match').replace('matchs', 'matches')}` : 'No matches', body: n ? out : '', folded: true };
+    }
+    return { summary: '', body: out };
+  }
+
+  function renderDiffLines(diffText, maxLines) {
+    const lines = String(diffText || '').split('\n')
+      .filter((line) => line && !line.startsWith('+++') && !line.startsWith('---') && !line.startsWith('@@'));
+    if (!lines.length) return null;
+    const shown = lines.slice(0, maxLines);
+    const box = el('div', { class: 'tool-diff' });
+    shown.forEach((line) => {
+      const type = line.startsWith('+') ? ' is-add' : line.startsWith('-') ? ' is-del' : '';
+      box.appendChild(el('div', { class: `tool-diff-line${type}`, text: line }));
+    });
+    if (lines.length > shown.length) box.appendChild(el('div', { class: 'tool-more', text: `… +${plural(lines.length - shown.length, 'line')}` }));
+    return box;
+  }
+
+  function renderToolRow(activity, laneStreaming, awaitingApproval) {
+    const raw = activity.raw || {};
+    const status = activityStatus(activity.status);
+    const label = toolLabel(activity);
+    const arg = toolArg(activity);
+    const out = toolOutput(activity);
+    const running = !status.cls && Boolean(laneStreaming);
+    const stateCls = status.cls === 'is-ok' ? 'is-ok' : status.cls === 'is-err' ? 'is-err'
+      : (status.cls === 'is-wait' || (running && awaitingApproval)) ? 'is-wait' : (running ? 'is-run' : 'is-idle');
+    const row = el('div', { class: `tool-row ${stateCls}`, 'data-activity-id': activity.id });
+
+    const argText = arg.length > 400 ? arg.slice(0, 400) + '…' : arg;
+    const head = el('div', { class: 'tool-head', title: arg || label },
+      el('span', { class: 'tool-dot', 'aria-hidden': 'true' }),
+      el('span', { class: 'tool-name', text: label }),
+      argText ? el('span', { class: 'tool-arg' }, el('span', { class: 'tool-paren', text: '(' }),
+        el('span', { class: 'tool-arg-text', text: argText.replace(/\s*\n\s*/g, ' ↵ ') }),
+        el('span', { class: 'tool-paren', text: ')' })) : null,
+      raw.background ? el('span', { class: 'tool-tag', text: 'background' }) : null
+    );
+    row.appendChild(head);
+
+    const body = el('div', { class: 'tool-body' }, el('span', { class: 'tool-elbow', 'aria-hidden': 'true', text: '└' }));
+    const content = el('div', { class: 'tool-content' });
+    body.appendChild(content);
+
+    const described = describeOutput(activity, out);
+    const expanded = expandedActivities.has(activity.id);
+    const diff = raw.diff && ['Write', 'Update'].includes(label) ? raw.diff : '';
+
+    if (stateCls === 'is-wait') {
+      content.appendChild(el('div', { class: 'tool-summary is-wait', text: 'Waiting for your approval…' }));
+    } else if (!out && !diff) {
+      if (running) content.appendChild(el('div', { class: 'tool-summary is-muted' }, el('span', { class: 'tool-spinner', 'aria-hidden': 'true' }), el('span', { text: label === 'Bash' ? 'Running…' : 'Working…' })));
+      else if (stateCls === 'is-err') content.appendChild(el('div', { class: 'tool-summary is-err', text: String(raw.status && raw.status !== 'error' ? raw.status : activity.status || 'Failed') }));
+      else return finishRow(row, activity);
+    }
+
+    if (described.summary) {
+      content.appendChild(el('div', { class: `tool-summary${stateCls === 'is-err' ? ' is-err' : ''}`, text: described.summary }));
+    }
+    const text = described.body || '';
+    if (text && (!described.folded || expanded)) {
+      const lines = text.split('\n');
+      const limit = expanded ? 400 : COLLAPSED_LINES;
+      // While a command runs, follow the newest output (tail); afterwards show the head.
+      const tailMode = running && label === 'Bash';
+      const shown = lines.length > limit ? (tailMode ? lines.slice(-limit) : lines.slice(0, limit)) : lines;
+      const exitedNormally = label === 'Bash' && described.code !== null && described.code !== undefined;
+      const pre = el('pre', { class: `tool-output${stateCls === 'is-err' && !exitedNormally ? ' is-err' : ''}${expanded ? ' is-expanded' : ''}`, text: shown.join('\n') });
+      if (tailMode && lines.length > limit) {
+        content.appendChild(el('div', { class: 'tool-more', text: `… ${plural(lines.length - limit, 'earlier line')}` }));
+      }
+      content.appendChild(pre);
+      if (!tailMode && lines.length > limit) {
+        content.appendChild(el('button', { class: 'tool-more tool-toggle', type: 'button', 'data-tool-toggle': activity.id, text: `… +${plural(lines.length - limit, 'line')} (click to expand)` }));
+      } else if (expanded) {
+        content.appendChild(el('button', { class: 'tool-more tool-toggle', type: 'button', 'data-tool-toggle': activity.id, text: 'Collapse' }));
+      }
+    } else if (text && described.folded) {
+      content.appendChild(el('button', { class: 'tool-more tool-toggle', type: 'button', 'data-tool-toggle': activity.id, text: 'Show output' }));
+    }
+    if (diff) {
+      const diffBox = renderDiffLines(diff, expanded ? 400 : 12);
+      if (diffBox) content.appendChild(diffBox);
+    }
+    if (label === 'Bash' && described.code && described.code !== 0 && described.body) {
+      content.appendChild(el('div', { class: 'tool-summary is-err', text: `Exit code ${described.code}` }));
+    }
+    row.appendChild(body);
+    return finishRow(row, activity);
+  }
+
+  function finishRow(row, activity) {
+    const raw = activity.raw || {};
+    if (activity.url) {
+      row.appendChild(el('a', { class: 'tool-link', href: activity.url, target: '_blank', rel: 'noopener noreferrer', title: activity.url },
+        iconEl('external'), el('span', { text: activity.url })));
+    }
+    if (raw.child_id) {
+      const openBtn = el('button', { class: 'tool-link subagent-open', type: 'button' },
+        iconEl('message'), el('span', { text: 'Open sub-agent chat' }));
+      openBtn.addEventListener('click', () => { void openChat(String(raw.child_id)); });
+      row.appendChild(openBtn);
+    }
+    return row;
+  }
+
+  function onToolToggle(event) {
+    const button = event.target.closest?.('[data-tool-toggle]');
+    if (!button) return;
+    const id = button.getAttribute('data-tool-toggle');
+    if (expandedActivities.has(id)) expandedActivities.delete(id);
+    else expandedActivities.add(id);
+    scheduleChatRender();
+  }
+  document.addEventListener('click', onToolToggle);
+
+  function currentToolActivity(lane) {
+    const list = Array.isArray(lane.activities) ? lane.activities : [];
+    for (let i = list.length - 1; i >= 0; i -= 1) {
+      const status = activityStatus(list[i].status);
+      if (!status.cls) return list[i];
+      if (status.cls === 'is-wait') return list[i];
+      break;
+    }
+    return null;
+  }
+
+  function laneAwaitsApproval(lane) {
+    return (lane.permissions || []).some((item) => !item.status || item.status === 'pending');
+  }
+
+  function renderActivities(lane, list = lane.activities, tail = null) {
+    if (!Array.isArray(list) || !list.length) return null;
+    const waitingId = lane.streaming && laneAwaitsApproval(lane) ? currentToolActivity(lane)?.id : null;
+    const cards = list.map((activity) => {
+      const raw = activity.raw || {};
+      if (activity.kind === 'sandbox' && (raw.verb === 'Edited' || raw.verb === 'Created' || raw.verb === 'Deleted') && raw.path) {
+        const diffCard = renderDiffCard(activity);
+        const ext = (raw.path || '').split('.').pop().toLowerCase();
+        if ((raw.verb === 'Created' || raw.verb === 'Edited') && ['html', 'htm'].includes(ext) && !raw.error
+            && state.modality !== 'webdev' && state.modality !== 'code') {
+          const preview = renderFilePreview(raw.path);
+          if (preview) {
+            const wrapper = el('div', { class: 'sandbox-file-group' });
+            wrapper.appendChild(diffCard);
+            wrapper.appendChild(preview);
+            return wrapper;
+          }
+        }
+        return diffCard;
+      }
+      return renderToolRow(activity, lane.streaming, activity.id === waitingId);
+    });
+    return el('div', { class: 'tool-list' }, cards, tail);
+  }
+
+  // Status line while a step runs: the thinking glyph, then "Reading the workspace…"
+  const RUNNING_VERBS = { Read: 'Reading the workspace', List: 'Reading the workspace', Search: 'Searching the workspace',
+    Bash: 'Running a command', Write: 'Writing files', Update: 'Editing files', 'Generate image': 'Generating an image' };
+  function renderRunningLine(lane) {
+    if (!lane.streaming) return null;
+    const list = lane.activities || [];
+    const last = list[list.length - 1];
+    const running = last && !activityStatus(last.status).cls;
+    const verb = running ? (RUNNING_VERBS[toolLabel(last)] || 'Working') : 'Thinking';
+    return el('div', { class: 'term-running', role: 'status' },
+      thinkGlyph(), el('span', { text: `${verb}…` }));
+  }
+
+  function renderTermHead(turn) {
+    const mode = turn.modality === 'webdev' || turn.modality === 'code' || state.modality === 'webdev' ? 'code mode' : 'agent mode';
+    const prompt = String(turn.user?.content || turn.user?.text || '').replace(/\s+/g, ' ').trim();
+    return el('div', { class: 'term-head' },
+      el('div', { class: 'term-title' },
+        el('span', { class: 'term-brand', text: 'arena.ai-desktop' }),
+        el('span', { class: 'term-meta', text: `${state.appVersion ? ` v${state.appVersion}` : ''} · ${mode}` })),
+      prompt ? el('div', { class: 'term-prompt', title: prompt }, el('span', { class: 'term-caret', 'aria-hidden': 'true', text: '>' }), el('span', { text: prompt })) : null);
+  }
+
+  function renderSitePreviewCard(artifact) {
+    const href = new URL(artifact.url, window.location.origin).href;
+    const local = href.startsWith(window.location.origin);
+    const host = local ? (artifact.path || artifact.name || 'Local preview') : new URL(href).host;
+    const button = (label, icon, run, primary = false) => {
+      const b = el('button', { type: 'button', class: `button ${primary ? '' : 'button-quiet '}site-preview-btn` }, iconEl(icon), el('span', { text: label }));
+      b.addEventListener('click', run);
+      return b;
+    };
+    return el('div', { class: 'site-preview-card' },
+      el('span', { class: 'site-preview-icon' }, iconEl('globe')),
+      el('div', { class: 'site-preview-copy' },
+        el('span', { class: 'site-preview-title', text: local ? 'Local preview' : 'Live site' }),
+        el('span', { class: 'site-preview-url', text: host, title: href })),
+      el('div', { class: 'site-preview-actions' },
+        button('Preview', 'panel-right', () => openPreview(href, host), true),
+        button('Copy link', 'copy', async () => {
+          try { await navigator.clipboard.writeText(href); toast('Link copied', 'success'); }
+          catch { toast(href, 'info', 'Copy this link'); }
+        }),
+        local ? null : button('Browser', 'external', () => window.open(href, '_blank', 'noopener'))));
+  }
+
+  function renderArtifactsInline(lane) {
+    if (!Array.isArray(lane.artifacts) || !lane.artifacts.length) return null;
+    const seen = new Set();
+    const unique = lane.artifacts.filter((a) => {
+      const id = a.url || a.path || a.name;
+      if (!id || seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    });
+    const isLocalUrl = (a) => { try { return new URL(a.url, window.location.origin).origin === window.location.origin; } catch { return false; } };
+    let previews = unique.filter((a) => a.url && /^(https?:)?\//.test(a.url));
+    if (state.modality === 'webdev' || state.modality === 'code' || previews.some((a) => !isLocalUrl(a))) {
+      previews = previews.filter((a) => !isLocalUrl(a));
+    }
+    const files = unique.filter((a) => !previews.includes(a) && !(a.url && isLocalUrl(a) && a.kind === 'preview'));
+    const wrap = el('div', { class: 'artifact-stack' });
+    previews.slice(0, 3).forEach((a) => wrap.appendChild(renderSitePreviewCard(a)));
+    if (files.length) {
+      const note = files.find((f) => f.note)?.note || 'Saved to your folder';
+      wrap.appendChild(el('div', { class: 'saved-files' },
+        el('span', { class: 'saved-files-title' }, iconEl('check'), el('span', { text: `${note} · ${files.length} ${files.length === 1 ? 'file' : 'files'}` })),
+        el('span', { class: 'saved-files-list', text: files.slice(0, 12).map((f) => f.path || f.name).join(', ') + (files.length > 12 ? ` +${files.length - 12} more` : '') })));
+    }
+    return wrap.childNodes.length ? wrap : null;
+  }
+
+  function renderPermissionCard(permission) {
+    const isDone = permission.status && permission.status !== 'pending';
+    const card = el('div', { class: `permission-card${isDone ? ' is-done' : ''}`, 'data-permission-card': permission.id || '' });
+    const head = el('div', { class: 'permission-head' },
+      el('span', { class: 'permission-icon' }, iconEl('shield-alert')),
+      el('div', { class: 'permission-heading' },
+        el('p', { class: 'permission-title', text: permission.title }),
+        el('p', { class: 'permission-subtitle', text: `${permission.category || "Action"} · request from backend` })
+      )
+    );
+    const body = el('div', { class: 'permission-body' });
+    if (permission.description) body.appendChild(el('p', { class: 'permission-note', text: permission.description }));
+    if (permission.command) {
+      body.appendChild(el('div', { class: 'permission-detail-label', text: "Command" }));
+      body.appendChild(el('pre', { class: 'permission-detail', text: permission.command }));
+    }
+    if (permission.path) {
+      body.appendChild(el('div', { class: 'permission-detail-label', text: "Full path" }));
+      body.appendChild(el('pre', { class: 'permission-detail', text: permission.path }));
+    }
+    if (permission.cwd && permission.cwd !== permission.path) {
+      body.appendChild(el('div', { class: 'permission-detail-label', text: "Working folder" }));
+      body.appendChild(el('pre', { class: 'permission-detail', text: permission.cwd }));
+    }
+    if (!permission.command && !permission.path && !permission.cwd) {
+      body.appendChild(el('div', { class: 'permission-detail-label', text: "Request details" }));
+      body.appendChild(el('pre', { class: 'permission-detail', text: permissionDetail(permission) }));
+    }
+    if (permission.diff) {
+      body.appendChild(el('div', { class: 'permission-detail-label', text: 'Diff' }));
+      const diff = el('div', { class: 'diff-block' });
+      String(permission.diff).split('\n').forEach((line) => {
+        const type = line.startsWith('+') && !line.startsWith('+++') ? ' is-add' : line.startsWith('-') && !line.startsWith('---') ? ' is-del' : '';
+        diff.appendChild(el('div', { class: `diff-line${type}` },
+          el('span', { class: 'diff-marker', text: line[0] || ' ' }),
+          el('span', { text: line })
+        ));
+      });
+      body.appendChild(diff);
+    }
+
+    if (isDone) {
+      const allowed = permission.status === 'allow' || permission.status === 'always' || permission.status === 'allowed';
+      const unanswered = { stopped: "Not run: the reply was stopped", expired: "Not run: no answer in time" }[permission.status];
+      card.append(head, body, el('div', { class: `permission-result${allowed ? '' : ' is-deny'}` },
+        iconEl(allowed ? 'check' : 'x'),
+        el('span', { text: allowed ? "Allowed by user" : (unanswered || "Declined by user") })
+      ));
+      return card;
+    }
+
+    const id = permission.id ? String(permission.id) : '';
+    const disabled = state.decidingPermissions.has(String(permission.id)) || !id;
+    const allow = el('button', {
+      class: 'button button-allow permission-decision', type: 'button',
+      'data-permission-decision': 'allow', 'data-permission-id': id, disabled
+    }, el('span', { text: "Allow once" }));
+    const always = el('button', {
+      class: 'button button-always permission-decision', type: 'button',
+      'data-permission-decision': 'always', 'data-permission-id': id, disabled
+    }, el('span', { text: "Allow such actions in this session" }));
+    const deny = el('button', {
+      class: 'button button-deny permission-decision', type: 'button',
+      'data-permission-decision': 'deny', 'data-permission-id': id, disabled
+    }, el('span', { text: "Deny" }));
+    const actions = el('div', { class: 'permission-actions' }, allow, always, deny,
+      el('span', { class: 'permission-scope', text: "\"In this session\" allows the entire category of actions for the current session, not just this file or command. Deny can be selected at any time; there is no automatic choice." })
+    );
+    if (!id) {
+      actions.prepend(el('div', { class: 'note-box is-warning' }, iconEl('alert'), el('span', { text: "The server did not provide a permission ID — actions are unavailable." })));
+    }
+    if (permission.demo) {
+      actions.appendChild(el('span', { class: 'permission-scope', text: "Demo: the decision is processed locally, commands are not executed." }));
+    }
+    card.append(head, body, actions);
+    return card;
+  }
+
+  function visibleLaneText(lane) {
+    // With folder tools, the model's raw reply contains <tool> call blocks.
+    // Those are rendered as tool cards; the answer text must not show the
+    // markup itself (nor a half-streamed tag at the end).
+    let raw = lane.streaming && lane._shown != null ? (lane.text || '').slice(0, lane._shown) : (lane.text || '');
+    // arena.ai's saved copy repeats a generated picture as a markdown image tag; the card already shows it.
+    if (lane.media?.length) raw = raw.replace(/!\[[^\]]*\]\([^)]*\)/g, '').trim();
+    const hadTools = (lane.activities || []).some((item) => item.kind === 'tool')
+      || (lane.permissions || []).length > 0;
+    if (!hadTools || !raw.includes('<')) return raw;
+    let text = raw
+      .replace(/<function_calls>[\s\S]*?<\/function_calls\s*>/gi, '')
+      .replace(/<tool\s+name[^>]*>[\s\S]*?<\/tool\s*>/gi, '')
+      .replace(/<invoke\s+name[^>]*>[\s\S]*?<\/invoke\s*>/gi, '');
+    const partial = text.search(/<(tool\s+name|invoke\s+name|function_calls)[\s\S]*$/i);
+    if (partial >= 0) text = text.slice(0, partial);
+    return text.replace(/\n{3,}/g, '\n\n');
+  }
+
+  function answerFootNote(lane) {
+    if (lane.streaming) return null;
+    if (!lane.done && !lane.error) return null;
+    const bits = [];
+    if (lane.stopped) bits.push("Stopped");
+    else if (lane.error) bits.push("Completed with errors");
+    else bits.push(lane.demo ? "Demo response" : "Response received");
+    const visibleLength = visibleLaneText(lane).trim().length;
+    if (visibleLength) bits.push(`${visibleLength.toLocaleString('en-US')} chars`);
+    return el('div', { class: 'answer-footnote' }, el('span', { class: 'status-dot is-online' }), el('span', { text: bits.join(' · ') }));
+  }
+
+  const _laneTypewriters = new WeakMap();
+  const _laneStartedAt = new WeakMap();
+
+  function dropLaneTypewriter(lane) {
+    const typewriter = _laneTypewriters.get(lane);
+    if (!typewriter) return;
+    typewriter._destroy?.();
+    _laneTypewriters.delete(lane);
+    _laneStartedAt.delete(lane);
+  }
+
+  // Status: glyph + "Running Bash… 12s" / "Thinking… 3s".
+  function renderGeneratingLabel(lane) {
+    if (!_laneStartedAt.has(lane)) _laneStartedAt.set(lane, Date.now());
+    const startedAt = _laneStartedAt.get(lane);
+    const active = currentToolActivity(lane);
+    let text;
+    if (laneAwaitsApproval(lane) || (active && activityStatus(active.status).cls === 'is-wait')) text = 'Waiting for your approval';
+    else if (active) text = toolLabel(active) === 'Bash' ? 'Running command' : `Running ${toolLabel(active)}`;
+    else text = visibleLaneText(lane) ? 'Writing' : 'Thinking';
+    const timer = el('span', { class: 'generating-time' });
+    let ticks = 0;
+    const tick = () => {
+      if (ticks++ > 0 && !timer.isConnected) return;
+      const secs = Math.max(0, Math.round((Date.now() - startedAt) / 1000));
+      timer.textContent = secs >= 60 ? `${Math.floor(secs / 60)}m ${secs % 60}s` : `${secs}s`;
+      setTimeout(tick, 1000);
+    };
+    tick();
+    return el('span', { class: 'generating-label', role: 'status' },
+      thinkGlyph(),
+      el('span', { text: `${text}…` }),
+      timer
+    );
+  }
+
+  function renderAssistantLane(lane, turn, key, totalLanes) {
+    const card = el('article', {
+      class: `message-assistant assistant-lane lane-${key}${lane.streaming ? ' is-streaming' : ''}`,
+      'aria-label': `${lane.modelName || (key === 'b' ? "Model B" : "Model A")}, response`
+    });
+    const avatarColor = safeColor(lane.modelColor) || '#bdd3c1';
+    const laneLogo = modelIconNode({
+      name: lane.modelName, org: lane.modelOrg, color: lane.modelColor,
+      icon_url: getModel(lane.modelId)?.icon_url || ''
+    });
+    const avatar = laneLogo
+      ? el('span', { class: 'model-avatar has-logo', 'aria-hidden': 'true' }, laneLogo)
+      : el('span', {
+        class: 'model-avatar',
+        style: { background: avatarColor, color: '#1d221e' },
+        'aria-hidden': 'true',
+        text: initialLetters(lane.modelName || (key === 'b' ? 'Model B' : 'Model A'))
+      });
+    const label = lane.modelOrg || (lane.modelName ? '' : (key === 'b' ? "Model B" : "Model A"));
+    const head = el('div', { class: 'assistant-head' },
+      avatar,
+      el('div', { class: 'assistant-id' },
+        el('span', { class: 'model-name', title: lane.modelName || '', text: lane.modelName || (key === 'b' ? "Model B" : "Model A") }),
+        totalLanes > 1 ? el('span', { class: 'lane-badge', text: key.toUpperCase() }) : null,
+        turn.vote === (key === 'a' ? 'model_a' : 'model_b')
+          ? el('span', { class: 'lane-winner', title: "Your choice in this battle" }, iconEl('trophy'), el('span', { text: "best" }))
+          : null,
+        label ? el('span', { class: 'option-desc', text: label }) : null
+      ),
+      lane.streaming ? renderGeneratingLabel(lane) : el('span', { class: 'assistant-spacer' }),
+      visibleLaneText(lane) ? el('button', {
+        class: 'icon-button answer-copy-button', type: 'button', 'data-copy-answer': key,
+        title: "Copy answer", 'aria-label': `Copy model response ${lane.modelName || key.toUpperCase()}`
+      }, iconEl('copy')) : null
+    );
+    card.appendChild(head);
+
+    if (lane.reasoning) {
+      const details = el('details', { class: 'reasoning', open: uiPref('showReasoning') === '1' },
+        el('summary', { text: lane.demo ? "Thinking · demo" : "Thinking" }),
+        el('div', { class: 'reasoning-content', text: lane.reasoning })
+      );
+      card.appendChild(details);
+    }
+
+    const markdown = el('div', { class: 'markdown' });
+    const visibleText = visibleLaneText(lane);
+    const inTypewriterWindow = lane.typewriterUntil && Date.now() < lane.typewriterUntil;
+    const showTypewriter = lane.streaming && (!visibleText || inTypewriterWindow);
+    if (!lane.streaming) dropLaneTypewriter(lane);
+    if (showTypewriter) {
+      // Reuse one typewriter per lane: every stream event re-renders the
+      // card, and a fresh element would restart (and never finish) its phrase.
+      markdown.appendChild(createThinkingTypewriter());
+      if (inTypewriterWindow && visibleText) {
+        const remaining = lane.typewriterUntil - Date.now();
+        setTimeout(() => { lane.typewriterUntil = 0; scheduleChatRender(); }, remaining);
+      }
+    } else {
+      if (visibleText) markdown.appendChild(renderMarkdown(visibleText));
+      if (lane.streaming && lane._runs) fadeTail(markdown, lane._runs);
+    }
+    if (lane.streaming && visibleText && !showTypewriter) markdown.appendChild(el('span', { class: 'stream-cursor', 'aria-hidden': 'true' }));
+    // Claude order: thinking, then the work (tool rows, approvals), then the
+    // answer itself at the bottom, then what it produced (media, sources, files).
+    const acts = Array.isArray(lane.activities) ? lane.activities : [];
+    const termMode = acts.length > 0;
+    if (termMode) card.appendChild(renderTermHead(turn));
+    // Arena's own order: narration sits between the tool rows it was written between.
+    const rawText = lane.text || '';
+    const interleave = termMode && rawText && visibleText === rawText
+      && acts.some((a) => a.kind === 'sandbox' && Number.isFinite(a.raw?.at));
+    let tailNode = null;
+    if (interleave) {
+      let cursor = 0;
+      let group = [];
+      const flush = () => { if (group.length) { card.appendChild(renderActivities(lane, group)); group = []; } };
+      acts.forEach((a) => {
+        const at = Number.isFinite(a.raw?.at) ? Math.min(Math.max(a.raw.at, cursor), rawText.length) : cursor;
+        if (at > cursor) {
+          flush();
+          const piece = rawText.slice(cursor, at);
+          if (piece.trim()) card.appendChild(el('div', { class: 'term-say' }, el('span', { class: 'term-say-dot', 'aria-hidden': 'true', text: '●' }), el('div', { class: 'markdown' }, renderMarkdown(piece.trim()))));
+          cursor = at;
+        }
+        group.push(a);
+      });
+      flush();
+      const rest = rawText.slice(cursor);
+      markdown.textContent = '';
+      if (showTypewriter) markdown.appendChild(createThinkingTypewriter());
+      else if (rest.trim()) markdown.appendChild(renderMarkdown(rest.trim()));
+      if (lane.streaming && rest.trim() && !showTypewriter) markdown.appendChild(el('span', { class: 'stream-cursor', 'aria-hidden': 'true' }));
+      const running = renderRunningLine(lane);
+      if (running) card.appendChild(running);
+    } else {
+      const activities = renderActivities(lane, acts, renderRunningLine(lane));
+      if (activities) card.appendChild(activities);
+    }
+    if (Array.isArray(lane.permissions)) {
+      lane.permissions.forEach((permission) => card.appendChild(renderPermissionCard(permission)));
+    }
+    if (termMode && markdown.childNodes.length) {
+      card.appendChild(el('div', { class: 'term-say is-answer' }, el('span', { class: 'term-say-dot', 'aria-hidden': 'true', text: '●' }), markdown));
+    } else {
+      card.appendChild(markdown);
+    }
+    const media = renderMedia(lane);
+    if (media) card.appendChild(media);
+    const mediaChoices = renderMediaChoices(lane);
+    if (mediaChoices) card.appendChild(mediaChoices);
+    const sources = renderSources(lane);
+    if (sources) card.appendChild(sources);
+    const artifacts = renderArtifactsInline(lane);
+    if (artifacts) card.appendChild(artifacts);
+
+    if (Array.isArray(lane.notices)) {
+      lane.notices.forEach((notice) => card.appendChild(el('div', { class: 'message-notice' }, iconEl('info'), el('span', { text: notice }))));
+    }
+    if (Array.isArray(lane.errors)) {
+      lane.errors.forEach((error) => card.appendChild(el('div', { class: 'message-error', role: 'alert' }, iconEl('alert'), el('span', { text: error }))));
+    }
+    const note = answerFootNote(lane);
+    if (note) card.appendChild(note);
+    return card;
+  }
+
+  const VOTE_OPTIONS = [
+    { id: 'model_a', label: "A is better", icon: 'thumbs-up' },
+    { id: 'tie', label: "Both are good", icon: 'scale' },
+    { id: 'both_bad', label: "Both are bad", icon: 'thumbs-down' },
+    { id: 'model_b', label: "B is better", icon: 'thumbs-up' }
+  ];
+
+  function renderVoteBar(turn, pairIndex) {
+    if (state.mode !== 'battle') return null;
+    const laneA = turn.lanes?.a;
+    const laneB = turn.lanes?.b;
+    if (!laneA || !laneB || laneA.streaming || laneB.streaming || state.generating) return null;
+    const hasAnswer = (lane) => Boolean(lane.text || (Array.isArray(lane.media) && lane.media.length));
+    if (!hasAnswer(laneA) || !hasAnswer(laneB)) return null;
+    if (turn.vote) {
+      const chosen = VOTE_OPTIONS.find((option) => option.id === turn.vote);
+      return el('div', { class: 'vote-bar is-done' }, iconEl('check'),
+        el('span', { text: `Your vote: ${chosen?.label || turn.vote}` }),
+        turn.revealed ? el('span', { class: 'vote-revealed-note', text: "· models are revealed in the headings" }) : null);
+    }
+    if (turn.revealed) return null;
+    const bar = el('div', { class: 'vote-bar', role: 'group', 'aria-label': "Voting for the best answer" },
+      el('span', { class: 'vote-title', text: "Which answer is better?" }));
+    VOTE_OPTIONS.forEach((option) => {
+      bar.appendChild(el('button', {
+        class: `vote-btn vote-${option.id}`, type: 'button',
+        disabled: Boolean(turn.voteBusy),
+        title: option.id === 'model_a' ? "The answer on the left (A) is better"
+          : option.id === 'model_b' ? "The answer on the right (B) is better" : option.label,
+        onclick: () => { void submitVote(turn, pairIndex, option.id); }
+      }, iconEl(option.icon), el('span', { text: option.label })));
+    });
+    bar.appendChild(el('span', { class: 'vote-hint', text: "After voting, the models will be revealed" }));
+    return bar;
+  }
+
+  async function submitVote(turn, pairIndex, value) {
+    if (!state.activeChatId || !turn || turn.vote || turn.voteBusy) return;
+    turn.voteBusy = true;
+    renderMessages();
+    try {
+      const result = await API.vote(state.activeChatId, {
+        value,
+        pair_index: pairIndex >= 0 ? pairIndex : null,
+        message_a_id: turn.arenaIds?.a || null,
+        message_b_id: turn.arenaIds?.b || null
+      });
+      turn.vote = result?.vote || value;
+      const names = result?.names || {};
+      if (names.a || names.b) {
+        state.messages.forEach((item) => {
+          if (!item || typeof item !== 'object') return;
+          if (item.lanes?.a && names.a) item.lanes.a.modelName = names.a;
+          if (item.lanes?.b && names.b) item.lanes.b.modelName = names.b;
+          if (item.lanes?.a || item.lanes?.b) item.revealed = true;
+        });
+        turn.revealed = true;
+      }
+      toast(result?.local ? "Vote saved on this computer. Models are revealed." : "Vote counted on arena.ai. Models are revealed.", 'success', 'Battle');
+      void loadChats({ silent: true });
+    } catch (error) {
+      toast(errorMessage(error), 'error', "Vote not sent");
+    } finally {
+      turn.voteBusy = false;
+      renderMessages();
+    }
+  }
+
+  function promptSummary(text) {
+    if (!text || text.length < 80) return null;
+    const lower = text.toLowerCase().trim();
+    const verbs = ['fix', 'add', 'create', 'build', 'write', 'implement', 'make', 'update', 'change', 'remove', 'delete', 'refactor', 'test', 'debug', 'explain', 'help', 'show', 'find', 'search', 'check', 'review', 'set up', 'configure', 'deploy', 'design', 'analyze', 'compare', 'convert', 'generate', 'optimize', 'install', 'run', 'edit', 'modify', 'improve'];
+    let summary = '';
+    const first = text.split(/[.!?\n]/)[0].trim();
+    if (first.length <= 80 && first.length >= 10) {
+      summary = first;
+    } else {
+      for (const verb of verbs) {
+        const idx = lower.indexOf(verb);
+        if (idx !== -1 && idx < 100) {
+          const chunk = text.slice(idx, idx + 70).split(/[.!?\n]/)[0].trim();
+          if (chunk.length >= 8) { summary = chunk; break; }
+        }
+      }
+    }
+    if (!summary) summary = text.slice(0, 65).trim();
+    if (summary.length > 65) summary = summary.slice(0, 62) + '...';
+    return summary.charAt(0).toUpperCase() + summary.slice(1);
+  }
+
+  function renderTurn(turn, pairIndex = -1) {
+    const wrapper = el('section', { class: 'message-turn', 'aria-label': "Dialogue turn" });
+    if (turn.msgEnd != null) wrapper.setAttribute('data-msg-end', String(turn.msgEnd));
+    if (turn.user) wrapper.appendChild(userMessageNode(turn.user));
+    const userText = turn.user?.content || turn.user?.text || '';
+    const summary = promptSummary(userText);
+    if (summary) {
+      const modLabel = turn.modality === 'webdev' ? 'Code' : turn.modality === 'search' ? 'Search' : turn.mode === 'agent' ? 'Agent' : 'Chat';
+      wrapper.appendChild(el('div', { class: 'task-summary' },
+        el('span', { class: 'task-summary-icon' }, iconEl('spark')),
+        el('span', { class: 'task-summary-mode', text: modLabel }),
+        el('span', { class: 'task-summary-text', text: summary })
+      ));
+    }
+    const lanes = turn.lanes || {};
+    const order = Object.keys(lanes).filter((key) => lanes[key]);
+    if (order.length) {
+      const grid = el('div', { class: `lane-grid ${order.length > 1 ? 'lanes-2' : 'lanes-1'}` });
+      order.forEach((key) => grid.appendChild(renderAssistantLane(lanes[key], turn, key, order.length)));
+      wrapper.appendChild(grid);
+      const voteBar = renderVoteBar(turn, pairIndex);
+      if (voteBar) wrapper.appendChild(voteBar);
+    }
+    if (Array.isArray(turn.notices)) {
+      turn.notices.forEach((notice) => wrapper.appendChild(el('div', { class: 'message-notice' }, iconEl('info'), el('span', { text: notice }))));
+    }
+    const laneHasError = order.some((key) => lanes[key]?.errors?.length);
+    if (turn.error && !laneHasError) {
+      wrapper.appendChild(el('div', { class: 'message-error', role: 'alert' }, iconEl('alert'), el('span', { text: turn.error })));
+    }
+    const turnActions = renderTurnActions(turn);
+    if (turnActions) wrapper.appendChild(turnActions);
+    return wrapper;
+  }
+
+  async function loadQuestions() {
+    try {
+      const items = await API.getQuestions();
+      state.pendingQuestions = (Array.isArray(items) ? items : []).map((q) => ({
+        id: String(q.id), chatId: q.chat_id || q.chatId || null, lane: q.lane === 'b' ? 'b' : 'a',
+        question: textValue(q.question),
+        options: Array.isArray(q.options) ? q.options.map(textValue).filter(Boolean) : [],
+        custom: q.custom !== false, subagent: q.subagent || null,
+        kind: q.kind === 'plan' ? 'plan' : 'question', plan: textValue(q.plan)
+      })).filter((q) => q.id && q.id !== 'undefined');
+      updatePendingPermissionsBadge();
+      if (state.view === 'chat') renderMessages();
+    } catch { /* offline: live questions still arrive over the stream */ }
+  // ═══ 08-render2.js ═══
+  }
+
+  async function answerQuestionUI(q, answer, card) {
+    const text = String(answer || '').trim();
+    if (!text) return;
+    card?.querySelectorAll('button, input').forEach((n) => { n.disabled = true; });
+    try {
+      await API.answerQuestion(q.id, text);
+      state.pendingQuestions = state.pendingQuestions.filter((x) => x.id !== q.id);
+      updatePendingPermissionsBadge();
+      renderMessages();
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Question');
+      card?.querySelectorAll('button, input').forEach((n) => { n.disabled = false; });
+    }
+  }
+
+  function renderQuestionCard(q) {
+    const card = el('div', { class: 'permission-card question-card', 'data-question-card': q.id });
+    const isPlan = q.kind === 'plan';
+    const head = el('div', { class: 'permission-head' },
+      el('span', { class: 'permission-icon' }, iconEl(isPlan ? 'check' : 'help')),
+      el('div', { class: 'permission-heading' },
+        el('p', { class: 'permission-title', text: isPlan ? (q.subagent ? 'Sub-agent plan' : 'Proposed plan') : (q.subagent ? 'Sub-agent asks' : 'The model asks') }),
+        el('p', { class: 'permission-subtitle', text: isPlan ? 'Approve to let the model execute it' : 'Generation is paused until you answer' })));
+    const body = el('div', { class: 'permission-body' },
+      isPlan ? el('pre', { class: 'plan-text', text: q.plan || q.question })
+             : el('p', { class: 'permission-note', text: q.question }));
+    if (q.options.length) {
+      const row = el('div', { class: 'question-options' });
+      q.options.forEach((opt, idx) => {
+        const b = el('button', { class: 'button button-small' + (isPlan && idx > 0 ? ' button-quiet' : ''), type: 'button' }, el('span', { text: opt }));
+        b.addEventListener('click', () => { void answerQuestionUI(q, opt, card); });
+        row.appendChild(b);
+      });
+      body.appendChild(row);
+    }
+    if (q.custom) {
+      const input = el('input', { class: 'input', type: 'text', placeholder: isPlan ? 'Describe changes to the plan\u2026' : 'Your answer\u2026', 'aria-label': 'Your answer' });
+      const send = el('button', { class: 'button button-small', type: 'button' }, iconEl('check'), el('span', { text: isPlan ? 'Revise' : 'Answer' }));
+      send.addEventListener('click', () => { void answerQuestionUI(q, input.value, card); });
+      input.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') { e.preventDefault(); void answerQuestionUI(q, input.value, card); }
+      });
+      body.appendChild(el('div', { class: 'question-custom' }, input, send));
+    }
+    card.append(head, body);
+    return card;
+  }
+
+  function renderUnattachedQuestions() {
+    const mine = (state.pendingQuestions || []).filter(
+      (q) => !q.chatId || String(q.chatId) === String(state.activeChatId));
+    if (!mine.length) return null;
+    const section = el('section', { class: 'message-turn', 'aria-label': 'Question from the model' });
+    mine.forEach((q) => section.appendChild(renderQuestionCard(q)));
+    return section;
+  }
+
+  async function loadMediaChoices() {
+    try {
+      const items = await API.getMediaChoices();
+      state.pendingMediaChoices = (Array.isArray(items) ? items : [])
+        .map((item) => normalizeMediaChoice(item))
+        .filter((choice) => choice?.id && mediaChoiceIsPending(choice));
+      updatePendingPermissionsBadge();
+      if (state.view === 'chat') renderMessages();
+    } catch { /* live choices still arrive over the stream */ }
+  }
+
+  async function answerMediaChoiceUI(choice, body, card) {
+    if (!choice?.id) return;
+    const id = String(choice.id);
+    if (state.answeringMediaChoices.has(id)) return;
+    state.answeringMediaChoices.add(id);
+    card?.querySelectorAll('button').forEach((node) => { node.disabled = true; });
+    try {
+      const result = await API.answerMediaChoice(id, body);
+      const selected = Number.isFinite(Number(result?.selected_index))
+        ? Number(result.selected_index)
+        : (body.skip ? Number(choice.candidates[0]?.index || 0) : Number(body.selected_index));
+      const method = result?.selection_method || (body.skip ? 'skip' : 'user');
+      const apply = (target) => {
+        if (!target) return;
+        target.selectedIndex = selected;
+        target.selectionMethod = method;
+        target.status = state.demo ? 'completed' : 'submitting';
+      };
+      apply(choice);
+      Object.values(state.chatTurns || {}).forEach((turns) => {
+        (turns || []).forEach((turn) => {
+          Object.values(turn.lanes || {}).forEach((lane) => {
+            (lane.mediaChoices || []).forEach((target) => {
+              if (sameMediaChoice(target, choice)) apply(target);
+            });
+          });
+        });
+      });
+      (state.pendingMediaChoices || []).forEach((target) => {
+        if (sameMediaChoice(target, choice)) apply(target);
+      });
+      if (state.demo) {
+        state.pendingMediaChoices = state.pendingMediaChoices.filter((target) => !sameMediaChoice(target, choice));
+      }
+      updatePendingPermissionsBadge();
+      renderMessages();
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Image choice');
+    } finally {
+      state.answeringMediaChoices.delete(id);
+      if (state.view === 'chat') renderMessages();
+    }
+  }
+
+  function renderMediaChoiceCard(choice) {
+    const pending = mediaChoiceIsPending(choice);
+    const submitting = choice.status === 'submitting' || (choice.id && state.answeringMediaChoices.has(String(choice.id)));
+    const cancelled = choice.status === 'cancelled';
+    const failed = choice.status === 'error';
+    const completed = !pending && !cancelled && !failed && choice.selectedIndex !== null;
+    const card = el('section', {
+      class: `permission-card media-choice-card${completed ? ' is-done' : ''}`,
+      'data-media-choice-card': choice.id || choice.toolCallId || ''
+    });
+    const title = pending ? 'Choose an image'
+      : submitting ? 'Sending your choice…'
+        : cancelled ? 'Image choice cancelled'
+          : failed ? 'Image choice failed' : 'Image chosen';
+    const subtitle = pending ? 'Arena Agent is paused until you pick one'
+      : submitting ? 'Arena Agent will continue with the selected image'
+        : completed ? 'Both options stay in the transcript, with their models revealed'
+          : 'This choice is no longer waiting';
+    card.appendChild(el('div', { class: 'permission-head' },
+      el('span', { class: 'permission-icon' }, iconEl('image')),
+      el('div', { class: 'permission-heading' },
+        el('p', { class: 'permission-title', text: title }),
+        el('p', { class: 'permission-subtitle', text: subtitle }))));
+
+    const body = el('div', { class: 'permission-body media-choice-body' });
+    if (choice.prompt) body.appendChild(el('p', { class: 'media-choice-prompt', text: choice.prompt }));
+    if (choice.filePath) body.appendChild(el('p', { class: 'media-choice-file', text: choice.filePath }));
+
+    const grid = el('div', { class: 'media-choice-grid' });
+    choice.candidates.forEach((candidate) => {
+      const selected = choice.selectedIndex !== null && Number(candidate.index) === Number(choice.selectedIndex);
+      const figure = el('figure', { class: `media-choice-option${selected ? ' is-selected' : ''}` });
+      if (candidate.url) {
+        figure.appendChild(el('a', {
+          class: 'media-choice-preview', href: candidate.url, target: '_blank', rel: 'noopener noreferrer',
+          title: 'Open full size', 'aria-label': `Open image option ${candidate.index + 1} full size`
+        }, el('img', { src: candidate.url, alt: `Generated image option ${candidate.index + 1}`, loading: 'lazy' })));
+      } else {
+        figure.appendChild(el('div', { class: 'media-choice-preview is-placeholder' }, iconEl('image')));
+      }
+      const caption = el('figcaption', { class: 'media-choice-caption' });
+      caption.appendChild(el('div', { class: 'media-choice-caption-head' },
+        el('span', { class: 'media-choice-option-label', text: `Option ${candidate.index + 1}` }),
+        selected ? el('span', { class: 'media-choice-selected' }, iconEl('check'), el('span', { text: 'Selected' })) : null));
+      if (completed || submitting) {
+        const model = candidate.model_name || (candidate.is_private ? 'Private model' : 'Model not revealed yet');
+        caption.appendChild(el('div', { class: 'media-choice-model', text: candidate.organization ? `${model} · ${candidate.organization}` : model }));
+      }
+      const actions = el('div', { class: 'media-choice-actions' });
+      if (candidate.url) {
+        actions.appendChild(el('a', {
+          class: 'button button-small button-quiet', href: candidate.url, target: '_blank', rel: 'noopener noreferrer'
+        }, iconEl('external'), el('span', { text: 'Full size' })));
+      }
+      if (pending && choice.id) {
+        const use = el('button', {
+          class: 'button button-small', type: 'button', disabled: Boolean(submitting),
+          'aria-label': `Use image option ${candidate.index + 1}`
+        }, iconEl('check'), el('span', { text: 'Use this image' }));
+        use.addEventListener('click', () => {
+          void answerMediaChoiceUI(choice, { selected_index: candidate.index }, card);
+        });
+        actions.appendChild(use);
+      }
+      if (actions.childNodes.length) caption.appendChild(actions);
+      figure.appendChild(caption);
+      grid.appendChild(figure);
+    });
+    body.appendChild(grid);
+
+    if (pending && choice.id) {
+      const footer = el('div', { class: 'media-choice-footer' });
+      const skip = el('button', { class: 'button button-small button-quiet', type: 'button', disabled: Boolean(submitting) },
+        el('span', { text: 'Skip choice' }));
+      skip.addEventListener('click', () => { void answerMediaChoiceUI(choice, { skip: true }, card); });
+      footer.append(skip, el('span', { class: 'media-choice-note', text: 'Skip uses the first image, like Arena does when no choice is made.' }));
+      body.appendChild(footer);
+    } else if (pending && !choice.id) {
+      body.appendChild(el('p', { class: 'media-choice-note', text: 'This saved choice is no longer waiting in the app.' }));
+    } else if ((completed || submitting) && !choice.candidates.some((candidate) => candidate.model_name || candidate.is_private)) {
+      body.appendChild(el('p', { class: 'media-choice-note', text: 'Waiting for Arena to reveal the models for both images…' }));
+    }
+    card.appendChild(body);
+    return card;
+  }
+
+  function renderMediaChoices(lane) {
+    if (!Array.isArray(lane.mediaChoices) || !lane.mediaChoices.length) return null;
+    const wrap = el('div', { class: 'media-choice-list' });
+    lane.mediaChoices.forEach((choice) => wrap.appendChild(renderMediaChoiceCard(choice)));
+    return wrap;
+  }
+
+  function renderUnattachedMediaChoices() {
+    const visible = [];
+    (state.messages || []).forEach((turn) => {
+      Object.values(turn.lanes || {}).forEach((lane) => visible.push(...(lane.mediaChoices || [])));
+    });
+    const mine = (state.pendingMediaChoices || []).filter((choice) => {
+      if (choice.chatId && String(choice.chatId) !== String(state.activeChatId)) return false;
+      return !visible.some((shown) => sameMediaChoice(shown, choice));
+    });
+    if (!mine.length) return null;
+    const section = el('section', { class: 'message-turn', 'aria-label': 'Image choice from Arena Agent' });
+    mine.forEach((choice) => section.appendChild(renderMediaChoiceCard(choice)));
+    return section;
+  }
+
+  async function refreshActiveChat({ silent = false, automatic = false } = {}) {
+    const chatId = state.activeChatId;
+    if (!chatId || String(state.refreshingChatId || '') === String(chatId)) return;
+    if (chatIsGenerating(chatId)) {
+      if (!silent) toast('This chat is generating right now. Refresh it when the answer finishes.', 'warning', 'Refresh from Arena');
+      return;
+    }
+    const now = Date.now();
+    if (automatic && now - Number(state.refreshCheckedAt[String(chatId)] || 0) < 30000) return;
+    state.refreshCheckedAt[String(chatId)] = now;
+    state.refreshingChatId = String(chatId);
+    renderChatHead();
+    try {
+      const result = await API.refreshChat(chatId);
+      if (String(state.activeChatId) !== String(chatId)) return;
+      if (result?.title) state.activeChatTitle = result.title;
+      const added = Number(result?.added || 0);
+      if (added > 0) {
+        state.refreshingChatId = null;
+        await openChat(chatId, { skipRefresh: true });
+        toast(`Added ${added} newer ${added === 1 ? 'turn' : 'turns'} from arena.ai.`, 'success', 'Refresh from Arena');
+      } else {
+        void loadChats({ silent: true }).catch(() => undefined);
+        if (!silent) toast('This chat is already up to date with arena.ai.', 'info', 'Refresh from Arena');
+      }
+    } catch (error) {
+      if (!silent) toast(errorMessage(error), 'error', 'Refresh from Arena');
+    } finally {
+      if (String(state.refreshingChatId || '') === String(chatId)) state.refreshingChatId = null;
+      if (String(state.activeChatId) === String(chatId)) renderChatHead();
+    }
+  }
+
+  /* ------- v5: model pins / Elo / chat utilities ------- */
+  const FAV_KEY = 'arenaDesktop.modelFavs';
+  const HIDDEN_KEY = 'arenaDesktop.modelHidden';
+
+  function modelPinSet(key) {
+    try {
+      const raw = JSON.parse(localStorage.getItem(key) || '[]');
+      return new Set(Array.isArray(raw) ? raw.map(String) : []);
+    } catch { return new Set(); }
+  }
+
+  function toggleModelPin(key, id) {
+    const set = modelPinSet(key);
+    const sid = String(id);
+    if (set.has(sid)) set.delete(sid); else set.add(sid);
+    try { localStorage.setItem(key, JSON.stringify([...set])); } catch { /* private mode */ }
+    return set.has(sid);
+  }
+
+  function eloForModel(model) {
+    const all = state.eloModels;
+    if (!all || !model) return null;
+    const slug = (v) => String(v || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+    return all[String(model.id || '').toLowerCase()] || all[slug(model.id)] || all[slug(model.name)] || null;
+  }
+
+  function ensureElo(rerender) {
+    if (state.eloModels !== null || state._eloLoading) return;
+    state._eloLoading = true;
+    API.getElo().then((data) => {
+      state.eloModels = (data && data.enabled !== false && data.models) ? data.models : {};
+      state._eloLoading = false;
+      if (typeof rerender === 'function') rerender();
+    }).catch(() => { state.eloModels = {}; state._eloLoading = false; });
+  }
+
+  function exportChatMd() {
+    const id = state.activeChatId;
+    if (!id) return;
+    if (state.demo) {
+      const text = state.messages.map((turn) => {
+        const parts = [];
+        if (turn.user?.content) parts.push(`## User\n\n${turn.user.content}`);
+        Object.values(turn.lanes || {}).forEach((lane) => { if (lane.text) parts.push(`## ${lane.modelName || 'Assistant'}\n\n${lane.text}`); });
+        return parts.join('\n\n');
+      }).join('\n\n');
+      const blob = new Blob([`# ${state.activeChatTitle || 'Chat'}\n\n${text}`], { type: 'text/markdown' });
+      const a = el('a', { href: URL.createObjectURL(blob), download: 'chat.md' });
+      document.body.appendChild(a); a.click(); a.remove();
+      return;
+    }
+    const a = el('a', { href: `/api/chats/${encodeURIComponent(id)}/export.md`, download: '' });
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  async function openChatAtMessage(chatId, msgIndex) {
+    await openChat(chatId);
+    window.setTimeout(() => {
+      const turns = [...(els.messageList?.querySelectorAll('[data-msg-end]') || [])];
+      const target = turns.find((n) => Number(n.dataset.msgEnd) >= Number(msgIndex)) || turns[turns.length - 1];
+      if (target) {
+        target.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        target.classList.add('turn-flash');
+        window.setTimeout(() => target.classList.remove('turn-flash'), 1600);
+      }
+    }, 350);
+  }
+
+  async function forkFromTurn(turn) {
+    if (!state.activeChatId || turn.msgEnd == null) return;
+    try {
+      const res = await API.forkChat(state.activeChatId, turn.msgEnd);
+      if (res?.chat_id) {
+        await loadChats({ silent: true }).catch(() => undefined);
+        await openChat(res.chat_id);
+        toast('Forked into a new chat (fresh Arena session; context carried over as a summary).', 'info', 'Fork created');
+      } else {
+        toast('Fork is not available in the demo.', 'info');
+      }
+    } catch (error) { toast(errorMessage(error), 'error', 'Fork failed'); }
+  }
+
+  async function undoTurnChanges(turn, button) {
+    const ids = Object.values(turn.checkpoints || {}).filter(Boolean);
+    if (!ids.length) return;
+    if (!button.dataset.armed) {
+      button.dataset.armed = '1';
+      const label = button.querySelector('span:last-child');
+      if (label) label.textContent = 'Click again to undo';
+      window.setTimeout(() => { delete button.dataset.armed; renderMessages(); }, 3000);
+      return;
+    }
+    button.disabled = true;
+    try {
+      let restored = 0; let removed = 0;
+      for (const id of ids) {
+        const res = await API.restoreCheckpoint(id);
+        restored += Number(res?.restored) || 0;
+        removed += Number(res?.removed) || 0;
+      }
+      toast(`Undone: ${restored} file(s) restored, ${removed} created file(s) removed.`, 'info', 'Checkpoint restored');
+      if (state.workspacePanelOpen) void loadWorkspaceTree('.', { force: true });
+      renderMessages();
+    } catch (error) { toast(errorMessage(error), 'error', 'Undo failed'); button.disabled = false; }
+  }
+
+  function renderTurnActions(turn) {
+    const streaming = Object.values(turn.lanes || {}).some((lane) => lane?.streaming);
+    const hasCk = Boolean(turn.checkpoints && Object.values(turn.checkpoints).some(Boolean));
+    if (streaming || (!hasCk && turn.msgEnd == null)) return null;
+    const row = el('div', { class: 'turn-actions' });
+    if (hasCk) {
+      const undo = el('button', { class: 'button button-small button-quiet', type: 'button', title: 'Restore the files this turn changed from the checkpoint taken beforehand' },
+        iconEl('refresh'), el('span', { text: 'Undo file changes' }));
+      undo.addEventListener('click', () => { void undoTurnChanges(turn, undo); });
+      row.appendChild(undo);
+    }
+    if (turn.msgEnd != null) {
+      const fork = el('button', { class: 'button button-small button-quiet', type: 'button', title: 'Continue from here in a new chat' },
+        iconEl('git-branch'), el('span', { text: 'Fork from here' }));
+      fork.addEventListener('click', () => { void forkFromTurn(turn); });
+      row.appendChild(fork);
+    }
+    return row;
+  }
+
+  function openAttachMenu() {
+    if (!state.workspace) { els.fileInput?.click(); return; }
+    const content = el('div');
+    const list = el('div', { class: 'popover-list' });
+    list.appendChild(popoverOption({
+      title: 'Upload files', desc: attachmentHint(), icon: 'plus',
+      onClick: () => { closePopover(); els.fileInput?.click(); }
+    }));
+    list.appendChild(popoverOption({
+      title: 'Upload folder to workspace', desc: 'Copy a folder and its contents into the workspace', icon: 'folder',
+      onClick: () => { closePopover(); void uploadFolderToWorkspace(); }
+    }));
+    list.appendChild(popoverOption({
+      title: 'Attach workspace files as text', desc: 'Insert file contents into the prompt (works in every mode)', icon: 'file',
+      onClick: () => { closePopover(); void openSnapshotPicker(); }
+    }));
+    content.appendChild(list);
+    openPopover(els.attachButton, { title: 'Attach', content });
+  }
+
+  async function uploadFolderToWorkspace() {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.webkitdirectory = true;
+    input.multiple = true;
+    input.addEventListener('change', async () => {
+      const files = Array.from(input.files || []);
+      if (!files.length) return;
+      toast(`Uploading ${files.length} files to workspace...`, 'info', 'Upload');
+      try {
+        const result = await API.uploadToWorkspace(files);
+        toast(`Uploaded ${result.count || 0} files to workspace`, 'success', 'Upload');
+        void refreshWorkspacePanel({ force: true });
+      } catch (e) {
+        toast(`Upload failed: ${e.message}`, 'error', 'Upload');
+      }
+    });
+    input.click();
+  }
+
+  async function collectWorkspaceFiles() {
+    const out = [];
+    const walk = async (path, depth) => {
+      if (depth > 3 || out.length >= 300) return;
+      let data;
+      try { data = await API.getWorkspaceTree(path); } catch { return; }
+      const entries = Array.isArray(data?.entries) ? data.entries : (Array.isArray(data) ? data : []);
+      for (const e of entries) {
+        const name = String(e?.name || '');
+        if (!name || name === '.arena-artifacts' || name === '.git') continue;
+        const rel = String(e?.path || (path === '.' ? name : `${path}/${name}`));
+        const isDir = Boolean(e?.is_dir ?? e?.dir ?? (e?.type === 'dir') ?? (e?.kind === 'folder'));
+        if (isDir) await walk(rel, depth + 1);
+        else out.push(rel);
+        if (out.length >= 300) break;
+      }
+    };
+    await walk('.', 0);
+    return out;
+  }
+
+  async function openSnapshotPicker() {
+    const content = el('div');
+    content.appendChild(el('p', { class: 'modal-copy', text: 'Pick files; their contents are inserted into the prompt as one text block (up to about 40k characters).' }));
+    const list = el('div', { class: 'snapshot-list' }, el('span', { class: 'loading-block' }, el('span', { class: 'mini-spinner' }), el('span', { text: 'Loading files…' })));
+    content.appendChild(list);
+    const addBtn = el('button', { class: 'button button-small', type: 'button', disabled: true }, el('span', { text: 'Insert selected' }));
+    content.appendChild(el('div', { class: 'popover-foot' }, el('span'), addBtn));
+    openPopover(els.attachButton, { title: 'Workspace files as text', content, wide: true });
+    const files = await collectWorkspaceFiles();
+    clear(list);
+    if (!files.length) { list.appendChild(el('p', { class: 'modal-copy', text: 'No files found in the workspace.' })); return; }
+    const picked = new Set();
+    files.forEach((rel) => {
+      const box = el('input', { type: 'checkbox' });
+      box.addEventListener('change', () => {
+        if (box.checked) picked.add(rel); else picked.delete(rel);
+        addBtn.disabled = !picked.size;
+        const label = addBtn.querySelector('span');
+        if (label) label.textContent = `Insert selected (${picked.size})`;
+      });
+      list.appendChild(el('label', { class: 'snapshot-item' }, box, el('span', { text: rel })));
+    });
+    addBtn.addEventListener('click', async () => {
+      addBtn.disabled = true;
+      try {
+        const res = await API.workspaceSnapshot([...picked]);
+        if (res?.text && els.prompt) {
+          els.prompt.value = `${res.text}\n\n${els.prompt.value}`;
+          updateComposerState();
+          focusComposer();
+          toast(`Inserted ${res.files} file(s), ${res.chars} characters.`, 'info', 'Workspace snapshot');
+        }
+        closePopover();
+      } catch (error) { toast(errorMessage(error), 'error', 'Snapshot failed'); addBtn.disabled = false; }
+    });
+  }
+
+  function initJumpPill() {
+    const content = els.content;
+    const list = els.messageList;
+    if (!content || !list || document.getElementById('jumpPill')) return;
+    const pill = el('div', { class: 'jump-pill', id: 'jumpPill', hidden: true });
+    const mk = (label, title, fn) => {
+      const b = el('button', { class: 'jump-pill-btn', type: 'button', title, 'aria-label': title }, el('span', { text: label }));
+      b.addEventListener('click', fn);
+      return b;
+    };
+    const jump = (dir) => {
+      const turns = [...list.querySelectorAll('.message-turn')].filter((n) => n.querySelector('.message-user'));
+      if (!turns.length) return;
+      const top = content.scrollTop + 80;
+      let target = null;
+      if (dir < 0) {
+        for (let i = turns.length - 1; i >= 0; i -= 1) { if (turns[i].offsetTop < top - 40) { target = turns[i]; break; } }
+        target = target || turns[0];
+      } else {
+        target = turns.find((n) => n.offsetTop > top + 40) || turns[turns.length - 1];
+      }
+      content.scrollTo({ top: Math.max(0, target.offsetTop - 60), behavior: 'smooth' });
+    };
+    pill.append(
+      mk('↑', 'Previous message', () => jump(-1)),
+      mk('↓', 'Next message', () => jump(1)),
+      mk('⤓', 'Jump to latest', () => content.scrollTo({ top: content.scrollHeight, behavior: 'smooth' }))
+    );
+    // One control, sticky inside the chat column (it used to be fixed to the
+    // window, floating over the side panel, next to a second "back to bottom").
+    content.appendChild(pill);
+    content.addEventListener('scroll', () => {
+      pill.hidden = content.scrollHeight - content.scrollTop - content.clientHeight < 300;
+    }, { passive: true });
+  }
+
+  let _rlSwitchBtn = null;
+  function syncRateLimitAccountHint(rateLimitLeft) {
+    try {
+      const others = (state.status?.accounts || []).filter((a) => a && !a.current && a.id);
+      const show = rateLimitLeft > 0 && others.length > 0 && !state.demo && els.composerSecondaryHint;
+      if (!show) { if (_rlSwitchBtn) _rlSwitchBtn.hidden = true; return; }
+      if (!_rlSwitchBtn) {
+        _rlSwitchBtn = el('button', { class: 'button button-small button-quiet rl-switch', type: 'button' },
+          iconEl('user'), el('span', { text: 'Switch account & resend' }));
+        _rlSwitchBtn.addEventListener('click', async () => {
+          const other = (state.status?.accounts || []).find((a) => a && !a.current && a.id);
+          if (!other) return;
+          _rlSwitchBtn.disabled = true;
+          try {
+            await API.switchAccount(other.id);
+            state.rateLimitUntil = 0;
+            toast(`Switched to ${other.email || other.name || 'the other account'} — press Send again.`, 'info', 'Account switched');
+            await loadStatus().catch(() => undefined);
+          } catch (error) { toast(errorMessage(error), 'error', 'Switch failed'); }
+          _rlSwitchBtn.disabled = false;
+          updateComposerState();
+        });
+        els.composerSecondaryHint.after(_rlSwitchBtn);
+      }
+      _rlSwitchBtn.hidden = false;
+    } catch { /* decorative hint */ }
+  }
+
+  function clockText(epoch) {
+    return new Date(epoch * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+  }
+
+  async function refreshPulse() {
+    if (state.demo || !state.authenticated) return;
+    try {
+      const p = await API.getPulse();
+      if (p && p.ok) state.pulse = p;
+    } catch { /* keep the last reading */ }
+    renderUsageBar();
+    const p = state.pulse;
+    if (p && p.left <= 0 && !state.limitToastShown) {
+      state.limitToastShown = true;
+      toast(`You've used all of today's arena.ai credits.${p.reset ? ` They reset at ${clockText(p.reset)}.` : ''}`, 'warning', 'Daily limit reached');
+    } else if (p && p.left > 0 && p.left <= 10 && !state.lowToastShown) {
+      state.lowToastShown = true;
+      toast(`${100 - p.left}% of today's arena.ai credits used.${p.reset ? ` Resets at ${clockText(p.reset)}.` : ''}`, 'info', 'Usage');
+    }
+    if (p && p.left > 0) state.limitToastShown = false;
+  }
+
+  // Arena's pulse is the share of today's credits LEFT. People think in
+  // "used" (Claude shows "4% used"), so the number, the bar and the colour
+  // all follow used = 100 - left. Earlier builds mixed the two.
+  function usageReading(p = state.pulse) {
+    if (!p) return null;
+    const used = Math.max(0, Math.min(100, 100 - Number(p.left)));
+    // A cached reading can outlive its window: never show a reset time that has passed.
+    const later = p.reset && new Date(p.reset * 1000).toDateString() !== new Date().toDateString();
+    const reset = p.reset && p.reset * 1000 > Date.now() ? `${clockText(p.reset)}${later ? ' tomorrow' : ''}` : '';
+    const level = used >= 90 ? 'danger' : used >= 70 ? 'warn' : 'ok';
+    return { used, reset, level };
+  }
+
+  function renderUsageBar() {
+    if (!els.usageBarWrap || !els.usageBarFill || !els.usageBarLabel) return;
+    // Own-API-key chats do not use Arena's daily credits; the provider bills them.
+    const reading = !state.demo && !ownMode() ? usageReading() : null;
+    if (!reading) {
+      els.usageBarWrap.hidden = true;
+      return;
+    }
+    els.usageBarWrap.hidden = false;
+    els.usageBarFill.style.transform = `scaleX(${reading.used / 100})`;
+    els.usageBarWrap.dataset.level = reading.level;
+    els.usageBarLabel.textContent = `${reading.used}% used`;
+    const reset = els.usageBarReset || (els.usageBarReset = document.getElementById('usageBarReset'));
+    if (reset) reset.textContent = reading.used >= 100 ? `Limit reached · resets ${reading.reset || 'later today'}`
+      : reading.reset ? `Resets at ${reading.reset}` : '';
+    els.usageBarWrap.title = `arena.ai daily credits: ${reading.used}% used${reading.reset ? `, resets at ${reading.reset}` : ''}. Open usage.`;
+  }
+
+  function activeTodos() {
+    const items = state.chatTodos[String(state.activeChatId || '')];
+    return Array.isArray(items) ? items.filter((it) => it && it.text) : [];
+  }
+
+  function renderUnattachedTodos() {
+    const items = activeTodos();
+    if (!items.length) return null;
+    const done = items.filter((it) => it.status === 'done').length;
+    const section = el('section', { class: 'message-turn', 'aria-label': 'Task checklist' });
+    const card = el('div', { class: 'permission-card todos-card' });
+    const head = el('div', { class: 'permission-head' },
+      el('span', { class: 'permission-icon' }, iconEl('check')),
+      el('div', { class: 'permission-heading' },
+        el('p', { class: 'permission-title', text: 'Checklist' }),
+        el('p', { class: 'permission-subtitle', text: `${done}/${items.length} done` })));
+    const list = el('ul', { class: 'todos-list' });
+    items.forEach((it) => {
+      const mark = it.status === 'done' ? '\u2713' : (it.status === 'doing' ? '\u25B8' : '\u25CB');
+      list.appendChild(el('li', { class: `todo-item is-${it.status === 'done' || it.status === 'doing' ? it.status : 'pending'}` },
+        el('span', { class: 'todo-mark', text: mark }),
+        el('span', { class: 'todo-text', text: it.text })));
+    });
+    card.append(head, el('div', { class: 'permission-body' }, list));
+    section.appendChild(card);
+    return section;
+  }
+
+  function renderUnattachedPermissions(renderedIds) {
+    // Only this chat's approvals: another chat's request waits in that chat
+    // (the sidebar badge still counts it) instead of showing up here.
+    const here = state.activeChatId ? String(state.activeChatId) : '';
+    const remaining = state.pendingPermissions.filter((permission) => (!permission.id || !renderedIds.has(String(permission.id)))
+      && (!permission.chatId || String(permission.chatId) === here));
+    if (!remaining.length) return null;
+    const section = el('section', { class: 'message-turn', 'aria-label': "Pending approval" });
+    section.appendChild(el('div', { class: 'activity-head' },
+      el('span', { class: 'activity-icon' }, iconEl('shield-alert')),
+      el('span', { class: 'activity-title', text: "Awaiting your decision" }),
+      el('span', { class: 'activity-status is-wait', text: String(remaining.length) })
+    ));
+    remaining.forEach((permission) => section.appendChild(renderPermissionCard(permission)));
+    return section;
+  }
+
+  function renderMessages({ preserveScroll = true } = {}) {
+    if (!els.messageList) return;
+    const content = els.content;
+    const previousScroll = content?.scrollTop || 0;
+    const wasNearBottom = content ? content.scrollHeight - content.scrollTop - content.clientHeight < 140 : true;
+    clear(els.messageList);
+
+    if (state.historyLoading) {
+      const loading = el('div', { class: 'loading-history', 'aria-label': "Loading history" });
+      loading.appendChild(el('div', { class: 'skeleton-bar w-35' }));
+      loading.appendChild(el('div', { class: 'skeleton-right' }));
+      loading.appendChild(el('div', { class: 'message-skeleton' }, el('div', { class: 'skeleton-bar w-80' }), el('div', { class: 'skeleton-bar' }), el('div', { class: 'skeleton-bar w-55' })));
+      els.messageList.appendChild(loading);
+      updateArtifactCount();
+      return;
+    }
+
+    if (state.historyError) {
+      els.messageList.appendChild(el('div', { class: 'history-error' },
+        el('div', { class: 'error-panel' },
+          el('h3', { text: "Failed to load dialogue" }),
+          el('p', { text: state.historyError }),
+          el('button', { class: 'button button-small', type: 'button', 'data-action': 'retry-history' }, iconEl('refresh'), el('span', { text: "Retry" })),
+          el('button', { class: 'button button-small button-quiet', type: 'button', 'data-action': 'new-chat' }, el('span', { text: "New chat" }))
+        )
+      ));
+      return;
+    }
+
+    if (!state.messages.length) {
+      els.messageList.appendChild(el('div', { class: 'history-empty' },
+        el('span', { class: 'history-empty-icon' }, iconEl('spark')),
+        el('h3', { text: state.activeChatId ? "History is currently empty" : "Start a new dialogue" }),
+        el('p', { text: state.activeChatId ? "Send the first message — responses will appear here. Mode and task type settings are visible in the input field." : "Select an existing chat or create a new one." })
+      ));
+      return;
+    }
+
+    const renderedPermissions = new Set();
+    let pairIndex = -1;
+    state.messages.forEach((turn) => {
+      if (turn.lanes) {
+        Object.values(turn.lanes).forEach((lane) => {
+          (lane.permissions || []).forEach((permission) => {
+            if (permission.id) renderedPermissions.add(String(permission.id));
+          });
+        });
+      }
+      if (turn.divider) {
+        els.messageList.appendChild(el('div', { class: 'chat-divider', role: 'note' },
+          iconEl('compress'), el('span', { text: turn.divider })));
+        return;
+      }
+      const isPair = Boolean(turn?.lanes?.a && turn?.lanes?.b);
+      if (isPair) pairIndex += 1;
+      els.messageList.appendChild(renderTurn(turn, isPair ? pairIndex : -1));
+    });
+    const unattached = renderUnattachedPermissions(renderedPermissions);
+    if (unattached) els.messageList.appendChild(unattached);
+    const questions = renderUnattachedQuestions();
+    if (questions) els.messageList.appendChild(questions);
+    const mediaChoices = renderUnattachedMediaChoices();
+    if (mediaChoices) els.messageList.appendChild(mediaChoices);
+    const todos = renderUnattachedTodos();
+    if (todos) els.messageList.appendChild(todos);
+
+    if (content) {
+      if (!preserveScroll || wasNearBottom) {
+        requestAnimationFrame(() => {
+          if (!content) return;
+          content.scrollTop = content.scrollHeight;
+        });
+      } else {
+        content.scrollTop = previousScroll;
+      }
+    }
+    updateArtifactCount();
+  }
+
+  function scheduleChatRender() {
+    if (state._renderFrame) return;
+    state._renderFrame = requestAnimationFrame(() => {
+      state._renderFrame = null;
+      if (state.view === 'chat') renderMessages();
+    });
+  }
+
+  function renderChatArea() {
+    if (!els.chatView) return;
+    renderChatHead();
+    renderChallenge();
+    renderMessages({ preserveScroll: false });
+    setView('chat');
+  }
+
+  function updateArtifactCount() {
+    const count = state.artifacts.length;
+    if (els.artifactCount) {
+      els.artifactCount.textContent = String(count);
+      els.artifactCount.hidden = !count;
+    }
+    if (els.artifactsButton) {
+      els.artifactsButton.setAttribute('aria-label', count ? `Open dialogue artifacts: ${count}` : "Open dialogue artifacts");
+    }
+  }
+
+  const STARTER_PACKS = {
+    global: [
+      {
+        id: 'final-year-project',
+        title: 'Final year project',
+        tag: 'Chapters 1–5',
+        mode: 'direct',
+        modality: 'text',
+        prompt: '/final-year-project Help me outline my final-year project / thesis (Chapters 1–5: Problem Statement, Literature Review, Methodology, Analysis, Conclusion). Ask my department, topic, and citation style (APA/IEEE/Harvard/OSCOLA) first.'
+      },
+      {
+        id: 'academic-papers',
+        title: 'Research papers & citations',
+        tag: 'OpenAlex · Free',
+        mode: 'direct',
+        modality: 'text',
+        prompt: '/research '
+      },
+      {
+        id: 'study-tutor',
+        title: 'Study & exam tutor',
+        tag: 'Any course',
+        mode: 'direct',
+        modality: 'text',
+        prompt: 'Explain a tough university topic in plain, clear language and give me 3 practice exam questions with model answers (ask me my course or topic first).'
+      },
+      {
+        id: 'essay-brief',
+        title: 'Essay & case brief',
+        tag: 'Arts · Law',
+        mode: 'direct',
+        modality: 'text',
+        prompt: 'Help me outline a well-structured academic essay or legal case brief with thesis statement, arguments, counterarguments, and citation placeholders (ask my topic first).'
+      },
+      {
+        id: 'website-page',
+        title: 'Build a web app',
+        tag: 'Code',
+        mode: 'direct',
+        modality: 'code',
+        prompt: 'Build a clean responsive single-page HTML web app with clear typography, mobile layout, and interactive features (ask me what project I am building).'
+      },
+      {
+        id: 'web-lookup',
+        title: 'Live web lookup',
+        tag: 'Web Search',
+        mode: 'direct',
+        modality: 'search',
+        prompt: 'Search the web for the latest verified information on my topic and include clickable source links.'
+      }
+    ],
+    nigeria: [
+      {
+        id: 'final-year-project',
+        title: 'Final year project',
+        tag: 'UNICAL · Chapters 1–5',
+        mode: 'direct',
+        modality: 'text',
+        prompt: '/final-year-project Help me structure my final-year project (Chapters 1–5: Background, Literature Review, Methodology, Analysis, Conclusion) with APA 7th references. Ask my department and topic first.'
+      },
+      {
+        id: 'academic-papers',
+        title: 'Research papers & DOIs',
+        tag: 'OpenAlex · Free',
+        mode: 'direct',
+        modality: 'text',
+        prompt: '/research '
+      },
+      {
+        id: 'business-captions',
+        title: 'Business captions (₦)',
+        tag: 'SME · WhatsApp',
+        mode: 'direct',
+        modality: 'text',
+        prompt: 'Write 5 WhatsApp Business and Instagram sales captions with prices in ₦ for a local shop in Calabar. Keep them warm, clear, and ready to post.'
+      },
+      {
+        id: 'business-logo',
+        title: 'Logo & flyer art',
+        tag: 'Image · PNG',
+        mode: 'direct',
+        modality: 'image',
+        prompt: 'Design a clean, vibrant logo for a Nigerian restaurant called Mama Calabar Kitchen, warm terracotta and deep green colors, modern flat emblem on white background.'
+      },
+      {
+        id: 'website-page',
+        title: 'Single-page site',
+        tag: 'Code',
+        mode: 'direct',
+        modality: 'code',
+        prompt: 'Build a clean responsive single-page HTML website for a local restaurant on Marian Road, Calabar with a menu in ₦ (Naira), opening hours, and a WhatsApp order button.'
+      },
+      {
+        id: 'web-lookup',
+        title: 'Live web lookup',
+        tag: 'Web Search',
+        mode: 'direct',
+        modality: 'search',
+        prompt: 'What is the latest admission and scholarship update for Nigerian universities? Include verified sources.'
+      }
+    ]
+  };
+
+  function getActiveStarters() {
+    try {
+      const hidden = localStorage.getItem('ap-hide-starters') === '1' || state.settings?.show_starters === false;
+      if (hidden) return [];
+      const customRaw = localStorage.getItem('ap-custom-starters');
+      if (customRaw) {
+        const parsed = JSON.parse(customRaw);
+        if (Array.isArray(parsed)) return parsed;
+      }
+      const pack = localStorage.getItem('ap-starter-pack') || state.settings?.starter_pack || 'global';
+      return STARTER_PACKS[pack] || STARTER_PACKS.global;
+    } catch {
+      return STARTER_PACKS.global;
+    }
+  }
+
+  const WELCOME_STARTERS = STARTER_PACKS.global;
+
+  async function applyWelcomeStarter(starter) {
+    if (!starter) return;
+    if (!state.activeChatId) {
+      const targetMode = starter.mode || 'direct';
+      const targetModality = (ownMode() && starter.modality === 'image') ? 'text' : (starter.modality || 'text');
+      if (state.mode !== targetMode) {
+        try { await changeMode(targetMode); } catch { /* keep current mode */ }
+      }
+      if (state.modality !== targetModality && !selectionIssue(state.mode, targetModality)) {
+        try { await changeModality(targetModality); } catch { /* keep current modality */ }
+      }
+    }
+    if (els.prompt) {
+      els.prompt.value = starter.prompt;
+      autoSizePrompt();
+      updateComposerState();
+      els.prompt.focus();
+      els.prompt.setSelectionRange(els.prompt.value.length, els.prompt.value.length);
+    }
+  }
+
+  function renderWelcomeStarters() {
+    const host = document.getElementById('welcomeStarters');
+    if (!host) return;
+    const list = getActiveStarters();
+    clear(host);
+    host.hidden = !list.length;
+    if (!list.length) return;
+    list.forEach((starter) => {
+      const btn = el('button', {
+        class: 'starter-chip',
+        type: 'button',
+        'data-starter': starter.id,
+        title: starter.prompt,
+        onclick: () => { void applyWelcomeStarter(starter); }
+      },
+        el('span', { class: 'starter-title', text: starter.title }),
+        el('span', { class: 'starter-tag', text: starter.tag || 'Prompt' })
+      );
+      host.appendChild(btn);
+    });
+  }
+
+  function renderWelcomeState() {
+    setView('welcome');
+    renderWelcomeStarters();
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Composer and model presentation                                       */
+  // ═══ 09-composer.js ═══
+  /* ---------------------------------------------------------------------- */
+  function setAgentKind(kind) {
+    if (kind !== 'native' && kind !== 'local') return;
+    state.agentKind = kind;
+    try { window.localStorage.setItem('ap-agent-kind', kind); } catch { /* private mode */ }
+    pruneAttachmentsForSelection();
+    renderModelStrip();
+    renderComposerContext();
+    updateComposerState();
+  }
+
+  function syncWorkspaceSyncToggle() {
+    // Workspace Sync is always in the toolbar, in every mode: it decides
+    // whether chats may work in the folder selected on this computer.
+    const chip = els.workspaceSyncChip;
+    const input = els.workspaceSyncToggle;
+    if (!chip || !input) return;
+    chip.hidden = false;
+    const on = state.mode === 'agent'
+      ? Boolean(state.directTools)
+      : Boolean(state.directTools && state.workspaceChosen);
+    input.checked = on;
+    input.disabled = state.generating;
+    chip.classList.toggle('is-on', on);
+    chip.classList.toggle('is-disabled', state.generating);
+    if (state.mode === 'agent') {
+      chip.title = on
+        ? "Workspace Sync is on: the Local Agent works in the folder selected on this computer, and files the Arena Agent creates are downloaded into that folder."
+        : "Workspace Sync is off: the Local Agent answers without touching this computer, and Arena Agent files stay in Arena's workspace.";
+    } else if (state.workspaceChosen) {
+      chip.title = on
+        ? "Workspace Sync is on: the models can run commands and use tools in the folder selected on this computer, and the results return to them automatically. Actions follow the permission mode."
+        : "Workspace Sync is off: the models only chat and cannot touch the folder selected on this computer.";
+    } else {
+      chip.title = "Workspace Sync: first choose a folder on this computer (the workspace chip on the left), then the models can work in it like an agent.";
+    }
+  }
+
+  function setWorkspaceSync(on) {
+    if (on && !state.workspaceChosen && state.mode !== 'agent') {
+      state.directTools = false;
+      syncWorkspaceSyncToggle();
+      toast("Choose a folder on this computer first — Workspace Sync lets the models work in that folder like an agent.", 'info', "Workspace Sync");
+      openWorkspacePopover(els.workspaceButton);
+      return;
+    }
+    state.directTools = Boolean(on);
+    try { window.localStorage.setItem('ap-direct-tools', state.directTools ? '1' : '0'); } catch { /* private mode */ }
+    syncWorkspaceSyncToggle();
+    toast(state.directTools
+      ? "Workspace Sync is on: models can run commands and use tools in the folder selected on this computer, and the results return to them automatically."
+      : "Workspace Sync is off: models answer with regular text and cannot touch the folder on this computer.", 'info', "Workspace Sync");
+  }
+
+
+  const CONTEXT_WARN_CHARS = 80000;
+
+  function syncGatewayChip() {
+    const chip = els.gatewayChip;
+    if (!chip) return;
+    const active = Boolean(state.gateway?.active);
+    chip.hidden = !active;
+    if (active) chip.title = `Agent Gateway is ON — ${state.gateway?.servers || 0} local MCP server(s) reachable by the Arena Agent. Click to manage.`;
+  }
+
+  let gatewaySetupPrompted = false;
+
+  function maybeGatewaySetupPrompt() {
+    if (gatewaySetupPrompted || state.demo) return;
+    if (state.gateway?.state !== 'needs_cloudflared') return;
+    if (!state.appSettings?.gateway_enabled) return;
+    gatewaySetupPrompted = true;
+    showCloudflaredInstallModal(() => {
+      toast('cloudflared installed — the gateway starts with your next new Agent chat.', 'success', 'Agent Gateway');
+    });
+  }
+
+  let gatewayWarmAttempted = false;
+  let gatewayWasActive = false;
+
+  function maybeWarmGateway() {
+    const cfg = state.appSettings || {};
+    const wanted = state.mode === 'agent' && state.directTools
+      && cfg.gateway_enabled === true && cfg.gateway_auto === true && !state.demo;
+    if (!wanted) { gatewayWarmAttempted = false; return; }
+    if (state.gateway?.active) { gatewayWasActive = true; gatewayWarmAttempted = true; return; }
+    // A session that was live and then stopped (Stop button, idle expiry)
+    // must not strand the latch: the next Agent send warms a fresh tunnel.
+    if (gatewayWasActive) { gatewayWasActive = false; gatewayWarmAttempted = false; }
+    if (gatewayWarmAttempted) return;
+    gatewayWarmAttempted = true;
+    void API.startGateway().catch(() => undefined); // problems surface via status/JIT
+  }
+
+  function estimateHistoryChars() {
+    let total = 0;
+    for (const turn of state.messages || []) {
+      if (!turn) continue;
+      const user = turn.user;
+      total += String(typeof user === 'string' ? user : (user?.text ?? user?.content ?? '')).length;
+      for (const lane of Object.values(turn.lanes || {})) total += String(lane?.text || '').length;
+    }
+    return total;
+  }
+
+  const CONTEXT_MAX_CHARS = 800000;
+
+  function syncCompactChip() {
+    const button = els.compactButton;
+    if (!button) return;
+    const show = Boolean(state.activeChatId) && state.view === 'chat'
+      && !['image', 'video'].includes(state.modality)
+      && (state.messages || []).length > 0;
+    button.hidden = !show;
+    if (!show) return;
+    const warn = (state.historyChars || 0) >= CONTEXT_WARN_CHARS;
+    const chars = Math.max(state.historyChars || 0, estimateHistoryChars());
+    const sizeLabel = button.querySelector('.chip-label');
+    if (sizeLabel) sizeLabel.textContent = chars >= 1000 ? `Compact · ~${Math.round(chars / 1000)}k` : 'Compact';
+    button.classList.toggle('is-warn', warn);
+    button.disabled = state.generating;
+    if (els.compactDot) els.compactDot.hidden = !warn;
+    button.title = warn
+      ? `This conversation is ~${Math.round((state.historyChars || 0) / 1000)}k characters and likely close to Arena's context limit. Compact continues it in a fresh session with a summary, so replies keep working.`
+      : "Compact: continue this chat in a fresh Arena session with a summary of everything so far. Use it when a long conversation starts returning empty replies.";
+    syncContextMeter(chars);
+  }
+
+  function syncContextMeter(chars) {
+    let meter = document.getElementById('contextMeter');
+    if (!meter) {
+      meter = el('div', { class: 'context-meter', id: 'contextMeter' });
+      const barWrap = el('div', { class: 'context-bar-wrap' });
+      const barFill = el('div', { class: 'context-bar-fill', id: 'contextBarFill' });
+      barWrap.appendChild(barFill);
+      const label = el('span', { class: 'context-bar-label', id: 'contextBarLabel' });
+      meter.appendChild(barWrap);
+      meter.appendChild(label);
+      const toolbar = document.querySelector('.composer-toolbar');
+      const spacer = toolbar?.querySelector('.toolbar-spacer');
+      if (spacer) spacer.before(meter);
+      else if (toolbar) toolbar.appendChild(meter);
+    }
+    const pct = Math.min(100, Math.round((chars / CONTEXT_MAX_CHARS) * 100));
+    const tokens = Math.round(chars / 4);
+    const fill = document.getElementById('contextBarFill');
+    const label = document.getElementById('contextBarLabel');
+    if (fill) {
+      fill.style.width = `${Math.max(1, pct)}%`;
+      fill.className = 'context-bar-fill' + (pct >= 80 ? ' is-danger' : pct >= 50 ? ' is-warn' : '');
+    }
+    if (label) {
+      label.textContent = tokens >= 1000 ? `~${Math.round(tokens / 1000)}k tokens` : `~${tokens} tokens`;
+      label.title = `Context: ~${pct}% used (${Math.round(chars / 1000)}k chars, ~${Math.round(tokens / 1000)}k tokens of ~200k)`;
+    }
+    meter.hidden = chars < 500;
+  }
+
+  function confirmCompact() {
+    const chatId = state.activeChatId;
+    if (!chatId || state.generating) return;
+    const warn = (state.historyChars || 0) >= CONTEXT_WARN_CHARS;
+    const lines = [
+      warn
+        ? `This conversation is about ${Math.round((state.historyChars || 0) / 1000)}k characters and is likely close to Arena's context limit \u2014 that is when replies start coming back empty. Compact keeps you working in this same chat.`
+        : "Compact keeps this chat going when Arena's context gets full.",
+      "Your next message will open a fresh Arena session, seeded with a summary: the original task, files changed, and the most recent exchanges. The full transcript above stays here; on arena.ai the continuation appears as a new conversation."
+    ];
+    if (state.workspaceChosen) lines.push("The summary is also appended to MEMORY.md in the selected folder, so future chats in this project inherit it (Settings \u2192 Memory).");
+    if (state.mode === 'battle' || state.mode === 'side-by-side') lines.push("Note: after compacting you can no longer vote on the last pair of replies.");
+    mountModal({
+      title: 'Compact conversation',
+      content: el('div', {}, ...lines.map((text) => el('p', { class: 'modal-copy', text }))),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Compact', variant: 'primary', icon: 'compress', autofocus: true,
+          onClick: async () => { await runCompact(chatId); } }
+      ]
+    });
+  }
+
+  async function runCompact(chatId, { fromSlash = false } = {}) {
+    if (!chatId) {
+      toast('Open or start a chat first before compacting.', 'info', 'Compact');
+      return;
+    }
+    const list = els.messageList;
+    const startedAt = Date.now();
+    // Claude-style live in-place compacting indicator inside the current chat
+    const row = el('div', { class: 'compact-live-row', id: 'compactLiveRow' });
+    if (fromSlash) {
+      row.appendChild(el('div', { class: 'compact-slash-pill' }, el('span', { text: '/compact' })));
+    }
+    const statusLine = el('div', { class: 'compact-live-status' },
+      el('span', { class: 'compact-dots', 'aria-hidden': 'true' }, el('i'), el('i'), el('i')),
+      el('span', { class: 'compact-live-text', text: 'Compacting session  0s' })
+    );
+    row.appendChild(statusLine);
+    if (list && String(state.activeChatId) === String(chatId)) {
+      list.appendChild(row);
+      if (els.content) els.content.scrollTop = els.content.scrollHeight;
+    }
+    const statusText = statusLine.querySelector('.compact-live-text');
+    const timer = window.setInterval(() => {
+      const secs = Math.max(1, Math.floor((Date.now() - startedAt) / 1000));
+      if (statusText) {
+        statusText.textContent = secs >= 6
+          ? `Compacting session  ${secs}s · Usually 1–2 minutes`
+          : `Compacting session  ${secs}s`;
+      }
+    }, 1000);
+    try {
+      const result = await API.compactChat(chatId, { use_ai: true });
+      window.clearInterval(timer);
+      row.remove();
+      if (String(state.activeChatId) !== String(chatId)) return;
+      state.historyChars = Number(result?.history_chars ?? result?.digest_chars ?? 0);
+      const fromTok = Number(result?.from_tokens || 0);
+      const fmt = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}K` : String(n));
+      const notice = result?.notice
+        || (fromTok ? `Compacted session · from ${fmt(fromTok)} tokens` : 'Compacted session');
+      state.messages.push({ user: null, lanes: {}, notices: [], error: null, round: null, divider: notice });
+      state.chatTurns[String(chatId)] = state.messages;
+      renderMessages({ preserveScroll: false });
+      syncCompactChip();
+      if (typeof refreshContextBreakdown === 'function') void refreshContextBreakdown();
+      void loadChats({ silent: true });
+      toast(result?.memory_saved
+        ? `${notice} — summary also saved to MEMORY.md.`
+        : `${notice} — continuing in this same chat.`, 'success', 'Compacted');
+    } catch (err) {
+      window.clearInterval(timer);
+      row.remove();
+      toast(errorMessage(err), 'error', 'Compact failed');
+    }
+  }
+
+  function renderModeBars() {
+    // Arena-style dropdown triggers in the composer toolbar (no segmented
+    // bars). The work-type trigger is hidden while Agent Mode is selected.
+    const locked = chatLocked();
+    const busy = state.generating;
+    if (els.modeButton) {
+      const meta = modeMeta(state.mode);
+      els.modeButton.disabled = busy;
+      els.modeButton.title = locked ? 'Change mode' : meta.desc;
+      const modeIconNode = els.modeButton.querySelector(':scope > .icon');
+      if (modeIconNode) modeIconNode.innerHTML = icon(meta.icon);
+    }
+    if (els.modalityButton) {
+      const hiddenForAgent = state.mode === 'agent';
+      els.modalityButton.hidden = hiddenForAgent;
+      els.modalityButton.disabled = busy || hiddenForAgent;
+      els.modalityButton.title = locked
+        ? 'Changing the work type starts a new chat'
+        : modalityMeta(state.modality).desc;
+    }
+  }
+
+  function renderModelStrip() {
+    if (!els.modelStrip) return;
+    clear(els.modelStrip);
+    const mode = state.mode;
+    if (mode === 'battle') {
+      els.modelStrip.append(
+        el('span', { class: 'model-pill' }, el('span', { class: 'lane-letter', text: 'A' }), el('span', { class: 'model-pill-label', text: "Model A" })),
+        el('span', { class: 'model-pill' }, el('span', { class: 'lane-letter', text: 'B' }), el('span', { class: 'model-pill-label', text: "Model B" })),
+        el('span', { class: 'model-strip-note', text: "Battle selects opponents randomly on the server" })
+      );
+      return;
+    }
+    if (mode === 'agent') {
+      // Like arena.ai/agent: no model pill and no backend switch in the
+      // composer. The Agent backend for NEW chats is chosen in Settings;
+      // a started chat keeps the backend it was created with. As on
+      // arena.ai, a started Agent chat shows a disabled "Auto" pill whose
+      // tooltip says the selection can only change in a new chat.
+      if (chatLocked()) {
+        els.modelStrip.appendChild(el('span', {
+          class: 'model-pill model-pill-locked', 'aria-disabled': 'true', tabindex: '0',
+          title: 'Create a new chat to change the mode.'
+        }, el('span', { class: 'model-pill-label', text: 'Auto' })));
+      }
+      return;
+    }
+    if (state.modelsLoading && !state.models.length) {
+      els.modelStrip.appendChild(el('span', { class: 'loading-block' }, el('span', { class: 'mini-spinner' }), el('span', { text: "Loading model list…" })));
+      return;
+    }
+    if (state.modelsError) {
+      const retry = el('button', { class: 'model-pill model-pill-error', type: 'button', 'data-action': 'retry-models', title: state.modelsError },
+        iconEl('alert'), el('span', { class: 'model-pill-label', text: "Models unavailable · retry" }));
+      els.modelStrip.appendChild(retry);
+      return;
+    }
+
+    const modelButton = (laneKey, modelId) => {
+      const model = getModel(modelId);
+      const label = model ? model.name : (laneKey === 'b' ? "Select model B" : "Select a model");
+      const color = safeColor(model?.color) || '#b9cabd';
+      return el('button', {
+        class: `model-pill${model ? '' : ' model-pill-empty'}`, type: 'button',
+        'data-model-picker': laneKey, 'aria-label': `Select a model ${laneKey.toUpperCase()}: ${label}`,
+        disabled: state.generating
+      },
+        el('span', { class: 'lane-letter', text: laneKey.toUpperCase() }),
+        model ? (modelIconNode(model) || el('span', { class: 'model-dot', style: { background: color } })) : el('span', { class: 'model-dot', style: { background: color } }),
+        el('span', { class: 'model-pill-label', text: label }),
+        iconEl('chevron-down')
+      );
+    };
+
+    if (twoModels(mode)) {
+      els.modelStrip.append(modelButton('a', state.modelAId), modelButton('b', state.modelBId));
+    } else {
+      els.modelStrip.appendChild(modelButton('a', state.modelAId));
+    }
+
+    if (state.modelsLoading) {
+      els.modelStrip.appendChild(el('span', { class: 'model-strip-note' }, el('span', { class: 'mini-spinner' }), el('span', { text: "Refreshing" })));
+    } else if (!state.models.length) {
+      els.modelStrip.appendChild(el('span', { class: 'model-strip-note', text: "The server did not return models for this type." }));
+    } else if (mode === 'agent') {
+      els.modelStrip.appendChild(el('span', { class: 'model-strip-note', text: "Agent actions require permission" }));
+    }
+  }
+
+  function renderModelsNavCount() {
+    if (!els.modelsNavCount) return;
+    const manual = allowsManualModels();
+    els.modelsNavCount.textContent = manual && state.modelsLoading ? '…' : (manual && state.models.length ? String(state.models.length) : '—');
+    if (els.modelsNavBtn) {
+      els.modelsNavBtn.disabled = !manual;
+      els.modelsNavBtn.title = manual ? "Select a model for the current mode and task type" : "In this mode, model selection is disabled";
+      els.modelsNavBtn.setAttribute('aria-disabled', String(!manual));
+    }
+  }
+
+  function renderComposerContext() {
+    if (!els.contextMode) return;
+    const isAgent = state.mode === 'agent';
+    els.contextMode.textContent = modeMeta(state.mode).label;
+    els.contextModality.textContent = modalityMeta(state.modality).label;
+    // Like arena.ai, Agent Mode simply has no work-type selector (or label).
+    els.contextModality.hidden = isAgent;
+    if (els.contextModality.previousElementSibling) els.contextModality.previousElementSibling.hidden = isAgent;
+    if (els.contextModel.previousElementSibling) els.contextModel.previousElementSibling.hidden = isAgent;
+    els.contextModel.hidden = isAgent;
+    if (state.mode === 'battle') {
+      els.contextModel.textContent = 'Arena selects 2 models';
+    } else if (twoModels()) {
+      els.contextModel.textContent = `${currentModelA()?.name || 'A not selected'} ↔ ${currentModelB()?.name || 'B not selected'}`;
+    } else if (!isAgent) {
+      els.contextModel.textContent = (state.mode === 'direct' && state.fanoutModels?.length >= 2)
+        ? `${state.fanoutModels.length} models · fan-out`
+        : (currentModelA()?.name || 'Select a model');
+    }
+    if (els.contextPending) els.contextPending.hidden = !(state.pendingChanges > 0);
+  }
+
+  function updateComposerState() {
+    if (!els.prompt) return;
+    const meta = modeMeta(state.mode);
+    const mod = modalityMeta(state.modality);
+    if (els.modeLabel) els.modeLabel.textContent = meta.label;
+    if (els.modalityLabel) els.modalityLabel.textContent = mod.label;
+    const modalityIconNode = els.modalityButton?.querySelector(':scope > .icon');
+    if (modalityIconNode) modalityIconNode.innerHTML = icon(mod.icon);
+    const permission = permissionMeta(state.permissionMode);
+    if (els.permissionLabel) els.permissionLabel.textContent = permission.short;
+    els.permissionButton?.classList.toggle('is-danger', state.permissionMode === 'bypassPermissions');
+    syncAgentButton();
+    els.permissionButton?.setAttribute('title', permission.desc);
+    if (els.workspaceLabel) {
+      els.workspaceLabel.textContent = state.workspace ? workspaceName() : "Choose folder";
+      els.workspaceButton.title = state.workspace || "Working folder not selected";
+    }
+    renderComposerContext();
+    maybeWarmGateway();
+    renderModelStrip();
+    renderModeBars();
+    renderModelsNavCount();
+
+    const text = els.prompt.value.trim();
+    const busy = state.generating;
+    const transitions = state.pendingChanges > 0;
+    const noServer = Boolean(state.serverError) || state.networkOffline;
+    const noAuth = state.status && state.authenticated === false && !ownMode();
+    let disabledReason = '';
+    const rateLimitLeft = Math.max(0, Math.ceil((state.rateLimitUntil - Date.now()) / 1000));
+    if (busy) disabledReason = "Wait for the current generation to complete";
+    else if (state.stopping) disabledReason = "Stopping generation";
+    else if (transitions) disabledReason = "Applying settings";
+    else if (noServer) disabledReason = "No connection to the local server";
+    else if (state.historyLoading) disabledReason = "Loading dialogue history";
+    else if (state.historyError) disabledReason = "History not loaded — please try again";
+    else if (!isValidSelection(state.mode, state.modality)) disabledReason = selectionIssue(state.mode, state.modality);
+    else if (attachmentsBusy()) disabledReason = "Uploading files…";
+    else if (attachmentsFailed()) disabledReason = "Remove the failed file to send";
+    else if (noAuth) disabledReason = "Log in, or pick one of your own API-key models in Direct mode";
+    else if (!text) disabledReason = "Enter a message";
+    else if (!requiredModelsReady()) disabledReason = state.modelsLoading ? "Loading models"
+      : state.modelsError ? "Models unavailable"
+        : "Select a model";
+    else if (state.pendingPermissions.some((item) => !item.chatId || String(item.chatId) === String(state.activeChatId))) disabledReason = "First, resolve the permission request in this chat";
+    else if (state.generating) disabledReason = "Generation in progress";
+
+    const send = els.sendButton;
+    if (send) {
+      // While this chat is generating, typed text can be queued instead:
+      // Send becomes the queue button next to Stop.
+      const canQueue = busy && Boolean(text) && !state.stopping && !state.starting;
+      send.disabled = canQueue ? false : (Boolean(disabledReason) || state.starting);
+      send.title = canQueue ? "Queue: send when the current answer finishes" : (disabledReason || "Send message");
+      send.hidden = busy && !canQueue;
+      send.classList.toggle('is-stopping', state.stopping);
+    }
+    if (els.stopButton) {
+      els.stopButton.hidden = !busy;
+      els.stopButton.disabled = state.stopping;
+      const label = els.stopButton.querySelector('span:last-child');
+      if (label) label.textContent = state.stopping ? "Stopping…" : "Stop";
+    }
+    if (els.attachButton) {
+      const allowed = attachmentsAllowedHere();
+      els.attachButton.disabled = busy || !allowed;
+      els.attachButton.title = allowed ? `Attach files — ${attachmentHint()}` : 'Files cannot be attached in Web Search';
+      els.attachButton.setAttribute('aria-label', allowed ? `Attach files. ${attachmentHint()}` : 'Attach files (unavailable in Web Search)');
+    }
+    if (els.fileInput) els.fileInput.accept = attachmentAccept();
+    els.composerCard?.classList.toggle('is-generating', busy);
+    els.composerCard?.setAttribute('aria-busy', String(busy));
+    els.prompt.setAttribute('aria-label', `Message for models. ${meta.label}, ${mod.label}. ${disabledReason && !text ? disabledReason : ''}`);
+
+    if (els.composerSecondaryHint) {
+      if (state.demo) els.composerSecondaryHint.textContent = "Demo: no requests to arena.ai";
+      else if (state.pendingChanges) els.composerSecondaryHint.textContent = "Waiting for settings to apply";
+      else if (state.remoteBusy) els.composerSecondaryHint.textContent = "Server is busy with the current generation";
+      else if (state.serverError) els.composerSecondaryHint.textContent = "No connection with the local server";
+      else if (noAuth) els.composerSecondaryHint.textContent = "Not signed in";
+      else if (!requiredModelsReady() && state.modelsError) els.composerSecondaryHint.textContent = "Models unavailable";
+      else if (state.modelsLoading) els.composerSecondaryHint.textContent = "Loading models";
+      else if (allowsManualModels() && !currentModelA()) els.composerSecondaryHint.textContent = "Select a model";
+      else if (state.pendingPermissions.length) els.composerSecondaryHint.textContent = "Permission request exists";
+      else els.composerSecondaryHint.textContent = "Attachments are not supported by the server";
+    }
+
+    syncRateLimitAccountHint(rateLimitLeft);
+    renderUsageBar();
+    const locked = chatLocked();
+    syncWorkspaceSyncToggle();
+    syncCompactChip();
+    els.modeButton.disabled = busy;
+    els.modalityButton.disabled = busy || state.mode === 'agent';
+    els.permissionButton.disabled = busy || transitions;
+    // A started chat keeps the folder it began in; changing it mid-work moves the agent elsewhere.
+    if (els.workspaceButton) {
+      const folderLocked = busy || (chatLocked() && Boolean(state.workspace));
+      els.workspaceButton.disabled = folderLocked;
+      els.workspaceButton.setAttribute('data-tip', folderLocked
+        ? (busy ? 'Wait for the reply to finish' : 'This chat works in this folder. Start a new chat for another one.')
+        : 'Folder the agent and Workspace Sync work in');
+    }
+    $$('[data-model-picker]', els.modelStrip || document).forEach((button) => { button.disabled = busy; });
+    ensureBypassWarning();
+  }
+
+  function updatePendingPermissionsBadge() {
+    if (!els.pendingPermissionsBadge) return;
+    const count = Math.max(Number(state.permissionCount) || 0, state.pendingPermissions.length)
+      + (state.pendingQuestions?.length || 0)
+      + ((state.pendingMediaChoices || []).filter(mediaChoiceIsPending).length || 0);
+    els.pendingPermissionsBadge.hidden = !count;
+    els.pendingPermissionsBadge.textContent = String(count);
+    els.pendingPermissionsBadge.title = `Awaiting your decision: ${count}`;
+    els.pendingPermissionsBadge.setAttribute('aria-label', `Awaiting your decision: ${count}`);
+  }
+
+  function renderPendingPermissionsUI() {
+    updatePendingPermissionsBadge();
+    updateComposerState();
+    if (state.view === 'chat') {
+      scheduleChatRender();
+    }
+  }
+
+  function resizePrompt() {
+    if (!els.prompt) return;
+    els.prompt.style.height = 'auto';
+    const next = clamp(els.prompt.scrollHeight, 50, 190);
+    els.prompt.style.height = `${next}px`;
+    els.prompt.style.overflowY = els.prompt.scrollHeight > 190 ? 'auto' : 'hidden';
+  }
+
+  function resetPromptHeight() {
+    if (!els.prompt) return;
+    els.prompt.style.height = '';
+    els.prompt.style.overflowY = 'hidden';
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Global UI state                                                       */
+  /* ---------------------------------------------------------------------- */
+  function dotState(node, tone) {
+    if (!node) return;
+    node.classList.remove('is-online', 'is-pending', 'is-offline', 'is-demo');
+    if (tone) node.classList.add(`is-${tone}`);
+  }
+
+  function connectionPresentation() {
+    if (state.demo) return { tone: 'demo', label: "Demo mode", title: "Demonstration data and events" };
+    if (state.networkOffline) return { tone: 'offline', label: "Offline", title: "No network connection" };
+    if (state.phase === 'loading' && !state.status) return { tone: 'pending', label: "Server check", title: "Checking local backend" };
+    if (state.serverError) return { tone: 'offline', label: "Server unavailable", title: state.serverError };
+    if (!state.backendReached) return { tone: 'pending', label: "No data", title: "Server status unknown" };
+    if (state.loginPending) return { tone: 'pending', label: "Waiting for sign-in", title: "Complete login in a separate window" };
+    if (state.status?.session_error) return { tone: 'offline', label: "Session error", title: String(textValue(state.status.session_error)) };
+    if (state.status?.offline) return { tone: 'pending', label: "arena.ai offline", title: "Local backend is available, arena.ai page reports offline" };
+    if (state.status && !state.authenticated) return { tone: 'pending', label: "Not signed in", title: "Log in in a separate window or using cookies" };
+    return { tone: 'online', label: "Local server", title: "Local backend is available" };
+  }
+
+  function updateConnectionUI() {
+    const presentation = connectionPresentation();
+    const iconTone = presentation.tone === 'offline' ? 'offline' : presentation.tone === 'online' ? 'online' : presentation.tone === 'demo' ? 'demo' : 'pending';
+    if (els.footerConnectionText) els.footerConnectionText.textContent = presentation.label;
+    dotState(els.footerConnectionDot, iconTone);
+
+    if (els.demoChip) els.demoChip.hidden = !state.demo;
+    if (els.demoBanner) els.demoBanner.hidden = !state.demo;
+    if (els.connectionBanner) {
+      const show = !state.demo && (state.networkOffline || Boolean(state.serverError));
+      els.connectionBanner.hidden = !show;
+      if (show) {
+        if (els.bannerTitle) els.bannerTitle.textContent = state.networkOffline ? "No network connection" : "Local server is unavailable";
+        if (els.bannerText) {
+          els.bannerText.textContent = state.networkOffline
+            ? "The interface works locally, but the network is unavailable. Try again after the connection is restored."
+            : (state.serverError || "Launch the Arena Desktop application and try again. Demo mode is available separately.");
+        }
+        if (els.bannerRetry) els.bannerRetry.disabled = state.retrying || state.networkOffline;
+        if (els.bannerDemo) els.bannerDemo.hidden = state.demo;
+      }
+    }
+    if (els.topbarTitle && !els.app?.dataset.page) els.topbarTitle.textContent = currentViewTitle();
+  }
+
+  function updateAccountUI() {
+    let name;
+    let sub;
+    let avatarClass = '';
+    if (state.demo) {
+      name = state.authenticated ? (state.fullName || 'Demo User') : 'Not signed in';
+      sub = state.authenticated ? 'Simulation · no tokens' : 'Demo mode';
+      avatarClass = 'is-demo';
+    } else if (state.authenticated) {
+      // Before the arena.ai session finishes starting, show the saved account
+      // and "Connecting" instead of a nameless "Connected / Signed in".
+      const saved = (state.accounts || []).find((a) => a.id === state.currentAccountId || a.current) || {};
+      const email = state.email || saved.email || '';
+      name = state.fullName || email || 'arena.ai account';
+      sub = engineStarting(state.status) ? 'Connecting to arena.ai…'
+        : state.status?.session_error ? 'Session error' : state.status?.offline ? 'arena.ai offline'
+        : (email && state.fullName ? email : 'Signed in');
+      avatarClass = '';
+    } else {
+      name = state.serverError ? 'Server unavailable' : 'Not signed in';
+      sub = state.serverError ? 'Check the local backend' : state.loginPending ? 'Waiting for sign-in…' : 'Sign in to continue';
+      avatarClass = 'is-anonymous';
+    }
+    // Own-key mode and the arena.ai account never mix, so the footer and the
+    // header badge always say which one is answering.
+    const own = ownMode();
+    if (own) {
+      const count = (state.byok?.models || []).length;
+      name = state.authenticated ? name : 'Own API keys';
+      sub = `Own API key · ${count} model${count === 1 ? '' : 's'}`;
+    }
+    const badge = els.sourceBadge || (els.sourceBadge = document.getElementById('sourceBadge'));
+    if (badge) {
+      badge.hidden = state.demo;
+      badge.dataset.source = own ? 'byok' : state.authenticated ? 'arena' : 'none';
+      badge.textContent = own ? 'Own API key' : state.authenticated ? 'arena.ai account' : 'Not signed in';
+      badge.title = own ? 'Answers come from your own API keys. Nothing goes to arena.ai.'
+        : state.authenticated ? 'Answers come from your arena.ai account.' : 'Sign in to arena.ai or add your own API key.';
+    }
+    if (els.accountName) els.accountName.textContent = name;
+    if (els.accountState) els.accountState.textContent = sub;
+    if (els.accountAvatar) {
+      els.accountAvatar.classList.toggle('is-anonymous', avatarClass === 'is-anonymous');
+      els.accountAvatar.classList.toggle('is-demo', avatarClass === 'is-demo');
+      if (state.demo && state.authenticated) {
+        delete els.accountAvatar.dataset.avatarUrl;
+        els.accountAvatar.textContent = 'D';
+      } else {
+        fillAvatarNode(els.accountAvatar);
+      }
+    }
+    if (els.accountDot) {
+      els.accountDot.classList.toggle('is-online', state.authenticated && !state.serverError);
+      els.accountDot.classList.toggle('is-error', Boolean(state.serverError) || Boolean(state.status?.session_error));
+    }
+    if (els.accountButton) {
+      els.accountButton.classList.toggle('is-signed-out', !state.authenticated && !state.serverError);
+      els.accountButton.setAttribute('aria-label', `Profile: ${name}. ${sub}. Open accounts`);
+      els.accountButton.setAttribute('aria-haspopup', 'menu');
+    }
+  }
+
+  function updateAllUI() {
+    syncWorkspacePanelVisibility();
+    updateConnectionUI();
+    updateAccountUI();
+    updateComposerState();
+    renderChats();
+    renderModelsNavCount();
+    updatePendingPermissionsBadge();
+    updateTopbarTitle();
+    if (state.view === 'chat') {
+      renderChatHead();
+      renderChallenge();
+    }
+  }
+
+  function toast(message, kind = 'info', title = '', action = null) {
+    if (!els.toastRoot) return;
+    const iconName = kind === 'error' ? 'alert' : kind === 'warning' ? 'shield-alert' : kind === 'success' ? 'check' : 'info';
+    const node = el('div', { class: `toast is-${kind}`, role: kind === 'error' ? 'alert' : 'status' });
+    const actionButton = action && action.label ? el('button', {
+      class: 'button toast-action', type: 'button',
+      onclick: async () => { node.remove(); try { await action.run(); } catch (err) { toast(err?.message || String(err), 'error', title); } }
+    }, el('span', { text: action.label })) : null;
+    node.append(
+      iconEl(iconName),
+      el('div', { class: 'toast-copy' }, title ? el('strong', { text: title }) : null, el('span', { text: String(message || '') }), actionButton),
+      el('button', {
+        class: 'icon-button toast-close', type: 'button', 'aria-label': "Dismiss notification",
+        onclick: () => node.remove()
+      }, iconEl('x'))
+    );
+    els.toastRoot.appendChild(node);
+    const items = $$('.toast', els.toastRoot);
+    if (items.length > 3) items.slice(0, items.length - 3).forEach((item) => item.remove());
+    window.setTimeout(() => {
+      node.style.opacity = '0';
+      node.style.transform = 'translateY(4px)';
+      window.setTimeout(() => node.remove(), 220);
+    }, action ? 20000 : (kind === 'error' ? 7500 : 5000));
+  }
+
+  // Offer to install a missing tool (Node.js, Python ...) the moment something needs it.
+  const _componentPrompted = new Set();
+  function promptComponentInstall(event) {
+    const id = String(event?.component || '');
+    if (!id || _componentPrompted.has(id)) return;
+    _componentPrompted.add(id);
+    const name = String(event.name || id);
+    toast(`${event.reason || 'A command needs it'}. Install ${name} on this computer?`, 'warning', `${name} is not installed`, {
+      label: `Install ${name}`,
+      run: async () => {
+        const res = await API.installComponent(id);
+        if (res?.open_url) window.open(res.open_url, '_blank', 'noopener');
+        toast(res?.already ? `${name} is already installed.` : `${name} installer started. Finish it, then retry the command.`, 'info', name);
+        _componentPrompted.delete(id);
+      }
+    });
+  }
+
+  function tabNotice(message, kind = 'info', title = '') { toast(message, kind, title); }
+
+  /* ---------------------------------------------------------------------- */
+  /* History normalization                                                 */
+  /* ---------------------------------------------------------------------- */
+  function emptyLane(key, model = null) {
+    return {
+      modelId: model?.id || null,
+      modelName: model?.name || (key === 'b' ? "Model B" : "Model A"),
+      modelOrg: model?.org || '',
+      modelColor: model?.color || '',
+      text: '',
+      reasoning: '',
+      sources: [],
+      media: [],
+      mediaChoices: [],
+      activities: [],
+      permissions: [],
+      notices: [],
+      errors: [],
+      artifacts: [],
+      agentStages: [],
+      streaming: false,
+      done: false,
+      stopped: false,
+      error: false,
+      demo: state.demo
+    };
+  }
+
+  function normalizeHistory(raw) {
+    const messages = Array.isArray(raw) ? raw : (Array.isArray(raw?.messages) ? raw.messages : []);
+    const turns = [];
+    let current = null;
+    let assistantOrdinal = 0;
+
+    const newTurn = (user = null) => {
+      current = { user, lanes: {}, notices: [], error: null, round: null };
+      turns.push(current);
+      assistantOrdinal = 0;
+      return current;
+    };
+
+    const addLane = (item, keyHint = null) => {
+      if (!current) newTurn();
+      let key = keyHint;
+      if (!key) {
+        const explicit = item.lane ?? (item.model === 'a' || item.model === 'b' ? item.model : null);
+        if (explicit === 'a' || explicit === 'b') key = explicit;
+        else if (state.mode === 'battle' || twoModels()) key = assistantOrdinal % 2 === 0 ? 'a' : 'b';
+        else key = 'a';
+      }
+      assistantOrdinal += 1;
+      if (!current.lanes[key]) {
+        const modelById = item.model_id ? getModel(item.model_id) : null;
+        let providedName = item.model_name ?? item.name ?? null;
+        if (!providedName && item.model && item.model !== 'a' && item.model !== 'b') providedName = item.model;
+        current.lanes[key] = emptyLane(key, modelById);
+        current.lanes[key].modelName = providedName || modelById?.name || (key === 'b' ? "Model B" : "Model A");
+        current.lanes[key].modelOrg = modelById?.org || String(item.org_display ?? item.org ?? '');
+        current.lanes[key].modelColor = modelById?.color || safeColor(item.color);
+      }
+      const lane = current.lanes[key];
+      const text = textValue(item.content ?? item.text ?? item.message ?? '');
+      if (text) lane.text += `${lane.text ? '\n\n' : ''}${text}`;
+      if (item.reasoning) lane.reasoning += textValue(item.reasoning);
+      if (Array.isArray(item.sources)) lane.sources.push(...item.sources.map(normalizeSource).filter(Boolean));
+      if (Array.isArray(item.media)) lane.media.push(...item.media.map(normalizeMedia).filter(Boolean));
+      const rawMediaChoices = item.media_choices ?? item.mediaChoices;
+      if (Array.isArray(rawMediaChoices)) rawMediaChoices.forEach((choice) => upsertLaneMediaChoice(lane, choice));
+      if (Array.isArray(item.tools)) item.tools.forEach((step) => {
+        if (step?.media_choice || step?.mediaChoice) upsertLaneMediaChoice(lane, step.media_choice || step.mediaChoice);
+      });
+      if (Array.isArray(item.artifacts)) lane.artifacts.push(...item.artifacts.map((artifact) => normalizeArtifact(artifact)).filter(Boolean));
+      if (Array.isArray(item.permissions)) lane.permissions.push(...item.permissions.map(normalizePermission).filter(Boolean));
+      if (Array.isArray(item.notices)) lane.notices.push(...item.notices.map(textValue).filter(Boolean));
+      if (Array.isArray(item.errors)) lane.errors.push(...item.errors.map(textValue).filter(Boolean));
+      if (item.error) lane.errors.push(textValue(item.error));
+      if (lane.errors.length) lane.error = true;
+      lane.demo = lane.demo || Boolean(item.demo);
+      lane.done = true;
+      return lane;
+    };
+
+    for (const item of messages) {
+      if (!item || typeof item !== 'object') continue;
+      const role = String(item.role ?? item.type ?? '').toLowerCase();
+      if (role === 'notice') {
+        // Compaction marker: a divider between the old context and the
+        // fresh Arena session that follows it.
+        turns.push({ user: null, lanes: {}, notices: [], error: null, round: null,
+                     divider: textValue(item.text ?? item.content ?? '') });
+        current = null;
+        assistantOrdinal = 0;
+        continue;
+      }
+      if (role === 'user' || role === 'human') {
+        const userText = textValue(item.content ?? item.text ?? item.message);
+        const isSystemInjection = userText.startsWith('[Arena Desktop]') || userText.startsWith('[Arena Desktop memory');
+        const isToolResult = /^Tool results:\n?\[?\d/m.test(userText);
+        const isToolContinue = userText.startsWith('Continue the task.');
+        if (isSystemInjection || isToolResult || isToolContinue) {
+          if (!current) newTurn();
+          current.notices.push(isSystemInjection ? '(system context)' : '(tool exchange)');
+          continue;
+        }
+        newTurn({
+          content: userText,
+          created_at: item.created_at ?? item.createdAt ?? item.timestamp,
+          attachments: normalizeUserAttachments(item.attachments || item.experimental_attachments)
+        });
+        continue;
+      }
+      if (role === 'assistant' || role === 'model' || role === 'ai' || (!role && (item.text || item.content))) {
+        // The Flask backend persists both replies in a single assistant record.
+        const hasBackendLanes = Object.prototype.hasOwnProperty.call(item, 'text_b');
+        if (hasBackendLanes) {
+          const laneErrors = item.lane_errors && typeof item.lane_errors === 'object' ? item.lane_errors : null;
+          addLane({
+            ...item,
+            errors: Array.isArray(laneErrors?.a) ? laneErrors.a : item.errors,
+            // A combined record's plain `error` is a whole-turn failure; do
+            // not attribute it to Model A on reload.
+            error: null,
+            model_name: item.names?.a || item.model_name
+          }, 'a');
+          if (item.text_b || state.mode === 'battle' || twoModels()) {
+            addLane({
+              ...item,
+              content: undefined,
+              text: item.text_b || '',
+              reasoning: item.reasoning_b || '',
+              sources: undefined,
+              media: item.media_b,
+              media_choices: undefined,
+              mediaChoices: undefined,
+              tools: undefined,
+              artifacts: undefined,
+              permissions: undefined,
+              notices: undefined,
+              errors: Array.isArray(laneErrors?.b) ? laneErrors.b : undefined,
+              model_name: item.names?.b || null,
+              error: null
+            }, 'b');
+          }
+          if (item.text_m) {
+            addLane({ ...item, content: undefined, text: item.text_m, reasoning: '', sources: undefined, media: undefined,
+              tools: undefined, artifacts: undefined, permissions: undefined, notices: undefined, errors: undefined,
+              model_name: 'Merged answer', error: null }, 'm');
+          }
+          if (item.error) current.error = textValue(item.error);
+          current.msgEnd = messages.indexOf(item);
+          if (item.checkpoints) current.checkpoints = item.checkpoints;
+          current.vote = item.vote || null;
+          current.arenaIds = item.arena_message_ids || null;
+          current.revealed = Boolean(item.names?.a || item.names?.b);
+          for (const step of (Array.isArray(item.tools) ? item.tools : [])) {
+            const key = step.lane === 'b' ? 'b' : 'a';
+            const lane = current.lanes[key] || (current.lanes[key] = emptyLane(key));
+            const stepDetail = step.tool === 'ask_user' && step.question
+              ? `${step.question}${step.answer ? `\n\u2192 ${step.answer}` : ''}`
+              : (step.tool === 'propose_plan' && step.plan
+                ? `${step.plan}${step.answer ? `\n\u2192 ${step.answer}` : ''}`
+                : step.summary);
+            const stepName = step.tool === 'ask_user' ? 'Question'
+              : (step.tool === 'propose_plan' ? 'Plan'
+                : (step.tool === 'generate_image' ? 'Generate image'
+                  : (step.tool === 'set_todos' ? 'Checklist' : step.name)));
+            const activity = normalizeActivity({ ...step, name: stepName, detail: stepDetail, status: step.status || (step.ok ? 'ok' : 'error') }, 'tool');
+            if (activity) lane.activities.push(activity);
+            if (step.media_choice || step.mediaChoice) {
+              upsertLaneMediaChoice(lane, step.media_choice || step.mediaChoice);
+            }
+            if (step.tool === 'set_todos' && Array.isArray(step.todos) && step.todos.length) {
+              const hid = String(raw?.chat_id || raw?.id || state.activeChatId || '');
+              if (hid) state.chatTodos[hid] = step.todos;
+            }
+          }
+          for (const step of (Array.isArray(item.sandbox) ? item.sandbox : [])) {
+            const key = step.model === 'b' ? 'b' : 'a';
+            const lane = current.lanes[key] || (current.lanes[key] = emptyLane(key));
+            const activity = normalizeActivity({ ...step, status: step.ok === false ? 'error' : (step.ok === true ? 'done' : 'running') }, 'sandbox');
+            if (activity) lane.activities.push(activity);
+          }
+          // Site previews (arena.site links) saved with the reply.
+          if (Array.isArray(item.previews) && item.previews.length) {
+            const lane = current.lanes.a || (current.lanes.a = emptyLane('a'));
+            item.previews.forEach((url) => {
+              const artifact = normalizeArtifact({ url, title: 'Site preview', name: 'Site preview' }, 'preview');
+              if (artifact) lane.artifacts.push(artifact);
+            });
+          }
+        } else {
+          addLane(item);
+          if (current) {
+            current.msgEnd = messages.indexOf(item);
+            if (item.checkpoints) current.checkpoints = item.checkpoints;
+          }
+        }
+        continue;
+      }
+      if (role === 'system') {
+        if (!current) newTurn();
+        current.notices.push(textValue(item.content ?? item.text ?? item.message));
+        continue;
+      }
+      if (role === 'tool') {
+        if (!current) newTurn();
+        addLane(item);
+      }
+    }
+
+    const artifacts = [];
+    turns.forEach((turn) => {
+      Object.entries(turn.lanes).forEach(([laneKey, lane]) => {
+        lane.artifacts.forEach((artifact) => {
+          artifacts.push({ ...artifact, chatId: state.activeChatId, lane: laneKey });
+        });
+      });
+    });
+    state.artifacts = artifacts;
+    return turns;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Chat navigation and empty/error states                                */
+  /* ---------------------------------------------------------------------- */
+  async function openChat(chatId, { retry = false, skipRefresh = false } = {}) {
+    if (!chatId) return;
+    if (state.creatingChat) return;
+    closePopover(false);
+    closeMobileSidebar();
+    if (String(state.activeChatId) !== String(chatId)) stashActiveTurns();
+    saveComposerDraft();
+    markChatSeen(chatId);
+    const known = state.chats.find((chat) => chat.id === String(chatId));
+    state.activeChatId = String(chatId);
+    state.activeChatEvalId = known?.eval_id || null;
+    state.activeChatSource = known?.source || 'local';
+    restoreComposerDraft();
+    syncGenerationState();
+    const historyToken = (state.historyRequest || 0) + 1;
+    state.historyRequest = historyToken;
+    state.activeChatTitle = known?.title || (retry ? state.activeChatTitle : "Conversation");
+    state.messages = [];
+    state.artifacts = [];
+    state.challenge = null;
+    state.historyError = null;
+    state.historyLoading = true;
+    state.view = 'chat';
+    resetChatProject();
+    renderChats();
+    renderChatHead();
+    renderChallenge();
+    renderMessages({ preserveScroll: false });
+    setView('chat');
+    if (els.content) els.content.scrollTop = 0;
+
+    try {
+      const chatRaw = await API.getChat(chatId);
+      if (historyToken !== state.historyRequest || String(state.activeChatId) !== String(chatId)) return;
+      const chat = normalizeChat(chatRaw);
+      if (chat) {
+        state.activeChatTitle = chat.title || state.activeChatTitle;
+        state.activeChatEvalId = chat.eval_id || chat.raw?.eval_id || null;
+        state.activeChatSource = chat.source || 'local';
+        const selection = normalizeSelection(chat.mode || state.mode, chat.modality || state.modality);
+        state.mode = selection.mode;
+        state.modality = selection.modality;
+        state.selectionTouched = true;
+        void setupChatProject(String(chatId), String(selection.modality || ''));
+        if (chat.agent_backend) state.agentKind = chat.agent_backend === 'arena' ? 'native' : 'local';
+        // Each chat keeps the folder it worked in. Opening it switches back to
+        // that folder, so "continue" never runs in the folder of whichever
+        // chat was opened last.
+        const chatFolder = typeof chat.raw?.workspace === 'string' ? chat.raw.workspace : '';
+        if (chatFolder && chatFolder !== state.workspace && !chatIsGenerating(chatId)) {
+          applyWorkspacePath(chatFolder)
+            .then(() => toast(`Folder: ${chatFolder}`, 'info', "Switched to this chat's folder"))
+            .catch(() => toast(`This chat worked in ${chatFolder}, which is not available now.`, 'warning', 'Folder missing'));
+        }
+        state.historyChars = Number(chat.raw?.history_chars || 0);
+        // Restore manual selections saved by Flask only in modes where Arena
+        // permits them.  Battle ignores ids and Agent never exposes one.
+        if (allowsManualModels()) {
+          if (Object.prototype.hasOwnProperty.call(chat.raw, 'model_a')) state.modelAId = chat.raw.model_a || null;
+          if (Object.prototype.hasOwnProperty.call(chat.raw, 'model_b')) state.modelBId = chat.raw.model_b || null;
+        } else {
+          state.modelAId = null;
+          state.modelBId = null;
+        }
+        const existing = state.chats.find((item) => item.id === chat.id);
+        if (existing) Object.assign(existing, chat);
+      }
+      if (state.modelsMode !== state.mode || state.modelsModality !== state.modality
+        || ((allowsManualModels() || state.mode === 'agent') && !state.models.length)) {
+        void loadModels(state.modality, { quiet: true });
+      } else {
+        ensureModelSelections();
+      }
+      updateComposerState();
+      const liveTurns = chatIsGenerating(chatId) ? state.chatTurns[String(chatId)] : null;
+      if (Array.isArray(liveTurns) && liveTurns.length) {
+        // This chat is generating right now: keep showing the live stream
+        // instead of the server's last saved snapshot.
+        state.messages = liveTurns;
+      } else {
+        const historyRaw = await API.getHistory();
+        if (historyToken !== state.historyRequest || String(state.activeChatId) !== String(chatId)) return;
+        state.messages = normalizeHistory(historyRaw);
+        state.chatTurns[String(chatId)] = state.messages;
+      }
+      state.historyError = null;
+      state.historyLoading = false;
+      flushQueuedMessage(chatId);
+      state.activeChatTitle = state.activeChatTitle || "Conversation";
+      renderChats();
+      updateTopbarTitle();
+      renderChatHead();
+      updateComposerState();
+      renderMessages({ preserveScroll: false });
+      syncGenerationState();
+      void loadQuestions();
+      void loadMediaChoices();
+      if (!skipRefresh && state.activeChatEvalId && !chatIsGenerating(chatId)) {
+        void refreshActiveChat({ silent: true, automatic: true });
+      }
+      announce(`Dialog “${state.activeChatTitle}” loaded.`);
+    } catch (error) {
+      if (historyToken !== state.historyRequest) return;
+      state.historyLoading = false;
+      state.historyError = errorMessage(error);
+      updateComposerState();
+      renderMessages({ preserveScroll: false });
+      toast(state.historyError, 'error', "Dialog not loaded");
+    }
+  }
+
+  async function createNewChat({ focus = true } = {}) {
+    if (state.creatingChat) return null;
+    if (state.serverError || state.networkOffline) {
+      toast("Local server unavailable. New chat not created.", 'error', "No connection");
+      return null;
+    }
+    state.creatingChat = true;
+    els.newChatBtn?.classList.add('is-spinning');
+    els.newChatBtn?.setAttribute('aria-busy', 'true');
+    try {
+      const raw = await API.newChat();
+      const chatId = raw?.chat_id ?? raw?.id ?? raw?.chat?.id;
+      if (!chatId) throw new ApiError("The server did not return the new chat ID.");
+      stashActiveTurns();
+      saveComposerDraft();
+      state.historyRequest = (state.historyRequest || 0) + 1;
+      state.activeChatId = String(chatId);
+      state.activeChatEvalId = null;
+      state.activeChatSource = 'local';
+      restoreComposerDraft();
+      state.activeChatTitle = String(raw?.title ?? raw?.chat?.title ?? "New chat");
+      state.messages = [];
+      state.artifacts = [];
+      state.historyChars = 0;
+      state.historyError = null;
+      state.historyLoading = false;
+      state.challenge = null;
+      state.view = 'chat';
+      renderChatArea();
+      syncGenerationState();
+      closeMobileSidebar();
+      void loadChats({ silent: true });
+      if (focus) window.setTimeout(focusComposer, 20);
+      announce("New chat created.");
+      return state.activeChatId;
+    } catch (error) {
+      toast(errorMessage(error), 'error', "New chat not created");
+      return null;
+    } finally {
+      state.creatingChat = false;
+      els.newChatBtn?.classList.remove('is-spinning');
+      els.newChatBtn?.removeAttribute('aria-busy');
+      updateComposerState();
+      updateTopbarTitle();
+    }
+  }
+
+  function confirmDeleteChat(chatId) {
+    const chat = state.chats.find((item) => item.id === String(chatId));
+    if (!chat) return;
+    const error = el('p', { class: 'form-error', role: 'alert' });
+    const result = mountModal({
+      title: "Delete chat?",
+      subtitle: "Action confirmation",
+      size: 'small',
+      content: el('div', {},
+        el('p', { class: 'modal-copy', text: `Chat “${chat.title}” will be deleted here and archived on arena.ai, so it disappears from both histories. This cannot be undone here.` }),
+        el('div', { class: 'note-box is-warning' }, iconEl('alert'), el('span', { text: "Archived chats can still be found under Archived on arena.ai." })),
+        error),
+      actions: [
+        { label: "Cancel", variant: 'quiet', autofocus: true },
+        {
+          label: "Delete", variant: 'danger',
+          onClick: async ({ button }) => {
+            button.disabled = true;
+            try {
+              const outcome = await API.deleteChat(chatId);
+              state.chats = state.chats.filter((item) => item.id !== String(chatId));
+              state.cloudChats = (state.cloudChats || []).filter((item) =>
+                String(item.local_chat_id || '') !== String(chatId)
+                && (!chat.eval_id || String(item.eval_id || item.id || '') !== String(chat.eval_id)));
+              if (String(state.activeChatId) === String(chatId)) {
+                state.historyRequest = (state.historyRequest || 0) + 1;
+                state.activeChatId = null;
+                state.activeChatEvalId = null;
+                state.activeChatSource = null;
+                state.activeChatTitle = '';
+                state.messages = [];
+                state.artifacts = [];
+                state.historyChars = 0;
+                state.historyError = null;
+                state.historyLoading = false;
+                state.challenge = null;
+                updateArtifactCount();
+                renderWelcomeState();
+                updateComposerState();
+              }
+              renderChats();
+              if (outcome?.arena === 'archived') {
+                toast(`Chat “${chat.title}” deleted and archived on Arena.`, 'success');
+              } else if (outcome?.arena === 'failed' || outcome?.arena === 'skipped') {
+                toast(outcome.arena_error || 'Deleted here, but it could not be archived on Arena.', 'warning', 'Deleted here only');
+              } else {
+                toast(`Chat “${chat.title}” deleted.`, 'success');
+              }
+              void loadChats({ silent: true });
+              return true;
+            } catch (apiError) {
+              error.textContent = errorMessage(apiError);
+              button.disabled = false;
+              return false;
+            }
+          }
+        }
+      ]
+    });
+    return result;
+  }
+
+  function confirmArchiveCloudChat(entry) {
+    if (!entry) return;
+    const sessionId = entry.eval_id || entry.id;
+    const error = el('p', { class: 'form-error', role: 'alert' });
+    return mountModal({
+      title: "Delete chat?",
+      subtitle: "Action confirmation",
+      size: 'small',
+      content: el('div', {},
+        el('p', { class: 'modal-copy', text: `Chat “${entry.title}” will be archived on arena.ai and disappear from the history here and on the website.` }),
+        el('div', { class: 'note-box is-warning' }, iconEl('alert'), el('span', { text: "Archived chats can still be found under Archived on arena.ai." })),
+        error),
+      actions: [
+        { label: "Cancel", variant: 'quiet', autofocus: true },
+        {
+          label: "Delete", variant: 'danger',
+          onClick: async ({ button }) => {
+            button.disabled = true;
+            try {
+              await API.archiveArenaChat(sessionId, entry.type || 'evaluation');
+              state.cloudChats = (state.cloudChats || []).filter((item) =>
+                String(item.eval_id || item.id || '') !== String(sessionId));
+              renderChats();
+              toast(`Chat “${entry.title}” archived on Arena.`, 'success');
+              void loadChats({ silent: true });
+              return true;
+            } catch (apiError) {
+              error.textContent = errorMessage(apiError);
+              button.disabled = false;
+              return false;
+            }
+          }
+        }
+      ]
+    });
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Mode, modality and permission transitions                             */
+  /* ---------------------------------------------------------------------- */
+  function queueTransition(task) {
+    state.pendingChanges += 1;
+    updateComposerState();
+    const run = state.transitionQueue.then(task);
+    state.transitionQueue = run.then(() => undefined, () => undefined).finally(() => {
+      state.pendingChanges = Math.max(0, state.pendingChanges - 1);
+      updateComposerState();
+    });
+    return run;
+  }
+
+  async function changeMode(nextMode) {
+    if (!VALID_MODES.includes(nextMode) || nextMode === state.mode) return true;
+    if (ownMode() && nextMode === 'agent') {
+      toast('Agent Mode runs on arena.ai. With your own keys, use Direct with Workspace Sync on: the model works in your folder.', 'info', 'Own API keys');
+      return false;
+    }
+    if (state.generating) {
+      toast('Stop the current generation first.', 'warning', 'Mode not changed');
+      return false;
+    }
+    // Like arena.ai: choosing another mode inside a started chat opens a
+    // new chat in that mode; the started chat stays as it was.
+    if (chatLocked() && !(await createNewChat())) return false;
+    // Picking a mode never requires fixing the work type first. Agent runs
+    // as Text with the work-type selector hidden; leaving Agent restores
+    // the work type that was selected before it.
+    const beforeModality = state.modality;
+    if (nextMode === 'agent' && state.mode !== 'agent') state.savedModality = state.modality;
+    const desiredModality = state.mode === 'agent' && nextMode !== 'agent'
+      ? (state.savedModality || state.modality)
+      : state.modality;
+    const pair = normalizeSelection(nextMode, desiredModality);
+    try {
+      await queueTransition(async () => {
+        const response = await API.setMode(nextMode);
+        state.mode = validMode(response?.mode) || pair.mode;
+        const responseModality = validModality(response?.modality);
+        state.modality = responseModality || beforeModality;
+        if (pair.modality !== state.modality) {
+          // The mode endpoint normalizes against the backend's current
+          // modality (Text while Agent was active). Restoring the saved
+          // pre-Agent work type is a second, explicit step.
+          const modalityResponse = await API.setModality(pair.modality);
+          state.modality = validModality(modalityResponse?.modality) || pair.modality;
+        }
+        state.selectionTouched = true;
+        state.modelAId = null;
+        state.modelBId = null;
+        await loadModels(state.modality, { quiet: true });
+      });
+      ensureModelSelections();
+      pruneAttachmentsForSelection();
+      updateComposerState();
+      renderChatHead();
+      renderModelStrip();
+      announce(`Mode: ${modeMeta(state.mode).label}`);
+      return true;
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Could not change the mode');
+      updateComposerState();
+      return false;
+    }
+  }
+
+  async function changeModality(nextModality) {
+    if (!VALID_MODALITIES.includes(nextModality) || nextModality === state.modality) return true;
+    if (state.mode === 'agent') return true; // no work-type selector in Agent Mode
+    const issue = selectionIssue(state.mode, nextModality);
+    if (issue) {
+      toast(issue, 'warning', 'Combination not available in Arena');
+      return false;
+    }
+    if (state.generating) {
+      toast('Stop the current generation first.', 'warning', 'Work type not changed');
+      return false;
+    }
+    if (chatLocked()) {
+      // arena.ai asks first, then opens a new chat for the new modality.
+      mountModal({
+        title: 'Start new chat session?',
+        size: 'small',
+        content: el('p', { class: 'modal-copy',
+          text: 'Changing modalities will start a new chat session. Your current session will be saved in your chat history.' }),
+        actions: [
+          { label: 'Cancel', variant: 'quiet' },
+          { label: 'Continue', variant: 'primary', autofocus: true,
+            onClick: async () => {
+              if (await createNewChat()) await changeModality(nextModality);
+            } }
+        ]
+      });
+      return false;
+    }
+    const previous = state.modality;
+    let serverChanged = false;
+    try {
+      await queueTransition(async () => {
+        const response = await API.setModality(nextModality);
+        serverChanged = true;
+        state.modality = validModality(response?.modality) || nextModality;
+        state.selectionTouched = true;
+        state.modelAId = null;
+        state.modelBId = null;
+        await loadModels(state.modality, { quiet: true });
+      });
+      state.savedModality = state.modality;
+      pruneAttachmentsForSelection();
+      updateComposerState();
+      renderChatHead();
+      announce(`Work type: ${modalityMeta(state.modality).label}`);
+      return true;
+    } catch (error) {
+      if (!serverChanged) state.modality = previous;
+      updateComposerState();
+      toast(errorMessage(error), 'error', 'Could not change the work type');
+      return false;
+    }
+  }
+
+  async function changePermissionMode(nextMode) {
+    if (!VALID_PERMISSION_MODES.includes(nextMode) || nextMode === state.permissionMode) return true;
+    try {
+      await queueTransition(async () => {
+        const response = await API.setPermissionMode(nextMode);
+        state.permissionMode = validPermissionMode(response?.mode) || nextMode;
+      });
+      if (state.permissionMode === 'bypassPermissions') {
+        toast("Permission bypass enabled. The backend can perform actions without confirmation. Use only in an isolated environment.", 'warning', "Dangerous mode");
+      } else {
+        toast(`Permission mode: ${permissionMeta(state.permissionMode).label}.`, 'success');
+      }
+      updateComposerState();
+      state.settingsRerender?.();
+      return true;
+    } catch (error) {
+      toast(errorMessage(error), 'error', "Permission mode not changed");
+      state.settingsRerender?.();
+      return false;
+    }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Model selection                                                       */
+  /* ---------------------------------------------------------------------- */
+  const RECENT_MODELS_KEY = 'arena-recent-models-v1';
+
+  function recentModelIds() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(RECENT_MODELS_KEY) || '[]');
+      return Array.isArray(raw) ? raw.map(String) : [];
+    } catch { return []; }
+  }
+
+  function noteRecentModel(id) {
+    if (id == null) return;
+    try {
+      const ids = [String(id), ...recentModelIds().filter((x) => x !== String(id))].slice(0, 6);
+      localStorage.setItem(RECENT_MODELS_KEY, JSON.stringify(ids));
+    } catch { /* storage unavailable */ }
+  }
+
+  function selectModel(lane, modelId) {
+    if (!allowsManualModels()) return false;
+    // Direct and Side by Side may swap models between messages on arena.ai.
+    const model = getModel(modelId);
+    if (!model) return false;
+    if (lane === 'b') {
+      if (String(modelId) === String(state.modelAId)) {
+        toast("For comparison, select a model different from model A.", 'warning', "Two different models required");
+        return false;
+      }
+      state.modelBId = modelId;
+    } else {
+      state.modelAId = modelId;
+    }
+    if (twoModels() && lane === 'a' && String(state.modelBId) === String(modelId)) {
+      const candidate = state.models.find((item) => String(item.id) !== String(modelId));
+      state.modelBId = candidate?.id || null;
+    }
+    noteRecentModel(modelId);
+    updateComposerState();
+    renderChatHead();
+    renderUsageBar();
+    announce(`Model ${lane.toUpperCase()}: ${model.name}`);
+    return true;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Permission decisions                                                  */
+  /* ---------------------------------------------------------------------- */
+  function findPermissionLane(id) {
+    if (!id) return null;
+    for (const turn of state.messages) {
+      for (const lane of Object.values(turn.lanes || {})) {
+        const permission = (lane.permissions || []).find((item) => String(item.id) === String(id));
+        if (permission) return { turn, lane, permission };
+      }
+    }
+    return null;
+  }
+
+  async function decidePermission(permissionId, decision) {
+    if (!permissionId) {
+      toast("The server did not provide a permission ID. Action unavailable.", 'error');
+      return;
+    }
+    if (state.decidingPermissions.has(String(permissionId))) return;
+    const local = state.pendingPermissions.find((item) => String(item.id) === String(permissionId));
+    const located = findPermissionLane(permissionId);
+    if (!local && !located) return;
+    state.decidingPermissions.add(String(permissionId));
+    renderPendingPermissionsUI();
+    if (state.view === 'chat') renderMessages();
+    try {
+      await API.decidePermission(permissionId, decision);
+      const laneRecord = located || findPermissionLane(permissionId);
+      if (laneRecord?.lane) {
+        const permission = laneRecord.permission || laneRecord.lane.permissions.find((item) => String(item.id) === String(permissionId));
+        if (permission) permission.status = decision;
+      }
+      state.pendingPermissions = state.pendingPermissions.filter((item) => String(item.id) !== String(permissionId));
+      state.permissionCount = state.pendingPermissions.length;
+      const label = decision === 'deny' ? "Action denied." : decision === 'always' ? "Category allowed for the current session." : "Allowed once.";
+      toast(label, decision === 'deny' ? 'warning' : 'success', "Permission decision");
+      announce(label);
+    } catch (error) {
+      toast(errorMessage(error), 'error', "Decision not sent");
+    } finally {
+      state.decidingPermissions.delete(String(permissionId));
+      renderPendingPermissionsUI();
+      if (state.view === 'chat') renderMessages();
+      state.settingsRerender?.();
+    }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  // ═══ 10-stream.js ═══
+  /* Stream generation                                                      */
+  /* ---------------------------------------------------------------------- */
+  function turnLane(turn, key, event = {}) {
+    if (!turn.lanes[key]) {
+      const rawModel = event.model && typeof event.model === 'object' ? event.model : null;
+      turn.lanes[key] = emptyLane(key, rawModel ? normalizeModel(rawModel) : null);
+      if (key === 'm') turn.lanes[key].modelName = 'Merged answer';
+    }
+    return turn.lanes[key];
+  }
+
+  function eventLaneKey(event) {
+    if (event?.model === 'm' || event?.lane === 'm') return 'm';
+    return event?.model === 'b' || event?.lane === 'b' ? 'b' : 'a';
+  }
+
+  function addArtifactRecord(artifact, laneKey) {
+    if (!artifact) return;
+    const key = `${artifact.kind}:${artifact.path || artifact.url || artifact.name}`;
+    if (state.artifacts.some((item) => `${item.kind}:${item.path || item.url || item.name}` === key)) return;
+    state.artifacts.push({ ...artifact, chatId: state.activeChatId, lane: laneKey });
+    updateArtifactCount();
+  }
+
+  function addActivity(turn, lane, event, kind) {
+    const activity = normalizeActivity(event, kind);
+    if (!activity) return null;
+    const id = activity.id;
+    const existing = lane.activities.find((item) => String(item.id) === String(id));
+    if (existing) {
+      Object.assign(existing, { status: activity.status, detail: activity.detail || existing.detail, command: activity.command || existing.command, path: activity.path || existing.path, url: activity.url || existing.url, output: activity.output || existing.output });
+      // The complete call replaces the empty first one; the row keeps its place in the text.
+      const at = existing.raw && Number.isFinite(existing.raw.at) ? existing.raw.at : activity.raw.at;
+      existing.raw = { ...(existing.raw || {}), ...activity.raw, at };
+      return existing;
+    }
+    lane.activities.push(activity);
+    return activity;
+  }
+
+  // Smooth typing. lane.text keeps every character received; lane._shown is
+  // how many are on screen. A ~30 fps pacer moves it forward at 80 chars/s or
+  // more and drains any burst in about 0.6 s, so text types out steadily
+  // instead of jumping. A hidden window or reduced motion shows it at once.
+  const _pacedLanes = new Set();
+  let _pacerTimer = 0;
+  const _reduceMotion = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
+  function paceLane(lane, added) {
+    if (lane._shown == null) lane._shown = Math.max(0, (lane.text || '').length - added);
+    _pacedLanes.add(lane);
+    if (!_pacerTimer) _pacerTimer = setTimeout(pacerTick, 0);
+  }
+  function pacerTick() {
+    _pacerTimer = 0;
+    const now = performance.now();
+    const instant = document.hidden || Boolean(_reduceMotion?.matches) || uiPref('smoothStream') === '0' || uiPref('reduceMotion') === '1';
+    let behind = false;
+    _pacedLanes.forEach((lane) => {
+      if (!lane.streaming || lane._shown == null) {
+        lane._shown = null; lane._runs = null; lane._t = 0;
+        _pacedLanes.delete(lane);
+        return;
+      }
+      const backlog = (lane.text || '').length - lane._shown;
+      if (backlog <= 0) { lane._t = 0; return; }
+      const dt = Math.min(0.1, (now - (lane._t || now - 33)) / 1000);
+      lane._t = now;
+      const n = instant ? backlog : Math.min(backlog, Math.max(1, Math.round(Math.max(80, backlog / 0.6) * dt)));
+      lane._shown += n;
+      lane._runs = (lane._runs || []).filter((run) => now - run.t < 420);
+      if (!instant) lane._runs.push({ n, t: now });
+      if (lane._shown < lane.text.length) behind = true;
+    });
+    scheduleChatRender();
+    if (behind) _pacerTimer = setTimeout(pacerTick, 33);
+  }
+
+  function handleStreamEvent(event, generation) {
+    if (!event || typeof event !== 'object') return;
+    const type = String(event.type || '').toLowerCase();
+    const turn = generation.turn;
+    if (type === 'ping') return;
+    if (type === 'meta') {
+      const rawModels = event.models ?? event.data?.models;
+      const normalizeMetaModel = (value) => {
+        if (!value) return null;
+        if (typeof value === 'string') {
+          const known = getModel(value);
+          return known || { id: value, name: value, org: '', color: '', capabilities: [] };
+        }
+        return normalizeModel(value);
+      };
+      let metaModels = {};
+      if (Array.isArray(rawModels)) {
+        metaModels.a = normalizeMetaModel(rawModels[0]);
+        metaModels.b = normalizeMetaModel(rawModels[1]);
+      } else if (rawModels && typeof rawModels === 'object') {
+        metaModels.a = normalizeMetaModel(rawModels.a);
+        metaModels.b = normalizeMetaModel(rawModels.b);
+      } else {
+        metaModels.a = normalizeMetaModel(event.model_a);
+        metaModels.b = normalizeMetaModel(event.model_b);
+      }
+      if (event.name && metaModels.a && !metaModels.a.name) metaModels.a.name = String(event.name);
+      if (event.model_name_a || event.model_name_b) {
+        if (!metaModels.a) metaModels.a = { id: 'a', name: String(event.model_name_a || "Model A"), org: '', color: '', capabilities: [] };
+        else if (event.model_name_a) metaModels.a.name = String(event.model_name_a);
+        if (event.model_name_b) {
+          if (!metaModels.b) metaModels.b = { id: 'b', name: String(event.model_name_b), org: '', color: '', capabilities: [] };
+          else metaModels.b.name = String(event.model_name_b);
+        }
+      }
+      // The existing backend emits names as {a, b}, not a models array.
+      if (event.names?.a && !metaModels.a) metaModels.a = { id: 'a', name: String(event.names.a), org: '', color: '', capabilities: [] };
+      if (event.names?.b && !metaModels.b) metaModels.b = { id: 'b', name: String(event.names.b), org: '', color: '', capabilities: [] };
+      const activeModel = event.model_id ? normalizeModel(event.model_id) : null;
+      const modelA = metaModels.a || activeModel;
+      if (modelA) {
+        const lane = turnLane(turn, 'a');
+        lane.modelId = modelA.id;
+        lane.modelName = modelA.name;
+        lane.modelOrg = modelA.org;
+        lane.modelColor = modelA.color;
+      }
+      if (metaModels.b) {
+        const lane = turnLane(turn, 'b');
+        lane.modelId = metaModels.b.id;
+        lane.modelName = metaModels.b.name;
+        lane.modelOrg = metaModels.b.org;
+        lane.modelColor = metaModels.b.color;
+        lane.streaming = true;
+      }
+      if (event.mode) turn.mode = event.mode;
+      if (event.modality) turn.modality = event.modality;
+      if (event.chat_id && !state.activeChatId) state.activeChatId = String(event.chat_id);
+      void setupChatProject(String(event.chat_id || generation.chatId || ''), String(event.modality || turn.modality || ''));
+      if (!generation._chatsReloaded) {
+        // The backend has saved this chat by now (it does so before the
+        // stream starts), so refresh the sidebar with the real entry.
+        generation._chatsReloaded = true;
+        void loadChats({ silent: true });
+      }
+      scheduleChatRender();
+      return;
+    }
+
+    const key = eventLaneKey(event);
+    const lane = turnLane(turn, key, event);
+
+    if (type === 'text_replace') {
+      // The stream broke and the server read the finished reply from
+      // arena.ai's copy of the chat: it replaces what had streamed so far.
+      lane.text = textValue(event.text ?? '');
+      clearRetryNote(lane);
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'text' || type === 'message') {
+      const delta = textValue(event.text ?? event.delta ?? event.content ?? '');
+      if (delta) {
+        lane.text += delta;
+        if (lane.streaming) paceLane(lane, delta.length);
+        clearRetryNote(lane);
+      }
+      if (event.model_id && !lane.modelId) {
+        const model = normalizeModel(event.model_id);
+        if (model) {
+          lane.modelId = model.id;
+          lane.modelName = model.name;
+          lane.modelOrg = model.org;
+          lane.modelColor = model.color;
+        }
+      }
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'reasoning') {
+      const delta = textValue(event.text ?? event.delta ?? event.reasoning ?? '');
+      if (delta) lane.reasoning += delta;
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'source') {
+      const payload = Array.isArray(event.sources) ? event.sources : [event.source ?? event.data ?? event];
+      payload.forEach((item) => {
+        const source = normalizeSource(item);
+        if (source) lane.sources.push(source);
+      });
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'media') {
+      const payload = Array.isArray(event.media) ? event.media : [event.media ?? event.data ?? event];
+      payload.forEach((item) => {
+        const media = normalizeMedia(item);
+        if (media) lane.media.push(media);
+      });
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'media_choice') {
+      const rawChoice = event.media_choice && typeof event.media_choice === 'object' ? event.media_choice : event;
+      const choice = upsertLaneMediaChoice(lane, {
+        ...rawChoice,
+        id: event.id || rawChoice.id,
+        tool_call_id: event.tool_call_id || rawChoice.tool_call_id || rawChoice.toolCallId,
+        chat_id: event.chat_id || generation.chatId || rawChoice.chat_id || rawChoice.chatId
+      });
+      if (choice && mediaChoiceIsPending(choice)) {
+        const pendingIndex = state.pendingMediaChoices.findIndex((item) => sameMediaChoice(item, choice));
+        if (pendingIndex >= 0) state.pendingMediaChoices[pendingIndex] = choice;
+        else state.pendingMediaChoices.push(choice);
+        if (String(choice.chatId || generation.chatId) !== String(state.activeChatId)) {
+          toast('Arena Agent is waiting for an image choice in another chat.', 'warning', 'Image choice');
+        } else {
+          announce('Arena Agent generated image options. Choose one to continue.');
+        }
+      }
+      updatePendingPermissionsBadge();
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'media_choice_done') {
+      const rawChoice = event.media_choice && typeof event.media_choice === 'object' ? event.media_choice : event;
+      const choice = upsertLaneMediaChoice(lane, {
+        ...rawChoice,
+        id: rawChoice.id || event.id,
+        tool_call_id: event.tool_call_id || rawChoice.tool_call_id || rawChoice.toolCallId,
+        chat_id: event.chat_id || generation.chatId || rawChoice.chat_id || rawChoice.chatId
+      });
+      state.pendingMediaChoices = state.pendingMediaChoices.filter((item) => !sameMediaChoice(item, choice || {
+        id: event.id, toolCallId: event.tool_call_id || ''
+      }));
+      updatePendingPermissionsBadge();
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'media_reveal') {
+      applyMediaReveal(lane, event);
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'tool_call') {
+      addActivity(turn, lane, event, 'tool');
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'tool_result') {
+      if (/write|edit|patch|create|delete|remove|move|rename|mkdir|bash|shell|command|run/i.test(String(event.tool || event.name || ''))) {
+        scheduleWorkspaceTreeRefresh();
+      }
+      const id = event.id ?? event.tool_call_id ?? event.call_id;
+      // Backend tool_result has no call id: match the most recent pending call by tool.
+      const existing = id ? lane.activities.find((item) => String(item.id) === String(id)) :
+        [...lane.activities].reverse().find((item) => item.kind === 'tool'
+          && (item.tool === event.tool || item.name === event.tool)
+          && (!item.status || item.status === 'running' || item.status === 'pending'));
+      const output = textValue(event.output ?? event.result ?? event.text ?? event.message ?? '');
+      if (existing) {
+        existing.status = event.status || 'ok';
+        // Keep the call's input (command, path) and its result apart: the
+        // row shows the input in its title and the result underneath.
+        if (output) existing.output = output;
+      } else {
+        addActivity(turn, lane, { ...event, name: event.name || "Tool result", output, status: event.status || 'ok' }, 'tool');
+      }
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'component_missing') {
+      promptComponentInstall(event);
+      return;
+    }
+    if (type === 'tool_progress') {
+      const id = event.id ?? event.tool_call_id;
+      const existing = id ? lane.activities.find((item) => String(item.id) === String(id))
+        : [...lane.activities].reverse().find((item) => item.kind === 'tool' && item.status === 'running');
+      if (existing) {
+        existing.output = textValue(event.output ?? '');
+        scheduleChatRender();
+      }
+      return;
+    }
+    if (type === 'subagent') {
+      const act = [...lane.activities].reverse().find((item) => item.raw?.child_id && String(item.raw.child_id) === String(event.child_id));
+      if (act) {
+        act.raw = { ...act.raw, model_name: event.model_name || act.raw.model_name, mode: event.mode || act.raw.mode };
+        if (event.status === 'started' && event.task) act.detail = event.task;
+        if (event.status === 'tool' && event.summary) {
+          act.detail = `${act.detail ? act.detail + '\n' : ''}\u2022 ${event.summary}`.slice(-2400);
+        }
+      }
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'question') {
+      const q = {
+        id: String(event.id), chatId: event.chat_id || generation.chatId, lane: key,
+        question: textValue(event.question),
+        options: Array.isArray(event.options) ? event.options.map(textValue).filter(Boolean) : [],
+        custom: event.custom !== false, subagent: event.subagent || null,
+        kind: event.kind === 'plan' ? 'plan' : 'question', plan: textValue(event.plan)
+      };
+      if (!state.pendingQuestions.some((x) => x.id === q.id)) state.pendingQuestions.push(q);
+      updatePendingPermissionsBadge();
+      if (String(q.chatId) !== String(state.activeChatId)) {
+        toast(q.kind === 'plan' ? 'The model proposed a plan in another chat.' : 'The model is asking a question in another chat.', 'warning', q.kind === 'plan' ? 'Plan' : 'Question');
+      } else {
+        announce(q.kind === 'plan' ? 'The model proposed a plan. Review it to continue.' : 'The model asks a question. Your answer is needed.');
+      }
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'todos') {
+      const tchat = String(event.chat_id || generation.chatId || '');
+      if (tchat && Array.isArray(event.items)) {
+        state.chatTodos[tchat] = event.items.map((it) => ({
+          text: textValue(it?.text),
+          status: it?.status === 'done' ? 'done' : (it?.status === 'doing' ? 'doing' : 'pending')
+        })).filter((it) => it.text);
+      }
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'question_done') {
+      state.pendingQuestions = state.pendingQuestions.filter((x) => x.id !== String(event.id));
+      updatePendingPermissionsBadge();
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'permission') {
+      const permissionPayload = event.permission ?? event.data ?? event;
+      const permission = normalizePermission(event.permission || event.data ? { ...event, ...permissionPayload } : event);
+      if (!permission) return;
+      permission.lane = key;
+      if (!permission.chatId && generation.chatId) permission.chatId = generation.chatId;
+      if (permission.id) {
+        const existingGlobal = state.pendingPermissions.find((item) => String(item.id) === String(permission.id));
+        if (existingGlobal) Object.assign(existingGlobal, permission);
+        else state.pendingPermissions.push(permission);
+        state.permissionCount = Math.max(state.permissionCount, state.pendingPermissions.length);
+      }
+      if (!lane.permissions.some((item) => permission.id && String(item.id) === String(permission.id))) lane.permissions.push(permission);
+      updatePendingPermissionsBadge();
+      announce("New permission request. Your decision is needed.");
+      toast(permission.title || "Permission request", 'warning', "Decision required");
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'permission_done') {
+      const id = event.id ?? event.permission_id;
+      const decision = String(event.decision ?? event.status ?? 'done');
+      state.pendingPermissions = state.pendingPermissions.filter((item) => String(item.id) !== String(id));
+      state.permissionCount = state.pendingPermissions.length;
+      // The reply's own turn too: it is not in state.messages while another
+      // chat is open.
+      [...state.messages, turn].forEach((messageTurn) => {
+        Object.values(messageTurn?.lanes || {}).forEach((messageLane) => {
+          (messageLane.permissions || []).forEach((permission) => {
+            if (id && String(permission.id) === String(id)) permission.status = decision;
+          });
+        });
+      });
+      updatePendingPermissionsBadge();
+      scheduleChatRender();
+      state.settingsRerender?.();
+      return;
+    }
+    if (type === 'file_preview') {
+      if (event.html && event.path) {
+        const artifact = normalizeArtifact({
+          path: event.path,
+          name: event.path.split('/').pop(),
+          title: event.path.split('/').pop(),
+          url: previewLink(event.path),
+          note: 'Live HTML preview'
+        }, 'preview');
+        if (artifact) {
+          lane.artifacts.push(artifact);
+          addArtifactRecord(artifact, key);
+        }
+      }
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'sandbox' || type === 'sandbox_done') {
+      scheduleChatProjectRefresh();
+      addActivity(turn, lane, {
+        ...event,
+        name: event.title ?? event.name ?? (event.status === 'done' ? "Sandbox completed" : "Sandbox"),
+        status: type === 'sandbox_done' ? (event.ok === false ? 'error' : 'done') : (event.status || 'running'),
+        detail: event.note ?? event.message ?? event.detail ?? ''
+      }, 'sandbox');
+      if (type === 'sandbox' && event.path && (event.verb === 'Edited' || event.verb === 'Created')) {
+        const ext = (event.path || '').split('.').pop().toLowerCase();
+        if (['html', 'htm', 'css', 'js'].includes(ext)) {
+          setTimeout(refreshAllHtmlPreviews, 300);
+        }
+      }
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'webdev') {
+      addActivity(turn, lane, {
+        ...event,
+        name: event.title ?? "Web development",
+        status: event.status || 'running',
+        detail: event.message ?? event.description ?? event.output ?? event.url ?? ''
+      }, 'webdev');
+      if (event.url) {
+        const artifact = normalizeArtifact({ ...event, title: event.title ?? "Preview" }, 'preview');
+        if (artifact) {
+          lane.artifacts.push(artifact);
+          addArtifactRecord(artifact, key);
+        }
+      }
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'files_written' || type === 'files') {
+      scheduleChatProjectRefresh();
+      // saved:false means nothing reached the disk (declined or failed): never list those as saved.
+      const list = event.saved === false ? [] : Array.isArray(event.files) ? event.files : Array.isArray(event.data) ? event.data : Array.isArray(event.paths) ? event.paths : [];
+      list.forEach((file) => {
+        const artifact = normalizeArtifact(file, 'file');
+        if (!artifact) return;
+        lane.artifacts.push(artifact);
+        addArtifactRecord(artifact, key);
+      });
+      if (list.length) scheduleWorkspaceTreeRefresh();
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'preview') {
+      const previewData = event.preview && typeof event.preview === 'object' ? event.preview : event;
+      const artifact = normalizeArtifact({
+        path: previewData.path ?? previewData.title ?? '',
+        name: previewData.title ?? "Preview",
+        title: previewData.title ?? "Preview",
+        url: previewData.url ?? previewData.preview_url ?? event.url ?? '',
+        note: "Link from preview event"
+      }, 'preview');
+      if (artifact) {
+        lane.artifacts.push(artifact);
+        addArtifactRecord(artifact, key);
+      }
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'agent') {
+      const stage = textValue(event.stage ?? event.status ?? event.message ?? '');
+      if (stage && !lane.agentStages.includes(stage)) lane.agentStages.push(stage);
+      if (event.message && event.stage && event.message !== event.stage && !lane.notices.includes(event.message)) lane.notices.push(textValue(event.message));
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'round') {
+      const round = Number(event.round ?? event.n ?? event.number ?? event.value);
+      if (Number.isFinite(round)) turn.round = round;
+      if (event.message) lane.notices.push(textValue(event.message));
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'notice') {
+      const message = textValue(event.message ?? event.text ?? event.notice ?? event.data);
+      if (message && !lane.notices.includes(message)) lane.notices.push(message);
+      scheduleChatProjectRefresh();
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'challenge') {
+      state.challenge = { message: textValue(event.message ?? event.text ?? event.detail ?? "Manual verification required."), raw: event };
+      renderChallenge();
+      showChallengeModal();
+      if (state.view === 'chat') renderMessages();
+      announce("The server reports a challenge. Open a separate window and verify login manually.");
+      toast("The server requires manual login verification. Automatic bypass is not performed.", 'warning', 'Challenge');
+      return;
+    }
+    if (type === 'challenge_done') {
+      const wasChallenge = state.challenge;
+      state.challenge = null;
+      renderChallenge();
+      closeChallengeModal();
+      if (wasChallenge) lane.notices.push("Login verification marked by the server as completed.");
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'auto_retry') {
+      // The server discarded an interrupted attempt and is continuing:
+      // drop its partial text so the retry does not duplicate it.
+      const dropped = event.dropped || {};
+      ['a', 'b'].forEach((k) => {
+        const n = Number(dropped[k]) || 0;
+        if (n > 0) {
+          const lobj = turnLane(turn, k);
+          if (lobj.text) lobj.text = lobj.text.slice(0, Math.max(0, lobj.text.length - n));
+          if (lobj._shown != null) lobj._shown = Math.min(lobj._shown, lobj.text.length);
+        }
+      });
+      // Shown only while the retry runs: new text, done or Stop removes it,
+      // so a stopped chat never claims it will continue.
+      clearRetryNote(lane);
+      const msg = `The reply was interrupted — retrying (${event.attempt || 1}/${event.max || 2})…`;
+      lane.notices.push(msg);
+      lane.retryNote = msg;
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'chats_changed') {
+      void loadChats({ silent: true });
+      return;
+    }
+    if (type === 'account_switched') {
+      void loadStatus({ quiet: true }).then(() => { updateAccountUI(); updateConnectionUI(); });
+      return;
+    }
+    if (type === 'error') {
+      const message = textValue(event.message ?? event.error ?? event.detail ?? 'The server reported an error.');
+      generation.hadError = true;
+      if (event.code === 'model_unavailable' || event.refresh_models) {
+        void loadModels(state.modality, { quiet: true, force: true });
+      }
+      if (event.code === 'rate_limit' && Number(event.wait) > 0) {
+        // Informational only (v5.1): drives the switch-account hint.
+        // Sending is never blocked - the limit may be per-modality or
+        // already reset, and the user decides when to continue.
+        state.rateLimitUntil = Date.now() + Number(event.wait) * 1000;
+        if (!state._rateLimitTimer) {
+          state._rateLimitTimer = window.setInterval(() => {
+            if (Date.now() >= state.rateLimitUntil) {
+              window.clearInterval(state._rateLimitTimer);
+              state._rateLimitTimer = null;
+              state.rateLimitUntil = 0;
+            }
+            updateComposerState();
+          }, 1000);
+        }
+      }
+      if (event.model === 'a' || event.model === 'b' || event.lane === 'a' || event.lane === 'b' || event.ui_lane === 'a' || event.ui_lane === 'b') {
+        // Lane-scoped error: only this model's card fails. A surviving
+        // Battle lane keeps streaming to its own terminal event.
+        lane.error = true;
+        if (!lane.errors.includes(message)) lane.errors.push(message);
+        lane.streaming = false;
+        lane.done = true;
+      } else if (!turn.error) {
+        // Global backend error: show it once at turn level instead of
+        // attributing it to Model A or pretending a card generated it.
+        turn.error = message;
+      }
+      toast(message, 'error', 'Generation error');
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'usage') {
+      void refreshPulse();
+      if (event.remaining != null) state.usageRemaining = Number(event.remaining);
+      if (event.reset != null) state.usageReset = Number(event.reset);
+      if (event.modality) state.usageModality = String(event.modality);
+      if (event.sends_today != null) state.usageSendsToday = Number(event.sends_today);
+      if (event.rate_limits_today != null) state.usageRateLimitsToday = Number(event.rate_limits_today);
+      renderUsageBar();
+      return;
+    }
+    if (type === 'done') {
+      generation.done = true;
+      if (typeof event.history_chars === 'number' && String(event.chat_id) === String(state.activeChatId)) {
+        state.historyChars = event.history_chars;
+      }
+      if (event.arena_message_ids && typeof event.arena_message_ids === 'object') {
+        turn.arenaIds = event.arena_message_ids;
+      }
+      if (event.checkpoints) turn.checkpoints = event.checkpoints;
+      if (typeof event.msg_index === 'number') turn.msgEnd = event.msg_index;
+      if (event.error) {
+        generation.hadError = true;
+        const message = textValue(event.error);
+        const laneScoped = event.model === 'a' || event.model === 'b' || event.lane === 'a' || event.lane === 'b' || event.ui_lane === 'a' || event.ui_lane === 'b';
+        if (laneScoped || Object.keys(turn.lanes).length <= 1) {
+          lane.error = true;
+          if (message && !lane.errors.includes(message)) lane.errors.push(message);
+        } else if (message && !turn.error) {
+          turn.error = message;
+        }
+      }
+      Object.values(turn.lanes).forEach((laneItem) => {
+        laneItem.streaming = false;
+        laneItem.done = true;
+      });
+      const controller = generation.controller;
+      window.setTimeout(() => {
+        if (!generation.finished && controller) {
+          try { controller.abort(); } catch { /* already closed */ }
+        }
+      }, 900);
+      scheduleChatRender();
+      return;
+    }
+    if (type === 'title' && (event.title || event.text)) {
+      state.activeChatTitle = String(event.title ?? event.text);
+      renderChatHead();
+      updateTopbarTitle();
+      return;
+    }
+    // Unknown event types are deliberately ignored, not guessed or rendered as HTML.
+  }
+
+  function makeGenerationTurn(message, chatId, attachments = []) {
+    const mode = state.mode;
+    const lanes = {};
+    const laneA = emptyLane('a', mode === 'agent' ? null : currentModelA());
+    if (mode === 'agent') {
+      laneA.modelId = null;
+      laneA.modelName = 'Agent';
+      laneA.modelOrg = "Automatic model selection";
+    }
+    laneA.streaming = true;
+    laneA.typewriterUntil = Date.now() + 1800;
+    lanes.a = laneA;
+    if (mode === 'battle' || twoModels(mode)) {
+      const laneB = emptyLane('b', currentModelB());
+      laneB.streaming = true;
+      laneB.typewriterUntil = Date.now() + 1800;
+      lanes.b = laneB;
+    }
+    return {
+      user: { content: message, created_at: new Date().toISOString(), attachments: attachments || [] },
+      lanes,
+      notices: [],
+      error: null,
+      round: null,
+      vote: null,
+      arenaIds: null,
+      revealed: false,
+      chatId,
+      mode,
+      modality: state.modality
+    };
+  }
+
+  function clearRetryNote(lane) {
+    if (!lane || !lane.retryNote) return;
+    lane.notices = (lane.notices || []).filter((note) => note !== lane.retryNote);
+    lane.retryNote = null;
+  }
+
+  function markGenerationError(generation, message) {
+    if (!generation || generation.finished) return;
+    generation.hadError = true;
+    const entries = Object.entries(generation.turn.lanes);
+    // A global transport/backend error belongs to the turn, not to Model A.
+    // If exactly one Battle lane already carries this same error, keep the
+    // error there and let the other card simply say no answer was received.
+    const matching = entries.filter(([, lane]) => message && lane.errors.includes(message));
+    if (entries.length <= 1) {
+      const primary = generation.turn.lanes[entries[0]?.[0]] || (generation.turn.lanes.a = emptyLane('a'));
+      primary.error = true;
+      if (message && !primary.errors.includes(message)) primary.errors.push(message);
+    } else if (!matching.length && message && !generation.turn.error) {
+      generation.turn.error = message;
+    }
+    entries.forEach(([, lane]) => {
+      lane.streaming = false;
+      lane.done = true;
+      const hasReceived = lane.text || lane.errors.length || (lane.media || []).length || lane.stopped;
+      if (entries.length > 1 && !hasReceived) lane.notices.push('No answer was received from this model.');
+    });
+  }
+
+  function finishGeneration(generation, { aborted = false } = {}) {
+    if (!generation || generation.finished) return;
+    generation.finished = true;
+    const wasStopped = Boolean(generation.stopRequested);
+    if (generation.abortTimer) {
+      clearTimeout(generation.abortTimer);
+      generation.abortTimer = null;
+    }
+    Object.values(generation.turn.lanes || {}).forEach((lane) => {
+      const wasStreaming = lane.streaming;
+      lane.streaming = false;
+      lane.done = true;
+      if (wasStopped && wasStreaming) lane.stopped = true;
+      if (!wasStopped && !generation.done && !lane.error && !generation.hadError) {
+        lane.notices.push("Stream ended without a done event. The result may be incomplete.");
+      }
+      if (!wasStopped && aborted && !generation.hadError) lane.notices.push("Stream connection was terminated locally.");
+    });
+    if (aborted && wasStopped) {
+      const lane = Object.values(generation.turn.lanes)[0];
+      if (lane && !lane.text) lane.notices.push("Generation stopped before text was received.");
+    }
+    const genChatId = generation.chatId ? String(generation.chatId) : null;
+    // A finished or stopped reply asks nothing any more: the server denied
+    // whatever was still waiting, so its approval cards must not linger
+    // (or show up in another chat).
+    Object.values(generation.turn.lanes || {}).forEach((laneItem) => {
+      clearRetryNote(laneItem);
+      (laneItem.permissions || []).forEach((permission) => {
+        if (!permission.status || permission.status === 'pending') permission.status = wasStopped ? 'stopped' : 'expired';
+      });
+    });
+    if (genChatId) {
+      state.pendingPermissions = state.pendingPermissions.filter((item) => String(item.chatId || '') !== genChatId);
+      state.permissionCount = state.pendingPermissions.length;
+      updatePendingPermissionsBadge();
+    }
+    if (genChatId) state.generations.delete(genChatId);
+    if (genChatId && generation.done && !wasStopped) {
+      // The backend swaps a new chat's provisional title for the summary
+      // title Arena generates; pick it up without a manual refresh.
+      [6, 15, 35, 70].forEach((secs) => setTimeout(() => { void loadChats({ silent: true }); }, secs * 1000));
+    }
+    const isOpenChat = genChatId && String(state.activeChatId) === genChatId;
+    if (genChatId && !isOpenChat && !generation.hadError && !wasStopped && generation.done) {
+      // Finished in the background: the sidebar shows a check until opened.
+      state.unreadDone.add(genChatId);
+      saveUnreadDone();
+      const finishedChat = state.chats.find((item) => item.id === genChatId);
+      toast(`“${truncate(finishedChat?.title || 'Chat', 40)}” is done.`, 'success', 'Generation finished');
+    }
+    syncGenerationState();
+    maybePlayDoneSound(generation, { wasStopped });
+    if (!wasStopped && !generation.hadError && generation.done) flushQueuedMessage(genChatId);
+    if (isOpenChat && state.view === 'chat') renderMessages();
+    announce(generation.hadError ? "Generation completed with an error." : wasStopped ? "Generation stopped." : "Generation completed.");
+    window.setTimeout(() => {
+      if (!state.serverError) {
+        void loadChats({ silent: true });
+        void loadStatus({ quiet: true });
+        void loadPermissions({ quiet: true });
+        if (state.workspacePanelOpen) void loadWorkspaceTree('.', { force: true });
+      }
+    }, 280);
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Composer attachments                                                  */
+  /* ---------------------------------------------------------------------- */
+  const ATTACH_EXT_MIME = {
+    png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp',
+    gif: 'image/gif', pdf: 'application/pdf', txt: 'text/plain', md: 'text/markdown',
+    csv: 'text/csv', html: 'text/html', htm: 'text/html', xml: 'text/xml',
+    css: 'text/css', js: 'text/javascript', mjs: 'text/javascript', json: 'application/json'
+  };
+  const AGENT_ATTACH_MIME = ['image/png', 'image/webp', 'image/jpeg', 'image/gif', 'text/plain',
+    'text/markdown', 'text/csv', 'text/html', 'text/xml', 'text/css', 'text/javascript',
+    'application/json', 'application/xml', 'application/javascript', 'application/pdf'];
+  const EVAL_ATTACH_MIME = ['image/png', 'image/jpeg', 'image/webp', 'application/pdf'];
+  // v1.5.0 upload middleman (app.py _convert_attachment): these are converted
+  // on the way up - images to PNG everywhere, code/text files to text/plain in Agent Mode.
+  const CONVERT_IMAGE_EXT = ['bmp', 'dib', 'tif', 'tiff', 'ico', 'avif', 'tga', 'ppm', 'pgm', 'pbm',
+    'jfif', 'pjpeg', 'gif', 'jp2', 'psd', 'pcx'];
+  const TEXTLIKE_EXT = ['py', 'pyw', 'ts', 'tsx', 'jsx', 'java', 'go', 'rs', 'c', 'h', 'cpp', 'cc', 'hpp', 'cs',
+    'rb', 'php', 'swift', 'kt', 'kts', 'scala', 'sh', 'bash', 'zsh', 'ps1', 'psm1', 'bat', 'cmd', 'sql', 'yaml',
+    'yml', 'toml', 'ini', 'cfg', 'conf', 'log', 'r', 'lua', 'pl', 'dart', 'vue', 'svelte', 'scss', 'sass', 'less',
+    'gradle', 'properties', 'tex', 'rst', 'svg', 'ipynb', 'tsv', 'srt', 'vtt', 'env', 'gitignore', 'dockerfile',
+    'mk', 'asm', 's', 'm', 'jl', 'ex', 'exs', 'erl', 'hs', 'clj', 'fs', 'vb', 'zig', 'nim', 'sol', 'proto', 'graphql'];
+  const fileExt = (file) => String(file?.name || '').split('.').pop()?.toLowerCase() || '';
+  function convertibleHere(file, mediaType, kind) {
+    const ext = fileExt(file);
+    if (ext === 'heic' || ext === 'heif') return false;
+    if (CONVERT_IMAGE_EXT.includes(ext) || (mediaType.startsWith('image/') && mediaType !== 'image/svg+xml')) return true;
+    return kind === 'agent' && (TEXTLIKE_EXT.includes(ext) || mediaType.startsWith('text/'));
+  }
+  let attachmentSeq = 0;
+  let uploadChain = Promise.resolve();
+
+  function attachmentKind() {
+    return state.mode === 'agent' && state.agentKind === 'native' ? 'agent' : 'evaluation';
+  }
+  function attachmentsAllowedHere() {
+    if (attachmentKind() === 'agent') return true;
+    return state.modality !== 'search';
+  }
+  function fileMediaType(file) {
+    const ext = String(file?.name || '').split('.').pop()?.toLowerCase() || '';
+    const byExt = ATTACH_EXT_MIME[ext];
+    const declared = String(file?.type || '').split(';')[0].trim().toLowerCase();
+    if (byExt && (!declared || declared === 'application/octet-stream' || declared === 'text/plain'
+      || byExt.startsWith('text/') || byExt === 'application/json')) return byExt;
+    return declared || byExt || 'application/octet-stream';
+  }
+  function attachmentAccept() {
+    if (attachmentKind() === 'agent') {
+      return '';  // anything text-like or an image: the middleman converts what Arena refuses
+    }
+    const images = '.png,.jpg,.jpeg,.webp,' + CONVERT_IMAGE_EXT.map((e) => '.' + e).join(',');
+    if (state.modality === 'text' || state.modality === 'auto') return images + ',.pdf';
+    return images;
+  }
+  function attachmentHint() {
+    if (attachmentKind() === 'agent') {
+      return 'Images, PDF, text and code files (other image types become PNG, code becomes text) · up to 25 MB per file (PDF 10 MB), 50 MB per message';
+    }
+    if (state.modality === 'video') return 'PNG, JPEG, WebP · up to 10 MB per file';
+    if (state.modality === 'text' || state.modality === 'auto') return 'PNG, JPEG, WebP, PDF · up to 15 MB per file';
+    return 'PNG, JPEG, WebP · up to 15 MB per file';
+  }
+  function attachmentProblem(file, mediaType, pending) {
+    const kind = attachmentKind();
+    const list = pending || state.attachments;
+    if (!attachmentsAllowedHere()) return 'Files cannot be attached in Web Search. Switch the work type to attach files.';
+    if (kind === 'agent') {
+      if (!AGENT_ATTACH_MIME.includes(mediaType) && !convertibleHere(file, mediaType, kind)) return `${file.name} is not a supported file type. Agent Mode accepts PNG, WebP, JPEG, GIF, PDF, TXT, MD, CSV, HTML, XML, CSS, JS and JSON.`;
+      if (mediaType === 'application/pdf' && file.size > 10 * 1024 * 1024) return `${file.name} is over the 10 MB PDF limit for Agent Mode.`;
+      if (file.size > 25 * 1024 * 1024) return `${file.name} is over the 25 MB per-file limit for Agent Mode.`;
+      if (list.length >= 20) return 'Agent Mode accepts up to 20 files per message.';
+      const total = list.reduce((sum, item) => sum + (item.size || 0), 0) + file.size;
+      if (total > 50 * 1024 * 1024) return 'Agent Mode accepts up to 50 MB of files per message.';
+      return null;
+    }
+    if (!EVAL_ATTACH_MIME.includes(mediaType) && !convertibleHere(file, mediaType, kind)) return `${file.name} is not supported here. This mode accepts PNG, JPEG, WebP and PDF — Agent Mode accepts more types.`;
+    if (mediaType === 'application/pdf' && state.modality !== 'text' && state.modality !== 'auto') {
+      return 'PDF files attach in Text (and Battle Auto). Switch the work type, or use Agent Mode.';
+    }
+    const limit = state.modality === 'video' ? 10 * 1024 * 1024 : 15 * 1024 * 1024;
+    if (file.size > limit) return `${file.name} is over the ${limit / (1024 * 1024)} MB per-file limit.`;
+    if (list.length >= 10) return 'Attach up to 10 files per message.';
+    return null;
+  }
+  function attachmentsBusy() {
+    return state.attachments.some((item) => item.status === 'uploading');
+  }
+  function attachmentsFailed() {
+    return state.attachments.some((item) => item.status === 'error');
+  }
+  function readyAttachments() {
+    return state.attachments.filter((item) => item.status === 'ready' && item.result);
+  }
+  function renderAttachmentStrip() {
+    const strip = els.attachmentStrip;
+    if (!strip) return;
+    clear(strip);
+    strip.hidden = !state.attachments.length;
+    state.attachments.forEach((item) => {
+      const chip = el('div', { class: `attachment-chip${item.status === 'error' ? ' is-error' : ''}` });
+      if (item.previewUrl) {
+        chip.appendChild(el('img', { class: 'attachment-thumb', src: item.previewUrl, alt: '' }));
+      } else {
+        chip.appendChild(el('span', { class: 'attachment-file-icon' }, iconEl(item.mediaType === 'application/pdf' ? 'file-text' : 'file')));
+      }
+      chip.appendChild(el('span', { class: 'attachment-copy' },
+        el('span', { class: 'attachment-name', text: item.name, title: item.name }),
+        el('span', { class: 'attachment-meta', text: item.status === 'error' ? (item.error || 'Upload failed') : formatBytes(item.size) })
+      ));
+      if (item.status === 'uploading') chip.appendChild(el('span', { class: 'mini-spinner', 'aria-hidden': 'true' }));
+      const remove = el('button', { class: 'attachment-remove', type: 'button', 'aria-label': `Remove ${item.name}`, title: 'Remove' }, iconEl('x'));
+      remove.addEventListener('click', () => removeAttachment(item.id));
+      chip.appendChild(remove);
+      strip.appendChild(chip);
+    });
+  }
+  function removeAttachment(id) {
+    const index = state.attachments.findIndex((item) => item.id === id);
+    if (index < 0) return;
+    const [item] = state.attachments.splice(index, 1);
+    if (item.previewUrl) { try { URL.revokeObjectURL(item.previewUrl); } catch { /* already gone */ } }
+    renderAttachmentStrip();
+    updateComposerState();
+  }
+  function clearAttachments() {
+    state.attachments.forEach((item) => {
+      if (item.previewUrl) { try { URL.revokeObjectURL(item.previewUrl); } catch { /* already gone */ } }
+    });
+    state.attachments = [];
+    renderAttachmentStrip();
+  }
+  function pruneAttachmentsForSelection() {
+    if (!state.attachments.length) return;
+    const kind = attachmentKind();
+    const kept = [];
+    let dropped = 0;
+    for (const item of state.attachments) {
+      const fake = { name: item.name, size: item.size, type: item.mediaType };
+      if (item.kind === kind && !attachmentProblem(fake, item.mediaType, kept)) kept.push(item);
+      else {
+        dropped += 1;
+        if (item.previewUrl) { try { URL.revokeObjectURL(item.previewUrl); } catch { /* already gone */ } }
+      }
+    }
+    if (dropped) {
+      state.attachments = kept;
+      renderAttachmentStrip();
+      toast('Attached files were removed: they do not fit the new mode or work type.', 'info', 'Attachments removed');
+    }
+  }
+  async function attachWorkspaceFile(path) {
+    try {
+      const blob = await API.downloadWorkspaceFile(path);
+      const name = String(path || 'file').split(/[\\/]/).pop() || 'file';
+      addFiles([new File([blob], name, { type: blob.type || '' })]);
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Could not attach the workspace file');
+    }
+  }
+
+  function addFiles(fileList) {
+    const files = Array.from(fileList || []).filter((file) => file && typeof file.size === 'number');
+    if (!files.length) return;
+    if (state.generating) {
+      toast('Wait for the current answer before attaching files.', 'warning');
+      return;
+    }
+    if (!attachmentsAllowedHere()) {
+      toast('Files cannot be attached in Web Search. Switch the work type to attach files.', 'warning', 'Attachments unavailable');
+      return;
+    }
+    let firstProblem = null;
+    const kind = attachmentKind();
+    for (const file of files) {
+      const mediaType = fileMediaType(file);
+      const problem = attachmentProblem(file, mediaType, state.attachments);
+      if (problem) { if (!firstProblem) firstProblem = problem; continue; }
+      const item = {
+        id: `att-${++attachmentSeq}`,
+        file,
+        kind,
+        name: file.name || (mediaType.startsWith('image/') ? 'pasted-image.png' : 'file'),
+        size: file.size,
+        mediaType,
+        status: 'uploading',
+        error: null,
+        result: null,
+        previewUrl: mediaType.startsWith('image/') ? URL.createObjectURL(file) : null
+      };
+      state.attachments.push(item);
+      uploadChain = uploadChain.then(() => uploadOneAttachment(item)).catch(() => undefined);
+    }
+    if (firstProblem) toast(firstProblem, 'warning', 'File not attached');
+    renderAttachmentStrip();
+    updateComposerState();
+  }
+  function smartClientTitle(raw) {
+    const src = String(raw || '');
+    const noFences = src.replace(/```[\s\S]*?```/g, ' ').replace(/```[\s\S]*$/g, ' ');
+    const hadCode = noFences !== src;
+    const isCodeLine = (s) => (
+      /^(?:[}\]);]+(?:\s|$)|(?:return|const|let|var|function|async\s+function|export|import|def|class)\b.*[({;=]|from\s+[\w.]+\s+import\b|\/\/|\/\*|\*\/|#include\b|#!\/|Traceback\s+\(|File\s+"[^"]+",\s+line\s+\d+|at\s+\S+\s+\(|<\/?[a-zA-Z][\w:-]*(?:\s+[^>]*)?>\s*$)/.test(s)
+      || /[};]\s*\/\//.test(s)
+      || (/(?:{|};|\}\);|\);)$/.test(s) && /[=(.]/.test(s))
+    );
+    const prose = noFences.split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !isCodeLine(l));
+    const hadAnyCode = hadCode || noFences.split(/\r?\n/).some((l) => l.trim() && isCodeLine(l.trim()));
+    if (!prose.length && hadAnyCode) return 'Code snippet';
+    const clean = (prose.length ? prose.join(' ') : noFences).replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim();
+    const trimmed = clean.replace(/^(?:(?:please|pls|hey|hi|hello|ok|okay|so)[,!.]?\s+|(?:can|could|would|will) you\s+|i (?:want|need|would like)(?: you)? to\s+|help me(?: to)?\s+|let'?s\s+)+/i, '').replace(/^[ .!?,:;\-"']+/, '');
+    const words = trimmed ? trimmed.split(/\s+/) : [];
+    if (!words.length) return hadAnyCode ? 'Code snippet' : 'New chat';
+    const out = words.slice(0, 8).join(' ') + (words.length > 8 ? '\u2026' : '');
+    return truncate(out.charAt(0).toUpperCase() + out.slice(1), 52);
+  }
+
+  async function uploadOneAttachment(item) {
+    if (!state.attachments.includes(item)) return;
+    try {
+      const result = await API.uploadAttachment(item.file, item.kind, item.kind === 'evaluation' ? state.modality : '');
+      item.result = result;
+      item.status = 'ready';
+    } catch (error) {
+      item.status = 'error';
+      item.error = errorMessage(error);
+      toast(item.error, 'error', `Could not attach ${item.name}`);
+    }
+    renderAttachmentStrip();
+    updateComposerState();
+  }
+  function turnAttachmentsFromComposer() {
+    return readyAttachments().map((item) => ({
+      name: item.result.name || item.result.filename || item.name,
+      contentType: item.result.contentType || item.result.mediaType || item.mediaType,
+      mediaType: item.result.mediaType || item.result.contentType || item.mediaType,
+      url: item.result.url,
+      size: item.result.size ?? item.size,
+      previewUrl: item.previewUrl || null
+    }));
+  }
+  function normalizeUserAttachments(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter((item) => item && typeof item === 'object' && (item.url || item.name || item.filename)).map((item) => ({
+      name: String(item.name || item.filename || 'File'),
+      contentType: String(item.contentType || item.mediaType || ''),
+      mediaType: String(item.mediaType || item.contentType || ''),
+      url: typeof item.url === 'string' ? item.url : '',
+      size: Number(item.size) || 0,
+      previewUrl: null
+    }));
+  }
+
+  function askCodeWorkspaceSync() {
+    const chatKey = String(state.activeChatId || 'new');
+    const hasFolder = Boolean(state.workspaceChosen);
+    const resend = () => { state.codeSyncAskedFor = chatKey; window.setTimeout(() => { void sendMessage(); }, 0); };
+    mountModal({
+      title: 'Save the generated files on this computer?',
+      subtitle: 'Workspace Sync',
+      size: 'small',
+      content: el('div', {},
+        el('p', { class: 'modal-copy', text: 'Code chats build a project on Arena’s servers. Workspace Sync copies the files the AI writes into the folder you chose on this computer, so you can open and run them here.' }),
+        el('p', { class: 'modal-copy', text: hasFolder
+          ? 'Workspace Sync is off, so the files would only exist on Arena’s sandbox (you can still preview them on arena.ai).'
+          : 'No folder is chosen yet, so the files would only exist on Arena’s sandbox (you can still preview them on arena.ai).' })),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Send without saving files', variant: 'quiet', onClick: () => { state.codeSkipSaveOnce = true; resend(); } },
+        { label: hasFolder ? 'Turn on Workspace Sync' : 'Choose a folder', variant: 'primary', autofocus: true,
+          onClick: () => {
+            if (hasFolder) { setWorkspaceSync(true); resend(); }
+            else { state.directTools = true; openWorkspacePopover(els.workspaceButton); }
+          } }
+      ]
+    });
+  }
+
+  async function sendMessage() {
+    if (state.starting) return;
+    if (chatIsGenerating(state.activeChatId)) {
+      const queuedText = els.prompt?.value.trim() || '';
+      if (queuedText && state.activeChatId) {
+        const count = enqueueMessage(state.activeChatId, queuedText);
+        if (els.prompt) { els.prompt.value = ''; saveComposerDraft(); }
+        updateComposerState();
+        toast(`Queued (#${count}) — sends automatically when the current answer finishes.`, 'info', "Message queued");
+      } else {
+        toast("Type a follow-up message and press Send to queue it while this answer finishes.", 'info', "Generation in progress");
+      }
+      return;
+    }
+    const text = els.prompt?.value.trim() || '';
+    if (!text) {
+      focusComposer();
+      updateComposerState();
+      return;
+    }
+    // Built-in client-side slash commands (/compact, /plugins, /skills, /mcp, /terminal, /search, /clear)
+    if (typeof handleSlashCommand === 'function' && handleSlashCommand(text)) {
+      if (els.prompt) { els.prompt.value = ''; saveComposerDraft(); resetPromptHeight(); }
+      updateComposerState();
+      return;
+    }
+    if (attachmentsBusy()) {
+      toast('Files are still uploading. The message sends when they finish — try again in a moment.', 'info', 'Uploading files');
+      return;
+    }
+    if (attachmentsFailed()) {
+      toast('One file did not upload. Remove it (×) and send again.', 'warning', 'Attachment failed');
+      return;
+    }
+    if (state.modality === 'video' && text.length > 2500) {
+      toast('Video prompts can be up to 2,500 characters. Shorten the prompt and send again.', 'warning', 'Prompt too long');
+      return;
+    }
+    if (state.historyLoading) {
+      toast("Wait for the dialog history to load.", 'info');
+      return;
+    }
+    if (state.historyError) {
+      toast("Dialog history not loaded. Reload to avoid sending a request in an incomplete context.", 'warning', "History unavailable");
+      return;
+    }
+    if (state.serverError || state.networkOffline) {
+      toast(state.serverError || "No connection to the local server. Request not sent.", 'error', "Server unavailable");
+      return;
+    }
+    if (state.status && !state.authenticated && !ownMode()) {
+      toast("Log in first, or switch to your own API keys in Settings → AI providers.", 'warning', "Not signed in");
+      openSettings('connection');
+      return;
+    }
+    if (state.demo && !demoStore.authenticated) {
+      toast("Logged out of the demo profile. Log in to send a demo message.", 'warning', "Not signed in");
+      openSettings('connection');
+      return;
+    }
+    state.starting = true;
+    updateComposerState();
+    try {
+      if (state.pendingChanges > 0) {
+        toast("First apply the changes to the mode and task type.", 'info', "Synchronization of settings");
+        while (state.pendingChanges > 0) {
+          await state.transitionQueue.catch(() => undefined);
+        }
+      }
+      if (state.modelsPromise) await state.modelsPromise.catch(() => undefined);
+      if (state.pendingChanges > 0) {
+        toast("Settings are still being applied. Please resend.", 'warning', "Please wait");
+        return;
+      }
+      if (state.serverError) {
+        toast(state.serverError, 'error', "Server unavailable");
+        return;
+      }
+      if (!requiredModelsReady()) {
+        if (state.mode !== 'battle') {
+          toast(state.modelsError || (state.modelsLoading ? "Wait for the models to load." : "Select a model to send."), 'warning', "Model is not ready");
+          openModelPicker(twoModels() && state.modelAId ? 'b' : 'a');
+        } else {
+          toast("The server is not yet ready for Battle.", 'warning');
+        }
+        return;
+      }
+
+      // First Code message while Workspace Sync cannot save files here: the
+      // generated project would stay on Arena's sandbox. Explain and ask once.
+      if (state.modality === 'code' && state.mode !== 'agent' && !chatLocked()
+          && !(state.directTools && state.workspaceChosen)
+          && state.codeSyncAskedFor !== String(state.activeChatId || 'new')) {
+        askCodeWorkspaceSync();
+        return;
+      }
+
+      let chatId = state.activeChatId;
+      if (!chatId) {
+        const raw = await API.newChat();
+        chatId = raw?.chat_id ?? raw?.id ?? raw?.chat?.id;
+        if (!chatId) throw new ApiError("The server did not return a chat ID.");
+        chatId = String(chatId);
+        state.activeChatId = chatId;
+        state.activeChatTitle = String(raw?.title ?? "New chat");
+        state.messages = [];
+        state.artifacts = [];
+        state.historyError = null;
+        state.historyLoading = false;
+        state.challenge = null;
+        updateArtifactCount();
+        void loadChats({ silent: true });
+      }
+
+      // Auto-compact check: if this chat reached the configured threshold, compact in-place first
+      if (chatId && !['image', 'video'].includes(state.modality) && (state.messages || []).length >= 2 && !state.demo && API.getChatContext) {
+        try {
+          const ctxNow = await API.getChatContext(chatId);
+          if (ctxNow && ctxNow.should_auto_compact) {
+            await runCompact(chatId, { fromSlash: false });
+          }
+        } catch { /* non-blocking */ }
+      }
+      // late status/chat response can never reroute this send to another mode.
+      const body = { message: text, chat_id: chatId, mode: state.mode, modality: state.modality };
+      try { body.timezone = Intl.DateTimeFormat().resolvedOptions().timeZone; } catch { /* optional */ }
+      if (state.mode === 'agent') {
+        // 'arena' = native Arena Agent Mode streamed in-app; 'local' = the
+        // folder-tools loop.  A saved chat keeps its own backend server-side.
+        body.agent_backend = state.agentKind === 'native' ? 'arena' : 'local';
+      }
+      // Workspace Sync: the composer switch decides whether models get the
+      // automatic folder-tools loop on this computer. It applies to Direct,
+      // Side by Side, Battle and the Local Agent alike.
+      body.tools = Boolean(state.directTools) && !state.codeSkipSaveOnce;
+      state.codeSkipSaveOnce = false;
+      // Only Direct and Side by Side have user-chosen models.  Battle sends
+      // no ids, Video is Battle-only, and Agent is always automatic.
+      if (allowsManualModels()) {
+        if (!state.modelAId) throw new ApiError("Model A not selected.");
+        body.model_id = state.modelAId;
+      }
+      if (twoModels()) {
+        if (!state.modelBId) throw new ApiError("Model B not selected.");
+        body.model_id_b = state.modelBId;
+      }
+      const sentAttachments = turnAttachmentsFromComposer();
+      if (state.mode === 'direct' && Array.isArray(state.fanoutModels) && state.fanoutModels.length >= 2) {
+        body.fanout_models = [...state.fanoutModels];
+      }
+      if (sentAttachments.length) body.attachments = sentAttachments;
+
+      const turn = makeGenerationTurn(text, chatId, sentAttachments);
+      if (!state.activeChatTitle || state.activeChatTitle === "New chat") {
+        state.activeChatTitle = smartClientTitle(text);
+        const chat = state.chats.find((item) => item.id === String(chatId));
+        if (chat) chat.title = state.activeChatTitle;
+        else {
+          state.chats.unshift({ id: String(chatId), title: state.activeChatTitle, updated_at: new Date().toISOString(), mode: state.mode, modality: state.modality });
+        }
+      }
+      state.messages.push(turn);
+      state.artifacts = state.artifacts.filter((artifact) => artifact.chatId !== null || artifact.chatId === chatId);
+      if (els.prompt) els.prompt.value = '';
+      state.draft = '';
+      saveComposerDraft();
+      // The turn keeps its own preview URLs; the composer starts clean.
+      state.attachments = [];
+      renderAttachmentStrip();
+      resetPromptHeight();
+      const controller = new AbortController();
+      const generation = { turn, controller, chatId: String(chatId), hadError: false, done: false, finished: false, abortTimer: null, stopRequested: false };
+      state.generations.set(generation.chatId, generation);
+      state.chatTurns[generation.chatId] = state.messages;
+      markChatSeen(generation.chatId);
+      state.starting = false;
+      syncGenerationState();
+      setView('chat');
+      renderChatArea();
+      renderChats();
+      updateComposerState();
+      if (els.content) els.content.scrollTop = els.content.scrollHeight;
+      announce("Request sent. Awaiting response.");
+      try {
+        await API.streamChat(body, (event) => handleStreamEvent(event, generation), controller.signal);
+      } catch (error) {
+        if (!generation.done && !(generation.stopRequested && error?.name === 'AbortError')) {
+          markGenerationError(generation, errorMessage(error));
+          toast(errorMessage(error), 'error', "Generation interrupted");
+        } else if (generation.stopRequested) {
+          Object.values(turn.lanes).forEach((lane) => { lane.stopped = true; lane.streaming = false; });
+        }
+      } finally {
+        finishGeneration(generation, { aborted: controller.signal.aborted });
+      }
+    } catch (error) {
+      toast(errorMessage(error), 'error', "Request not sent");
+    } finally {
+      state.starting = false;
+      updateComposerState();
+    }
+  }
+
+  async function stopGeneration() {
+    if (state.stopping) return;
+    const generation = state.activeGeneration;
+    if (!generation && !state.remoteBusy) return;
+    state.stopping = true;
+    if (generation) generation.stopRequested = true;
+    state.stopRequested = Boolean(generation);
+    updateComposerState();
+    try {
+      await API.stop(generation ? generation.chatId : null);
+      if (generation) {
+        toast("Stop signal sent to the server. Waiting for the thread to finish.", 'info', "Stopping");
+        generation.abortTimer = window.setTimeout(() => {
+          if (!generation.finished) {
+            try { generation.controller.abort(); } catch { /* already closed */ }
+          }
+        }, 4200);
+      } else {
+        toast("Stop signal sent to the local server.", 'info', "Stopping");
+        window.setTimeout(() => { state.stopping = false; void loadStatus({ quiet: true }); }, 700);
+      }
+    } catch (error) {
+      state.stopping = false;
+      if (generation) generation.stopRequested = false;
+      state.stopRequested = false;
+      updateComposerState();
+      toast(errorMessage(error), 'error', "Failed to stop generation");
+    } finally {
+      if (!state.generating) {
+        state.stopping = false;
+        updateComposerState();
+      }
+    }
+  }
+
+  async function retryPendingHistory() {
+    if (state.activeChatId) await openChat(state.activeChatId, { retry: true });
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Popovers                                                              */
+  // ═══ 11-ui.js ═══
+  /* ---------------------------------------------------------------------- */
+  let activePopover = null;
+
+  function positionPopover(popover, trigger) {
+    if (!popover || !trigger) return;
+    popover.style.visibility = 'hidden';
+    popover.style.left = '8px';
+    popover.style.top = '8px';
+    const triggerRect = trigger.getBoundingClientRect();
+    const width = popover.offsetWidth || 320;
+    const height = popover.offsetHeight || 280;
+    const margin = 8;
+    const left = clamp(triggerRect.left, margin, window.innerWidth - width - margin);
+    const below = window.innerHeight - triggerRect.bottom - margin;
+    const above = triggerRect.top - margin;
+    let top;
+    if (below < Math.min(height, 280) && above > below) {
+      top = Math.max(margin, triggerRect.top - height - 7);
+    } else {
+      top = triggerRect.bottom + 7;
+      if (top + height > window.innerHeight - margin) top = Math.max(margin, window.innerHeight - height - margin);
+    }
+    popover.style.left = `${left}px`;
+    popover.style.top = `${top}px`;
+    popover.style.visibility = 'visible';
+  }
+
+  function closePopover(restoreFocus = true) {
+    if (!activePopover) return;
+    const reference = activePopover;
+    activePopover = null;
+    document.removeEventListener('pointerdown', reference.onOutside, true);
+    document.removeEventListener('keydown', reference.onKey, true);
+    reference.trigger?.setAttribute('aria-expanded', 'false');
+    reference.node?.remove();
+    try { reference.onClose?.(); } catch { /* noop */ }
+    if (restoreFocus && reference.trigger?.isConnected) {
+      try { reference.trigger.focus({ preventScroll: true }); } catch { reference.trigger.focus(); }
+    }
+  }
+
+  function openPopover(trigger, { title, subtitle, content, wide = false, menu = false, initialFocus = null, onClose = null, role = 'dialog' }) {
+    closePopover(false);
+    if (!trigger || !els.popoverRoot) return null;
+    if (els.agentPanel?.hidden && els.agentPanel.contains(trigger)) setAgentPanelOpen(true);
+    const node = el('div', {
+      class: `popover${wide ? ' popover-wide' : ''}${menu ? ' popover-menu' : ''}`,
+      role,
+      'aria-label': title || 'Menu',
+      'data-popover': '1'
+    });
+    if (!menu) {
+      const closeButton = el('button', {
+        class: 'icon-button popover-close', type: 'button', 'aria-label': 'Close menu',
+        onclick: () => closePopover()
+      }, iconEl('x'));
+      const head = el('div', { class: 'popover-head' },
+        el('div', {}, el('p', { class: 'popover-title', text: title || 'Options' }), subtitle ? el('p', { class: 'popover-subtitle', text: subtitle }) : null),
+        closeButton
+      );
+      node.appendChild(head);
+    }
+    if (content) append(node, content);
+    els.popoverRoot.replaceChildren(node);
+    trigger.setAttribute('aria-expanded', 'true');
+
+    let outsideTarget = null;
+    const onOutside = (event) => {
+      if (!activePopover || activePopover.node !== node) return;
+      if (node.contains(event.target) || trigger.contains(event.target) || event.target.closest?.('.modal-backdrop')) return;
+      closePopover(false);
+    };
+    const onKey = (event) => {
+      if (!activePopover || activePopover.node !== node) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        closePopover();
+        return;
+      }
+      const options = $$('[role="option"], [data-popover-action]', node).filter((item) => item.getAttribute('aria-disabled') !== 'true' && !item.disabled);
+      if (!options.length) return;
+      const index = options.indexOf(document.activeElement);
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        const next = index < 0 || index >= options.length - 1 ? options[0] : options[index + 1];
+        next.focus();
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        const previous = index <= 0 ? options[options.length - 1] : options[index - 1];
+        previous.focus();
+      } else if (event.key === 'Home' && !event.target.matches('input, textarea')) {
+        event.preventDefault();
+        options[0].focus();
+      } else if (event.key === 'End' && !event.target.matches('input, textarea')) {
+        event.preventDefault();
+        options[options.length - 1].focus();
+      }
+    };
+    document.addEventListener('pointerdown', onOutside, true);
+    document.addEventListener('keydown', onKey, true);
+    activePopover = { node, trigger, onOutside, onKey, onClose };
+    positionPopover(node, trigger);
+    window.requestAnimationFrame(() => {
+      if (!activePopover || activePopover.node !== node) return;
+      const preferred = initialFocus && initialFocus.isConnected ? initialFocus : node.querySelector('[data-popover-autofocus]')
+        || node.querySelector('[aria-selected="true"]')
+        || node.querySelector('input')
+        || node.querySelector('button, [tabindex="-1"]');
+      if (preferred) {
+        try { preferred.focus({ preventScroll: true }); } catch { preferred.focus(); }
+      }
+    });
+    return node;
+  }
+
+  function popoverNote(text) {
+    return el('p', { class: 'popover-note', text });
+  }
+
+  function popoverOption({ title, desc = '', icon = '', selected = false, disabled = false, danger = false, tag = '', meta = '', onClick = null }) {
+    const button = el('button', {
+      class: `popover-option${danger ? ' is-danger' : ''}`,
+      type: 'button',
+      role: 'option',
+      'aria-selected': String(Boolean(selected)),
+      'aria-disabled': disabled ? 'true' : false,
+      disabled
+    },
+      icon ? el('span', { class: 'option-icon' }, iconEl(icon)) : null,
+      el('span', { class: 'option-copy' },
+        el('span', { class: 'option-title' }, el('span', { text: title }), tag ? el('span', { class: 'option-tag', text: tag }) : null),
+        desc ? el('span', { class: 'option-desc', text: desc }) : null
+      ),
+      meta ? el('span', { class: 'model-option-meta', text: meta }) : null,
+      selected ? el('span', { class: 'option-check' }, iconEl('check')) : null
+    );
+    if (onClick && !disabled) button.addEventListener('click', onClick);
+    return button;
+  }
+
+  function openModePopover(trigger = els.modeButton) {
+    if (!trigger) return;
+    const list = el('div', { class: 'popover-list', role: 'listbox', 'aria-label': 'Mode' });
+    MODES.filter((mode) => (ownMode() ? mode.id !== 'agent' : !mode.ownOnly)).forEach((mode) => {
+      list.appendChild(popoverOption({
+        title: mode.title,
+        desc: mode.desc,
+        icon: mode.icon,
+        selected: state.mode === mode.id,
+        onClick: () => {
+          closePopover();
+          void changeMode(mode.id);
+        }
+      }));
+    });
+    openPopover(trigger, {
+      title: 'Mode',
+      menu: true,
+      role: 'listbox',
+      content: list
+    });
+  }
+
+  function openModalityPopover(trigger = els.modalityButton) {
+    if (!trigger || state.mode === 'agent') return;
+    const list = el('div', { class: 'popover-list', role: 'listbox', 'aria-label': 'Work type' });
+    modalityOptionsForMode(state.mode).forEach((modality) => {
+      list.appendChild(popoverOption({
+        title: modality.label,
+        desc: modality.desc,
+        icon: modality.icon,
+        selected: state.modality === modality.id,
+        onClick: () => {
+          closePopover();
+          void changeModality(modality.id);
+        }
+      }));
+    });
+    openPopover(trigger, {
+      title: 'Work type',
+      menu: true,
+      role: 'listbox',
+      content: list
+    });
+  }
+
+  function openPermissionModePopover(trigger = els.permissionButton) {
+    if (!trigger) return;
+    const list = el('div', { class: 'popover-list', role: 'listbox', 'aria-label': 'Permissions' });
+    PERMISSION_MODES.forEach((mode) => {
+      list.appendChild(popoverOption({
+        title: mode.label,
+        desc: mode.desc,
+        icon: mode.icon,
+        selected: state.permissionMode === mode.id,
+        danger: mode.danger,
+        tag: mode.danger ? 'Dangerous' : '',
+        onClick: () => {
+          closePopover();
+          void changePermissionMode(mode.id);
+        }
+      }));
+    });
+    openPopover(trigger, {
+      title: 'Permissions',
+      menu: true,
+      role: 'listbox',
+      content: list
+    });
+  }
+
+  function openWorkspacePopover(trigger = els.workspaceButton) {
+    if (!trigger) return;
+    const path = state.workspace;
+    const list = el('div', { class: 'popover-list', role: 'listbox', 'aria-label': 'Workspace' });
+    list.appendChild(popoverOption({
+      title: path ? workspaceName() : 'No folder selected',
+      desc: path || 'Choose a folder for Local Agent and saved code',
+      icon: 'folder',
+      selected: true,
+      onClick: () => {
+        closePopover(false);
+        setWorkspacePanelOpen(true);
+      }
+    }));
+    list.appendChild(popoverOption({
+      title: 'Change folder…',
+      desc: state.nativeReady ? 'Pick a folder on this computer' : 'Enter the path in Settings',
+      icon: 'folder',
+      onClick: async () => {
+        closePopover(false);
+        if (!state.nativeReady) {
+          openSettings('workspace');
+          return;
+        }
+        await chooseNativeFolder();
+      }
+    }));
+    if (path) {
+      list.appendChild(popoverOption({
+        title: 'Open in Explorer',
+        icon: 'external',
+        onClick: async () => { closePopover(false); await openWorkspaceFolder(); }
+      }));
+      list.appendChild(popoverOption({
+        title: 'Show files',
+        icon: 'panel-right',
+        onClick: () => { closePopover(false); setWorkspacePanelOpen(true); }
+      }));
+    }
+    if (state.workspaceChosen) {
+      list.appendChild(popoverOption({
+        title: 'Use default folder',
+        desc: 'ArenaProjects\\workspace',
+        icon: 'x',
+        onClick: async () => {
+          closePopover(false);
+          try {
+            const result = await API.clearWorkspace();
+            state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || state.workspace;
+            state.workspaceChosen = false;
+            state.workspacePanelRoot = '';
+            resetWorkspaceTree();
+            updateComposerState();
+            renderWorkspaceTreePanel();
+            toast('Back to the default workspace folder.', 'success');
+          } catch (error) {
+            toast(errorMessage(error), 'error', 'Folder not changed');
+          }
+        }
+      }));
+    }
+    openPopover(trigger, {
+      title: 'Workspace',
+      menu: true,
+      role: 'listbox',
+      content: list
+    });
+  }
+
+  function openModelPicker(lane = 'a', trigger = null) {
+    if (!allowsManualModels()) {
+      const message = state.mode === 'agent'
+        ? "In Agent, the model is not selected and does not appear: it is assigned automatically."
+        : state.modality === 'video'
+          ? "Video is only available in Battle; both models are selected by Arena."
+          : "In Battle, both models are selected by Arena.";
+      toast(message, 'info', "Manual selection is disabled");
+      return;
+    }
+    const anchor = trigger || els.modelsNavBtn || els.modeButton;
+    if (!anchor) return;
+    const effectiveLane = lane === 'b' && twoModels() ? 'b' : 'a';
+    const content = el('div', { class: 'model-picker' });
+    const searchWrap = el('div', { class: 'popover-search' }, iconEl('search'));
+    const searchInput = el('input', { type: 'search', placeholder: "Search models or labs", autocomplete: 'off', 'aria-label': "Search for a model" });
+    searchWrap.appendChild(searchInput);
+    content.appendChild(searchWrap);
+    // Modality tabs, as on arena.ai. A tab loads that modality's models; in a
+    // started chat, changing modality asks first and opens a new chat.
+    const tabModalities = ownMode() ? MODALITIES.filter((m) => ['text', 'code', 'search'].includes(m.id))
+      : MODALITIES.filter((m) => m.id !== 'auto' && !selectionIssue(state.mode, m.id));
+    if (tabModalities.length > 1) {
+      const tabs = el('div', { class: 'picker-tabs', role: 'tablist', 'aria-label': 'Model type' });
+      tabModalities.slice().reverse().forEach((m) => {
+        const tab = el('button', {
+          class: 'picker-tab', type: 'button', role: 'tab',
+          'aria-selected': String(state.modality === m.id), 'aria-label': m.label, 'data-tip': m.label
+        }, iconEl(m.icon));
+        tab.addEventListener('click', async () => {
+          if (state.modality === m.id) return;
+          closePopover();
+          const ok = await changeModality(m.id);
+          if (ok && state.modality === m.id) openModelPicker(effectiveLane, anchor);
+        });
+        tabs.appendChild(tab);
+      });
+      content.appendChild(tabs);
+    }
+    const list = el('div', { class: 'popover-list', role: 'listbox', 'aria-label': `Model ${effectiveLane.toUpperCase()}` });
+    content.appendChild(list);
+    const footer = el('div', { class: 'popover-foot' },
+      el('span', { class: 'popover-foot-note', text: `${state.models.length} ${modalityMeta(state.modality).label.toLowerCase()} models${ownMode() ? ' on your keys' : ' on arena.ai'}` }),
+      (state.mode === 'direct' && state.modality === 'text' && effectiveLane === 'a')
+        ? el('button', {
+          class: 'button button-small button-quiet', type: 'button',
+          onclick: () => { closePopover(); openFanoutPicker(anchor); }
+        }, iconEl('layers'), el('span', { text: state.fanoutModels?.length >= 2 ? `Fan-out: ${state.fanoutModels.length}` : 'Ask several' }))
+        : null,
+      el('button', {
+        class: 'icon-button tiny', type: 'button', 'aria-label': "Update the model list",
+        onclick: async () => { await loadModels(state.modality, { force: true }); renderModelOptions(); }
+      }, iconEl('refresh'))
+    );
+    content.appendChild(footer);
+
+    const renderModelOptions = () => {
+      clear(list);
+      if (state.modelsLoading && !state.models.length) {
+        list.appendChild(el('div', { class: 'popover-empty' }, el('span', { class: 'loading-block' }, el('span', { class: 'mini-spinner' }), el('span', { text: "Loading models…" }))));
+        return;
+      }
+      if (state.modelsError) {
+        list.appendChild(el('div', { class: 'popover-empty' }, el('span', { text: state.modelsError })));
+        list.appendChild(el('div', { class: 'popover-foot' }, el('span'), el('button', {
+          class: 'button button-small button-quiet', type: 'button',
+          onclick: () => { void loadModels(state.modality, { force: true }).then(renderModelOptions); }
+        }, iconEl('refresh'), el('span', { text: "Retry" }))));
+        return;
+      }
+      const query = searchInput.value.trim().toLocaleLowerCase('en');
+      ensureElo(renderModelOptions);
+      const favs = modelPinSet(FAV_KEY);
+      const hidden = modelPinSet(HIDDEN_KEY);
+      const filtered = state.models.filter((model) => {
+        if (hidden.has(String(model.id)) && !query) return false;
+        if (!query) return true;
+        return `${model.name} ${model.org} ${model.capabilities.join(' ')}`.toLocaleLowerCase('en').includes(query);
+      }).sort((x, y) => (favs.has(String(y.id)) ? 1 : 0) - (favs.has(String(x.id)) ? 1 : 0));
+      if (!filtered.length) {
+        list.appendChild(el('div', { class: 'popover-empty', text: state.models.length ? "Models not found." : "The server did not return models for this type." }));
+        return;
+      }
+      const selectedId = effectiveLane === 'b' ? state.modelBId : state.modelAId;
+      const recentModels = (query ? [] : recentModelIds())
+        .map((id) => filtered.find((model) => String(model.id) === id))
+        .filter(Boolean)
+        .slice(0, 4);
+      const recentSet = new Set(recentModels.map((model) => String(model.id)));
+      const sequence = recentModels.length
+        ? [...recentModels, ...filtered.filter((model) => !recentSet.has(String(model.id)))]
+        : filtered;
+      sequence.forEach((model, index) => {
+        if (recentModels.length && index === 0) list.appendChild(el('div', { class: 'popover-group-label', text: 'Recent' }));
+        if (index === recentModels.length) list.appendChild(el('div', { class: 'popover-group-label', text: query ? 'Results' : ownMode() ? `Your ${modalityMeta(state.modality).label.toLowerCase()} models` : `${modalityMeta(state.modality).label} models · ranked by arena score` }));
+        const conflicts = effectiveLane === 'b' && String(state.modelAId) === String(model.id);
+        const capsText = (model.capabilities || []).join(' ').toLowerCase();
+        const elo = eloForModel(model);
+        const score = elo?.score || model.arena_score || '';
+        const traits = [
+          (capsText.includes('vision') || capsText.includes('image')) ? 'Vision' : '',
+          (capsText.includes('pdf') || capsText.includes('document')) ? 'Docs' : '',
+          /(mini|flash|lite|haiku|nano)/i.test(`${model.id || ''} ${model.name || ''}`) ? 'Light' : ''
+        ].filter(Boolean);
+        const meta = score ? String(score) : '';
+        const option = popoverOption({
+          title: model.name,
+          desc: [model.org || (model.byok ? 'Your API key' : ''), ...traits, ...(model.byok ? model.capabilities.slice(0, 2) : [])].filter(Boolean).join(' · '),
+          icon: '',
+          selected: String(selectedId) === String(model.id),
+          disabled: conflicts,
+          tag: conflicts ? "in A" : (model.premium && !model.byok ? "Arena Max" : ''),
+          meta,
+          onClick: () => {
+            if (selectModel(effectiveLane, model.id)) closePopover();
+          }
+        });
+        const logoNode = modelIconNode(model);
+        const iconWrap = logoNode
+          ? el('span', { class: 'model-avatar has-logo' }, logoNode)
+          : el('span', {
+            class: 'model-avatar',
+            style: { background: safeColor(model.color) || '#bdd3c1', color: '#1b231e' },
+            text: initialLetters(model.name)
+          });
+        option.insertBefore(iconWrap, option.firstChild);
+        const isFav = favs.has(String(model.id));
+        const isHidden = hidden.has(String(model.id));
+        const favBtn = el('span', { class: `model-pin${isFav ? ' is-fav' : ''}`, role: 'button', tabindex: '-1',
+          title: isFav ? 'Unpin from top' : 'Pin to top', 'aria-label': isFav ? 'Unpin model' : 'Pin model' },
+          iconEl('pin'));
+        favBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleModelPin(FAV_KEY, model.id); renderModelOptions(); });
+        option.appendChild(favBtn);
+        const hideBtn = el('span', { class: 'model-pin', role: 'button', tabindex: '-1',
+          title: isHidden ? 'Unhide model' : 'Hide model', 'aria-label': isHidden ? 'Unhide model' : 'Hide model' }, iconEl('x'));
+        hideBtn.addEventListener('click', (e) => { e.stopPropagation(); toggleModelPin(HIDDEN_KEY, model.id); renderModelOptions(); });
+        option.appendChild(hideBtn);
+        if (isHidden) option.classList.add('is-hidden-model');
+        list.appendChild(option);
+      });
+      if (hidden.size && !query) {
+        list.appendChild(el('div', { class: 'popover-empty', text: `${hidden.size} hidden model(s) — type to search to see and unhide them.` }));
+      }
+    };
+
+    searchInput.addEventListener('input', renderModelOptions);
+    renderModelOptions();
+
+    openPopover(anchor, {
+      title: twoModels() ? `Model ${effectiveLane.toUpperCase()}` : 'Model',
+      subtitle: `${modeMeta(state.mode).label} · ${modalityMeta(state.modality).label}`,
+      content,
+      wide: true,
+      initialFocus: searchInput
+    });
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Modal infrastructure                                                  */
+  /* ---------------------------------------------------------------------- */
+  function openFanoutPicker(anchor) {
+    const content = el('div');
+    content.appendChild(el('p', { class: 'modal-copy', text: 'The same prompt goes to 2–4 models; you get every answer plus a short comparison. Each answer also stays as its own sub-chat.' }));
+    const searchWrap = el('div', { class: 'popover-search' }, iconEl('search'));
+    const searchInput = el('input', { type: 'search', placeholder: 'Find a model', autocomplete: 'off', 'aria-label': 'Search for a model' });
+    searchWrap.appendChild(searchInput);
+    content.appendChild(searchWrap);
+    const list = el('div', { class: 'popover-list', role: 'listbox', 'aria-label': 'Fan-out models' });
+    content.appendChild(list);
+    const chosen = new Set((state.fanoutModels || []).map(String));
+    if (!chosen.size) [...modelPinSet(FAV_KEY)].slice(0, 3).forEach((id) => chosen.add(id));
+    const useBtn = el('button', { class: 'button button-small', type: 'button' }, el('span', { text: 'Use these' }));
+    const clearBtn = el('button', { class: 'button button-small button-quiet', type: 'button' }, el('span', { text: 'Turn off' }));
+    content.appendChild(el('div', { class: 'popover-foot' }, clearBtn, useBtn));
+    const renderFanout = () => {
+      clear(list);
+      const q = searchInput.value.trim().toLocaleLowerCase('en');
+      state.models.filter((m) => !q || `${m.name} ${m.org}`.toLocaleLowerCase('en').includes(q)).forEach((model) => {
+        const on = chosen.has(String(model.id));
+        list.appendChild(popoverOption({
+          title: model.name, desc: model.org || '', icon: '', selected: on,
+          onClick: () => {
+            if (on) chosen.delete(String(model.id));
+            else if (chosen.size >= 4) { toast('At most 4 models per fan-out.', 'warning'); return; }
+            else chosen.add(String(model.id));
+            renderFanout();
+          }
+        }));
+      });
+      useBtn.disabled = chosen.size < 2;
+      const label = useBtn.querySelector('span');
+      if (label) label.textContent = chosen.size >= 2 ? `Use ${chosen.size} models` : 'Use these';
+    };
+    searchInput.addEventListener('input', renderFanout);
+    renderFanout();
+    useBtn.addEventListener('click', () => {
+      state.fanoutModels = [...chosen];
+      if (state.fanoutModels.length && !state.modelAId) selectModel('a', state.fanoutModels[0]);
+      closePopover();
+      renderComposerContext();
+      toast(`Fan-out on: the next prompt goes to ${state.fanoutModels.length} models.`, 'info', 'Ask several models');
+      focusComposer();
+    });
+    clearBtn.addEventListener('click', () => {
+      state.fanoutModels = [];
+      closePopover();
+      renderComposerContext();
+    });
+    openPopover(anchor || els.modeButton, { title: 'Ask several models', subtitle: 'Direct · Text', content, wide: true, initialFocus: searchInput });
+  }
+
+  let modalSequence = 0;
+
+  function mountModal({ title, subtitle = '', size = '', content, actions = [], onMount, onClose }) {
+    closePopover(false);
+    if (state.activeModal) state.activeModal.close();
+    const previousFocus = document.activeElement;
+    const titleId = `modal-title-${++modalSequence}`;
+    modalSequence += 1;
+    const descriptionId = subtitle ? `modal-desc-${modalSequence}` : '';
+    const backdrop = el('div', { class: 'modal-backdrop' });
+    const modal = el('section', {
+      class: `modal${size ? ` modal-${size}` : ''}`,
+      role: 'dialog',
+      'aria-modal': 'true',
+      'aria-labelledby': titleId,
+      'aria-describedby': descriptionId || false
+    });
+    const closeButton = el('button', { class: 'icon-button', type: 'button', 'aria-label': "Close window" }, iconEl('x'));
+    const head = el('header', { class: 'modal-head' },
+      el('div', {}, el('h2', { id: titleId, text: title }), subtitle ? el('p', { id: descriptionId, text: subtitle }) : null),
+      closeButton
+    );
+    const body = el('div', { class: 'modal-body' });
+    if (content) append(body, content);
+    const footer = el('footer', { class: 'modal-foot' });
+    let closed = false;
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      document.removeEventListener('keydown', onKey);
+      backdrop.remove();
+      if (state.activeModal?.backdrop === backdrop) state.activeModal = null;
+      try { onClose?.(); } catch { /* noop */ }
+      if (previousFocus && previousFocus.isConnected) {
+        try { previousFocus.focus({ preventScroll: true }); } catch { previousFocus.focus(); }
+      }
+    };
+    const onKey = (event) => {
+      if (!backdrop.isConnected) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        close();
+        return;
+      }
+      trapFocus(event, modal);
+    };
+    closeButton.addEventListener('click', close);
+
+    actions.forEach((action) => {
+      const button = el('button', {
+        class: `button${action.variant === 'danger' ? ' button-danger' : action.variant === 'primary' ? '' : ' button-quiet'}`,
+        type: 'button',
+        'data-autofocus': action.autofocus ? '' : false,
+        disabled: Boolean(action.disabled)
+      }, action.icon ? iconEl(action.icon) : null, el('span', { text: action.label }));
+      button.addEventListener('click', async () => {
+        if (action.onClick) {
+          button.disabled = true;
+          let keepOpen = false;
+          try {
+            const result = await action.onClick({ close, modal, body, footer, button });
+            keepOpen = result === false;
+          } catch (error) {
+            keepOpen = true;
+            toast(errorMessage(error), 'error');
+          }
+          if (closed) return;
+          if (!keepOpen) close();
+          else button.disabled = false;
+        } else {
+          close();
+        }
+      });
+      footer.appendChild(button);
+    });
+    if (actions.length) modal.appendChild(head); else modal.appendChild(head);
+    modal.append(body);
+    if (actions.length) modal.appendChild(footer);
+    backdrop.appendChild(modal);
+    backdrop.addEventListener('pointerdown', (event) => {
+      if (event.target === backdrop) close();
+    });
+    els.modalRoot.replaceChildren(backdrop);
+    document.addEventListener('keydown', onKey);
+    state.activeModal = { close, backdrop, modal, body };
+    window.requestAnimationFrame(() => {
+      if (!backdrop.isConnected) return;
+      const preferred = modal.querySelector('[data-autofocus]') || modal.querySelector('button, input, textarea, [tabindex]:not([tabindex="-1"])');
+      if (preferred) {
+        try { preferred.focus({ preventScroll: true }); } catch { preferred.focus(); }
+      }
+      onMount?.({ close, modal, body, footer });
+    });
+    return { close, modal, body, footer };
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Engine / native pane                                                  */
+  /* ---------------------------------------------------------------------- */
+  function syncDock(notify = false) {
+    if (!els.app || !els.dockPane) return;
+    // In the Windows app Arena is a separate native window, not a docked pane.
+    const showDemoPane = state.demo && state.engineOpen;
+    els.app.dataset.dock = showDemoPane ? 'open' : 'closed';
+    els.app.style.setProperty('--dock-share', String(state.dockShare || 0.42));
+    els.dockPane.hidden = !showDemoPane;
+    if (state.engineOpen) {
+      if (els.dockSubtitle) els.dockSubtitle.textContent = state.demo ? "Demo panel" : (state.desktop ? "Native application window" : "Panel opened via API");
+      if (els.dockDescription) {
+        els.dockDescription.textContent = state.demo
+          ? "In demo mode, the native arena.ai page does not open. Only the reserved area layout is shown; the real panel appears through the existing backend."
+          : "The arena.ai page is opened in a separate application panel. Login and challenge verification are performed manually. The interface does not bypass protection and does not save passwords or tokens.";
+      }
+      if (els.dockNote) els.dockNote.textContent = state.demo
+        ? "Demo: no request to arena.ai is executed."
+        : "The content of the panel is displayed by the backend application, not this interface.";
+      if (els.dockTitle) els.dockTitle.textContent = state.demo ? "arena.ai Panel · demo" : "arena.ai Panel";
+    }
+    if (notify) announce(state.engineOpen ? "arena.ai Panel is open." : "arena.ai Panel is hidden.");
+  }
+
+  async function showEngine() {
+    if (state.engineBusy) return;
+    // Opening Arena while signed out is also a login attempt: poll until it
+    // succeeds so a user who signs in from this button is not left disconnected.
+    if (!state.authenticated && !state.loginPending) return startLogin();
+    if (state.serverError) {
+      toast("Local server is unavailable. Panel is not open.", 'error', "No connection");
+      return;
+    }
+    state.engineBusy = true;
+    try {
+      const result = await API.engineShow();
+      state.engineKnown = true;
+      state.engineOpen = result?.open ?? result?.engine ?? result?.shown ?? true;
+      const engine = normalizeEngine(result?.engine);
+      if (engine.known) state.dockShare = clamp(engine.share, 0.24, 0.7);
+      syncDock(true);
+      toast(state.demo ? "Demo: panel area is open. Real page is not loaded." : "arena.ai page is open in a separate window.", 'success', "Panel");
+      void loadStatus({ quiet: true });
+    } catch (error) {
+      toast(errorMessage(error), 'error', "Panel is not open");
+    } finally {
+      state.engineBusy = false;
+    }
+  }
+
+  async function hideEngine() {
+    if (state.engineBusy) return;
+    if (state.serverError) {
+      toast("Local server is unavailable. Cannot hide the native panel.", 'error');
+      return;
+    }
+    state.engineBusy = true;
+    try {
+      const result = await API.engineHide();
+      state.engineKnown = true;
+      state.engineOpen = Boolean(result?.open ?? result?.engine ?? false);
+      syncDock(true);
+      toast("arena.ai Panel is hidden.", 'success');
+    } catch (error) {
+      toast(errorMessage(error), 'error', "The panel is not hidden");
+    } finally {
+      state.engineBusy = false;
+    }
+  }
+
+  window.arenaPane = function arenaPane(open, share) {
+    state.engineOpen = Boolean(open);
+    state.engineKnown = true;
+    const parsedShare = Number(share);
+    const normalizedShare = parsedShare > 1 ? parsedShare / 100 : parsedShare;
+    if (Number.isFinite(normalizedShare) && normalizedShare > 0) state.dockShare = clamp(normalizedShare, 0.24, 0.7);
+    state.dockLayoutCalled = true;
+    syncDock(false);
+  };
+
+  /* ---------------------------------------------------------------------- */
+  /* Workspace                                                             */
+  /* ---------------------------------------------------------------------- */
+  function isAbsolutePath(path) {
+    if (!path) return false;
+    return /^[a-zA-Z]:[\\/]/.test(path) || /^\\\\[^\\]/.test(path) || /^\//.test(path);
+  }
+
+  async function applyWorkspacePath(path) {
+    const clean = String(path || '').trim();
+    if (!clean) throw new ApiError("Enter the full path to the working folder.");
+    if (!isAbsolutePath(clean)) throw new ApiError("Full path is required, for example C:\\Projects\\Arena.");
+    if (state.serverError) throw new ApiError("Local server is unavailable.");
+    const result = await API.setWorkspace(clean);
+    state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || clean;
+    state.workspaceChosen = true;
+    state.workspacePanelRoot = '';
+    resetWorkspaceTree();
+    updateComposerState();
+    renderWorkspaceTreePanel();
+    scheduleWorkspaceTreeRefresh(0);
+    return state.workspace;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Run on this PC                                                         */
+  /* ---------------------------------------------------------------------- */
+  // Code mode runs projects in arena.ai's cloud sandbox; only the files come
+  // here. This installs and starts the local copy and shows where it serves.
+  const runLocal = { id: null, timer: null };
+
+  function renderRunLocal(data) {
+    const box = els.workspaceRunStatus;
+    if (!box) return;
+    clear(box);
+    box.hidden = !data;
+    if (!data) return;
+    const url = (data.urls || [])[0] || '';
+    const log = String(data.log || '').trim().split('\n').filter((line) => line.trim());
+    const title = data.running
+      ? (url ? `Running at ${url}` : 'Installing packages and starting…')
+      : (url || data.stoppedByUser ? 'Stopped' : 'Stopped before it started serving');
+    box.append(el('p', { class: 'workspace-run-title', text: title }));
+    if (!url && log.length) box.append(el('pre', { class: 'workspace-run-log', text: log.slice(data.running ? -2 : -8).join('\n') }));
+    const actions = el('div', { class: 'workspace-run-actions' });
+    const add = (label, run) => {
+      const b = el('button', { type: 'button', class: 'button button-quiet', text: label });
+      b.addEventListener('click', run);
+      actions.append(b);
+    };
+    if (data.running && url) add('Open', () => openPreview(url, 'Dev server'));
+    if (data.running) add('Stop', () => { void stopRunLocal(); });
+    else add('Close', () => renderRunLocal(null));
+    box.append(actions);
+  }
+
+  async function pollRunLocal() {
+    window.clearTimeout(runLocal.timer);
+    if (!runLocal.id) return;
+    try {
+      const data = await API.runLocalState(runLocal.id);
+      renderRunLocal(data);
+      if (data.running) runLocal.timer = window.setTimeout(pollRunLocal, (data.urls || []).length ? 8000 : 1500);
+      else {
+        runLocal.id = null;
+        if (/MODULE_NOT_FOUND|Cannot find module/.test(String(data.log || ''))) {
+          offerNodeRepair('npm on this PC is broken: part of Node.js is missing (npm reports MODULE_NOT_FOUND).');
+        }
+      }
+    } catch {
+      runLocal.id = null;
+      renderRunLocal(null);
+    }
+  }
+
+  function offerNodeRepair(message) {
+    mountModal({
+      title: 'npm needs a repair',
+      size: 'small',
+      content: el('p', { class: 'modal-copy', text: `${message} Repair reinstalls Node.js LTS with winget in a window you can watch. Your projects are not touched.` }),
+      actions: [
+        { label: 'Not now', variant: 'quiet' },
+        { label: 'Repair Node.js', variant: 'primary', autofocus: true, onClick: async () => {
+          try {
+            await API.request('/api/components/install', { method: 'POST', body: { id: 'node', repair: true } });
+            toast('The Node.js installer opened. When it finishes, press Run again.', 'info', 'Repairing Node.js');
+          } catch (error) { toast(errorMessage(error), 'error', 'Repair did not start'); }
+        } }
+      ]
+    });
+  }
+
+  async function startRunLocal() {
+    if (state.generating) { toast('Wait for the reply to finish, then run the project.', 'info', 'Run on this PC'); return; }
+    const folder = state.workspacePanelRoot || state.workspace;
+    if (!folder) { toast('Choose the project folder first.', 'warning', 'Run on this PC'); return; }
+    if (runLocal.id) await stopRunLocal();
+    els.workspaceRunButton?.setAttribute('aria-busy', 'true');
+    try {
+      const data = await API.runLocal(folder);
+      runLocal.id = data.id;
+      renderRunLocal(data);
+      toast(`${data.cmd} in ${data.folder}`, 'info', 'Running on this PC');
+      runLocal.timer = window.setTimeout(pollRunLocal, 1500);
+    } catch (error) {
+      if (error?.details?.code === 'npm_broken') offerNodeRepair(errorMessage(error));
+      else toast(errorMessage(error), 'error', 'Could not run the project');
+    } finally {
+      els.workspaceRunButton?.removeAttribute('aria-busy');
+    }
+  }
+
+  async function stopRunLocal() {
+    const id = runLocal.id;
+    if (!id) return;
+    window.clearTimeout(runLocal.timer);
+    runLocal.id = null;
+    try { renderRunLocal({ ...(await API.stopRunLocal(id)), stoppedByUser: true }); } catch { renderRunLocal(null); }
+  }
+
+  async function chooseNativeFolder() {
+    if (!state.nativeReady) {
+      openSettings('workspace');
+      toast("Native dialog pywebview is not available yet. Enter the full path manually.", 'info');
+      return null;
+    }
+    if (!window.pywebview?.api?.choose_folder) {
+      openSettings('workspace');
+      toast("Method choose_folder is unavailable. Enter the path manually.", 'warning');
+      return null;
+    }
+    try {
+      const chosen = await window.pywebview.api.choose_folder();
+      const path = typeof chosen === 'string' ? chosen : (chosen?.path ?? chosen?.folder ?? chosen?.directory ?? '');
+      if (!path) {
+        if (chosen?.error) toast(String(chosen.error), 'error', "No folder selected");
+        return null;
+      }
+      const saved = await applyWorkspacePath(path);
+      toast(saved, 'success', "Working folder saved");
+      state.settingsRerender?.();
+      return saved;
+    } catch (error) {
+      toast(errorMessage(error), 'error', "Working folder not changed");
+      return null;
+    }
+  }
+
+  async function openWorkspaceFolder(path = state.workspace) {
+    if (state.demo) {
+      toast("In the demo, the folder cannot be opened. Only the path is shown.", 'info', "Demo mode");
+      return;
+    }
+    if (!path) {
+      openSettings('workspace');
+      return;
+    }
+    try {
+      await API.openWorkspace(path);
+      toast("Request to open folder sent to local server.", 'success');
+    } catch (error) {
+      toast(errorMessage(error), 'error', "Folder not opened");
+    }
+  }
+
+  async function saveWorkspaceLane(lane) {
+    if (!state.activeChatId) {
+      toast("No active chat to save.", 'warning');
+      return null;
+    }
+    if (state.demo) {
+      const result = await API.saveWorkspace(state.activeChatId, lane);
+      toast(`${result.path || "Demo path"}`, 'success', "Demo: save simulated");
+      return result;
+    }
+    try {
+      const result = await API.saveWorkspace(state.activeChatId, lane);
+      toast(result?.path ? String(result.path) : "Server confirmed save.", 'success', "Saved to working folder");
+      return result;
+    } catch (error) {
+      toast(errorMessage(error), 'error', "Server refused to save");
+      return null;
+    }
+  }
+
+  async function downloadWorkspaceZip() {
+    if (state.demo) {
+      toast("In demo, server ZIP export is not created. This is not a real working folder.", 'info', "Demo mode");
+      return;
+    }
+    if (!state.workspace) {
+      toast("First, select a working folder in the settings.", 'warning');
+      openSettings('workspace');
+      return;
+    }
+    try {
+      const blob = await API.workspaceZip(state.workspace);
+      downloadBlob(blob, `${baseName(state.workspace) || 'workspace'}.zip`);
+      toast("ZIP archive of the working folder received from the local server.", 'success');
+    } catch (error) {
+      toast(errorMessage(error), 'error', "ZIP not created");
+    }
+  }
+
+  async function saveMediaFromEvent(url, button, format = '') {
+    if (!url) return;
+    if (button) button.disabled = true;
+    try {
+      const result = await API.saveMedia(url, format);
+      const label = format ? `Saved as ${format.toUpperCase()}` : "Media saved";
+      toast(result?.path ? String(result.path) : "Server saved media.", 'success', label);
+    } catch (error) {
+      toast(errorMessage(error), 'error', "Media not saved");
+    } finally {
+      if (button) button.disabled = false;
+    }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Login, logout (no credentials are requested or stored)                 */
+  /* ---------------------------------------------------------------------- */
+  async function startLogin({ addAccount = false } = {}) {
+    if (state.loginPending) return;
+    if (state.serverError || state.networkOffline) {
+      toast("Local server unavailable. Login impossible.", 'error', "No connection");
+      return;
+    }
+    state.loginPending = true;
+    updateConnectionUI();
+    updateAccountUI();
+    state.settingsRerender?.();
+    const previousAccountId = addAccount ? state.currentAccountId : null;
+    try {
+      const loginResult = addAccount ? await API.addAccount() : await API.login();
+      if (loginResult?.challenge) {
+        state.challenge = { message: textValue(loginResult.challenge) || "Login requires manual verification in the arena.ai panel." };
+        renderChallenge();
+        toast("Login requires manual verification. Open the arena.ai panel; automatic bypass is not performed.", 'warning', 'Challenge');
+      }
+      toast("Log in in the opened Arena window. After confirmation, it will close automatically.", 'info', "Arena Login");
+      let completed = false;
+      for (let attempt = 0; attempt < 600; attempt += 1) {
+        await sleep(1000);
+        if (!state.loginPending) return;
+        const result = await API.loginPoll();
+        if (result?.cancelled || result?.error) {
+          throw new ApiError(extractError(result, 0));
+        }
+        const done = result?.done === true || result?.authenticated === true || result?.status === 'done';
+        if (done) { completed = true; break; }
+      }
+      if (!completed && !state.demo) await API.engineHide().catch(() => {});
+      await loadStatus({ quiet: true });
+      if (state.authenticated) {
+        toast(state.email || "Login completed.", 'success', "Arena connected");
+        await Promise.allSettled([loadChats({ silent: true }), loadModels(state.modality), loadPermissions({ quiet: true }), refreshWorkspacePanel({ force: true })]);
+        announce("Login completed.");
+      } else {
+        toast(completed ? "Backend finished login, but status has not updated yet. Check the state." : "Login timeout expired. Please try again.", 'warning');
+      }
+    } catch (error) {
+      toast(errorMessage(error), 'error', "Not signed in");
+      if (addAccount && previousAccountId) {
+        // The Arena window was switched to a guest for the new sign-in;
+        // restore the previous account into it.
+        await API.switchAccount(previousAccountId).catch(() => undefined);
+      }
+    } finally {
+      state.loginPending = false;
+      updateConnectionUI();
+      updateAccountUI();
+      updateComposerState();
+      state.settingsRerender?.();
+      void loadStatus({ quiet: true });
+    }
+  }
+
+  async function loginWithCookie(cookie) {
+    if (state.demo || state.loginPending || !cookie.trim()) return;
+    state.loginPending = true;
+    updateConnectionUI();
+    updateAccountUI();
+    updateComposerState();
+    try {
+      const result = await API.loginCookie(cookie);
+      if (!result?.ok) throw new ApiError(extractError(result, 0));
+      await loadStatus({ quiet: true });
+      if (!state.authenticated) throw new ApiError("Session imported, but the server has not confirmed the account. Check cookies and connection.");
+      toast(state.email || "Login completed.", 'success', "Arena connected");
+      await Promise.allSettled([loadChats({ silent: true }), loadModels(state.modality), loadPermissions({ quiet: true }), refreshWorkspacePanel({ force: true })]);
+      announce("Login completed.");
+    } catch (error) {
+      toast(errorMessage(error), 'error', "Login via cookies not performed");
+    } finally {
+      state.loginPending = false;
+      updateConnectionUI();
+      updateAccountUI();
+      updateComposerState();
+      state.settingsRerender?.();
+    }
+  }
+
+
+  function accountInitials(account) {
+    const source = String(account?.name || account?.email || 'A').trim();
+    const parts = source.split(/[\s@._-]+/).filter(Boolean);
+    return ((parts[0]?.[0] || 'A') + (parts[1]?.[0] || '')).toUpperCase();
+  }
+
+  function accountAvatarEl(account) {
+    const node = el('span', { class: 'avatar account-menu-avatar', 'aria-hidden': 'true' });
+    if (account?.expired) {
+      node.classList.add('is-expired');
+      node.textContent = '?';
+      return node;
+    }
+    const url = account?.avatar_url ? safeUrl(account.avatar_url, { image: true }) : '';
+    if (url) node.appendChild(el('img', { src: url, alt: '', referrerpolicy: 'no-referrer' }));
+    else node.textContent = accountInitials(account);
+    return node;
+  }
+
+  function resetForAccountChange() {
+    state.chats = [];
+    state.cloudChats = [];
+    state.cloudChatsError = null;
+    state.messages = [];
+    state.chatTurns = {};
+    state.activeChatId = null;
+    state.activeChatTitle = '';
+    state.artifacts = [];
+    state.challenge = null;
+    updateArtifactCount();
+    renderWelcomeState();
+    updateAllUI();
+  }
+
+  async function switchToAccount(account) {
+    if (!account || state.accountBusy) return;
+    if (anyGenerationRunning() || state.remoteBusy) {
+      toast('Finish or stop the running generations before switching accounts.', 'warning', 'Account not switched');
+      return;
+    }
+    state.accountBusy = true;
+    try {
+      const result = await API.switchAccount(account.id);
+      if (Array.isArray(result?.accounts)) state.accounts = result.accounts;
+      closePopover(false);
+      resetForAccountChange();
+      await loadStatus({ quiet: true });
+      await Promise.allSettled([loadChats({ silent: true }), loadArenaChats({ silent: true }), loadModels(state.modality, { quiet: true })]);
+      toast(account.email || account.name || 'Account switched.', 'success', 'Account switched');
+      state.settingsRerender?.();
+    } catch (error) {
+      const payload = error?.payload;
+      if (Array.isArray(payload?.accounts)) state.accounts = payload.accounts;
+      toast(errorMessage(error), 'error', payload?.expired ? 'Session expired — sign in again' : 'Account not switched');
+      await loadStatus({ quiet: true }).catch(() => undefined);
+    } finally {
+      state.accountBusy = false;
+    }
+  }
+
+  async function removeSavedAccount(account) {
+    if (!account || state.accountBusy) return;
+    state.accountBusy = true;
+    try {
+      const result = await API.removeAccount(account.id);
+      if (Array.isArray(result?.accounts)) state.accounts = result.accounts;
+      toast('The saved session for this account was removed from this app.', 'success', 'Account removed');
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Account not removed');
+    } finally {
+      state.accountBusy = false;
+    }
+  }
+
+  function buildAccountMenu() {
+    const content = el('div', { class: 'account-menu' });
+    const render = () => {
+      clear(content);
+      content.appendChild(el('p', { class: 'account-menu-head', text: 'Accounts' }));
+      const accounts = Array.isArray(state.accounts) ? state.accounts : [];
+      if (!accounts.length) {
+        content.appendChild(el('p', { class: 'account-menu-note', text: state.authenticated
+          ? 'Signed in. Accounts you add will appear here for quick switching.'
+          : 'Not signed in yet. Sign in, then add more accounts here to switch between them.' }));
+      }
+      accounts.forEach((account) => {
+        const isExpired = Boolean(account.expired) || (!state.authenticated && Boolean(account.current));
+        if (isExpired) {
+          const card = el('button', {
+            class: 'account-expired-card', type: 'button', 'data-popover-action': 'account-expired',
+            onclick: () => { closePopover(false); void startLogin({ addAccount: !account.current }); }
+          },
+            accountAvatarEl(account),
+            el('span', { class: 'account-menu-copy' },
+              el('span', { class: 'account-menu-email', text: account.email || account.name || 'Arena account' }),
+              el('span', { class: 'account-menu-sub', text: 'Session expired: sign in again' }))
+          );
+          content.appendChild(card);
+          return;
+        }
+        const isCurrent = Boolean(account.current) && state.authenticated;
+        const row = el('div', { class: `account-menu-row${isCurrent ? ' is-current' : ''}` });
+        const main = el('button', {
+          class: 'account-menu-main', type: 'button', 'data-popover-action': 'account-switch',
+          'data-account-id': account.id || '',
+          'aria-label': isCurrent ? `Current account: ${account.email || account.name}` : `Switch to ${account.email || account.name}`,
+          onclick: () => { if (!isCurrent) void switchToAccount(account); }
+        },
+          accountAvatarEl(account),
+          el('span', { class: 'account-menu-copy' },
+            el('span', { class: 'account-menu-email', text: account.email || account.name || 'Arena account' }),
+            el('span', { class: 'account-menu-sub', text: account.name && account.name !== account.email ? account.name : 'Arena account' })),
+          isCurrent
+            ? el('span', { class: 'account-current-label', text: 'Current' })
+            : el('span', { class: 'account-menu-chev', 'aria-hidden': 'true' }, iconEl('chevron-right'))
+        );
+        row.appendChild(main);
+        if (!isCurrent) {
+          row.appendChild(el('button', {
+            class: 'account-menu-remove', type: 'button', 'aria-label': `Remove saved account ${account.email || account.name}`,
+            title: 'Forget this account on this device',
+            onclick: (event) => { event.stopPropagation(); void removeSavedAccount(account).then(render); }
+          }, iconEl('x')));
+        }
+        content.appendChild(row);
+      });
+      content.appendChild(el('div', { class: 'account-menu-divider', role: 'separator' }));
+      const methods = el('div', { class: 'account-menu-methods', hidden: true },
+        el('button', {
+          class: 'account-menu-action', type: 'button', 'data-popover-action': 'account-add-window',
+          onclick: () => { closePopover(false); void startLogin({ addAccount: accounts.length > 0 }); }
+        }, iconEl('login'), el('span', { text: 'Sign-in window' })),
+        el('button', {
+          class: 'account-menu-action', type: 'button', 'data-popover-action': 'account-add-cookies',
+          onclick: () => {
+            closePopover(false);
+            openSettings('connection');
+            window.setTimeout(() => {
+              const field = document.querySelector('.cookie-field');
+              if (field) { field.focus(); field.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+            }, 80);
+          }
+        }, iconEl('login'), el('span', { text: 'Use cookies' }))
+      );
+      content.appendChild(el('button', {
+        class: 'account-menu-action', type: 'button', 'data-popover-action': 'account-add',
+        'aria-expanded': 'false',
+        onclick: (event) => {
+          methods.hidden = !methods.hidden;
+          event.currentTarget.setAttribute('aria-expanded', String(!methods.hidden));
+        }
+      }, iconEl('plus'), el('span', { text: accounts.length ? 'Add account' : 'Sign in' })));
+      content.appendChild(methods);
+      content.appendChild(el('button', {
+        class: 'account-menu-action', type: 'button', 'data-popover-action': 'account-settings',
+        onclick: () => { closePopover(false); openSettings('connection'); }
+      }, iconEl('settings'), el('span', { text: 'Settings' })));
+      content.appendChild(el('button', {
+        class: 'account-menu-action', type: 'button', 'data-popover-action': 'account-help',
+        onclick: () => { closePopover(false); document.querySelector('[data-action="help"]')?.click(); }
+      }, iconEl('help'), el('span', { text: 'Help & shortcuts (F1)' })));
+      if (state.authenticated || accounts.some((a) => a.current)) {
+        content.appendChild(el('div', { class: 'account-menu-divider', role: 'separator' }));
+        content.appendChild(el('button', {
+          class: 'account-menu-action is-danger', type: 'button', 'data-popover-action': 'account-signout',
+          onclick: () => {
+            if (anyGenerationRunning() || state.remoteBusy) {
+              toast('Finish or stop the running generations before signing out.', 'warning');
+              return;
+            }
+            closePopover(false);
+            void logoutAccount();
+          }
+        }, iconEl('logout'), el('span', { text: 'Sign out' })));
+      }
+    };
+    render();
+    content._rerender = render;
+    return content;
+  }
+
+  function openAccountMenu() {
+    if (!els.accountButton) return;
+    if (activePopover && activePopover.trigger === els.accountButton) { closePopover(); return; }
+    const content = buildAccountMenu();
+    openPopover(els.accountButton, { title: 'Accounts', content, menu: true, role: 'menu' });
+    void API.getAccounts?.().then((result) => {
+      if (Array.isArray(result?.accounts)) {
+        state.accounts = result.accounts;
+        state.currentAccountId = result.current_id || state.currentAccountId;
+        if (content.isConnected) content._rerender?.();
+      }
+    }).catch(() => undefined);
+  }
+
+  async function logoutAccount() {
+    if (state.loginPending) return;
+    try {
+      await API.logout();
+      state.authenticated = false;
+      state.email = '';
+      state.fullName = '';
+      state.avatarUrl = '';
+      state.modelAId = null;
+      state.modelBId = null;
+      state.chats = [];
+      state.cloudChats = [];
+      state.cloudChatsError = null;
+      state.messages = [];
+      state.chatTurns = {};
+      state.activeChatId = null;
+      state.activeChatTitle = '';
+      state.artifacts = [];
+      state.challenge = null;
+      updateArtifactCount();
+      renderWelcomeState();
+      updateAllUI();
+      await loadStatus({ quiet: true });
+      state.settingsRerender?.();
+      toast("Logout completed; local saved cookies file deleted.", 'success');
+    } catch (error) {
+      toast(errorMessage(error), 'error', "Logout not performed");
+    }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Artifacts                                                             */
+  /* ---------------------------------------------------------------------- */
+
+  /* ---------------------------------------------------------------------- */
+  /* Help                                                                  */
+  /* ---------------------------------------------------------------------- */
+  function shortcutRow(name, keys) {
+    return el('div', { class: 'shortcut-row' },
+      el('span', { class: 'shortcut-name', text: name }),
+      el('span', { class: 'kbd' }, keys.map((key) => el('kbd', { text: key })))
+    );
+  }
+
+  function openHelp() {
+    const content = el('div');
+    content.appendChild(el('div', { class: 'account-status-card' },
+      accountAvatarNode(),
+      el('div', { class: 'account-status-copy' },
+        el('span', { class: 'account-status-name', text: state.authenticated ? (state.email || "Connected") : "Not signed in" }),
+        el('span', { class: 'account-status-email', text: state.demo ? "Demo profile: data simulated" : (state.serverError ? "Local server is unavailable" : "Status received from local backend") })
+      ),
+      el('span', { class: 'status-line' }, el('span', { class: `status-dot ${state.authenticated ? 'is-online' : 'is-pending'}`, 'aria-hidden': 'true' }), el('span', { text: state.authenticated ? "login active" : "login required" }))
+    ));
+
+    content.appendChild(el('h3', { class: 'modal-section-title', text: "Keyboard" }));
+    const shortcuts = el('div', { class: 'shortcut-list' },
+      shortcutRow("Open this window", ['F1']),
+      shortcutRow("Send message", ['Enter']),
+      shortcutRow("New line", ['Shift', 'Enter']),
+      shortcutRow("Search in loaded chats", ['Ctrl', 'K']),
+      shortcutRow("Focus in input field", ['Ctrl', '/']),
+      shortcutRow("Close menu or window", ['Esc'])
+    );
+    content.appendChild(shortcuts);
+
+    content.appendChild(el('h3', { class: 'modal-section-title', text: "Demo mode" }));
+    content.appendChild(el('div', { class: 'note-box is-demo' }, iconEl('flask'), el('span', {},
+      el('strong', { text: "?demo=1 — local simulation only. " }),
+      document.createTextNode("Models, streaming events, permissions, files, and media — are test. Requests to arena.ai are not executed. Without the demo parameter, all data and actions go through the real local Flask backend.")
+    )));
+    const demoButton = el('button', {
+      class: 'button button-small button-quiet', type: 'button', style: { marginTop: '8px' },
+      onclick: () => {
+        if (state.demo) window.location.href = window.location.pathname;
+        else window.location.href = `${window.location.pathname}?demo=1`;
+      }
+    }, iconEl('flask'), el('span', { text: state.demo ? "Exit demo" : "Open ?demo=1" }));
+    content.appendChild(demoButton);
+
+    content.appendChild(el('h3', { class: 'modal-section-title', text: "Connection status" }));
+    content.appendChild(el('p', { class: 'modal-copy', text: state.demo
+      ? "Demo mode. The real backend is not queried."
+      : state.serverError
+        ? `Local server unavailable: ${state.serverError}`
+        : state.status?.session_error
+          ? `Backend session error: ${textValue(state.status.session_error)}`
+          : "Relative requests go to the local Flask backend. Login — in a separate window or, optionally, through cookies of your account."
+    }));
+    content.appendChild(el('p', { class: 'modal-copy', text: "Arena Desktop is an unofficial client and is not associated with Arena.ai. Attach files with +, by dragging them onto the message box, or by pasting. Battle votes are sent to Arena and reveal both models." }));
+
+    mountModal({
+      title: "Arena Desktop Help",
+      subtitle: "Unofficial local client",
+      size: 'medium',
+      content,
+      actions: [
+        { label: "Settings", variant: 'quiet', onClick: () => { openSettings('connection'); return true; } },
+        { label: "Got it", variant: 'primary', autofocus: true }
+      ]
+    });
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Settings                                                              */
+  // ═══ 12-settings.js ═══
+  /* ---------------------------------------------------------------------- */
+
+  async function loadPermissionModeFromServer({ quiet = true } = {}) {
+    if (state.serverError) return null;
+    try {
+      const raw = await API.getPermissionMode();
+      const candidate = validPermissionMode(raw?.mode ?? raw?.permission_mode ?? raw);
+      if (candidate) {
+        state.permissionMode = candidate;
+        updateComposerState();
+      }
+      return state.permissionMode;
+    } catch (error) {
+      if (!quiet) toast(errorMessage(error), 'error', "Permission mode not obtained");
+      return null;
+    }
+  }
+
+  async function loadWorkspaceFromServer({ quiet = true } = {}) {
+    if (state.serverError) return state.workspace;
+    try {
+      const raw = await API.getWorkspace();
+      const path = normalizeWorkspace(raw);
+      if (path && path !== state.workspace) {
+        state.workspace = path;
+        state.workspacePanelRoot = '';
+        resetWorkspaceTree();
+        updateComposerState();
+        renderWorkspaceTreePanel();
+        scheduleWorkspaceTreeRefresh(0);
+      }
+      return state.workspace;
+    } catch (error) {
+      if (!quiet) toast(errorMessage(error), 'error', "Working folder not received");
+      return state.workspace;
+    }
+  }
+
+  function settingsActionButton(label, icon, onClick, { variant = 'quiet', disabled = false, title = '' } = {}) {
+    const button = el('button', {
+      class: `button button-small${variant === 'quiet' ? ' button-quiet' : variant === 'danger' ? ' button-danger' : ''}`,
+      type: 'button',
+      disabled,
+      title: title || false
+    }, icon ? iconEl(icon) : null, el('span', { text: label }));
+    button.addEventListener('click', async () => {
+      button.disabled = true;
+      try { await onClick({ button }); } catch (error) { toast(errorMessage(error), 'error'); }
+      finally { if (button.isConnected) button.disabled = false; }
+    });
+    return button;
+  }
+
+
+  function openSettings(initialTab = 'connection') {
+    // The approved design (Settings screen): You / Agent / This computer.
+    const tabDefs = [
+      { id: 'connection', label: 'Account', icon: 'user', group: 'You' },
+      { id: 'providers', label: 'AI providers', icon: 'plug', group: 'You' },
+      { id: 'appearance', label: 'Appearance', icon: 'layers', group: 'You' },
+      { id: 'notifications', label: 'Notifications', icon: 'info', group: 'You' },
+      { id: 'permissions', label: 'Permissions', icon: 'shield', group: 'Agent' },
+      { id: 'workspace', label: 'Folder', icon: 'folder', group: 'Agent' },
+      { id: 'memory', label: 'Memory', icon: 'archive', group: 'Agent' },
+      { id: 'automations', label: 'Automations', icon: 'clock', group: 'Agent' },
+      { id: 'usage', label: 'Usage', icon: 'sliders', group: 'This computer' },
+      { id: 'gateway', label: 'Gateway', icon: 'globe', group: 'This computer' },
+      { id: 'components', label: 'Components', icon: 'download', group: 'This computer' },
+      { id: 'about', label: 'About', icon: 'info', group: 'This computer' }
+    ];
+    let currentTab = tabDefs.some((tab) => tab.id === initialTab) ? initialTab : 'connection';
+    state.settingsTab = currentTab;
+    const hydrated = {};
+    const tabsBar = el('nav', { class: 'a-settings__nav', role: 'tablist', 'aria-label': 'Settings sections', 'aria-orientation': 'vertical' });
+    const panel = el('div', { class: 'a-settings__page', role: 'tabpanel', id: 'settings-panel' });
+    const layout = el('div', { class: 'a-settings' }, tabsBar, panel);
+    const tabButtons = {};
+
+    let lastGroup = '';
+    tabDefs.forEach((tab) => {
+      if (tab.group !== lastGroup) {
+        tabsBar.appendChild(el('div', { class: 'a-chatlist__group', text: tab.group }));
+        lastGroup = tab.group;
+      }
+      const button = el('button', {
+        class: 'a-nav',
+        type: 'button', role: 'tab', id: `settings-tab-${tab.id}`,
+        'aria-selected': String(tab.id === currentTab), 'aria-controls': 'settings-panel',
+        tabindex: tab.id === currentTab ? '0' : '-1'
+      }, iconEl(tab.icon), el('span', { text: tab.label }));
+      button.addEventListener('click', () => selectTab(tab.id, true));
+      tabButtons[tab.id] = button;
+      tabsBar.appendChild(button);
+    });
+    tabsBar.addEventListener('keydown', (event) => {
+      if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const index = tabDefs.findIndex((tab) => tab.id === currentTab);
+      let nextIndex = index;
+      if (event.key === 'ArrowDown' || event.key === 'ArrowRight') nextIndex = (index + 1) % tabDefs.length;
+      if (event.key === 'ArrowUp' || event.key === 'ArrowLeft') nextIndex = (index - 1 + tabDefs.length) % tabDefs.length;
+      if (event.key === 'Home') nextIndex = 0;
+      if (event.key === 'End') nextIndex = tabDefs.length - 1;
+      selectTab(tabDefs[nextIndex].id, true);
+    });
+
+    function renderConnectionPanel() {
+      const wrap = el('div');
+      const account = el('div', { class: 'account-status-card' },
+        accountAvatarNode(),
+        el('div', { class: 'account-status-copy' },
+          el('span', { class: 'account-status-name', text: state.authenticated ? (state.fullName || state.email || 'Signed in') : 'Not signed in' }),
+          el('span', { class: 'account-status-email', text: state.loginPending ? 'Waiting for sign-in…' : state.demo ? 'Demo profile' : state.authenticated ? (state.email || 'Signed in to Arena') : 'Sign in to chat on Arena' })
+        ),
+        el('span', { class: 'status-dot ' + (state.authenticated ? 'is-online' : 'is-pending'), 'aria-hidden': 'true' })
+      );
+      wrap.appendChild(account);
+
+      const actions = el('div', { class: 'setting-actions' });
+      if (!state.authenticated) {
+        actions.appendChild(settingsActionButton(
+          state.loginPending ? 'Waiting for sign-in…' : 'Sign in',
+          state.loginPending ? 'refresh' : 'login',
+          async () => { await startLogin(); refreshPanel(); },
+          { variant: 'primary', disabled: state.loginPending || Boolean(state.serverError) || state.networkOffline }
+        ));
+      } else {
+        actions.appendChild(settingsActionButton('Log out', 'logout', async () => { await logoutAccount(); refreshPanel(); }));
+      }
+      actions.appendChild(settingsActionButton('Open arena.ai window', 'external', async () => {
+        if (state.engineOpen) await hideEngine(); else await showEngine();
+      }, { disabled: Boolean(state.serverError) }));
+      wrap.appendChild(actions);
+      if (!state.authenticated && Array.isArray(state.accounts) && state.accounts.length) {
+        const names = state.accounts.map((a) => a.email || a.name).filter(Boolean).join(', ');
+        wrap.appendChild(el('div', { class: 'note-box is-warn', style: { marginTop: '10px' } }, iconEl('alert'),
+          el('span', { text: `Saved account${state.accounts.length > 1 ? 's' : ''} (${names || 'Arena account'}) ${state.accounts.length > 1 ? 'have expired sessions' : 'needs a fresh sign-in'}. Click Sign in or paste fresh cookies to reconnect.` })));
+      }
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'Sign-in and human checks open in their own window and close by themselves when you are done.' }));
+
+      if (!state.demo) {
+        wrap.appendChild(el('h3', { class: 'modal-section-title', text: state.authenticated ? 'Add an account with cookies' : 'Sign in with cookies' }));
+        wrap.appendChild(el('p', { class: 'modal-copy', text: 'On arena.ai in your browser: press F12 \u2192 Application \u2192 Cookies \u2192 https://arena.ai, click the table, press Ctrl+A then Ctrl+C, and paste here (note: copy(document.cookie) in Console skips HttpOnly login cookies). Or Network \u2192 Copy as cURL.' + (state.authenticated ? ' The new account becomes current; your saved accounts stay in the account menu.' : '') }));
+        const cookieField = el('textarea', { class: 'input mono cookie-field', rows: '3', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false',
+          'aria-label': 'Arena cookies', placeholder: 'Paste DevTools Cookies rows (Ctrl+A, Ctrl+C), Copy as cURL, or Cookie header\u2026' });
+        const importButton = settingsActionButton(state.authenticated ? 'Add account with cookies' : 'Sign in with cookies', 'login', async () => {
+          const cookie = cookieField.value.trim();
+          cookieField.value = '';
+          if (!cookie) { toast('Paste the cookies first.', 'warning'); return; }
+          await loginWithCookie(cookie);
+        }, { disabled: state.loginPending || Boolean(state.serverError) || state.networkOffline });
+        wrap.append(cookieField, el('div', { class: 'setting-actions', style: { marginTop: '8px' } }, importButton));
+        wrap.appendChild(el('p', { class: 'field-help', text: 'Cookies give full access to your account — never share them. They are stored only on this computer.' }));
+      }
+      if (state.serverError) {
+        wrap.appendChild(el('div', { class: 'note-box is-danger', style: { marginTop: '10px' } }, iconEl('wifi-off'), el('span', { text: state.serverError })));
+      } else if (state.status?.session_error) {
+        wrap.appendChild(el('div', { class: 'note-box is-danger', style: { marginTop: '10px' } }, iconEl('alert'), el('span', { text: `Session error: ${textValue(state.status.session_error)}` })));
+      }
+      return wrap;
+    }
+
+    function renderPermissionsPanel() {
+      const wrap = el('div');
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Local Agent permissions' }));
+      wrap.appendChild(el('p', { class: 'modal-copy', text: 'What the Local Agent may do in your folder without asking. The same switch is under Agent integration, next to the message box.' }));
+      const controlsDisabled = anyGenerationRunning() || state.remoteBusy || state.pendingChanges > 0;
+      const cards = el('div', { class: 'radio-cards' });
+      PERMISSION_MODES.forEach((mode) => {
+        const selected = state.permissionMode === mode.id;
+        const label = el('label', { class: `radio-card${selected ? ' is-selected' : ''}${mode.danger ? ' is-danger-card' : ''}` });
+        const input = el('input', {
+          type: 'radio', name: 'permission-mode', value: mode.id,
+          checked: selected, disabled: controlsDisabled,
+          'aria-label': mode.label
+        });
+        input.addEventListener('change', async () => {
+          if (!input.checked) return;
+          input.disabled = true;
+          await changePermissionMode(mode.id);
+          refreshPanel();
+        });
+        label.append(input,
+          el('span', { class: 'radio-indicator', 'aria-hidden': 'true' }),
+          el('span', { class: 'radio-copy' },
+            el('span', { class: 'radio-title' }, el('span', { text: mode.label }), mode.danger ? el('span', { class: 'radio-tag', text: 'Dangerous' }) : null),
+            el('span', { class: 'radio-desc', text: mode.desc })
+          )
+        );
+        cards.appendChild(label);
+      });
+      wrap.appendChild(cards);
+      if (state.permissionMode === 'bypassPermissions') {
+        wrap.appendChild(el('div', { class: 'note-box is-danger', style: { marginTop: '8px' } }, iconEl('shield-alert'),
+          el('span', { text: 'Bypass is on: the Local Agent can change files and run commands in your folder without asking.' })));
+      }
+
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Agent for new chats' }));
+      wrap.appendChild(el('p', { class: 'modal-copy', text: 'Which agent new Agent Mode chats use. A started chat keeps its own agent.' }));
+      const agentCards = el('div', { class: 'radio-cards' });
+      [
+        { id: 'native', label: 'Arena Agent', desc: "Arena's own agent: cloud workspace, search, files and Arena connectors. Recommended." },
+        { id: 'local', label: 'Local Models & Agent', desc: 'Works directly in your chosen folder on this computer (with Arena or offline Ollama models) under the permissions above.' }
+      ].forEach((kind) => {
+        const selected = state.agentKind === kind.id;
+        const label = el('label', { class: `radio-card${selected ? ' is-selected' : ''}` });
+        const input = el('input', {
+          type: 'radio', name: 'agent-kind', value: kind.id,
+          checked: selected, 'aria-label': kind.label
+        });
+        input.addEventListener('change', () => {
+          if (input.checked) {
+            setAgentKind(kind.id);
+            refreshPanel();
+          }
+        });
+        label.append(input,
+          el('span', { class: 'radio-indicator', 'aria-hidden': 'true' }),
+          el('span', { class: 'radio-copy' },
+            el('span', { class: 'radio-title' }, el('span', { text: kind.label })),
+            el('span', { class: 'radio-desc', text: kind.desc })));
+        agentCards.appendChild(label);
+      });
+      wrap.appendChild(agentCards);
+
+      if (state.pendingPermissions.length) {
+        wrap.appendChild(el('h3', { class: 'modal-section-title', text: `Waiting for your answer (${state.pendingPermissions.length})` }));
+        const pendingWrap = el('div', { class: 'permissions-list' });
+        state.pendingPermissions.forEach((permission) => {
+          const item = el('div', { class: 'permission-mini' },
+            el('div', { class: 'permission-mini-head' }, iconEl('shield-alert'), el('span', { text: permission.title || 'Permission request' })),
+            el('div', { class: 'permission-mini-detail', text: permissionDetail(permission) }),
+            el('div', { class: 'permission-mini-actions' },
+              el('button', { class: 'button button-small button-allow', type: 'button', disabled: state.decidingPermissions.has(String(permission.id) || ''), onclick: () => decidePermission(permission.id, 'allow') }, el('span', { text: 'Allow once' })),
+              el('button', { class: 'button button-small button-always', type: 'button', disabled: state.decidingPermissions.has(String(permission.id) || ''), onclick: () => decidePermission(permission.id, 'always') }, el('span', { text: 'Allow in this chat' })),
+              el('button', { class: 'button button-small button-deny', type: 'button', disabled: state.decidingPermissions.has(String(permission.id) || ''), onclick: () => decidePermission(permission.id, 'deny') }, el('span', { text: 'Deny' }))
+            )
+          );
+          pendingWrap.appendChild(item);
+        });
+        wrap.appendChild(pendingWrap);
+      }
+      return wrap;
+    }
+
+    function renderWorkspacePanel() {
+      const wrap = el('div');
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Working folder' }));
+      wrap.appendChild(el('div', { class: 'setting-value', text: state.workspace || 'No folder selected.' }));
+      const actions = el('div', { class: 'setting-actions' },
+        settingsActionButton('Select folder…', 'folder',
+          async () => { await chooseNativeFolder(); refreshPanel(); },
+          { variant: 'primary', disabled: anyGenerationRunning() || state.remoteBusy || Boolean(state.serverError) || !state.nativeReady }),
+        settingsActionButton('Open', 'external', async () => { await openWorkspaceFolder(); }, { disabled: !state.workspace }),
+        settingsActionButton('Download ZIP', 'archive', async () => { await downloadWorkspaceZip(); }, { disabled: !state.workspace })
+      );
+      if (state.workspaceChosen) {
+        actions.appendChild(settingsActionButton('Use default folder', 'x', async () => {
+          const result = await API.clearWorkspace();
+          state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || state.workspace;
+          state.workspaceChosen = false;
+          state.workspacePanelRoot = '';
+          resetWorkspaceTree();
+          updateComposerState();
+          renderWorkspaceTreePanel();
+          scheduleWorkspaceTreeRefresh(0);
+          refreshPanel();
+        }));
+      }
+      wrap.appendChild(actions);
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'The Local Agent reads and writes in this folder, and Code answers are saved here. Arena Agent uses its own cloud workspace.' }));
+
+      if (!state.nativeReady) {
+        wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Folder path' }));
+        const form = el('form', { novalidate: true });
+        const input = el('input', {
+          class: 'input mono', type: 'text', value: state.workspace,
+          placeholder: 'C:\\Projects\\My project', autocomplete: 'off', spellcheck: 'false',
+          'aria-label': 'Full folder path'
+        });
+        const error = el('p', { class: 'form-error', role: 'alert' });
+        const saveButton = el('button', { class: 'button button-small', type: 'submit' }, iconEl('check'), el('span', { text: 'Use this folder' }));
+        form.append(input, error, el('div', { class: 'setting-actions' }, saveButton));
+        form.addEventListener('submit', async (event) => {
+          event.preventDefault();
+          error.textContent = '';
+          input.classList.remove('is-invalid');
+          saveButton.disabled = true;
+          try {
+            await applyWorkspacePath(input.value);
+            refreshPanel();
+          } catch (saveError) {
+            error.textContent = errorMessage(saveError);
+            input.classList.add('is-invalid');
+            input.focus();
+          } finally {
+            saveButton.disabled = false;
+          }
+        });
+        wrap.appendChild(form);
+      }
+      return wrap;
+    }
+
+    function renderMemoryPanel() {
+      const wrap = el('div');
+      const data = state.memoryData || null;
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Memory across chats' }));
+      wrap.appendChild(el('p', { class: 'setting-desc', text: "Short Markdown notes that travel with the first message of every new conversation, so models remember your projects between chats \u2014 like Claude Code's memory. General memory applies everywhere. Project memory lives in MEMORY.md inside the selected folder: models working there can update it, and Compact appends a session summary to it." }));
+      if (!data) {
+        wrap.appendChild(el('p', { class: 'setting-desc', text: 'Loading memory\u2026' }));
+        return wrap;
+      }
+      const toggle = el('input', { type: 'checkbox', class: 'switch-input', checked: data.enabled !== false, 'aria-label': 'Use memory in chats' });
+      wrap.appendChild(el('label', { class: 'setting-toggle-row' },
+        el('span', { text: 'Use memory in chats' }),
+        el('span', { class: 'switch' }, toggle, el('span', { class: 'switch-track', 'aria-hidden': 'true' }))));
+
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'General memory (all projects)' }));
+      const globalField = el('textarea', { class: 'input mono memory-field', rows: '6', spellcheck: 'false',
+        'aria-label': 'General memory', placeholder: '- Prefer short, direct answers\n- Explain trade-offs before big changes' });
+      globalField.value = data.global || '';
+      wrap.appendChild(globalField);
+
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: data.folder ? `Project memory \u2014 MEMORY.md in ${data.folder}` : 'Project memory (MEMORY.md)' }));
+      const wsField = el('textarea', { class: 'input mono memory-field', rows: '8', spellcheck: 'false',
+        'aria-label': 'Project memory', disabled: !data.folder,
+        placeholder: data.folder ? '# Project memory\n- Stack: \u2026\n- Conventions: \u2026' : 'Select a folder first \u2014 project memory is stored as MEMORY.md inside it.' });
+      wsField.value = data.workspace || '';
+      wrap.appendChild(wsField);
+      if (!data.folder) wrap.appendChild(el('p', { class: 'setting-desc', text: 'Choose a folder in the Folder tab to keep per-project memory next to the project itself.' }));
+
+      const save = settingsActionButton('Save memory', 'check', async () => {
+        const body = { global: globalField.value, enabled: toggle.checked };
+        if (data.folder) body.workspace = wsField.value;
+        const result = await API.saveMemory(body);
+        state.memoryData = { ...data, global: globalField.value,
+          workspace: data.folder ? wsField.value : data.workspace, enabled: result?.enabled !== false };
+        toast('Memory saved. It applies from the next new conversation, or right away in a chat you compact.', 'success', 'Memory');
+        refreshPanel();
+      }, { variant: 'primary' });
+      wrap.appendChild(el('div', { class: 'setting-actions' }, save));
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'Tip: in any chat with Workspace Sync on, just tell the model \u201cremember this\u201d \u2014 it will write it to MEMORY.md itself.' }));
+      wrap.appendChild(el('div', { class: 'note-box is-warning' }, iconEl('shield-alert'), el('span', {
+        text: 'Account safety: do not put jailbreaks or prompts that violate arena.ai rules in Memory \u2014 arena.ai can suspend accounts that break its terms.'
+      })));
+      return wrap;
+    }
+
+    function renderAutomationsPanel() {
+      const wrap = el('div');
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Automations' }));
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'Scheduled Local Agent runs. Each run becomes its own chat. Unattended runs use the permission mode picked per automation (Plan = read-only).' }));
+      const listWrap = el('div', { class: 'automations-list' });
+      wrap.appendChild(listWrap);
+
+      const nameIn = el('input', { class: 'input', type: 'text', placeholder: 'Name (e.g. Morning report)' });
+      const promptIn = el('textarea', { class: 'input', rows: '3', placeholder: 'Prompt for the agent…' });
+      const kindSel = el('select', { class: 'input' },
+        el('option', { value: 'daily', text: 'Daily at…' }),
+        el('option', { value: 'hourly', text: 'Hourly' }),
+        el('option', { value: 'every', text: 'Every N minutes' }));
+      const timeIn = el('input', { class: 'input', type: 'time', value: '09:00' });
+      const minsIn = el('input', { class: 'input', type: 'number', value: '120', min: '5' });
+      const permSel = el('select', { class: 'input' },
+        el('option', { value: 'plan', text: 'Plan (read-only)' }),
+        el('option', { value: 'bypassPermissions', text: 'Full access (unattended)' }));
+      const syncKind = () => {
+        timeIn.hidden = kindSel.value !== 'daily';
+        minsIn.hidden = kindSel.value !== 'every';
+      };
+      kindSel.addEventListener('change', syncKind);
+      let editingId = null;
+      const saveBtn = settingsActionButton('Add automation', 'plus', async () => {
+        const schedule = kindSel.value === 'daily' ? `daily ${timeIn.value || '09:00'}`
+          : kindSel.value === 'hourly' ? 'hourly' : `every ${Math.max(5, Number(minsIn.value) || 60)}m`;
+        try {
+          const body = { name: nameIn.value.trim(), prompt: promptIn.value.trim(), schedule, permission: permSel.value, enabled: true };
+          if (editingId) body.id = editingId;
+          await API.saveAutomation(body);
+          nameIn.value = ''; promptIn.value = '';
+          if (editingId) {
+            editingId = null;
+            saveBtn.querySelector('span').textContent = 'Add automation';
+            formTitle.textContent = 'New automation';
+          }
+          toast('Automation saved.', 'info', 'Automations');
+          void fill();
+        } catch (error) { toast(errorMessage(error), 'error', 'Automations'); }
+      }, { variant: 'primary' });
+      const formTitle = el('h3', { class: 'modal-section-title', text: 'New automation' });
+      wrap.appendChild(formTitle);
+      wrap.appendChild(el('div', { class: 'automation-form' }, nameIn, promptIn,
+        el('div', { class: 'automation-form-row' }, kindSel, timeIn, minsIn, permSel), saveBtn));
+      syncKind();
+
+      const fill = async () => {
+        clear(listWrap);
+        let items = [];
+        try { items = (await API.getAutomations())?.items || []; } catch { /* offline */ }
+        if (!items.length) {
+          listWrap.appendChild(el('p', { class: 'setting-desc', text: 'No automations yet.' }));
+          return;
+        }
+        items.forEach((item) => {
+          const last = item.last_run ? new Date(Number(item.last_run) * 1000).toLocaleString() : 'never';
+          const enabledBox = el('input', { type: 'checkbox', class: 'switch-input', checked: item.enabled !== false, 'aria-label': 'Enabled' });
+          enabledBox.addEventListener('change', async () => {
+            try { await API.saveAutomation({ ...item, enabled: enabledBox.checked }); }
+            catch (error) { toast(errorMessage(error), 'error', 'Automations'); }
+          });
+          const row = el('div', { class: 'automation-row' },
+            el('div', { class: 'automation-main' },
+              el('span', { class: 'automation-name', text: item.name || 'Automation' }),
+              el('span', { class: 'setting-desc', text: `${item.schedule} · ${item.permission === 'bypassPermissions' ? 'full access' : 'plan'} · last run: ${last}` }),
+              el('span', { class: 'automation-prompt', text: item.prompt || '' })),
+            el('label', { class: 'switch' }, enabledBox, el('span', { class: 'switch-track', 'aria-hidden': 'true' })),
+            settingsActionButton('Edit', 'sliders', async () => {
+              editingId = item.id;
+              nameIn.value = item.name || '';
+              promptIn.value = item.prompt || '';
+              permSel.value = item.permission === 'bypassPermissions' ? 'bypassPermissions' : 'plan';
+              const sched = String(item.schedule || '');
+              if (sched.startsWith('daily')) {
+                kindSel.value = 'daily';
+                timeIn.value = (sched.match(/\d{2}:\d{2}/) || ['09:00'])[0];
+              } else if (sched === 'hourly') kindSel.value = 'hourly';
+              else { kindSel.value = 'every'; minsIn.value = (sched.match(/\d+/) || ['60'])[0]; }
+              syncKind();
+              saveBtn.querySelector('span').textContent = 'Save changes';
+              formTitle.textContent = 'Edit automation';
+              nameIn.focus();
+            }),
+            settingsActionButton('Run now', 'play', async () => {
+              try { await API.runAutomation(item.id); toast('Automation started — its chat appears in the list shortly.', 'info', 'Automations'); }
+              catch (error) { toast(errorMessage(error), 'error', 'Automations'); }
+            }),
+            settingsActionButton('Delete', 'trash', async () => {
+              try { await API.deleteAutomation(item.id); void fill(); }
+              catch (error) { toast(errorMessage(error), 'error', 'Automations'); }
+            }));
+          listWrap.appendChild(row);
+        });
+      };
+      void fill();
+      return wrap;
+    }
+
+    function installCardShell(title) {
+    document.getElementById('installCard')?.remove();
+    const body = el('div', { class: 'install-card-body' });
+    const card = el('div', { class: 'install-card', id: 'installCard', role: 'status' },
+      el('div', { class: 'install-card-head' },
+        el('strong', { text: title }),
+        el('button', {
+          class: 'icon-button tiny', type: 'button', 'aria-label': 'Close',
+          onclick: () => card.remove()
+        }, iconEl('x'))),
+      body);
+    document.body.appendChild(card);
+    return { card, body };
+  }
+
+  function runComponentInstall(id, name, onDone) {
+    const { card, body } = installCardShell(`Installing ${name}`);
+    const fillBar = el('div', { class: 'install-progress-fill' });
+    const note = el('p', { class: 'modal-note', text: 'Starting…' });
+    body.append(note, el('div', { class: 'install-progress' }, fillBar));
+    let timer = null;
+    const finish = (ok, message) => {
+      if (timer) clearInterval(timer);
+      note.textContent = message;
+      if (ok) {
+        fillBar.style.width = '100%';
+        try { onDone?.(); } catch { /* noop */ }
+        setTimeout(() => card.remove(), 1400);
+      }
+    };
+    void (async () => {
+      try {
+        const result = await installWithChoice(name, (method) => API.installComponent(id, method));
+        if (!result) { finish(false, 'Cancelled.'); return; }
+        if (result?.open_url) {
+          window.open(result.open_url, '_blank', 'noopener');
+          finish(false, 'The official download page opened in your browser. Install it there — Settings → Components detects it afterwards.');
+          return;
+        }
+        timer = setInterval(() => {
+          if (!card.isConnected) { clearInterval(timer); return; }
+          void (async () => {
+            try {
+              const data = await API.getComponents();
+              const job = data?.jobs?.[id] || {};
+              if (typeof job.progress === 'number') fillBar.style.width = `${job.progress}%`;
+              if (job.state === 'done') finish(true, `${name} is installed.`);
+              else if (job.state === 'installer_started') finish(false, job.hint || 'Complete the installer window — Components detects it afterwards.');
+              else if (job.state === 'error') finish(false, job.error || 'Installation failed.');
+              else note.textContent = `Downloading… ${Math.round(job.progress || 0)}%`;
+            } catch { /* keep polling */ }
+          })();
+        }, 700);
+      } catch (error) {
+        finish(false, errorMessage(error));
+      }
+    })();
+  }
+
+  function showCloudflaredInstallModal(onDone) {
+    const { card, body } = installCardShell('Component needed: cloudflared');
+    body.append(
+      el('p', { class: 'modal-note', text: 'The Agent Gateway reaches this computer through a temporary Cloudflare tunnel. That needs cloudflared — a single official Cloudflare file (about 53 MB), downloaded once into the app\u2019s data folder and verified by checksum. No administrator rights, nothing else is installed.' }),
+      el('div', { class: 'install-card-actions' },
+        el('button', { class: 'button button-small button-quiet', type: 'button', onclick: () => card.remove() },
+          el('span', { text: 'Not now' })),
+        el('button', {
+          class: 'button button-small', type: 'button',
+          onclick: () => runComponentInstall('cloudflared', 'cloudflared', onDone)
+        }, iconEl('download'), el('span', { text: 'Install cloudflared' }))));
+  }
+
+  function renderAppearancePanel() {
+    const wrap = el('div');
+    const themes = el('div', { class: 'a-group', role: 'radiogroup', 'aria-label': 'Theme' });
+    [['dark', 'Dark', 'Warm near-black. Easiest next to an editor at night.'],
+      ['light', 'Light', 'Warm paper white with the same contrast checks.'],
+      ['system', 'Match Windows', 'Follows Settings → Personalisation → Colours.']].forEach(([id, title, desc]) => {
+      const radio = el('input', { class: 'a-radio', type: 'radio', name: 'theme', value: id, checked: themeChoice() === id });
+      radio.addEventListener('change', () => applyTheme(id));
+      themes.appendChild(el('label', { class: 'a-radio-row' }, radio,
+        el('span', { class: 'a-setting__text' }, el('b', { text: title }), el('small', { text: desc }))));
+    });
+    wrap.append(el('p', { class: 'a-group__label', text: 'Theme' }), themes);
+    wrap.append(...settingGroup('Conversation',
+      settingRow('Show reasoning', 'Keep "Thought for Ns" open under each answer.',
+        settingSwitch('Show reasoning', uiPref('showReasoning') === '1', (on) => { setUiPref('showReasoning', on ? '1' : '0'); scheduleChatRender(); })),
+      settingRow('Smooth streaming', 'Release text at an even pace and fade it in. Off shows chunks as they arrive.',
+        settingSwitch('Smooth streaming', uiPref('smoothStream') !== '0', (on) => setUiPref('smoothStream', on ? '1' : '0'))),
+      settingRow('Text size', 'Messages and the composer.',
+        segmentedControl('Text size', [['14', '14'], ['15', '15'], ['16', '16']], uiPref('textSize') || '15', (v) => setUiPref('textSize', v)))));
+    wrap.append(...settingGroup('Motion',
+      settingRow('Reduce motion', 'Follows Windows\' "Animation effects" unless you set it here.',
+        settingSwitch('Reduce motion', uiPref('reduceMotion') === '1', (on) => setUiPref('reduceMotion', on ? '1' : '0')))));
+
+    const startersHidden = (() => {
+      try { return localStorage.getItem('ap-hide-starters') === '1' || state.settings?.show_starters === false; } catch { return false; }
+    })();
+    const activePack = (() => {
+      try { return localStorage.getItem('ap-starter-pack') || state.settings?.starter_pack || 'global'; } catch { return 'global'; }
+    })();
+    wrap.append(...settingGroup('Home quick-start templates',
+      settingRow('Show quick-start templates', 'Show one-click prompt chips below the Home composer. Turn off for a completely blank Home screen.',
+        settingSwitch('Show quick-start templates', !startersHidden, (on) => {
+          try { localStorage.setItem('ap-hide-starters', on ? '0' : '1'); } catch { /* ignore */ }
+          void API.saveSettings({ show_starters: Boolean(on) }).catch(() => {});
+          if (typeof renderWelcomeStarters === 'function') renderWelcomeStarters();
+        })),
+      settingRow('Template pack', 'Choose Global & Academic (Final Year Project, OpenAlex papers, Study Tutor) or Nigeria & SME (₦ captions, WhatsApp flyers).',
+        segmentedControl('Template pack', [['global', 'Global & Academic'], ['nigeria', 'Nigeria & SME']], activePack, (v) => {
+          try {
+            localStorage.setItem('ap-starter-pack', v);
+            localStorage.removeItem('ap-custom-starters');
+          } catch { /* ignore */ }
+          void API.saveSettings({ starter_pack: v }).catch(() => {});
+          if (typeof renderWelcomeStarters === 'function') renderWelcomeStarters();
+          toast(`Home templates set to ${v === 'nigeria' ? 'Nigeria & SME' : 'Global & Academic'}.`, 'info', 'Templates');
+        }))));
+    return wrap;
+  }
+
+  function renderNotificationsPanel() {
+    const cfg = state.appSettings || {};
+    const wrap = el('div');
+    const saveNotifyPatch = async (patch) => {
+      state.appSettings = { ...(state.appSettings || {}), ...patch };
+      try { await API.saveSettings(patch); } catch (error) { toast(errorMessage(error), 'error', 'Not saved'); }
+    };
+    const current = cfg.notify_sound === false ? 'off'
+      : (['chime', 'bell', 'pop'].includes(cfg.notify_sound_style) ? cfg.notify_sound_style : 'subtle');
+    const soundRow = (settingRow('Sound when a chat finishes', 'Soft marimba tap, ascending chime, warm bell, or crisp pop.',
+      segmentedControl('Sound', [['off', 'Off'], ['subtle', 'Subtle'], ['chime', 'Chime'], ['bell', 'Bell'], ['pop', 'Pop']], current, async (id) => {
+        const patch = { notify_sound: id !== 'off', notify_sound_style: id === 'off' ? (cfg.notify_sound_style || 'subtle') : id };
+        await saveNotifyPatch(patch);
+        if (id !== 'off') { primeDoneAudio(); if (doneAudio) playDoneSound(doneAudio, id); }
+      })));
+    const volume = el('input', { type: 'range', class: 'range', min: '0', max: '1', step: '0.05', value: String(cfg.notify_volume ?? 0.6), 'aria-label': 'Sound volume' });
+    volume.addEventListener('change', async () => {
+      await saveNotifyPatch({ notify_volume: Number(volume.value) });
+      primeDoneAudio();
+      if (doneAudio) playDoneSound(doneAudio, soundStyle() === 'off' ? 'subtle' : soundStyle());
+    });
+    wrap.append(...settingGroup('Sound & taskbar', soundRow,
+      settingRow('Volume', '', volume),
+      settingRow('Taskbar flash', 'Flashes the taskbar button until you return, and marks the chat in the sidebar.', el('span', { class: 'setting-static', text: 'Always on' }))));
+    wrap.append(...settingGroup('Desktop notifications',
+      settingRow('Finished responses', 'Notify when an AI reply or Code build finishes while you are in another window.',
+        settingSwitch('Finished responses', cfg.notify_finished !== false, (on) => void saveNotifyPatch({ notify_finished: on }))),
+      settingRow('Permission requests', 'Notify when the Local Agent asks for approval to run a command or edit a file.',
+        settingSwitch('Permission requests', cfg.notify_permissions !== false, (on) => void saveNotifyPatch({ notify_permissions: on }))),
+      settingRow('Rate-limit & daily quota alerts', 'Warn when you approach 90% of your daily credits or hit a cooldown.',
+        settingSwitch('Rate-limit alerts', cfg.notify_rate_limit !== false, (on) => void saveNotifyPatch({ notify_rate_limit: on }))),
+      settingRow('Scheduled automations', 'Notify when a background automation finishes or needs attention.',
+        settingSwitch('Scheduled automations', cfg.notify_automations !== false, (on) => void saveNotifyPatch({ notify_automations: on })))));
+    return wrap;
+  }
+
+  function renderComponentsPanel() {
+    const wrap = el('div', { class: 'memory-panel' });
+    const listHost = el('div', {}, el('p', { class: 'modal-note', text: 'Checking components…' }));
+    const fill = async () => {
+      let data = null;
+      try { data = await API.getComponents(); } catch (_err) { /* below */ }
+      if (!wrap.isConnected) return;
+      clear(listHost);
+      if (!data?.components) {
+        listHost.appendChild(el('p', { class: 'modal-note', text: 'Component status is unavailable right now.' }));
+        return;
+      }
+      data.components.forEach((comp) => {
+        const job = data.jobs?.[comp.id] || {};
+        const installing = job.state === 'downloading';
+        const status = el('span', {
+          class: `component-pill${comp.installed ? ' is-on' : ''}`,
+          text: comp.installed ? `Installed${comp.version ? ` · ${comp.version}` : ''}` : 'Not installed'
+        });
+        const action = comp.installed ? null : el('button', {
+          class: 'button button-small', type: 'button', disabled: installing,
+          onclick: () => runComponentInstall(comp.id, comp.name, () => { void fill(); })
+        }, iconEl('download'), el('span', { text: installing ? 'Installing…' : 'Install' }));
+        const details = [comp.purpose, comp.source ? `Source: ${comp.source}.` : '', comp.note || '']
+          .filter(Boolean).join(' ');
+        listHost.appendChild(el('div', { class: 'component-row' },
+          el('div', { class: 'component-main' },
+            el('div', { class: 'component-head' },
+              el('span', { class: 'component-name', text: comp.name }), status),
+            el('p', { class: 'modal-note', text: details })),
+          action));
+      });
+    };
+    wrap.append(
+      el('h3', { class: 'modal-section-title', text: 'Components' }),
+      el('p', { class: 'modal-note', text: 'Optional. Only installed when you ask.' }),
+      el('div', { class: 'modal-field-row' },
+        el('span', { class: 'modal-field-label', text: 'Status' }),
+        el('button', { class: 'button button-small button-quiet', type: 'button', onclick: () => { void fill(); } },
+          el('span', { text: 'Check again' }))),
+      listHost);
+    requestAnimationFrame(() => { void fill(); });
+    return wrap;
+  }
+
+  function renderGatewayPanel() {
+    const wrap = el('div', { class: 'memory-panel' });
+    wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Agent Gateway' }));
+    wrap.appendChild(el('p', { class: 'modal-note', text: 'Connects Arena Agent to your local MCP servers and Workspace folder via a temporary Cloudflare tunnel. Off by default.' }));
+    const host = el('div', {}, el('p', { class: 'modal-note', text: 'Loading gateway status…' }));
+    wrap.appendChild(host);
+    let poll = null;
+    const stopPoll = () => { if (poll) { clearInterval(poll); poll = null; } };
+
+    const toggleRow = (label, checked, aria, onChange, disabled = false) => {
+      const input = el('input', { type: 'checkbox', class: 'switch-input', checked: Boolean(checked), disabled: Boolean(disabled), 'aria-label': aria });
+      input.addEventListener('change', () => { void onChange(input); });
+      return el('label', { class: 'setting-toggle-row' },
+        el('span', { text: label }),
+        el('span', { class: 'switch' }, input, el('span', { class: 'switch-track', 'aria-hidden': 'true' })));
+    };
+
+    const fill = async () => {
+      let data = null;
+      try { data = await API.getGateway(); } catch (_err) { /* below */ }
+      if (!wrap.isConnected) { stopPoll(); return; }
+      clear(host);
+      if (!data) {
+        host.appendChild(el('p', { class: 'modal-note', text: 'Gateway status is unavailable right now.' }));
+        return;
+      }
+      const session = data.session || {};
+      const cfg = state.appSettings || {};
+      host.appendChild(toggleRow('Enable Agent Gateway', data.enabled, 'Enable Agent Gateway', async (input) => {
+        await API.saveSettings({ gateway_enabled: input.checked });
+        state.appSettings = { ...cfg, gateway_enabled: input.checked };
+        if (input.checked) {
+          try {
+            const comps = await API.getComponents();
+            const cf = (comps?.components || []).find((c) => c.id === 'cloudflared');
+            if (cf && !cf.installed) showCloudflaredInstallModal(() => { void fill(); });
+          } catch { /* install offer is best-effort */ }
+        } else if (session.state === 'on') {
+          await API.stopGateway().catch(() => undefined);
+        }
+        void fill();
+      }));
+      host.appendChild(toggleRow('Start automatically with Workspace Sync (Agent chats)', data.auto, 'Auto-start gateway', async (input) => {
+        await API.saveSettings({ gateway_auto: input.checked });
+        state.appSettings = { ...(state.appSettings || {}), gateway_auto: input.checked };
+        if (input.checked) toast('Agent chats will start the gateway when needed and hand the address to the agent automatically while Workspace Sync is on.', 'info', 'Agent Gateway');
+        void fill();
+      }, !data.enabled));
+
+      host.appendChild(el('h4', { class: 'modal-mini-title', text: 'MCP servers to expose' }));
+      const available = (data.available || []).filter((s) => (s.transport || 'stdio') === 'stdio');
+      if (!available.length) {
+        host.appendChild(el('p', { class: 'modal-note', text: 'No local MCP servers configured yet. Add one in the Connectors panel (Local MCP), then come back here.' }));
+      } else {
+        const chosenSet = new Set(Array.isArray(data.chosen) ? data.chosen : available.filter((s) => s.enabled).map((s) => s.name));
+        const list = el('div', { class: 'gateway-servers' });
+        available.forEach((server) => {
+          const box = el('input', { type: 'checkbox', checked: chosenSet.has(server.name), disabled: !server.enabled || !data.enabled });
+          box.addEventListener('change', async () => {
+            const picks = [...list.querySelectorAll('input[type="checkbox"]')]
+              .filter((i) => i.checked).map((i) => i.dataset.server);
+            await API.saveSettings({ gateway_servers: picks });
+            state.appSettings = { ...(state.appSettings || {}), gateway_servers: picks };
+            if (session.state === 'on') toast('Server selection applies to the next gateway session.', 'info', 'Agent Gateway');
+          });
+          box.dataset.server = server.name;
+          list.appendChild(el('label', { class: 'gateway-server-row' }, box,
+            el('span', { text: server.name }),
+            server.enabled ? null : el('span', { class: 'muted', text: ' (disabled in Connectors)' })));
+        });
+        host.appendChild(list);
+      }
+
+      host.appendChild(el('h4', { class: 'modal-mini-title', text: 'Workspace folder' }));
+      const ws = data.workspace || {};
+      host.appendChild(toggleRow('Expose the picked Workspace folder (files + shell inside it)', ws.exposed !== false, 'Expose workspace folder', async (input) => {
+        await API.saveSettings({ gateway_workspace: input.checked });
+        state.appSettings = { ...(state.appSettings || {}), gateway_workspace: input.checked };
+        if (session.state === 'on') toast('Workspace exposure applies to the next gateway session.', 'info', 'Agent Gateway');
+        void fill();
+      }, !data.enabled || !ws.available));
+      host.appendChild(el('p', { class: 'modal-note', text: ws.available
+        ? `Folder: ${ws.folder}. The agent can list, read, search, write and edit files inside it and run shell commands there — paths cannot escape the folder, and changes follow your Permissions mode.`
+        : 'No folder picked yet — choose one in the composer Workspace menu, then it can be exposed here.' }));
+
+      host.appendChild(el('h4', { class: 'modal-mini-title', text: 'Session' }));
+      if (session.state === 'on') {
+        const expires = session.expires_at ? new Date(session.expires_at * 1000).toLocaleTimeString() : '';
+        const copyRow = (label, value) => el('div', { class: 'modal-field-row' },
+          el('span', { class: 'modal-field-label', text: label }),
+          el('span', { class: 'muted gateway-mono', text: value || '', title: value || '' }),
+          el('button', {
+            class: 'button button-small button-quiet', type: 'button',
+            onclick: async () => { await copyText(value || ''); toast(`${label} copied.`, 'success'); }
+          }, iconEl('copy'), el('span', { text: 'Copy' })));
+        host.append(
+          el('p', { class: 'modal-note', text: `Running${expires ? ` · ends by ${expires}` : ''} · ${(session.servers || []).length} server(s) exposed. Agent chats receive these automatically${data.auto ? '' : ' when auto-start is on'}; you can also paste them into an arena.ai Agent chat manually.` }),
+          copyRow('Gateway URL', session.url),
+          copyRow('Pairing code', session.pairing));
+        const recent = (session.calls || []).slice(0, 8);
+        if (recent.length) {
+          host.appendChild(el('h4', { class: 'modal-mini-title', text: 'Recent calls' }));
+          recent.forEach((call) => {
+            host.appendChild(el('div', { class: 'modal-field-row' },
+              el('span', { class: 'modal-field-label', text: call.ts ? new Date(call.ts * 1000).toLocaleTimeString() : '' }),
+              el('span', { class: 'muted', text: `${call.server}:${call.tool} · ${call.ok ? 'ok' : 'failed'} · ${call.ms} ms` })));
+          });
+        }
+        host.appendChild(el('button', {
+          class: 'button button-danger', type: 'button',
+          onclick: async () => { await API.stopGateway().catch(() => undefined); toast('Gateway session stopped and pairing revoked.', 'info', 'Agent Gateway'); void fill(); }
+        }, iconEl('x'), el('span', { text: 'Stop & revoke' })));
+      } else {
+        if (session.error) host.appendChild(el('p', { class: 'modal-note', text: `Last session: ${session.error}` }));
+        const startBtn = el('button', {
+          class: 'button', type: 'button', disabled: !data.enabled,
+          onclick: async () => {
+            startBtn.disabled = true;
+            startBtn.querySelector('span:last-child').textContent = 'Starting tunnel…';
+            try {
+              await API.startGateway();
+              toast('Gateway session is live. Open an Agent chat.', 'success', 'Agent Gateway');
+            } catch (error) {
+              if (error?.details?.code === 'cloudflared_missing') {
+                showCloudflaredInstallModal(() => { void fill(); });
+              } else {
+                toast(errorMessage(error), 'error', 'Agent Gateway');
+              }
+            }
+            void fill();
+          }
+        }, iconEl('globe'), el('span', { text: 'Start session now' }));
+        host.append(startBtn,
+          el('p', { class: 'modal-note', text: data.enabled
+            ? 'A session lasts until you stop it, the app closes, 45 idle minutes pass, or 8 hours elapse.'
+            : 'Enable the gateway above first.' }));
+      }
+    };
+    requestAnimationFrame(() => { void fill(); });
+    poll = setInterval(() => { if (!wrap.isConnected) { stopPoll(); return; } void fill(); }, 5000);
+    return wrap;
+  }
+
+  function limitRow(name, reset, used, note = '') {
+    const pct = used == null ? null : Math.max(0, Math.min(100, used));
+    const level = pct == null ? 'ok' : pct >= 90 ? 'danger' : pct >= 70 ? 'warn' : 'ok';
+    return `<div class="limit-row" data-level="${level}">
+      <div class="limit-head"><span class="limit-name">${esc(name)}</span><span class="limit-reset">${esc(reset || '')}</span><span class="limit-pct">${pct == null ? '' : `${pct}% used`}</span></div>
+      <span class="usage-bar-track"><span class="usage-bar-fill" style="transform: scaleX(${pct == null ? 0 : pct / 100})"></span></span>
+      ${note ? `<span class="limit-note">${esc(note)}</span>` : ''}
+    </div>`;
+  }
+
+  function renderUsagePanel() {
+    const wrap = el('div', 'memory-panel');
+    const humanWait = (w) => {
+      const s = Number(w) || 0;
+      if (!s) return '';
+      if (s < 90) return `resets in ~${Math.round(s)}s`;
+      if (s < 5400) return `resets in ~${Math.round(s / 60)}m`;
+      return `resets in ~${Math.round(s / 3600)}h`;
+    };
+    const fill = async () => {
+      const body = $('#usageBody', wrap);
+      if (!body) return;
+      let data = null;
+      try { data = await API.getUsage(); } catch (_err) { /* shown below */ }
+      if (!data || !data.days) {
+        body.innerHTML = '<p class="modal-note">Usage data is unavailable right now.</p>';
+        return;
+      }
+      const days = data.days || {};
+      const todayKey = data.today || '';
+      const today = days[todayKey] || {};
+      const accountRow = (id, a) => {
+        const models = Object.entries(a.models || {})
+          .sort((x, y) => y[1] - x[1]).slice(0, 5)
+          .map(([m, n]) => `${m} \u00D7${n}`).join(', ');
+        const byMod = a.by_modality || {};
+        const bits = [`${a.sends || 0} sends`,
+          `text ${byMod.text || 0}`, `media ${byMod.media || 0}`,
+          `${a.rate_limits || 0} rate limits`];
+        return `<div class="modal-field-row" style="align-items:flex-start">
+          <span class="modal-field-label">${esc(a.email || id)}</span>
+          <span class="muted">${esc(bits.join(' \u00B7 '))}${models ? `<br>${esc(models)}` : ''}</span></div>`;
+      };
+      const BUCKET_NAMES = { evaluation: 'Chat, Code, Direct, Battle', agent: 'Agent' };
+      const buckets = (data.buckets || {})[data.current_account] || {};
+      // Same shape as the daily meter: one "N% used" number and a bar.
+      const bucketRows = Object.entries(buckets).map(([name, b]) => {
+        const known = b.remaining != null && Number(b.limit) > 0;
+        const used = known ? Math.round(100 * (1 - Number(b.remaining) / Number(b.limit))) : null;
+        const reset = b.reset ? `Resets ${humanWait(b.reset - Date.now() / 1000).replace('resets ', '')}` : `As of ${new Date(b.ts * 1000).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
+        return limitRow(BUCKET_NAMES[name] || name, reset, used, known ? `${b.remaining} of ${b.limit} requests left` : 'Arena reported this limit');
+      }).join('');
+      const liveHtml = bucketRows
+        ? bucketRows + '<p class="modal-note">Arena reports each limit with its replies, so a bucket shows after you send in that mode.</p>'
+        : '<p class="modal-note">Arena reports per-mode request limits with its replies. Send a message to see them here.</p>';
+      const todayHtml = Object.keys(today).length
+        ? Object.entries(today).map(([id, a]) => accountRow(id, a)).join('')
+        : '<p class="modal-note">No sends recorded yet today.</p>';
+      const past = Object.entries(days).filter(([d]) => d !== todayKey).sort((x, y) => (x[0] < y[0] ? 1 : -1));
+      const pastHtml = past.map(([d, accts]) => {
+        const sends = Object.values(accts).reduce((n, a) => n + (a.sends || 0), 0);
+        const limits = Object.values(accts).reduce((n, a) => n + (a.rate_limits || 0), 0);
+        return `<div class="modal-field-row"><span class="modal-field-label">${esc(d)}</span><span class="muted">${sends} sends \u00B7 ${limits} rate limits</span></div>`;
+      }).join('');
+      const eventsHtml = (data.events || []).slice(0, 10).map((ev) => {
+        const when = ev.ts ? new Date(ev.ts * 1000).toLocaleString() : '';
+        const what = [ev.modality, ev.model].filter(Boolean).join(' \u00B7 ');
+        return `<div class="modal-field-row" style="align-items:flex-start">
+          <span class="modal-field-label">${esc(when)}</span>
+          <span class="muted">${esc([what, humanWait(ev.wait)].filter(Boolean).join(' \u00B7 '))}${ev.message ? `<br>${esc(String(ev.message).slice(0, 140))}` : ''}</span></div>`;
+      }).join('') || '';
+      const weekDays = Object.entries(days).sort((x, y) => (x[0] < y[0] ? 1 : -1)).slice(0, 7);
+      const weekSends = weekDays.reduce((n, [, accts]) => n + Object.values(accts).reduce((m, a) => m + (a.sends || 0), 0), 0);
+      const weekLimits = weekDays.reduce((n, [, accts]) => n + Object.values(accts).reduce((m, a) => m + (a.rate_limits || 0), 0), 0);
+      const cooldownLeft = Math.max(0, Math.round(((state.rateLimitUntil || 0) - Date.now()) / 1000));
+      const cooldownRow = cooldownLeft > 0
+        ? limitRow('Rate-limit cooldown', `Ready in ${humanWait(cooldownLeft).replace('resets in ', '')}`, 100, 'Arena paused requests briefly — pacing retries automatically.')
+        : limitRow('Rate-limit status', 'No active cooldown', 0, `${weekLimits} rate-limit event${weekLimits === 1 ? '' : 's'} in the last 7 days.`);
+      const weeklyRow = limitRow('7-day activity', `${weekDays.length} active day${weekDays.length === 1 ? '' : 's'}`, Math.min(100, Math.round(weekSends / 2)), `${weekSends} total sends across all modes this week`);
+      body.innerHTML = `
+        <p class="a-group__label">Rate-limit & weekly activity</p>
+        <section class="a-group limits-group">${cooldownRow}${weeklyRow}</section>
+        <p class="a-group__label">Request limits by mode</p>
+        <section class="a-group limits-group">${liveHtml}</section>
+        <p class="a-group__label">Today by account</p>
+        <section class="a-group limits-group">${todayHtml}</section>
+        ${pastHtml ? `<p class="a-group__label">Recent days</p><section class="a-group limits-group">${pastHtml}</section>` : ''}
+        ${(data.events || []).length ? `<p class="a-group__label">Recent rate limits</p><section class="a-group limits-group">${eventsHtml}</section>` : ''}`;
+    };
+    const reading = usageReading();
+    const own = ownMode();
+    const daily = own
+      ? '<p class="modal-note">You are on your own API key. Your provider bills these chats, so arena.ai credits are not used.</p>'
+      : reading
+        ? limitRow('Daily credits', reading.reset ? `Resets at ${reading.reset}` : 'Resets daily', reading.used, 'From arena.ai. Heavier models use more.')
+        : '<p class="modal-note">Sign in to arena.ai to see your daily credits.</p>';
+    wrap.innerHTML = `
+      <p class="a-group__label">Plan usage limits · ${own ? 'own API key' : 'arena.ai account'}</p>
+      <section class="a-group limits-group">${daily}</section>
+      <p class="modal-note">Battle counts as two sends; votes are free. Agent mode re-sends the chat history each round.</p>
+      <details class="limits-details">
+        <summary class="limits-summary">Rate limit details</summary>
+        <ul class="limits-list compact">
+          <li><strong>Daily balance</strong> \u2014 resets every 24h. Heavy models drain faster.</li>
+          <li><strong>Battle</strong> \u2014 counts as 2 sends. Votes are free.</li>
+          <li><strong>Video / images</strong> \u2014 heavily limited, few per day.</li>
+          <li><strong>429s</strong> \u2014 auto-retried when pacing is on.</li>
+        </ul>
+      </details>
+      <div class="a-row" style="justify-content:flex-end;margin-bottom:8px">
+        <button class="a-btn a-btn--sm" id="usageRefresh" type="button">Refresh</button></div>
+      <div id="usageBody"><p class="modal-note">Loading usage\u2026</p></div>`;
+    const safeFill = () => fill().catch((err) => {
+      const body = $('#usageBody', wrap);
+      if (body) body.innerHTML = `<p class="modal-note">Could not show usage: ${esc(err?.message || err)}</p>`;
+    });
+    $('#usageRefresh', wrap)?.addEventListener('click', () => { void safeFill(); });
+    requestAnimationFrame(() => { void safeFill(); });
+    return wrap;
+  }
+
+  function renderAboutPanel() {
+      const wrap = el('div');
+      const logoMark = el('div', { class: 'about-mark' });
+      logoMark.innerHTML = '<svg viewBox="0 0 512 512" width="56" height="56" aria-hidden="true"><rect width="512" height="512" rx="96" fill="#191917"/><g transform="translate(96 96) scale(10)"><path fill="#f1efe9" d="M4 27 12.6 5h3.1L8.6 27z"/><path fill="#f1efe9" d="M28 27 19.4 5h-3.1l7.1 22z"/><circle fill="#8ccf9b" cx="16" cy="21" r="2.6"/></g></svg>';
+      wrap.appendChild(logoMark);
+      wrap.appendChild(el('h3', { class: 'about-title', text: 'Arena Desktop' }));
+      wrap.appendChild(el('p', { class: 'about-sub', text: state.appVersion ? `Version ${state.appVersion}` : 'Desktop client' }));
+      wrap.appendChild(el('p', { class: 'modal-copy', text: 'Unofficial desktop client for arena.ai. Not affiliated with Arena.' }));
+      wrap.appendChild(el('div', { class: 'setting-actions' },
+        settingsActionButton('GitHub', 'external', async () => { window.open('https://github.com/PlayzAe/arena.ai-desktop', '_blank', 'noopener'); }),
+        settingsActionButton('Terms of Use', 'external', async () => { window.open('https://help.arena.ai/articles/5629909088-terms-of-use', '_blank', 'noopener'); }),
+        settingsActionButton('Privacy Policy', 'external', async () => { window.open('https://help.arena.ai/articles/3765052346-privacy-policy', '_blank', 'noopener'); })
+      ));
+
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'App' }));
+      const info = state.updateInfo;
+      const cfg = state.appSettings || {};
+      if (info?.update) {
+        wrap.appendChild(el('p', { class: 'setting-desc', text: `Version ${info.latest} is available (you have ${info.current}).` }));
+      }
+      const updActions = el('div', { class: 'setting-actions' });
+      if (info?.update && info?.url) {
+        updActions.appendChild(settingsActionButton(info.can_install ? `Update to ${info.latest}` : `Get ${info.latest}`, 'download', async () => {
+          if (info.can_install) openUpdateModal(info); else window.open(info.url, '_blank', 'noopener');
+        }, { variant: 'primary' }));
+      }
+      updActions.appendChild(settingsActionButton('Check for updates', 'refresh', async () => {
+        const fresh = await API.updateCheck(true);
+        state.updateInfo = fresh;
+        toast(fresh?.update ? `Version ${fresh.latest} is available.` : fresh?.error ? `Could not check: ${fresh.error}` : 'You are up to date.', fresh?.error ? 'warning' : 'info', 'Updates');
+        refreshPanel();
+      }));
+      wrap.appendChild(updActions);
+      const updToggle = el('input', { type: 'checkbox', class: 'switch-input', checked: cfg.update_check !== false, 'aria-label': 'Check for updates automatically' });
+      updToggle.addEventListener('change', async () => {
+        await API.saveSettings({ update_check: updToggle.checked });
+        state.appSettings = { ...(state.appSettings || {}), update_check: updToggle.checked };
+        if (state.updateInfo) state.updateInfo = { ...state.updateInfo, enabled: updToggle.checked };
+      });
+      wrap.appendChild(el('label', { class: 'setting-toggle-row' },
+        el('span', { text: 'Check for updates automatically' }),
+        el('span', { class: 'switch' }, updToggle, el('span', { class: 'switch-track', 'aria-hidden': 'true' }))));
+      const betaToggle = el('input', { type: 'checkbox', class: 'switch-input', checked: Boolean(cfg.beta_updates), 'aria-label': 'Beta update channel' });
+      betaToggle.addEventListener('change', async () => {
+        await API.saveSettings({ beta_updates: betaToggle.checked });
+        state.appSettings = { ...(state.appSettings || {}), beta_updates: betaToggle.checked };
+        const fresh = await API.updateCheck(true).catch(() => null);
+        if (fresh) state.updateInfo = fresh;
+        toast(betaToggle.checked ? 'Beta channel on: pre-releases count as updates.' : 'Back to stable releases only.', 'info', 'Updates');
+        refreshPanel();
+      });
+      wrap.appendChild(el('label', { class: 'setting-toggle-row' },
+        el('span', { text: 'Beta update channel (include pre-releases)' }),
+        el('span', { class: 'switch' }, betaToggle, el('span', { class: 'switch-track', 'aria-hidden': 'true' }))));
+      const eloToggle = el('input', { type: 'checkbox', class: 'switch-input', checked: cfg.elo_enabled !== false, 'aria-label': 'Leaderboard Elo in model picker' });
+      eloToggle.addEventListener('change', async () => {
+        await API.saveSettings({ elo_enabled: eloToggle.checked });
+        state.appSettings = { ...(state.appSettings || {}), elo_enabled: eloToggle.checked };
+        state.eloModels = eloToggle.checked ? null : {};
+      });
+      wrap.appendChild(el('label', { class: 'setting-toggle-row' },
+        el('span', { text: 'Show leaderboard Elo in the model picker' }),
+        el('span', { class: 'switch' }, eloToggle, el('span', { class: 'switch-track', 'aria-hidden': 'true' }))));
+      const acToggle = el('input', { type: 'checkbox', class: 'switch-input', checked: cfg.auto_continue !== false, 'aria-label': 'Auto-continue on error' });
+      acToggle.addEventListener('change', async () => {
+        await API.saveSettings({ auto_continue: acToggle.checked });
+        state.appSettings = { ...(state.appSettings || {}), auto_continue: acToggle.checked };
+      });
+      wrap.appendChild(el('label', { class: 'setting-toggle-row' },
+        el('span', { text: 'Auto-continue on error (up to 2 attempts)' }),
+        el('span', { class: 'switch' }, acToggle, el('span', { class: 'switch-track', 'aria-hidden': 'true' }))));
+      const pacingToggle = el('input', { type: 'checkbox', class: 'switch-input', checked: cfg.pacing !== false, 'aria-label': 'Pace requests to avoid Arena rate limits' });
+      const pacingPreset = el('select', { class: 'input', 'aria-label': 'Pacing strength' },
+        el('option', { value: 'gentle', text: 'Gentle' }),
+        el('option', { value: 'strict', text: 'Strict' }));
+      pacingPreset.value = cfg.pacing_preset === 'strict' ? 'strict' : 'gentle';
+      pacingPreset.disabled = cfg.pacing === false;
+      pacingToggle.addEventListener('change', async () => {
+        await API.saveSettings({ pacing: pacingToggle.checked });
+        state.appSettings = { ...(state.appSettings || {}), pacing: pacingToggle.checked };
+        pacingPreset.disabled = !pacingToggle.checked;
+      });
+      pacingPreset.addEventListener('change', async () => {
+        await API.saveSettings({ pacing_preset: pacingPreset.value });
+        state.appSettings = { ...(state.appSettings || {}), pacing_preset: pacingPreset.value };
+      });
+      wrap.appendChild(el('label', { class: 'setting-toggle-row' },
+        el('span', { text: 'Pace requests (avoid Arena rate limits)' }),
+        el('span', { class: 'switch' }, pacingToggle, el('span', { class: 'switch-track', 'aria-hidden': 'true' }))));
+      wrap.appendChild(el('label', { class: 'setting-toggle-row' },
+        el('span', { text: 'Pacing strength' }), pacingPreset));
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'Spaces out requests and auto-retries 429s.' }));
+      const cheapToggle = el('input', { type: 'checkbox', class: 'switch-input', checked: cfg.cheap_subagents !== false, 'aria-label': 'Lighter models for research subagents' });
+      cheapToggle.addEventListener('change', async () => {
+        await API.saveSettings({ cheap_subagents: cheapToggle.checked });
+        state.appSettings = { ...(state.appSettings || {}), cheap_subagents: cheapToggle.checked };
+      });
+      wrap.appendChild(el('label', { class: 'setting-toggle-row' },
+        el('span', { text: 'Lighter models for research subagents' }),
+        el('span', { class: 'switch' }, cheapToggle, el('span', { class: 'switch-track', 'aria-hidden': 'true' }))));
+      const failoverToggle = el('input', { type: 'checkbox', class: 'switch-input', checked: cfg.account_failover === true, 'aria-label': 'Continue on another account at daily limit' });
+      failoverToggle.addEventListener('change', async () => {
+        await API.saveSettings({ account_failover: failoverToggle.checked });
+        state.appSettings = { ...(state.appSettings || {}), account_failover: failoverToggle.checked };
+        if (failoverToggle.checked) toast('When a daily limit hits mid-task, the app will switch to another saved account and continue in a fresh session. Rotating accounts to work around a daily cap conflicts with Arena fair-use expectations and may flag the accounts \u2014 use only if you understand the risk.', 'info', 'Account failover');
+      });
+      wrap.appendChild(el('label', { class: 'setting-toggle-row' },
+        el('span', { text: 'Continue on another account at daily limit' }),
+        el('span', { class: 'switch' }, failoverToggle, el('span', { class: 'switch-track', 'aria-hidden': 'true' }))));
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'Off by default. Same-IP accounts may share limits.' }));
+      const trayToggle = el('input', { type: 'checkbox', class: 'switch-input', checked: Boolean(cfg.tray_enabled), 'aria-label': 'Keep in system tray when closed' });
+      trayToggle.addEventListener('change', async () => {
+        await API.saveSettings({ tray_enabled: trayToggle.checked });
+        state.appSettings = { ...(state.appSettings || {}), tray_enabled: trayToggle.checked };
+        toast('Tray setting saved \u2014 it takes effect on the next launch. While the tray is on, closing the window hides it and Ctrl+Alt+A shows or hides it.', 'info', 'System tray');
+      });
+      wrap.appendChild(el('label', { class: 'setting-toggle-row' },
+        el('span', { text: 'Keep in system tray when closed' }),
+        el('span', { class: 'switch' }, trayToggle, el('span', { class: 'switch-track', 'aria-hidden': 'true' }))));
+
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Quick diagnostics' }));
+      const diagList = el('div', { class: 'diag-list' });
+      const testNames = ['Arena.ai connection', 'Account health', 'Encryption (DPAPI)', 'Workspace access', 'Update server (GitHub)'];
+      testNames.forEach(name => {
+        diagList.appendChild(el('div', { class: 'diag-row diag-pending' },
+          el('span', { class: 'diag-dot' }),
+          el('span', { class: 'diag-name', text: name }),
+          el('span', { class: 'diag-ms' })
+        ));
+      });
+      const runBtn = settingsActionButton('Run all tests', 'play', async () => {
+        runBtn.disabled = true;
+        diagList.querySelectorAll('.diag-row').forEach(r => { r.className = 'diag-row diag-running'; r.querySelector('.diag-ms').textContent = ''; });
+        try {
+          const data = await API.diagnosticsRun();
+          const rows = diagList.querySelectorAll('.diag-row');
+          (data?.results || []).forEach((r, i) => {
+            if (!rows[i]) return;
+            rows[i].className = 'diag-row ' + (r.ok === true ? 'diag-pass' : r.ok === false ? 'diag-fail' : 'diag-skip');
+            rows[i].querySelector('.diag-ms').textContent = r.ok === null ? (r.detail || '—') : r.ms + 'ms';
+            if (r.detail && r.ok === false) rows[i].title = r.detail;
+          });
+        } catch { diagList.querySelectorAll('.diag-row').forEach(r => { r.className = 'diag-row diag-fail'; }); }
+        runBtn.disabled = false;
+      });
+      const diagActions = el('div', { class: 'setting-actions' });
+      diagActions.appendChild(runBtn);
+      wrap.appendChild(diagActions);
+      wrap.appendChild(diagList);
+
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Settings backup' }));
+      const ioActions = el('div', { class: 'setting-actions' });
+      ioActions.appendChild(settingsActionButton('Export settings', 'download', async () => { await exportSettingsFile(); }));
+      const importInput = el('input', { type: 'file', accept: 'application/json,.json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
+      importInput.addEventListener('change', async () => {
+        const file = importInput.files?.[0];
+        importInput.value = '';
+        if (file) await importSettingsFile(file);
+      });
+      ioActions.appendChild(settingsActionButton('Import settings\u2026', 'folder', async () => { importInput.click(); }));
+      ioActions.appendChild(settingsActionButton('Copy diagnostics', 'copy', async () => {
+        const data = await API.diagnostics();
+        await copyDiagnosticsText(data?.text || '');
+      }));
+      wrap.appendChild(ioActions);
+      wrap.appendChild(importInput);
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'Export includes settings, memory and connectors. Never cookies.' }));
+      return wrap;
+    }
+
+    function contentFor(tab) {
+      if (tab === 'permissions') return renderPermissionsPanel();
+      if (tab === 'providers') return renderProvidersPanel(refreshPanel);
+      if (tab === 'workspace') return renderWorkspacePanel();
+      if (tab === 'memory') return renderMemoryPanel();
+      if (tab === 'automations') return renderAutomationsPanel();
+      if (tab === 'usage') return renderUsagePanel();
+      if (tab === 'gateway') return renderGatewayPanel();
+      if (tab === 'components') return renderComponentsPanel();
+      if (tab === 'about') return renderAboutPanel();
+      if (tab === 'appearance') return renderAppearancePanel();
+      if (tab === 'notifications') return renderNotificationsPanel();
+      return renderConnectionPanel();
+    }
+
+    function hydrateTab(tab) {
+      if (hydrated[tab]) return;
+      hydrated[tab] = true;
+      if (state.serverError || state.networkOffline) return;
+      if (tab === 'permissions') {
+        Promise.allSettled([loadPermissionModeFromServer({ quiet: true }), loadPermissions({ quiet: true })])
+          .then(() => { if (state.settingsTab === 'permissions') refreshPanel(); });
+      } else if (tab === 'workspace') {
+        loadWorkspaceFromServer({ quiet: true }).then(() => { if (state.settingsTab === 'workspace') refreshPanel(); });
+      } else if (tab === 'memory') {
+        API.getMemory().then((data) => { state.memoryData = data; if (state.settingsTab === 'memory') refreshPanel(); }).catch(() => {});
+      } else if (tab === 'about') {
+        API.getSettings().then((data) => { state.appSettings = data; if (state.settingsTab === 'about') refreshPanel(); }).catch(() => {});
+      }
+    }
+
+    function refreshPanel() {
+      if (!panel.isConnected) return;
+      clear(panel);
+      panel.id = 'settings-panel';
+      panel.setAttribute('aria-labelledby', `settings-tab-${currentTab}`);
+      const tabDef = tabDefs.find((tab) => tab.id === currentTab);
+      const ledes = { connection: 'Your arena.ai sign-in. Sign-in and human checks open in their own window.', providers: 'Your own API keys and local models. When you use them, nothing goes to arena.ai.', appearance: 'How Arena Desktop looks on this computer. Changes apply at once.', notifications: 'What happens when a chat finishes while you are in another window.', permissions: 'What the agent may do in your folder without asking.', workspace: 'The folder agents and Workspace Sync work in.', memory: 'Notes the agent keeps between chats, and your standing instructions.', automations: 'Prompts that run on their own, on a schedule.', usage: 'How much of your allowance you have used, and when it resets.', gateway: 'Let the Arena Agent on arena.ai use this computer through a private tunnel.', components: 'Tools Arena Desktop installs for MCP servers and agents.', about: 'Version, updates and links.' };
+      panel.append(el('h1', { class: 'a-settings__title', text: tabDef?.label || 'Settings' }),
+        el('p', { class: 'a-settings__lede', text: ledes[currentTab] || '' }),
+        contentFor(currentTab));
+      hydrateIcons(panel);
+      tabDefs.forEach((tab) => {
+        const button = tabButtons[tab.id];
+        const selected = tab.id === currentTab;
+        button.setAttribute('aria-selected', String(selected));
+        if (selected) button.setAttribute('aria-current', 'page'); else button.removeAttribute('aria-current');
+        button.tabIndex = selected ? 0 : -1;
+      });
+    }
+
+    function selectTab(tabId, moveFocus = false) {
+      if (!tabDefs.some((tab) => tab.id === tabId)) return;
+      currentTab = tabId;
+      state.settingsTab = tabId;
+      refreshPanel();
+      if (moveFocus) tabButtons[tabId]?.focus();
+      hydrateTab(tabId);
+    }
+
+    showPage('settings', 'Settings', layout, () => {
+      if (state.settingsRerender === refreshPanel) state.settingsRerender = null;
+    });
+    selectTab(currentTab, false);
+    const mounted = { close: closePage };
+    state.settingsRerender = refreshPanel;
+    state.settingsFetched = hydrated;
+    return mounted;
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Right Workspace / Connectors panel                                    */
+  // ═══ 13-connectors.js ═══
+  /* ---------------------------------------------------------------------- */
+  function formatBytes(bytes) {
+    const value = Number(bytes);
+    if (!Number.isFinite(value) || value <= 0) return '';
+    if (value < 1024) return `${Math.round(value)} B`;
+    if (value < 1024 * 1024) return `${(value / 1024).toFixed(value >= 10 * 1024 ? 0 : 1)} KB`;
+    return `${(value / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  function normalizeWorkspaceEntry(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const path = String(raw.path ?? raw.rel_path ?? raw.name ?? '');
+    if (!path) return null;
+    return {
+      name: String(raw.name ?? baseName(path) ?? path),
+      path,
+      is_dir: Boolean(raw.is_dir ?? raw.isDir ?? raw.directory),
+      size: Number(raw.size ?? 0) || 0,
+      modified_at: raw.modified_at ?? raw.modifiedAt ?? null,
+      raw
+    };
+  }
+
+  function workspaceFileIcon(entry) {
+    if (entry.is_dir) return 'folder';
+    const name = String(entry.name || '').toLocaleLowerCase('en');
+    if (/\.(png|jpe?g|gif|webp|svg|bmp|ico)$/.test(name)) return 'image';
+    if (/\.(mp4|webm|mov|mkv)$/.test(name)) return 'video';
+    if (/\.(zip|7z|rar|tar|gz)$/.test(name)) return 'archive';
+    if (/\.(py|js|ts|tsx|jsx|html|css|json|md|txt|yml|yaml|toml|xml|csv|rs|go|java|c|cpp|h|sh|ps1|bat)$/.test(name)) return 'file-text';
+    return 'file';
+  }
+
+  function resetWorkspaceTree() {
+    state.workspaceTree = [];
+    state.workspaceTreeLoaded = false;
+    state.workspaceTreeError = null;
+    state.workspaceTreeTruncated = false;
+    state.workspaceChildren = {};
+    state.workspaceExpanded = new Set();
+    state.workspaceLoadingPaths = new Set();
+    state.workspaceRequest += 1;
+    resetWorkspaceStampWatch();
+  }
+
+  // The Workspace panel follows the folder by itself: a folder being chosen or
+  // changed, and files the AI writes or edits (tool results, saved files), all
+  // schedule one debounced reload of the root and of every expanded folder.
+  let workspaceTreeTimer = null;
+  function scheduleWorkspaceTreeRefresh(delay = 350) {
+    if (workspaceTreeTimer) window.clearTimeout(workspaceTreeTimer);
+    workspaceTreeTimer = window.setTimeout(async () => {
+      workspaceTreeTimer = null;
+      if (!state.workspacePanelOpen || state.serverError) return;
+      await loadWorkspaceTree('.', { force: true });
+      const expanded = [...(state.workspaceExpanded || [])];
+      await Promise.allSettled(expanded.map((path) => loadWorkspaceTree(path, { force: true })));
+    }, delay);
+  }
+
+  // Changes made *outside* the app (edits in VS Code, builds, git) reach the
+  // tree through a cheap folder-stamp poll: while the panel is open and the
+  // window is visible, ask for the stamp every few seconds and reload the
+  // tree only when it moved. The poll pauses itself when nothing needs it.
+  let workspaceStampTimer = null;
+  let workspaceStampLast = null;
+  const WORKSPACE_STAMP_POLL_MS = 2500;
+
+  function scheduleWorkspaceStampPoll(delay = WORKSPACE_STAMP_POLL_MS) {
+    if (workspaceStampTimer) window.clearTimeout(workspaceStampTimer);
+    workspaceStampTimer = window.setTimeout(pollWorkspaceStamp, delay);
+  }
+
+  async function pollWorkspaceStamp() {
+    workspaceStampTimer = null;
+    if (!state.workspacePanelOpen || state.serverError || document.hidden) {
+      scheduleWorkspaceStampPoll();
+      return;
+    }
+    try {
+      const data = await API.getWorkspaceStamp('.');
+      const stamp = String(data?.stamp || '');
+      if (stamp) {
+        if (workspaceStampLast === null) workspaceStampLast = stamp;
+        else if (stamp !== workspaceStampLast) {
+          workspaceStampLast = stamp;
+          scheduleWorkspaceTreeRefresh(0);
+          if (typeof scheduleChatProjectRefresh === 'function') scheduleChatProjectRefresh();
+        }
+      }
+    } catch { /* transient: retry on the next tick */ }
+    scheduleWorkspaceStampPoll();
+  }
+
+  function resetWorkspaceStampWatch() {
+    workspaceStampLast = null;
+    scheduleWorkspaceStampPoll(600);
+  }
+
+  function stopWorkspaceStampWatch() {
+    if (workspaceStampTimer) window.clearTimeout(workspaceStampTimer);
+    workspaceStampTimer = null;
+    workspaceStampLast = null;
+  }
+
+  function syncWorkspacePanelVisibility() {
+    const open = Boolean(state.workspacePanelOpen);
+    if (els.app) els.app.dataset.workspacePanel = open ? 'open' : 'closed';
+    if (els.workspacePanel) els.workspacePanel.hidden = !open;
+    if (els.workspacePanelTopButton) els.workspacePanelTopButton.setAttribute('aria-pressed', String(open));
+    if (els.workspacePanelNavBtn) els.workspacePanelNavBtn.setAttribute('aria-pressed', String(open));
+    if (els.workspacePanelRoot) {
+      const label = state.workspacePanelRoot || state.workspace || "Loading folder…";
+      els.workspacePanelRoot.textContent = label;
+      els.workspacePanelRoot.title = label;
+    }
+  }
+
+  function setWorkspacePanelOpen(open, { focusConnectors = false, persist = true, load = true } = {}) {
+    state.workspacePanelOpen = Boolean(open);
+    syncWorkspacePanelVisibility();
+    if (state.workspacePanelOpen) resetWorkspaceStampWatch();
+    else stopWorkspaceStampWatch();
+    if (persist) {
+      try { localStorage.setItem('arenaPersonal.workspacePanelOpen.v4', state.workspacePanelOpen ? '1' : '0'); } catch { /* storage unavailable */ }
+    }
+    if (!state.workspacePanelOpen) return;
+    renderWorkspaceTreePanel();
+    renderConnectorsPanel();
+    if (focusConnectors && typeof openSidePanelTab === 'function') {
+      openSidePanelTab('connectors');
+    } else if (typeof applySidePanelLayout === 'function') {
+      applySidePanelLayout();
+    }
+    if (load) void refreshWorkspacePanel({ force: true });
+    if (focusConnectors) {
+      window.setTimeout(() => {
+        els.connectorsPane?.scrollIntoView({ block: 'nearest' });
+        try { els.addConnectorButton?.focus({ preventScroll: true }); } catch { els.addConnectorButton?.focus(); }
+      }, 40);
+    }
+  }
+
+  function restoreWorkspacePanelPreference() {
+    let open = false;
+    try {
+      const stored = localStorage.getItem('arenaPersonal.workspacePanelOpen.v4');
+      if (stored === '1') open = true;
+      else if (stored === '0') open = false;
+    } catch { /* use width default */ }
+    setWorkspacePanelOpen(open, { persist: false, load: false });
+  }
+
+  const LAYOUT_LIMITS = {
+    sidebarWidth: { min: 220, max: 420, fallback: 276 },
+    workspaceWidth: { min: 260, max: 860, fallback: 348 },
+    connectorsShare: { min: 22, max: 80, fallback: 38 }
+  };
+
+  function clampLayoutValue(key, value) {
+    const limits = LAYOUT_LIMITS[key];
+    const number = Number(value);
+    if (!Number.isFinite(number)) return limits.fallback;
+    return Math.round(Math.min(limits.max, Math.max(limits.min, number)));
+  }
+
+  function applyLayout() {
+    const layout = state.layout || {};
+    state.layout = {
+      sidebarWidth: clampLayoutValue('sidebarWidth', layout.sidebarWidth),
+      workspaceWidth: clampLayoutValue('workspaceWidth', layout.workspaceWidth),
+      connectorsShare: clampLayoutValue('connectorsShare', layout.connectorsShare)
+    };
+    const root = document.documentElement.style;
+    // The grid reads --sidebar-w / --workspace-panel-w; setting differently
+    // named variables was why dragging the handles changed nothing.
+    root.setProperty('--sidebar-w', `${state.layout.sidebarWidth}px`);
+    root.setProperty('--sidebar-width', `${state.layout.sidebarWidth}px`);
+    root.setProperty('--workspace-panel-w', `${state.layout.workspaceWidth}px`);
+    root.setProperty('--workspace-width', `${state.layout.workspaceWidth}px`);
+    root.setProperty('--connectors-share', `${state.layout.connectorsShare}%`);
+    const syncHandle = (node, key) => {
+      if (!node) return;
+      const limits = LAYOUT_LIMITS[key];
+      node.setAttribute('aria-valuemin', String(limits.min));
+      node.setAttribute('aria-valuemax', String(limits.max));
+      node.setAttribute('aria-valuenow', String(state.layout[key]));
+    };
+    syncHandle(els.workspaceResize, 'workspaceWidth');
+    syncHandle(els.workspaceSplitResize, 'connectorsShare');
+    try { localStorage.setItem('arenaDesktop.layout.v1', JSON.stringify(state.layout)); } catch { /* storage unavailable */ }
+  }
+
+  function restoreLayoutFromCache() {
+    try {
+      const saved = JSON.parse(localStorage.getItem('arenaDesktop.layout.v1') || 'null');
+      if (saved && typeof saved === 'object') state.layout = { ...state.layout, ...saved };
+    } catch { /* use defaults */ }
+    applyLayout();
+  }
+
+  let layoutSaveTimer = 0;
+  function persistLayout() {
+    applyLayout();
+    window.clearTimeout(layoutSaveTimer);
+    layoutSaveTimer = window.setTimeout(() => {
+      layoutSaveTimer = 0;
+      API.saveSettings({ layout: { ...state.layout } }).catch(() => {});
+    }, 320);
+  }
+
+  async function loadLayoutSettings() {
+    try {
+      const payload = await API.getSettings();
+      const layout = payload?.settings?.layout || payload?.layout;
+      if (layout && typeof layout === 'object') {
+        state.layout = { ...state.layout, ...layout };
+        applyLayout();
+      }
+      const off = payload?.arena_connectors_off ?? payload?.settings?.arena_connectors_off;
+      if (Array.isArray(off)) {
+        state.arenaConnectorsOff = new Set(off.map(String));
+        refreshConnectorSurfaces();
+      }
+    } catch { /* cached layout remains active */ }
+  }
+
+  function setupPanelResize(handle, { key, orientation = 'vertical', valueFromEvent, label }) {
+    if (!handle || handle.dataset.resizeReady === '1') return;
+    handle.dataset.resizeReady = '1';
+    handle.setAttribute('tabindex', '0');
+    handle.setAttribute('role', 'separator');
+    handle.setAttribute('aria-orientation', orientation);
+    if (label) handle.setAttribute('aria-label', label);
+    handle.addEventListener('pointerdown', (event) => {
+      if (event.button !== undefined && event.button !== 0) return;
+      event.preventDefault();
+      const startX = event.clientX;
+      const startY = event.clientY;
+      const startValue = state.layout[key];
+      const panelRect = els.workspacePanel?.getBoundingClientRect();
+      document.body.classList.add('is-resizing');
+      handle.classList.add('is-dragging');
+      handle.setPointerCapture?.(event.pointerId);
+      const move = (pointerEvent) => {
+        state.layout[key] = clampLayoutValue(key, valueFromEvent({
+          startValue,
+          dx: pointerEvent.clientX - startX,
+          dy: pointerEvent.clientY - startY,
+          panelRect
+        }));
+        applyLayout();
+      };
+      const finish = () => {
+        document.body.classList.remove('is-resizing');
+        handle.classList.remove('is-dragging');
+        handle.removeEventListener('pointermove', move);
+        handle.removeEventListener('pointerup', finish);
+        handle.removeEventListener('pointercancel', finish);
+        persistLayout();
+      };
+      handle.addEventListener('pointermove', move);
+      handle.addEventListener('pointerup', finish);
+      handle.addEventListener('pointercancel', finish);
+    });
+    handle.addEventListener('keydown', (event) => {
+      const step = event.shiftKey ? 16 : 6;
+      let delta = 0;
+      if (orientation === 'vertical') {
+        if (event.key === 'ArrowLeft') delta = key === 'workspaceWidth' ? step : -step;
+        if (event.key === 'ArrowRight') delta = key === 'workspaceWidth' ? -step : step;
+      } else {
+        if (event.key === 'ArrowUp') delta = step;
+        if (event.key === 'ArrowDown') delta = -step;
+      }
+      if (!delta) return;
+      event.preventDefault();
+      state.layout[key] = clampLayoutValue(key, state.layout[key] + delta);
+      persistLayout();
+    });
+    handle.addEventListener('dblclick', () => {
+      state.layout[key] = LAYOUT_LIMITS[key].fallback;
+      persistLayout();
+    });
+  }
+
+  function setupLayoutResize() {
+    restoreLayoutFromCache();
+    setupPanelResize(els.workspaceResize, {
+      key: 'workspaceWidth', label: 'Resize workspace panel',
+      valueFromEvent: ({ startValue, dx }) => startValue - dx
+    });
+    setupPanelResize(els.workspaceSplitResize, {
+      key: 'connectorsShare', orientation: 'horizontal', label: 'Resize connectors section',
+      valueFromEvent: ({ startValue, dy, panelRect }) => {
+        const height = Math.max(1, panelRect?.height || els.workspacePanel?.clientHeight || 1);
+        return startValue - (dy / height) * 100;
+      }
+    });
+  }
+
+  async function refreshWorkspacePanel({ force = false } = {}) {
+    const jobs = [];
+    void refreshWorkspaceGit();
+    void refreshContextBreakdown();
+    if (force || !state.connectors) jobs.push(loadConnectors({ reload: force, silent: true }));
+    if (state.authenticated && (force || !state.arenaConnectors)) jobs.push(loadArenaConnectors({ silent: true }));
+    if (state.workspacePanelOpen && (force || !state.workspaceTreeLoaded)) jobs.push(loadWorkspaceTree('.', { force }));
+    await Promise.allSettled(jobs);
+  }
+
+  async function loadWorkspaceTree(path = '.', { force = false } = {}) {
+    const target = String(path || '.');
+    if (state.serverError) {
+      if (target === '.') state.workspaceTreeError = state.serverError;
+      renderWorkspaceTreePanel();
+      return [];
+    }
+    if (target !== '.') {
+      if (!force && Array.isArray(state.workspaceChildren[target])) {
+        renderWorkspaceTreePanel();
+        return state.workspaceChildren[target];
+      }
+      if (state.workspaceLoadingPaths.has(target)) return state.workspaceChildren[target] || [];
+      state.workspaceLoadingPaths.add(target);
+      renderWorkspaceTreePanel();
+      try {
+        const raw = await API.getWorkspaceTree(target);
+        const entries = (Array.isArray(raw?.entries) ? raw.entries : []).map(normalizeWorkspaceEntry).filter(Boolean);
+        state.workspaceChildren[target] = entries;
+        if (raw?.root) state.workspacePanelRoot = String(raw.root);
+        return entries;
+      } catch (error) {
+        state.workspaceExpanded.delete(target);
+        toast(errorMessage(error), 'error', "Folder not opened");
+        return [];
+      } finally {
+        state.workspaceLoadingPaths.delete(target);
+        syncWorkspacePanelVisibility();
+        renderWorkspaceTreePanel();
+      }
+    }
+
+    if (state.workspaceTreeLoading && !force) return state.workspaceTree;
+    const requestId = ++state.workspaceRequest;
+    state.workspaceTreeLoading = true;
+    if (force) state.workspaceTreeError = null;
+    renderWorkspaceTreePanel();
+    try {
+      const raw = await API.getWorkspaceTree('.');
+      if (requestId !== state.workspaceRequest) return state.workspaceTree;
+      const nextRoot = String(raw?.root || state.workspacePanelRoot || state.workspace || '');
+      if (state.workspacePanelRoot && nextRoot && state.workspacePanelRoot !== nextRoot) {
+        state.workspaceChildren = {};
+        state.workspaceExpanded = new Set();
+      }
+      state.workspacePanelRoot = nextRoot;
+      state.workspaceTree = (Array.isArray(raw?.entries) ? raw.entries : []).map(normalizeWorkspaceEntry).filter(Boolean);
+      state.workspaceTreeTruncated = Boolean(raw?.truncated);
+      state.workspaceTreeLoaded = true;
+      state.workspaceTreeError = null;
+      return state.workspaceTree;
+    } catch (error) {
+      if (requestId === state.workspaceRequest) state.workspaceTreeError = errorMessage(error);
+      return [];
+    } finally {
+      if (requestId === state.workspaceRequest) state.workspaceTreeLoading = false;
+      syncWorkspacePanelVisibility();
+      renderWorkspaceTreePanel();
+    }
+  }
+
+  function workspaceTreeNode(entry, depth = 0) {
+    const fragment = document.createDocumentFragment();
+    const expanded = entry.is_dir && state.workspaceExpanded.has(entry.path);
+    const loading = entry.is_dir && state.workspaceLoadingPaths.has(entry.path);
+    const activate = () => {
+      if (entry.is_dir) void toggleWorkspaceDirectory(entry);
+      else void openWorkspaceFilePreview(entry);
+    };
+    const row = el('div', {
+      class: `workspace-tree-row${entry.is_dir ? ' is-dir' : ''}`,
+      role: 'treeitem',
+      tabindex: '0',
+      'aria-expanded': entry.is_dir ? String(expanded) : false,
+      'aria-label': `${entry.is_dir ? "Folder" : "File"}: ${entry.path}`,
+      title: entry.path,
+      style: { paddingLeft: `${6 + depth * 13}px` },
+      onclick: activate,
+      onkeydown: (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          activate();
+        }
+      }
+    },
+      entry.is_dir
+        ? el('span', { class: 'workspace-tree-caret', 'aria-hidden': 'true' }, iconEl('chevron-right'))
+        : el('span', { class: 'workspace-tree-caret', 'aria-hidden': 'true' }),
+      iconEl(workspaceFileIcon(entry), entry.is_dir ? 'workspace-entry-icon is-folder' : 'workspace-entry-icon is-file'),
+      el('span', { class: 'workspace-tree-name', text: entry.name }),
+      loading ? el('span', { class: 'mini-spinner', 'aria-hidden': 'true' }) : null
+    );
+    if (!entry.is_dir) {
+      row.draggable = true;
+      row.title = `${entry.path} — drag into the composer to attach`;
+      row.addEventListener('dragstart', (event) => {
+        if (!event.dataTransfer) return;
+        event.dataTransfer.setData('application/x-arena-workspace-path', entry.path);
+        event.dataTransfer.effectAllowed = 'copy';
+      });
+    }
+    fragment.appendChild(row);
+    if (entry.is_dir && expanded) {
+      const childrenWrap = el('div', { class: 'workspace-tree-children', role: 'group' });
+      const children = state.workspaceChildren[entry.path];
+      if (loading && !Array.isArray(children)) {
+        childrenWrap.appendChild(el('div', { class: 'workspace-tree-empty', text: "Loading…" }));
+      } else if (Array.isArray(children) && children.length) {
+        children.forEach((child) => childrenWrap.appendChild(workspaceTreeNode(child, depth + 1)));
+      } else if (Array.isArray(children)) {
+        childrenWrap.appendChild(el('div', { class: 'workspace-tree-empty', text: "Folder is empty" }));
+      }
+      fragment.appendChild(childrenWrap);
+    }
+    return fragment;
+  }
+
+  function renderWorkspaceTreePanel() {
+    syncWorkspacePanelVisibility();
+    const node = els.workspaceTree;
+    if (!node) return;
+    const scrollTop = node.scrollTop;
+    clear(node);
+    node.setAttribute('aria-busy', String(state.workspaceTreeLoading));
+    if (state.workspaceTreeLoading && !state.workspaceTreeLoaded) {
+      node.appendChild(el('div', { class: 'workspace-tree-empty' }, el('span', { class: 'mini-spinner' }), el('span', { text: " Loading files…" })));
+    } else if (state.workspaceTreeError && !state.workspaceTree.length) {
+      node.append(
+        el('div', { class: 'workspace-tree-error', text: state.workspaceTreeError }),
+        el('button', { class: 'button button-small button-quiet', type: 'button', onclick: () => void loadWorkspaceTree('.', { force: true }) },
+          iconEl('refresh'), el('span', { text: "Retry" }))
+      );
+    } else if (!state.workspaceTree.length) {
+      node.appendChild(el('div', { class: 'workspace-tree-empty', text: state.workspaceTreeLoaded ? "There are no files in this folder yet." : "Click refresh to load the file tree." }));
+    } else {
+      const rootName = baseName(state.workspacePanelRoot || state.workspace || '') || 'Workspace';
+      node.appendChild(el('div', {
+        class: 'workspace-tree-row workspace-tree-root is-dir',
+        role: 'treeitem', 'aria-expanded': 'true',
+        title: state.workspacePanelRoot || state.workspace || rootName
+      },
+        el('span', { class: 'workspace-tree-caret', 'aria-hidden': 'true' }, iconEl('chevron-right')),
+        iconEl('folder', 'workspace-entry-icon is-folder'),
+        el('span', { class: 'workspace-tree-name', text: rootName })));
+      state.workspaceTree.forEach((entry) => node.appendChild(workspaceTreeNode(entry, 1)));
+      if (state.workspaceTreeTruncated) node.appendChild(el('div', { class: 'workspace-tree-empty', text: "The first items of the folder are shown; the rest are hidden by the preview limit." }));
+      if (state.workspaceTreeError) node.appendChild(el('div', { class: 'workspace-tree-error', text: state.workspaceTreeError }));
+    }
+    node.scrollTop = scrollTop;
+  }
+
+  async function toggleWorkspaceDirectory(entry) {
+    if (!entry?.is_dir) return;
+    if (state.workspaceExpanded.has(entry.path)) {
+      state.workspaceExpanded.delete(entry.path);
+      renderWorkspaceTreePanel();
+      return;
+    }
+    state.workspaceExpanded.add(entry.path);
+    renderWorkspaceTreePanel();
+    await loadWorkspaceTree(entry.path);
+  }
+
+  const PREVIEW_KINDS = {
+    image: new Set(['png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'avif', 'bmp', 'ico']),
+    audio: new Set(['mp3', 'wav', 'ogg', 'oga', 'opus', 'm4a', 'flac', 'aac']),
+    video: new Set(['mp4', 'webm', 'mov', 'm4v', 'mkv']),
+    html: new Set(['html', 'htm', 'xhtml']),
+    markdown: new Set(['md', 'markdown', 'mdx']),
+    pdf: new Set(['pdf'])
+  };
+
+  function previewKindFor(name) {
+    const ext = String(name || '').toLowerCase().split('.').pop();
+    for (const [kind, set] of Object.entries(PREVIEW_KINDS)) if (set.has(ext)) return kind;
+    return 'text';
+  }
+
+  function workspacePreviewUrl(path) {
+    return previewLink(path);
+  }
+
+  async function openWorkspaceFilePreview(entry) {
+    if (!entry || entry.is_dir) return;
+    const kind = previewKindFor(entry.name || entry.path);
+    const downloadAction = {
+      label: 'Download', variant: 'quiet', icon: 'download',
+      onClick: async () => {
+        try {
+          const blob = await API.downloadWorkspaceFile(entry.path);
+          const url = URL.createObjectURL(blob);
+          const link = el('a', { href: url, download: entry.name || 'file' });
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+        } catch (error) { toast(errorMessage(error), 'error', 'Download failed'); }
+        return false;
+      }
+    };
+    const open = (bodyNodes, actions) => mountModal({
+      title: entry.name,
+      subtitle: `${entry.path}${entry.size ? ` \u00B7 ${formatBytes(entry.size)}` : ''}`,
+      size: 'large',
+      content: el('div', {}, ...bodyNodes),
+      actions: actions || [downloadAction, { label: 'Close', variant: 'primary', autofocus: true }]
+    });
+    try {
+      if (kind === 'image') {
+        const src = state.demo
+          ? URL.createObjectURL(await API.downloadWorkspaceFile(entry.path))
+          : workspacePreviewUrl(entry.path);
+        open([el('div', { class: 'file-preview-media' }, el('img', { src, alt: entry.name }))]);
+        return;
+      }
+      if (kind === 'audio' || kind === 'video') {
+        const src = state.demo
+          ? URL.createObjectURL(await API.downloadWorkspaceFile(entry.path))
+          : workspacePreviewUrl(entry.path);
+        const media = kind === 'audio'
+          ? el('audio', { controls: true, src, preload: 'metadata' })
+          : el('video', { controls: true, src, preload: 'metadata' });
+        open([el('div', { class: 'file-preview-media' }, media)]);
+        return;
+      }
+      if (kind === 'pdf' && !state.demo) {
+        open([el('iframe', { class: 'file-preview-frame', src: workspacePreviewUrl(entry.path), title: entry.name })]);
+        return;
+      }
+      if (kind === 'html') {
+        if (state.demo) {
+          const raw = await API.getWorkspaceFile(entry.path);
+          open([el('iframe', { class: 'file-preview-frame', sandbox: 'allow-scripts', srcdoc: String(raw?.content ?? ''), title: entry.name })]);
+        } else {
+          // A Vite/React entry page is empty until it is built or served: say so instead of a white box.
+          const raw = await API.getWorkspaceFile(entry.path).catch(() => null);
+          const source = String(raw?.content ?? '');
+          if (/<script[^>]+type=["']module["'][^>]+src=["'][^"']*\.(tsx|jsx|ts)["']/i.test(source) || /\/src\/main\.(tsx|jsx|ts|js)/.test(source)) {
+            open([el('div', { class: 'note-box' }, iconEl('info'), el('span', { text: 'This is the entry page of a React/Vite project. It only shows something when the project runs. Press Run on this PC (the play button above the files) to install packages and start it, or open the live site from the chat.' }))]);
+            return;
+          }
+          open([
+            el('div', { class: 'note-box' }, iconEl('shield'), el('span', { text: 'Preview: scripts run, but the page cannot reach the app or your Arena account.' })),
+            el('iframe', { class: 'file-preview-frame', sandbox: 'allow-scripts allow-modals allow-popups', src: workspacePreviewUrl(entry.path), title: entry.name })
+          ]);
+        }
+        return;
+      }
+      const raw = await API.getWorkspaceFile(entry.path);
+      const content = String(raw?.content ?? '');
+      if (kind === 'markdown') {
+        const rendered = el('div', { class: 'markdown file-preview-markdown' });
+        rendered.appendChild(renderMarkdown(content.slice(0, 250000)));
+        open([
+          el('div', { class: 'note-box' }, iconEl('info'), el('span', { text: 'Rendered Markdown preview (read-only).' })),
+          rendered
+        ], [
+          {
+            label: 'Copy', variant: 'quiet', icon: 'copy',
+            onClick: async () => {
+              const ok = await copyText(content);
+              toast(ok ? 'File content copied.' : 'Failed to copy the file.', ok ? 'success' : 'error');
+              return false;
+            }
+          },
+          downloadAction,
+          { label: 'Close', variant: 'primary', autofocus: true }
+        ]);
+        return;
+      }
+      const shown = content.length > 250000 ? `${content.slice(0, 250000)}\n\n… [preview truncated]` : content;
+      const editAction = {
+        label: 'Edit', variant: 'quiet', icon: 'code',
+        onClick: async ({ body, close }) => {
+          const ta = el('textarea', { class: 'file-editor', spellcheck: 'false', rows: '18', 'aria-label': `Edit ${entry.name}` });
+          ta.value = content;
+          const saveBtn = el('button', { class: 'button', type: 'button' }, iconEl('check'), el('span', { text: 'Save' }));
+          const cancelBtn = el('button', { class: 'button button-quiet', type: 'button' }, el('span', { text: 'Cancel' }));
+          cancelBtn.addEventListener('click', () => close());
+          saveBtn.addEventListener('click', async () => {
+            saveBtn.disabled = true;
+            try {
+              await API.saveWorkspaceFile(entry.path, ta.value);
+              toast('Saved to disk.', 'success');
+              void refreshWorkspacePanel({ force: true });
+              scheduleChatProjectRefresh();
+              close();
+            } catch (error) {
+              saveBtn.disabled = false;
+              toast(errorMessage(error), 'error', 'Save failed');
+            }
+          });
+          clear(body);
+          body.append(
+            el('div', { class: 'note-box' }, iconEl('info'), el('span', { text: 'Saving writes this file on your computer in the workspace folder.' })),
+            ta,
+            el('div', { class: 'file-editor-actions' }, saveBtn, cancelBtn)
+          );
+          ta.focus();
+          return false;
+        }
+      };
+      open([
+        el('div', { class: 'note-box' }, iconEl('info'), el('span', { text: 'Preview shows the file as it is on disk. Use Edit to change it.' })),
+        el('pre', { class: 'file-preview-pre', text: shown || '[empty file]' })
+      ], [
+        editAction,
+        {
+          label: 'Copy', variant: 'quiet', icon: 'copy',
+          onClick: async () => {
+            const ok = await copyText(content);
+            toast(ok ? 'File content copied.' : 'Failed to copy the file.', ok ? 'success' : 'error');
+            return false;
+          }
+        },
+        downloadAction,
+        { label: 'Close', variant: 'primary', autofocus: true }
+      ]);
+    } catch (error) {
+      if (kind === 'text' || kind === 'pdf') {
+        open([el('div', { class: 'note-box' }, iconEl('info'),
+          el('span', { text: 'This file cannot be previewed in the app. Download it to open with another program.' }))]);
+        return;
+      }
+      toast(errorMessage(error), 'error', 'File is not open');
+    }
+  }
+
+  function connectorServersList() {
+    return Array.isArray(state.connectors?.servers) ? state.connectors.servers : [];
+  }
+
+  function connectorPresetsList() {
+    return Array.isArray(state.connectors?.presets) ? state.connectors.presets : [];
+  }
+
+  function applyConnectorsPayload(payload) {
+    if (payload && typeof payload === 'object' && (Array.isArray(payload.servers) || Array.isArray(payload.presets))) {
+      state.connectors = payload;
+      state.connectorsError = payload.config_error || null;
+    }
+    renderConnectorsPanel();
+    return state.connectors;
+  }
+
+  async function loadConnectors({ reload = false, silent = false } = {}) {
+    const requestId = ++state.connectorRequest;
+    state.connectorsLoading = true;
+    renderConnectorsPanel();
+    try {
+      const raw = reload ? await API.reloadConnectors() : await API.getConnectors();
+      if (requestId === state.connectorRequest) applyConnectorsPayload(raw);
+      return state.connectors;
+    } catch (error) {
+      if (requestId === state.connectorRequest) state.connectorsError = errorMessage(error);
+      if (!silent) toast(errorMessage(error), 'error', "Connectors are unavailable");
+      return null;
+    } finally {
+      if (requestId === state.connectorRequest) state.connectorsLoading = false;
+      renderConnectorsPanel();
+    }
+  }
+
+  /* Official Arena account connectors (live catalog from arena.ai) */
+  let addConnectorModalRender = null;
+
+  function arenaConnectorsList() {
+    return Array.isArray(state.arenaConnectors) ? state.arenaConnectors : [];
+  }
+
+  function refreshConnectorSurfaces() {
+    renderConnectorsPanel();
+    if (els.app?.dataset.page === 'connectors') renderConnectorsPage();
+    if (addConnectorModalRender) {
+      try { addConnectorModalRender(); } catch { /* modal already gone */ }
+    }
+  }
+
+  function applyArenaConnectorsPayload(payload) {
+    if (payload && typeof payload === 'object' && Array.isArray(payload.connectors)) {
+      state.arenaConnectors = payload.connectors;
+      state.arenaConnectorsError = null;
+    }
+    refreshConnectorSurfaces();
+    return state.arenaConnectors;
+  }
+
+  async function loadArenaConnectors({ silent = false } = {}) {
+    const requestId = ++state.arenaConnectorRequest;
+    state.arenaConnectorsLoading = true;
+    renderConnectorsPanel();
+    try {
+      const raw = await API.getArenaConnectors();
+      if (requestId === state.arenaConnectorRequest) applyArenaConnectorsPayload(raw);
+      return state.arenaConnectors;
+    } catch (error) {
+      if (requestId === state.arenaConnectorRequest) state.arenaConnectorsError = errorMessage(error);
+      if (!silent && error?.status !== 401) toast(errorMessage(error), 'error', "Arena connectors are unavailable");
+      return null;
+    } finally {
+      if (requestId === state.arenaConnectorRequest) state.arenaConnectorsLoading = false;
+      refreshConnectorSurfaces();
+    }
+  }
+
+  function arenaConnectorStatusLabel(item) {
+    if (item?.auth_status === 'connected' || item?.connected) {
+      return state.arenaConnectorsOff.has(item.slug) ? "Connected to account · Off" : "Connected to account";
+    }
+    if (item?.auth_status === 'unusable') return "Unavailable";
+    return "Not connected";
+  }
+
+  function setArenaConnectorEnabled(item, enabled) {
+    if (!item?.slug) return;
+    if (enabled) state.arenaConnectorsOff.delete(item.slug);
+    else state.arenaConnectorsOff.add(item.slug);
+    API.saveSettings({ arena_connectors_off: [...state.arenaConnectorsOff] }).catch(() => {});
+    refreshConnectorSurfaces();
+    toast(enabled ? `${item.name} will be available to Arena Agent.` : `${item.name} is off: Arena Agent will not use it.`, 'success');
+  }
+
+  function stopArenaConnectorPoll() {
+    if (state.arenaConnectorPoll) state.arenaConnectorPoll.cancelled = true;
+    state.arenaConnectorPoll = null;
+  }
+
+  /* Connecting opens Merge's hosted sign-in page in the user's default
+     browser (the embedded Arena window blocks third-party cookies, which
+     breaks Merge's widget with "CSRF verification failed"). The server keeps
+     checking the connector status; this dialog closes by itself on success. */
+  async function pollArenaConnectorFlow(slug, name, token, dialog) {
+    const deadline = Date.now() + 10 * 60 * 1000;
+    while (!token.cancelled && Date.now() < deadline) {
+      await sleep(state.demo ? 600 : 2500);
+      if (token.cancelled) return;
+      let result = null;
+      try {
+        result = await API.pollArenaConnector(slug);
+      } catch {
+        continue;
+      }
+      if (token.cancelled) return;
+      if (Array.isArray(result?.connectors)) applyArenaConnectorsPayload(result);
+      if (result?.done) {
+        void loadArenaConnectors({ silent: true });
+        void loadStatus({ quiet: true });
+        if (result.connected) {
+          dialog.showSuccess();
+          toast(`Connector "${name}" is connected to the Arena account.`, 'success');
+          await sleep(1800);
+          dialog.close();
+        } else {
+          dialog.close();
+          toast("Timeout expired. Refresh the list to check the status.", 'warning', name);
+        }
+        return;
+      }
+    }
+    if (!token.cancelled) {
+      dialog.close();
+      toast("Connection is not yet complete. Check the status later with the refresh button.", 'warning', name);
+    }
+  }
+
+  function mountArenaConnectorDialog(name, { token, authUrl = '' } = {}) {
+    const status = el('p', { class: 'modal-copy', role: 'status', 'aria-live': 'polite',
+      text: "Waiting for you to finish in your browser…" });
+    const content = el('div', {},
+      el('p', { class: 'modal-copy', text: `The ${name} sign-in page was opened in your default browser. Finish connecting there.` }),
+      el('p', { class: 'modal-copy', text: "If the page shows an error or stays blank, turn off your ad blocker or Brave Shields for it (Brave: click the lion icon in the address bar and switch Shields off), then reload the page." }),
+      authUrl ? el('p', { class: 'modal-copy', text: "The browser could not be opened automatically. Copy this link into your browser:" }) : null,
+      authUrl ? el('input', { class: 'input', type: 'text', readonly: true, value: authUrl, 'aria-label': "Sign-in link" }) : null,
+      status
+    );
+    const modal = mountModal({
+      title: `Connect ${name}`,
+      subtitle: "Continue in your browser",
+      size: 'small',
+      content,
+      actions: [{ label: "Cancel", variant: 'quiet' }],
+      onClose: () => { token.cancelled = true; }
+    });
+    return {
+      close: modal.close,
+      showSuccess() {
+        content.replaceChildren(el('p', { class: 'modal-copy', role: 'status', text: "All done, connected successfully" }));
+        modal.footer.replaceChildren();
+      }
+    };
+  }
+
+  async function connectArenaConnectorFlow(connector) {
+    const slug = String(connector?.slug || '');
+    if (!slug || state.arenaConnectorBusy.has(slug)) return;
+    stopArenaConnectorPoll();
+    state.arenaConnectorBusy.add(slug);
+    refreshConnectorSurfaces();
+    try {
+      const result = await API.connectArenaConnector(slug);
+      if (result?.pending) {
+        const name = connector.name || slug;
+        const token = { slug, cancelled: false };
+        state.arenaConnectorPoll = token;
+        const dialog = mountArenaConnectorDialog(name, { token, authUrl: result.opened === false ? String(result.auth_url || '') : '' });
+        await pollArenaConnectorFlow(slug, name, token, dialog);
+      } else {
+        await loadArenaConnectors({ silent: true });
+      }
+    } catch (error) {
+      toast(errorMessage(error), 'error', connector.name || slug);
+    } finally {
+      state.arenaConnectorBusy.delete(slug);
+      refreshConnectorSurfaces();
+    }
+  }
+
+  function disconnectArenaConnectorFlow(connector) {
+    const slug = String(connector?.slug || '');
+    if (!slug) return;
+    mountModal({
+      title: "Disconnect the Arena connector?",
+      subtitle: connector.name || slug,
+      size: 'small',
+      content: el('p', { class: 'modal-copy', text: 'The connector will be disconnected from your arena.ai account and will no longer be available to Arena Agent. You can connect it again at any time.' }),
+      actions: [
+        { label: "Cancel", variant: 'quiet' },
+        {
+          label: "Disconnect", variant: 'danger',
+          onClick: async () => {
+            if (state.arenaConnectorBusy.has(slug)) return;
+            state.arenaConnectorBusy.add(slug);
+            refreshConnectorSurfaces();
+            try {
+              const payload = await API.disconnectArenaConnector(slug);
+              if (Array.isArray(payload?.connectors) && payload.connectors.length) applyArenaConnectorsPayload(payload);
+              else await loadArenaConnectors({ silent: true });
+              toast(`Connector "${connector.name || slug}" is disconnected from the Arena account.`, 'success');
+            } catch (error) {
+              toast(errorMessage(error), 'error', connector.name || slug);
+            } finally {
+              state.arenaConnectorBusy.delete(slug);
+              refreshConnectorSurfaces();
+            }
+          }
+        }
+      ]
+    });
+  }
+
+  function arenaConnectorRow(item) {
+    const busy = state.arenaConnectorBusy.has(item.slug);
+    const connected = Boolean(item.connected || item.auth_status === 'connected');
+    const enabled = connected && !state.arenaConnectorsOff.has(item.slug);
+    const unusable = item.auth_status === 'unusable';
+    const logo = connectorLogoNode(item);
+    const main = el('div', { class: 'arena-connector-main' },
+      el('div', { class: 'connector-main' },
+        el('span', { class: 'connector-status-dot', 'aria-hidden': 'true' }),
+        el('span', { class: 'connector-name', title: item.name, text: item.name }),
+        el('span', { class: 'connector-meta', text: busy ? "Connecting…" : arenaConnectorStatusLabel(item) })
+      ),
+      item.description ? el('p', { class: 'connector-desc', text: item.description }) : null
+    );
+    const actions = el('div', { class: 'connector-actions' });
+    if (connected) {
+      const toggle = el('input', {
+        type: 'checkbox', class: 'switch-input', checked: enabled, disabled: busy,
+        'aria-label': `Use ${item.name} in Agent Mode`
+      });
+      toggle.addEventListener('change', () => setArenaConnectorEnabled(item, toggle.checked));
+      actions.appendChild(el('label', { class: 'switch-row', title: 'Available to Arena Agent in Agent Mode' },
+        el('span', { class: 'switch-label', text: enabled ? 'On' : 'Off' }),
+        el('span', { class: 'switch' }, toggle, el('span', { class: 'switch-track', 'aria-hidden': 'true' }))
+      ));
+      actions.appendChild(el('button', {
+        class: 'button button-quiet', type: 'button', disabled: busy,
+        onclick: () => disconnectArenaConnectorFlow(item)
+      }, el('span', { text: busy ? "Turning off…" : "Disconnect" })));
+    } else {
+      actions.appendChild(el('button', {
+        class: 'button', type: 'button', disabled: busy || unusable,
+        onclick: () => void connectArenaConnectorFlow(item)
+      }, el('span', { text: busy ? "Connecting…" : (unusable ? "Unavailable" : "Connect") })));
+    }
+    return el('article', { class: `connector-card arena-connector-row${connected ? ' is-connected' : ''}${connected && !enabled ? ' is-off' : ''}` },
+      el('div', { class: 'arena-connector-head' }, logo, main),
+      actions
+    );
+  }
+
+  function renderArenaConnectorsInto(node) {
+    node.appendChild(el('div', { class: 'connector-group-title' },
+      el('span', { text: 'Arena connectors' }),
+      el('span', { class: 'connector-group-hint', text: 'Managed by Arena · Arena Agent only' })));
+    node.appendChild(el('div', { class: 'connector-group-note', text: "Agent Mode only — these work with Arena Agent. The switch picks which connected ones it may use." }));
+    if (state.arenaConnectorsLoading && !state.arenaConnectors) {
+      node.appendChild(el('div', { class: 'connector-empty' }, el('span', { class: 'mini-spinner' }), el('span', { text: " Loading account connectors…" })));
+      return;
+    }
+    if (!state.authenticated) {
+      node.appendChild(el('div', { class: 'connector-empty', text: "Log in to Arena to see the official connectors of your account. New Arena connectors will appear here automatically." }));
+      return;
+    }
+    if (!state.arenaConnectors && state.arenaConnectorsError) {
+      node.append(
+        el('div', { class: 'connector-empty', text: state.arenaConnectorsError }),
+        el('button', { class: 'button button-small button-quiet', type: 'button', onclick: () => void loadArenaConnectors() },
+          iconEl('refresh'), el('span', { text: "Retry" }))
+      );
+      return;
+    }
+    if (!state.arenaConnectors) {
+      node.append(
+        el('div', { class: 'connector-empty', text: "The list of official connectors is taken from your arena.ai account." }),
+        el('button', { class: 'button button-small button-quiet', type: 'button', onclick: () => void loadArenaConnectors() },
+          iconEl('refresh'), el('span', { text: "Load Arena list" }))
+      );
+      return;
+    }
+    const list = arenaConnectorsList();
+    if (!list.length) {
+      node.appendChild(el('div', { class: 'connector-empty', text: "Arena did not return a list of connectors for this account." }));
+      return;
+    }
+    list.forEach((item) => node.appendChild(arenaConnectorRow(item)));
+    node.appendChild(el('div', { class: 'connector-note', text: 'The list and statuses come from your arena.ai account: new connectors appear automatically. The Local Agent uses the MCP servers below instead.' }));
+  }
+
+  function connectorStatusLabel(server) {
+    if (!server?.enabled) return "Off";
+    if (server.status === 'connected' || server.running) return "Connected";
+    if (server.status === 'unsupported') return "HTTP not supported.";
+    if (server.status === 'error') return "Error";
+    return "Not connected";
+  }
+
+  function renderConnectorsPanel() {
+    const servers = connectorServersList();
+    const arenaList = arenaConnectorsList();
+    const connected = servers.filter((server) => server.running || server.status === 'connected').length
+      + arenaList.filter((item) => item.connected || item.auth_status === 'connected').length;
+    const total = servers.length + arenaList.length;
+    if (els.connectorsNavCount) {
+      els.connectorsNavCount.textContent = connected ? `${connected} on` : '—';
+      els.connectorsNavCount.title = total ? `Connected connectors: ${connected} from ${total} (Arena and local MCP)` : "Connectors not added";
+    }
+    const node = els.connectorList;
+    if (!node) return;
+    const scrollTop = node.scrollTop;
+    clear(node);
+    node.setAttribute('aria-busy', String(state.connectorsLoading || state.arenaConnectorsLoading));
+    if (!ownMode()) renderArenaConnectorsInto(node);
+    node.appendChild(el('div', { class: 'connector-group-title connector-group-row' },
+      el('span', { class: 'connector-group-name' },
+        el('span', { text: 'MCP servers' }),
+        el('span', { class: 'connector-group-hint', text: 'Run by you · Arena.ai & your own models' })),
+      el('span', { class: 'connector-group-actions' },
+        el('button', {
+          class: 'button button-small button-quiet', type: 'button', title: 'Edit mcp.json',
+          onclick: () => els.openMcpJsonButton?.click()
+        }, iconEl('braces'), el('span', { text: 'mcp.json' })),
+        el('button', {
+          class: 'button button-small', type: 'button',
+          onclick: () => openConnectorsPage()
+        }, iconEl('plus'), el('span', { text: 'Add' })))
+    ));
+    if (state.connectorsLoading && !state.connectors) {
+      node.appendChild(el('div', { class: 'connector-empty' }, el('span', { class: 'mini-spinner' }), el('span', { text: " Loading connectors…" })));
+      return;
+    }
+    if (!state.connectors && state.connectorsError) {
+      node.append(
+        el('div', { class: 'connector-empty', text: state.connectorsError }),
+        el('button', { class: 'button button-small button-quiet', type: 'button', onclick: () => void loadConnectors({ reload: true }) },
+          iconEl('refresh'), el('span', { text: "Retry" }))
+      );
+      return;
+    }
+    if (state.connectors?.config_error) {
+      node.appendChild(el('div', { class: 'connector-card is-error' },
+        el('div', { class: 'connector-name', text: "Error in mcp.json" }),
+        el('p', { class: 'connector-error', text: state.connectors.config_error }),
+        el('p', { class: 'connector-desc', text: "Fix the JSON and click the reread button below." })
+      ));
+    }
+    if (!servers.length) {
+      node.appendChild(el('div', { class: 'connector-empty', text: "Local MCP not added yet. Click \"Add\": there are ready servers, a special JSON, and a CLI command." }));
+      return;
+    }
+    const table = el('div', { class: 'mcp-table', role: 'list' });
+    servers.forEach((server) => table.appendChild(connectorRow(server)));
+    node.appendChild(table);
+    node.scrollTop = scrollTop;
+  }
+
+  // v1.7.0: Claude-style rows. One line per server: logo, name, type, status.
+  // Everything else (tools, command, actions) lives in the details sheet.
+  function connectorTypeLabel(server) {
+    return server.hosted ? 'Hosted' : server.transport === 'sse' ? 'SSE' : server.transport === 'http' ? 'HTTP' : 'Local';
+  }
+
+  function connectorRow(server) {
+    const name = String(server.name || server.id || '');
+    const busy = state.connectorBusy.has(name);
+    const isConnected = Boolean(server.running || server.status === 'connected');
+    const failed = server.status === 'error' || Boolean(server.error);
+    const tools = Array.isArray(server.tools) ? server.tools : [];
+    let status;
+    if (busy) {
+      status = el('span', { class: 'mcp-status' }, el('span', { class: 'mini-spinner' }));
+    } else if (!server.enabled) {
+      status = el('span', { class: 'mcp-status is-off', text: 'Off' });
+    } else if (isConnected) {
+      status = el('span', { class: 'mcp-status is-ok', title: `${tools.length} tools` }, iconEl('check'), el('span', { text: String(tools.length) }));
+    } else {
+      status = el('button', {
+        class: `mcp-status-action${failed ? ' is-error' : ''}`, type: 'button',
+        onclick: (event) => {
+          event.stopPropagation();
+          void runConnectorAction(name, () => API.connectConnector(name), `Connector ${name} connected.`);
+        }
+      }, el('span', { text: failed ? 'Retry' : 'Connect' }));
+    }
+    const row = el('div', {
+      class: `mcp-row${isConnected ? ' is-connected' : ''}${failed ? ' is-error' : ''}${server.enabled ? '' : ' is-disabled'}`,
+      role: 'listitem', tabindex: '0', title: failed && server.error ? String(server.error) : `Open ${name}`
+    },
+      connectorLogoNode(server) || el('span', { class: 'mcp-initial', text: (name[0] || '?').toUpperCase() }),
+      el('span', { class: 'mcp-name', text: server.title || name, title: name }),
+      el('span', { class: 'mcp-type', text: connectorTypeLabel(server) }),
+      status);
+    const open = () => openConnectorDetails(server);
+    row.addEventListener('click', open);
+    row.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); open(); } });
+    return row;
+  }
+
+  function openConnectorDetails(server) {
+    const name = String(server.name || server.id || '');
+    const isConnected = Boolean(server.running || server.status === 'connected');
+    const tools = Array.isArray(server.tools) ? server.tools : [];
+    const content = el('div', { class: 'mcp-details' },
+      el('div', { class: 'mcp-details-head' },
+        connectorLogoNode(server) || el('span', { class: 'mcp-initial', text: (name[0] || '?').toUpperCase() }),
+        el('div', {},
+          el('div', { class: 'mcp-details-name', text: server.title || name }),
+          el('div', { class: 'field-help', text: `${connectorTypeLabel(server)} · ${connectorStatusLabel(server)}${isConnected ? ` · ${tools.length} tools` : ''}` }))),
+      server.description ? el('p', { class: 'connector-desc', text: server.description }) : null,
+      server.command_display ? el('div', { class: 'connector-command', title: server.command_display, text: server.command_display }) : null,
+      server.error ? el('p', { class: 'connector-error', text: String(server.error) }) : null,
+      tools.length ? el('details', { class: 'byok-details' },
+        el('summary', { text: `Tools (${tools.length})` }),
+        el('ul', { class: 'mcp-tool-list' }, ...tools.slice(0, 300).map((tool) =>
+          el('li', {},
+            el('span', { class: 'mcp-tool-name mono', text: tool.name || '' }),
+            tool.description ? el('span', { class: 'mcp-tool-desc', text: String(tool.description).split('\n')[0].slice(0, 220) }) : null)))) : null,
+      el('p', { class: 'field-help', text: 'Local MCP servers work with your Arena.ai account (Direct, Battle, Side by Side, Merge, Local Agent) and with your own API keys (Workspace Sync on). Arena\'s cloud connectors are separate and only work with the Arena Agent.' }));
+    const act = (label, fn, message, variant = 'quiet') => ({
+      label, variant,
+      onClick: async () => { await runConnectorAction(name, fn, message); }
+    });
+    const actions = [
+      act(isConnected ? 'Check again' : 'Connect', () => API.connectConnector(name), `Connector ${name} connected.`, 'primary'),
+      ...(isConnected ? [act('Disconnect', () => API.disconnectConnector(name), `Connector ${name} stopped.`)] : []),
+      act(server.enabled ? 'Turn off' : 'Turn on', () => API.setConnectorEnabled(name, !server.enabled),
+        server.enabled ? `Connector ${name} off.` : `Connector ${name} on.`),
+      { label: 'Delete', variant: 'danger', onClick: () => confirmDeleteConnector(server) }
+    ];
+    mountModal({ title: server.title || name, subtitle: `MCP server · ${name}`, content, actions });
+  }
+
+  async function runConnectorAction(name, action, successMessage = '') {
+    if (!name || state.connectorBusy.has(name)) return null;
+    state.connectorBusy.add(name);
+    renderConnectorsPanel();
+    try {
+      const payload = await action();
+      if (payload && typeof payload === 'object' && (Array.isArray(payload.servers) || payload.server)) {
+        applyConnectorsPayload(payload);
+      } else {
+        await loadConnectors({ silent: true });
+      }
+      const server = payload?.server || connectorServersList().find((item) => String(item.name) === String(name));
+      if (server?.status === 'error') {
+        toast(server.error || "MCP server did not start. Check the command and installed dependencies.", 'warning', `Connector ${name}`);
+      } else if (server?.status === 'unsupported') {
+        toast("Remote HTTP/SSE MCP is not supported yet; a local STDIO server is needed.", 'warning', `Connector ${name}`);
+      } else if (successMessage) {
+        toast(successMessage, 'success');
+      }
+      return payload;
+    } catch (error) {
+      toast(errorMessage(error), 'error', `Connector ${name}`);
+      await loadConnectors({ silent: true });
+      return null;
+    } finally {
+      state.connectorBusy.delete(name);
+      renderConnectorsPanel();
+    }
+  }
+
+  function confirmDeleteConnector(server) {
+    const name = String(server?.name || server?.id || '');
+    if (!name) return;
+    mountModal({
+      title: "Delete the connector?",
+      subtitle: name,
+      size: 'small',
+      content: el('p', { class: 'modal-copy', text: "The entry will be deleted from ~/.arena-personal/mcp.json, and the running MCP process stopped. The installed software and its files will not be deleted." }),
+      actions: [
+        { label: "Cancel", variant: 'quiet' },
+        {
+          label: "Delete", variant: 'danger', icon: 'trash',
+          onClick: async () => { await runConnectorAction(name, () => API.deleteConnector(name), `Connector ${name} deleted.`); }
+        }
+      ]
+    });
+  }
+
+  async function openConnectorConfig({ silent = false } = {}) {
+    try {
+      const result = await API.openConnectorConfig();
+      const path = String(result?.path || state.connectors?.config_path || '~/.arena-personal/mcp.json');
+      if (!silent) toast(`File opened: ${path}. After saving, click reread list.`, 'success', 'MCP JSON');
+      return path;
+    } catch (error) {
+      toast(errorMessage(error), 'error', "MCP JSON is not open");
+      return null;
+    }
+  }
+
+  function parseEnvTextarea(value) {
+    const env = {};
+    String(value || '').split(/\r?\n/).forEach((line, index) => {
+      const clean = line.trim();
+      if (!clean || clean.startsWith('#')) return;
+      const eq = clean.indexOf('=');
+      if (eq <= 0) throw new ApiError(`env line ${index + 1}: required format NAME=value.`);
+      const key = clean.slice(0, eq).trim();
+      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) throw new ApiError(`env line ${index + 1}: incorrect variable name.`);
+      let item = clean.slice(eq + 1).trim();
+      if ((item.startsWith('"') && item.endsWith('"')) || (item.startsWith("'") && item.endsWith("'"))) item = item.slice(1, -1);
+      env[key] = item;
+    });
+    return env;
+  }
+
+  function openConnectorJsonOpenedModal(path) {
+    const content = el('div', {},
+      el('div', { class: 'note-box' }, iconEl('check'), el('span', { text: "The special MCP file is already open in the system editor." })),
+      el('p', { class: 'modal-copy', text: "Add servers to the mcpServers object, save the file, then come back here and click 'Reload'. Local STDIO servers with command, args, env, and cwd are supported." }),
+      el('div', { class: 'permission-detail-label', text: "File path" }),
+      el('pre', { class: 'permission-detail', text: path })
+    );
+    mountModal({
+      title: "MCP JSON is open",
+      subtitle: 'Arena Desktop · ~/.arena-personal/mcp.json',
+      size: 'medium',
+      content,
+      actions: [
+        { label: "Close", variant: 'quiet' },
+        {
+          label: "I saved it — reload", variant: 'primary', icon: 'refresh', autofocus: true,
+          onClick: async () => {
+            await loadConnectors({ reload: true });
+            setWorkspacePanelOpen(true, { focusConnectors: true, load: false });
+            toast("MCP configuration reloaded.", 'success');
+          }
+        }
+      ]
+    });
+  }
+
+  // v1.8.0: when nothing can install a tool without asking (no winget or
+  // Chocolatey), let the user pick how. Resolves to a method id or null.
+  const INSTALL_METHODS = {
+    winget: ['winget', 'Windows Package Manager. Installs in a visible window.'],
+    choco: ['Chocolatey', 'Asks for administrator rights, then installs.'],
+    powershell: ['PowerShell', 'Runs the official install script in a visible PowerShell window.'],
+    browser: ['Download page', 'Opens the official download page so you can install it yourself.']
+  };
+
+  function chooseInstallMethod(name, methods) {
+    return new Promise((resolve) => {
+      let picked = null;
+      const list = el('div', { class: 'install-methods' }, ...methods.filter((m) => INSTALL_METHODS[m]).map((m) => el('button', {
+        type: 'button', class: 'install-method',
+        onclick: () => { picked = m; state.activeModal?.close(); }
+      }, el('strong', { text: INSTALL_METHODS[m][0] }), el('span', { text: INSTALL_METHODS[m][1] }))));
+      mountModal({
+        title: `Install ${name}`, subtitle: 'How should Arena Desktop install it?', size: 'small',
+        content: list, actions: [{ label: 'Cancel', variant: 'quiet' }],
+        onClose: () => resolve(picked)
+      });
+    });
+  }
+
+  async function installWithChoice(name, install) {
+    let result = await install(undefined);
+    if (result?.choose) {
+      const method = await chooseInstallMethod(result.name || name, result.choose);
+      if (!method) return null;
+      result = await install(method);
+    }
+    if (result?.open_url) window.open(result.open_url, '_blank', 'noopener');
+    return result;
+  }
+
+  // v1.8.0: one Connectors sheet with two tabs that never mix.
+  //  - Arena connectors: Gmail, Drive, Supabase… managed by arena.ai, Arena Agent only.
+  //  - MCP servers: templates run on this PC for the Local Agent and your own-key models.
+  function connectorRuntimes() {
+    return state.connectors?.runtimes || {};
+  }
+
+  function presetMissing(preset) {
+    const runtimes = connectorRuntimes();
+    const needs = Array.isArray(preset.needs) ? preset.needs : [];
+    if (!Object.keys(runtimes).length) return Array.isArray(preset.missing) ? preset.missing : [];
+    return needs.filter((key) => !runtimes[key]?.found);
+  }
+
+  async function refreshConnectorRuntimes() {
+    try {
+      const payload = await API.getRuntimes();
+      if (payload?.runtimes) state.connectors = { ...(state.connectors || {}), runtimes: payload.runtimes };
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Check requirements');
+    }
+  }
+
+  async function installConnectorRuntime(key, after) {
+    const runtime = connectorRuntimes()[key] || { label: key };
+    try {
+      const result = await installWithChoice(runtime.label, (method) => API.installRuntime(key, method));
+      if (result?.open_url) toast(`The ${runtime.label} download page opened. Install it, then press "Check again".`, 'info', runtime.label);
+      else if (result?.method) toast(`An installer window for ${runtime.label} opened (${result.method}). When it finishes, press "Check again".`, 'success', runtime.label);
+    } catch (error) {
+      toast(errorMessage(error), 'warning', runtime.label);
+      const url = safeUrl(runtime.url || '');
+      if (url) window.open(url, '_blank', 'noopener');
+    }
+    if (after) after();
+  }
+
+  function runtimeChip(key, onChange) {
+    const runtime = connectorRuntimes()[key] || { label: key };
+    const ok = Boolean(runtime.found);
+    return el('span', { class: `mcp-runtime${ok ? ' is-ok' : ' is-missing'}`, title: ok ? runtime.found : `${runtime.label} is not installed` },
+      iconEl(ok ? 'check' : 'info'),
+      el('span', { text: runtime.label }),
+      ok ? null : el('button', {
+        class: 'mcp-runtime-install', type: 'button',
+        onclick: () => void installConnectorRuntime(key, onChange)
+      }, el('span', { text: runtime.installable ? 'Install' : 'Get it' })));
+  }
+
+  const MCP_AUTH_LABELS = { open: 'Hosted · no sign-in', oauth: 'Hosted · sign in', client: 'Hosted · your own app', key: 'Hosted · API key' };
+
+  function runtimeSetupCard(presets, rerender) {
+    const runtimes = connectorRuntimes();
+    const keys = Object.keys(runtimes);
+    if (!keys.length) return null;
+    const ready = presets.filter((p) => !presetMissing(p).length).length;
+    const rows = keys.map((key) => {
+      const runtime = runtimes[key];
+      const usedBy = presets.filter((p) => (p.needs || []).includes(key)).length;
+      const ok = Boolean(runtime.found);
+      return el('div', { class: `mcp-check-row${ok ? ' is-ok' : ''}` },
+        el('span', { class: 'mcp-check-dot', 'aria-hidden': 'true' }),
+        el('span', { class: 'mcp-check-text' },
+          el('span', { class: 'mcp-check-name', text: runtime.label }),
+          el('span', { class: 'mcp-check-meta', title: runtime.found || '', text: ok ? 'Installed' : `Needed by ${usedBy} template${usedBy === 1 ? '' : 's'}` })),
+        ok ? null : el('button', {
+          class: 'button button-small', type: 'button',
+          onclick: () => void installConnectorRuntime(key, rerender)
+        }, el('span', { text: runtime.installable ? 'Install' : 'Download' })));
+    });
+    return el('div', { class: 'mcp-check' },
+      el('div', { class: 'mcp-check-head' },
+        el('div', {},
+          el('strong', { text: 'Setup check' }),
+          el('span', { class: 'mcp-check-summary', text: `${ready} of ${presets.length} templates are ready on this PC` })),
+        el('button', {
+          class: 'button button-small button-quiet', type: 'button',
+          onclick: async () => { await refreshConnectorRuntimes(); rerender(); }
+        }, iconEl('refresh'), el('span', { text: 'Check again' }))),
+      el('div', { class: 'mcp-check-rows' }, ...rows));
+  }
+
+  function mcpHowItWorks() {
+    const step = (n, title, text) => el('li', {}, el('span', { class: 'mcp-how-num', text: n }),
+      el('span', {}, el('strong', { text: title }), el('span', { text })));
+    return el('details', { class: 'mcp-how' },
+      el('summary', { text: 'How MCP servers work' }),
+      el('ol', { class: 'mcp-how-steps' },
+        step('1', 'Pick a template', 'Each one is an MCP server: a small program or a hosted service that gives a model new tools, like "create a Blender object" or "search my Linear issues".'),
+        step('2', 'Arena Desktop starts or reaches it', 'Local ones run on this PC with Node.js, uv or Docker. Hosted ones live at the service: no sign-in, a browser sign-in, your own app ID, or an API key.'),
+        step('3', 'Your model uses the tools', 'In the Local Agent or with your own API key and Workspace Sync on, the model sees the tools and calls them. Anything that changes things still goes through your permission mode.')),
+      el('p', { class: 'field-help', text: 'Arena connectors (the other tab) are different: arena.ai runs them in its cloud for the Arena Agent only.' }));
+  }
+
+  function presetTile(preset, onOpen) {
+    const installed = Boolean(preset.installed || connectorServersList().some((server) => server.preset_id === preset.id && preset.id !== 'remote_custom'));
+    const missing = presetMissing(preset);
+    const remote = preset.kind === 'remote';
+    const badges = el('div', { class: 'mcp-tile-badges' },
+      el('span', { class: `mcp-badge${remote ? ' is-remote' : ''}`, text: remote ? (MCP_AUTH_LABELS[preset.auth] || 'Hosted') : preset.kind === 'url' ? 'Local server' : 'Runs on this PC' }),
+      preset.detectable && preset.found ? el('span', { class: 'mcp-badge is-ok', text: 'Found on PC' }) : null,
+      missing.length ? el('span', { class: 'mcp-badge is-warn', text: `Needs ${missing.map((k) => connectorRuntimes()[k]?.label || k).join(', ')}` }) : null);
+    const tile = el('button', {
+      type: 'button', class: `mcp-tile${installed ? ' is-added' : ''}`,
+      title: installed ? `${preset.name} is already added` : `Set up ${preset.name}`,
+      onclick: () => { if (!installed) onOpen(preset); }
+    },
+      el('span', { class: 'mcp-tile-head' },
+        connectorLogoNode(preset),
+        el('span', { class: 'mcp-tile-title' },
+          el('span', { class: 'mcp-tile-name', text: preset.name }),
+          el('span', { class: 'mcp-tile-vendor', text: preset.vendor || '' })),
+        el('span', { class: `mcp-tile-action${installed ? ' is-added' : ''}`, text: installed ? 'Added' : 'Set up' })),
+      el('span', { class: 'mcp-tile-desc', text: preset.description || '' }),
+      badges);
+    return tile;
+  }
+
+  function openAddConnectorModal(section = 'all') {
+    const arenaAllowed = !ownMode();
+    let tab = (section === 'local' || !arenaAllowed) ? 'mcp' : 'arena';
+    let query = '';
+    let category = 'All';
+    let kind = 'all';
+    const wrap = el('div', { class: 'connectors-sheet' });
+    const render = () => {
+      clear(wrap);
+      if (arenaAllowed) {
+        const tabs = el('div', { class: 'connectors-tabs', role: 'tablist' },
+          ...[['arena', 'Arena connectors'], ['mcp', 'MCP servers']].map(([id, label]) => el('button', {
+            type: 'button', role: 'tab', class: `connectors-tab${tab === id ? ' is-active' : ''}`,
+            'aria-selected': String(tab === id),
+            onclick: () => { tab = id; render(); }
+          }, el('span', { text: label }))));
+        wrap.appendChild(tabs);
+      }
+      if (tab === 'arena') renderArenaTab(); else renderMcpTab();
+    };
+
+    const renderArenaTab = () => {
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Official Arena connectors' }));
+      wrap.appendChild(el('p', { class: 'field-help', text: 'Managed by arena.ai. They run in Arena\'s cloud with your account and work with the Arena Agent in Agent Mode. New ones appear here automatically.' }));
+      const arenaBox = el('div', { class: 'arena-connector-list connectors-grid' });
+      if (!state.authenticated) {
+        arenaBox.appendChild(el('div', { class: 'connector-empty', text: "Log in to Arena to connect official connectors to your account directly from the app." }));
+      } else if (state.arenaConnectorsLoading && !state.arenaConnectors) {
+        arenaBox.appendChild(el('div', { class: 'connector-empty' }, el('span', { class: 'mini-spinner' }), el('span', { text: " Loading Arena catalog…" })));
+      } else if (!state.arenaConnectors && state.arenaConnectorsError) {
+        arenaBox.append(
+          el('div', { class: 'connector-empty', text: state.arenaConnectorsError }),
+          el('button', { class: 'button button-small button-quiet', type: 'button', onclick: () => void loadArenaConnectors().then(render) },
+            iconEl('refresh'), el('span', { text: "Retry" })));
+      } else if (!arenaConnectorsList().length) {
+        arenaBox.appendChild(el('div', { class: 'connector-empty', text: "Arena did not return a list of connectors for this account." }));
+      } else {
+        arenaConnectorsList().forEach((item) => arenaBox.appendChild(arenaConnectorRow(item)));
+      }
+      wrap.appendChild(arenaBox);
+      wrap.appendChild(el('div', { class: 'note-box' }, iconEl('plug'), el('span', {
+        text: 'Using your own API key or the Local Agent? Those use MCP servers instead: open the "MCP servers" tab.'
+      })));
+    };
+
+    const renderMcpTab = () => {
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Ready local MCP servers' }));
+      wrap.appendChild(el('p', { class: 'field-help', text: 'Templates for your Arena.ai account, Local Agent and your own-key models. Pick one: Arena Desktop checks what it needs, asks for any settings, then connects. Hosted ones open your browser to sign in.' }));
+      const allPresets = connectorPresetsList();
+      wrap.appendChild(mcpHowItWorks());
+      const check = runtimeSetupCard(allPresets, () => void refreshConnectorRuntimes().then(render));
+      if (check) wrap.appendChild(check);
+      // Programs found on this PC that have an MCP template: one click to set up.
+      const found = allPresets.filter((p) => p.found && !p.installed);
+      if (found.length) {
+        wrap.appendChild(el('div', { class: 'mcp-found' },
+          el('span', { class: 'mcp-found-label', text: 'Found on this PC' }),
+          ...found.map((p) => el('button', {
+            type: 'button', class: 'mcp-found-item', title: p.found,
+            onclick: () => openPresetConnectorModal(p)
+          }, connectorLogoNode(p), el('span', { text: p.name }), el('span', { class: 'mcp-found-go', text: 'Set up' })))));
+      }
+      const categories = ['All', ...new Set(allPresets.map((p) => p.category || 'Developer'))];
+      const search = el('input', {
+        class: 'input mcp-search', type: 'search', 'aria-label': 'Search MCP servers',
+        placeholder: `Search ${allPresets.length} MCP servers: Blender, Godot, Slack, Canva, Linear…`
+      });
+      search.value = query;
+      search.addEventListener('input', () => {
+        query = search.value;
+        render();
+        const again = wrap.querySelector('.mcp-search');
+        again?.focus();
+        again?.setSelectionRange(query.length, query.length);
+      });
+      const kinds = el('div', { class: 'mcp-kinds', role: 'group', 'aria-label': 'Where it runs' },
+        ...[['all', 'All'], ['local', 'On this PC'], ['remote', 'Hosted']].map(([id, label]) => el('button', {
+          type: 'button', class: `mcp-chip${kind === id ? ' is-active' : ''}`, 'aria-pressed': String(kind === id),
+          onclick: () => { kind = id; render(); }
+        }, el('span', { text: label }))));
+      const chips = el('div', { class: 'mcp-chips' }, ...categories.map((c) => el('button', {
+        type: 'button', class: `mcp-chip${c === category ? ' is-active' : ''}`, 'aria-pressed': String(c === category),
+        onclick: () => { category = c; render(); }
+      }, el('span', { text: c }))));
+      wrap.append(el('div', { class: 'mcp-filter-row' }, search, kinds), chips);
+      const q = query.trim().toLowerCase();
+      const presets = allPresets
+        .filter((p) => (category === 'All' || (p.category || 'Developer') === category)
+          && (kind === 'all' || (kind === 'remote' ? p.kind === 'remote' : p.kind !== 'remote'))
+          && (!q || `${p.name} ${p.vendor} ${p.description} ${p.category}`.toLowerCase().includes(q)))
+        // Found on this PC, then ready to run, then the rest.
+        .sort((a, b) => (Number(Boolean(b.found)) - Number(Boolean(a.found)))
+          || (presetMissing(a).length - presetMissing(b).length));
+      const grid = el('div', { class: 'mcp-tile-grid' });
+      if (!allPresets.length) {
+        grid.appendChild(el('div', { class: 'connector-empty', text: state.connectorsLoading ? "Loading MCP list…" : (state.connectorsError || "MCP preset list not available.") }));
+      } else if (!presets.length) {
+        grid.appendChild(el('div', { class: 'connector-empty', text: 'No template matches. Add any server with "Command or URL" below.' }));
+      }
+      presets.forEach((preset) => grid.appendChild(presetTile(preset, openPresetConnectorModal)));
+      wrap.appendChild(grid);
+
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: "Add your own" }));
+      wrap.appendChild(el('div', { class: 'connector-method-cards' },
+        el('button', {
+          class: 'connector-method-card', type: 'button',
+          onclick: () => openCliConnectorModal()
+        }, iconEl('terminal'), el('span', {},
+          el('strong', { text: "Command or URL" }),
+          el('span', { text: "npx -y @modelcontextprotocol/server-filesystem C:\\Projects, uvx mcp-server-fetch, or http://127.0.0.1:3000/mcp." }))),
+        el('button', {
+          class: 'connector-method-card', type: 'button',
+          onclick: () => { const custom = allPresets.find((p) => p.id === 'remote_custom'); if (custom) openPresetConnectorModal(custom); else openCliConnectorModal(); }
+        }, iconEl('plug'), el('span', {},
+          el('strong', { text: "Hosted MCP with sign-in" }),
+          el('span', { text: "Paste any https://…/mcp URL. Your browser opens to sign in on first connect." }))),
+        el('button', {
+          class: 'connector-method-card', type: 'button',
+          onclick: async () => {
+            const path = await openConnectorConfig({ silent: true });
+            if (path) openConnectorJsonOpenedModal(path);
+          }
+        }, iconEl('braces'), el('span', {},
+          el('strong', { text: "Special JSON file" }),
+          el('span', { text: "~/.arena-personal/mcp.json opens in your editor. Add mcpServers and save." })))));
+      wrap.appendChild(el('div', { class: 'setting-actions' },
+        state.connectors?.config_path ? el('span', { class: 'field-help', text: `Configuration file: ${state.connectors.config_path}` }) : null,
+        el('button', {
+          class: 'button button-small button-quiet', type: 'button',
+          onclick: async () => { await loadConnectors({ reload: true }); render(); toast("MCP configuration reloaded.", 'success'); }
+        }, iconEl('refresh'), el('span', { text: "Reload mcp.json" }))));
+    };
+
+    addConnectorModalRender = render;
+    render();
+    mountModal({
+      title: arenaAllowed ? 'Connectors' : 'Add MCP server',
+      subtitle: arenaAllowed ? 'Arena connectors and the MCP servers you run' : 'Templates, a command or URL, or mcp.json',
+      size: 'large',
+      content: wrap,
+      actions: [{ label: 'Close', variant: 'primary', autofocus: true }]
+    });
+    if (!state.connectors) void loadConnectors({ silent: true }).then(render);
+    if (arenaAllowed && state.authenticated && !state.arenaConnectors) void loadArenaConnectors({ silent: true }).then(render);
+  }
+
+  function connectorFieldInput(field) {
+    const type = String(field?.type || 'text');
+    if (type === 'checkbox') {
+      return el('input', { type: 'checkbox', checked: field.default !== false });
+    }
+    return el('input', {
+      class: `input${type === 'password' || field.key === 'path' ? ' mono' : ''}`,
+      type: type === 'password' ? 'password' : 'text',
+      value: field.default ?? '',
+      autocomplete: type === 'password' ? 'new-password' : 'off',
+      spellcheck: 'false'
+    });
+  }
+
+  // v1.8.0: setup sheet. 1 what it needs (checked live, one-click install),
+  // 2 settings, 3 how it signs in. Same Add flow and API as before.
+  function openPresetConnectorModal(preset) {
+    const Fields = Array.isArray(preset.Fields) ? preset.Fields : (Array.isArray(preset.fields) ? preset.fields : []);
+    const remote = preset.kind === 'remote';
+    const refs = {};
+    const needsBox = el('div', { class: 'mcp-setup-needs' });
+    let scanState = preset.detectable ? { active: true, pct: 15, text: `Scanning this computer for ${preset.name}…` } : null;
+    let setupPhase = 'idle';
+    let setupInfo = null;
+    const renderNeeds = () => {
+      clear(needsBox);
+      const needs = Array.isArray(preset.needs) ? preset.needs : [];
+      const missing = presetMissing(preset);
+      if (scanState?.active) {
+        const fill = el('div', { class: 'mcp-scan-fill', style: { width: `${scanState.pct}%` } });
+        needsBox.appendChild(el('div', { class: 'mcp-scan' },
+          el('div', { class: 'mcp-scan-head' },
+            el('span', { text: scanState.text }),
+            el('span', { text: `${scanState.pct}%` })),
+          el('div', { class: 'mcp-scan-bar', role: 'progressbar', 'aria-valuenow': String(scanState.pct), 'aria-valuemin': '0', 'aria-valuemax': '100' }, fill)));
+      }
+      if (!needs.length && !preset.detectable) {
+        needsBox.appendChild(el('p', { class: 'field-help', text: preset.requirements ? `Needs: ${preset.requirements}` : 'Nothing to install.' }));
+      }
+      needs.forEach((key) => needsBox.appendChild(runtimeChip(key, () => void refreshConnectorRuntimes().then(renderNeeds))));
+      if (preset.detectable && !scanState?.active) {
+        needsBox.appendChild(el('span', { class: `mcp-runtime${preset.found ? ' is-ok' : ' is-missing'}`, title: preset.found || '' },
+          iconEl(preset.found ? 'check' : 'info'),
+          el('span', { text: preset.found ? `${preset.name} found` : `${preset.name} not found in the usual folders` })));
+        if (preset.found) {
+          needsBox.appendChild(el('p', { class: 'field-help mono', text: preset.found }));
+        }
+      }
+      if (preset.requirements) needsBox.appendChild(el('p', { class: 'field-help', text: `Full requirements: ${preset.requirements}` }));
+      if (missing.length || (preset.detectable && !scanState?.active)) {
+        needsBox.appendChild(el('button', {
+          class: 'button button-small button-quiet', type: 'button',
+          onclick: () => { if (preset.detectable) void runAppScan(); else void refreshConnectorRuntimes().then(renderNeeds); }
+        }, iconEl('refresh'), el('span', { text: preset.detectable ? 'Scan again' : 'Check again' })));
+      }
+      const collectValues = () => {
+        const out = {};
+        for (const [key, ref] of Object.entries(refs)) {
+          out[key] = ref.field.type === 'checkbox' ? Boolean(ref.input.checked) : String(ref.input.value || '').trim();
+        }
+        return out;
+      };
+      const renderSteps = (info) => {
+        const list = Array.isArray(info?.steps) ? info.steps : [];
+        if (!list.length) return [];
+        return [el('ul', { class: 'field-help', style: { margin: '6px 0 4px', paddingLeft: '16px' } },
+          ...list.map((s) => el('li', { text: `${s.ok ? '\u2713' : '\u2022'} ${s.label}${s.detail ? ` — ${s.detail}` : ''}` })))];
+      };
+      if (preset.has_setup) {
+        const btnLabel = preset.setup_label || 'Auto-setup & test';
+        if (setupPhase === 'idle') {
+          needsBox.appendChild(el('button', {
+            class: 'button button-small', type: 'button',
+            onclick: () => { setupPhase = 'confirm'; setupInfo = null; renderNeeds(); }
+          }, iconEl('download'), el('span', { text: btnLabel })));
+        } else if (setupPhase === 'confirm') {
+          needsBox.appendChild(el('div', { class: 'note-box' },
+            iconEl('info'),
+            el('div', {},
+              el('p', { text: `Run automatic setup and verification for ${preset.name} on this computer?` }),
+              el('div', { class: 'setting-actions' },
+                el('button', {
+                  class: 'button button-small', type: 'button',
+                  onclick: async () => {
+                    setupPhase = 'running';
+                    renderNeeds();
+                    try {
+                      const res = await API.setupConnectorApp(preset.id, collectValues());
+                      if (res?.runtimes && state.connectors) state.connectors.runtimes = res.runtimes;
+                      setupInfo = res;
+                      setupPhase = res?.ok ? 'done' : 'error';
+                    } catch (err) {
+                      setupInfo = { error: err?.message || String(err) };
+                      setupPhase = 'error';
+                    }
+                    renderNeeds();
+                  }
+                }, el('span', { text: 'Yes, set up & test' })),
+                el('button', {
+                  class: 'button button-small button-quiet', type: 'button',
+                  onclick: () => { setupPhase = 'idle'; renderNeeds(); }
+                }, el('span', { text: 'Cancel' }))))));
+        } else if (setupPhase === 'running') {
+          needsBox.appendChild(el('p', { class: 'field-help', text: `Setting up and testing ${preset.name}…` }));
+        } else if (setupPhase === 'done' && setupInfo) {
+          needsBox.appendChild(el('div', { class: 'note-box' },
+            iconEl('check'),
+            el('div', {},
+              el('p', { text: setupInfo.detail || `${preset.name} setup completed.` }),
+              ...renderSteps(setupInfo),
+              ...(setupInfo.usage ? [el('p', { class: 'field-help', text: setupInfo.usage })] : []))));
+        } else if (setupPhase === 'error' && setupInfo) {
+          needsBox.appendChild(el('div', { class: 'note-box is-warning' },
+            iconEl('shield-alert'),
+            el('div', {},
+              el('p', { text: setupInfo.error || 'Setup did not complete.' }),
+              ...renderSteps(setupInfo),
+              ...(setupInfo.usage ? [el('p', { class: 'field-help', text: setupInfo.usage })] : []),
+              el('div', { class: 'setting-actions' },
+                ...(setupInfo.repair_node ? [el('button', {
+                  class: 'button button-small', type: 'button',
+                  onclick: async () => {
+                    try {
+                      await API.request('/api/components/install', { method: 'POST', body: { id: 'node', repair: true } });
+                      toast('The Node.js installer opened. When it finishes, click Try again.', 'info', 'Repairing Node.js');
+                    } catch (err) {
+                      toast(err?.message || 'Could not start Node.js repair.', 'error', 'Repair failed');
+                    }
+                  }
+                }, el('span', { text: 'Repair Node.js' }))] : []),
+                el('button', {
+                  class: 'button button-small button-quiet', type: 'button',
+                  onclick: () => { setupPhase = 'confirm'; renderNeeds(); }
+                }, el('span', { text: 'Try again' }))))));
+        }
+      }
+      hydrateIcons(needsBox);
+    };
+    const runAppScan = async () => {
+      scanState = { active: true, pct: 25, text: `Scanning this computer for ${preset.name}…` };
+      renderNeeds();
+      const bump = window.setInterval(() => {
+        if (!scanState?.active || scanState.pct >= 85) return;
+        scanState.pct = Math.min(85, scanState.pct + 20);
+        renderNeeds();
+      }, 90);
+      try {
+        const res = await API.detectConnectorApp(preset.id);
+        if (res && typeof res.found === 'string') preset.found = res.found;
+        if (res?.runtimes && state.connectors) state.connectors.runtimes = res.runtimes;
+        scanState = { active: true, pct: 100, text: preset.found ? `Found ${preset.name}` : `Scan finished` };
+        renderNeeds();
+      } catch {
+        await refreshConnectorRuntimes();
+      } finally {
+        window.clearInterval(bump);
+        window.setTimeout(() => { scanState = null; renderNeeds(); }, 180);
+      }
+    };
+    renderNeeds();
+    if (preset.detectable) void runAppScan();
+    const step = (n, title, ...body) => el('section', { class: 'mcp-setup-step' },
+      el('div', { class: 'mcp-setup-step-head' }, el('span', { class: 'mcp-setup-num', text: String(n) }), el('strong', { text: title })),
+      ...body);
+    const settings = el('div', { class: 'mcp-setup-fields' });
+    Fields.forEach((field) => {
+      const input = connectorFieldInput(field);
+      refs[field.key] = { field, input };
+      const id = `connector-field-${preset.id}-${field.key}`;
+      input.id = id;
+      if (field.type === 'checkbox') {
+        settings.appendChild(el('label', { class: 'field-label', for: id }, input, el('span', { text: ` ${field.label || field.key}` })));
+      } else {
+        settings.append(
+          el('label', { class: 'field-label', for: id, text: field.label || field.key }),
+          input,
+          ...(field.help ? [el('p', { class: 'field-help', text: field.help })] : []));
+      }
+    });
+    if (!Fields.length) settings.appendChild(el('p', { class: 'field-help', text: 'No settings needed.' }));
+    if (preset.id === 'github') {
+      settings.appendChild(el('div', { class: 'note-box is-warning' }, iconEl('lock'), el('span', {
+        text: "If you insert the token here, it will be saved locally in ~/.arena-personal/mcp.json in plain text. It is safer to leave the field blank and set the system variable GITHUB_PERSONAL_ACCESS_TOKEN."
+      })));
+    }
+    const docs = safeUrl(preset.docs || '');
+    const SIGN_IN = {
+      open: `${preset.name} needs no sign-in: Arena Desktop connects to it directly.`,
+      key: `Paste an API key from ${preset.name} above. It is stored on this PC in mcp.json and sent only to ${preset.name}.`,
+      client: `${preset.name} only accepts apps it knows. Create an OAuth app in its developer console, add the redirect URI http://localhost:3334/oauth/callback, and paste the client ID above. Your browser then opens to sign in.`,
+      oauth: `Your browser opens to sign in to ${preset.name}. Sign in and approve, then come back here. If it times out, press Connect once more. The sign-in is kept in ~/.mcp-auth.`
+    };
+    const signIn = remote
+      ? el('p', { class: 'field-help', text: SIGN_IN[preset.auth] || SIGN_IN.oauth })
+      : el('p', { class: 'field-help', text: preset.detectable ? `Start ${preset.name} and its MCP add-on first, then connect.` : 'Runs on this PC under your user account. Changes still go through your permission mode.' });
+    const connectNow = el('input', { type: 'checkbox', checked: true, id: `connector-connect-${preset.id}` });
+    const wrap = el('div', { class: 'mcp-setup' },
+      el('div', { class: 'mcp-setup-head' }, connectorLogoNode(preset),
+        el('div', {}, el('p', { class: 'modal-copy', text: preset.description || '' }),
+          docs ? el('a', { href: docs, target: '_blank', rel: 'noopener noreferrer', text: 'Documentation' }) : null)),
+      step(1, 'What it needs', needsBox),
+      step(2, 'Settings', settings),
+      step(3, remote && preset.auth !== 'open' ? 'Sign in' : 'Connect', signIn,
+        el('label', { class: 'field-label', for: connectNow.id }, connectNow, el('span', { text: " Connect and check immediately" }))));
+    mountModal({
+      title: preset.name,
+      subtitle: `${remote ? 'Hosted MCP' : 'MCP server'}${preset.vendor ? ` · ${preset.vendor}` : ''}`,
+      size: 'medium',
+      content: wrap,
+      actions: [
+        { label: "Cancel", variant: 'quiet' },
+        {
+          label: "Add", variant: 'primary', icon: 'plug', autofocus: !Fields.length,
+          onClick: async () => {
+            const values = {};
+            for (const [key, ref] of Object.entries(refs)) {
+              const value = ref.field.type === 'checkbox' ? Boolean(ref.input.checked) : String(ref.input.value || '').trim();
+              if (ref.field.required && !value) throw new ApiError(`Fill in the field "${ref.field.label || key}".`);
+              values[key] = value;
+            }
+            const missing = presetMissing(preset);
+            if (missing.length && connectNow.checked) {
+              toast(`Install ${missing.map((k) => connectorRuntimes()[k]?.label || k).join(', ')} first; the server was added but not started.`, 'warning', preset.name);
+            }
+            // Browser sign-in can take minutes: add now, close this sheet, connect in the background.
+            const signIn = connectNow.checked && !missing.length && remote && ['oauth', 'client'].includes(preset.auth);
+            const payload = await API.installConnectorPreset(preset.id, values, Boolean(connectNow.checked) && !missing.length && !signIn);
+            applyConnectorsPayload(payload);
+            setWorkspacePanelOpen(true, { focusConnectors: true, load: false });
+            if (signIn) {
+              const name = String(payload?.name || preset.id);
+              toast(`Your browser is opening to sign in to ${preset.name}. Approve there; this row turns green when it is connected.`, 'info', preset.name);
+              void runConnectorAction(name, () => API.connectConnector(name), `${preset.name} connected.`);
+              return;
+            }
+            const server = payload?.server;
+            if (missing.length) return;
+            if (connectNow.checked && server?.status === 'error') toast(server.error || "Server added, but did not start.", 'warning', preset.name);
+            else if (connectNow.checked) toast(`Connector ${preset.name} connected.`, 'success');
+            else toast(`Connector ${preset.name} added. Click 'Connect' when you are ready.`, 'success');
+          }
+        }
+      ]
+    });
+  }
+
+  function openCliConnectorModal() {
+    const nameInput = el('input', { class: 'input mono', type: 'text', placeholder: 'my-server', autocomplete: 'off', spellcheck: 'false' });
+    const commandInput = el('textarea', { class: 'input mono', rows: '3', placeholder: 'npx -y @modelcontextprotocol/server-filesystem C:\\Projects\n…or the URL of an HTTP MCP server, e.g. http://127.0.0.1:3000/mcp', spellcheck: 'false' });
+    const cwdInput = el('input', { class: 'input mono', type: 'text', placeholder: "Optional — default Workspace", autocomplete: 'off', spellcheck: 'false' });
+    const envInput = el('textarea', { class: 'input mono', rows: '4', placeholder: 'API_KEY=${MY_API_KEY}\nDEBUG=0', spellcheck: 'false' });
+    const descInput = el('input', { class: 'input', type: 'text', placeholder: "What this server does (optional)", autocomplete: 'off' });
+    const connectNow = el('input', { type: 'checkbox', checked: true });
+    const wrap = el('div', {},
+      el('div', { class: 'note-box is-warning' }, iconEl('shield-alert'), el('span', {
+        text: "This command will run locally when connected and when using the Agent. Add only MCP servers you trust."
+      })),
+      el('label', { class: 'field-label', text: "Name" }), nameInput,
+      el('p', { class: 'field-help', text: "Latin letters, numbers, period, hyphen, and underscore." }),
+      el('label', { class: 'field-label', text: "MCP STDIO CLI command" }), commandInput,
+      el('p', { class: 'field-help', text: "The command must communicate via MCP through stdin/stdout. Remote URL is not suitable here." }),
+      el('label', { class: 'field-label', text: "Working folder (optional)" }), cwdInput,
+      el('label', { class: 'field-label', text: "Environment variables (one per line)" }), envInput,
+      el('p', { class: 'field-help', text: "For secrets, links of the form ${VARIABLE_NAME} are preferable: the value will be taken from the system environment and will not appear in mcp.json." }),
+      el('label', { class: 'field-label', text: "Description" }), descInput,
+      el('label', { class: 'field-label' }, connectNow, el('span', { text: " Connect and check immediately" }))
+    );
+    mountModal({
+      title: "Add MCP via CLI",
+      subtitle: "A local command (STDIO) or an HTTP MCP URL, saved in ~/.arena-personal/mcp.json. For a URL, environment lines are sent as HTTP headers.",
+      size: 'large',
+      content: wrap,
+      actions: [
+        { label: "Cancel", variant: 'quiet' },
+        {
+          label: "Add", variant: 'primary', icon: 'plug',
+          onClick: async () => {
+            const name = nameInput.value.trim();
+            const command = commandInput.value.trim();
+            if (!name) throw new ApiError("Enter the connector name.");
+            if (!command) throw new ApiError("Enter the CLI command.");
+            const payload = await API.addConnectorCli({
+              name,
+              command,
+              cwd: cwdInput.value.trim(),
+              env: parseEnvTextarea(envInput.value),
+              description: descInput.value.trim(),
+              connect: Boolean(connectNow.checked)
+            });
+            applyConnectorsPayload(payload);
+            setWorkspacePanelOpen(true, { focusConnectors: true, load: false });
+            const server = payload?.server;
+            if (connectNow.checked && server?.status === 'error') toast(server.error || "Server added, but did not start.", 'warning', name);
+            else if (connectNow.checked) toast(`Connector ${name} connected.`, 'success');
+            else toast(`Connector ${name} added.`, 'success');
+          }
+        }
+      ]
+    });
+    window.setTimeout(() => nameInput.focus(), 30);
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Elements and event wiring                                             */
+  // ═══ 14-boot.js ═══
+  /* ---------------------------------------------------------------------- */
+  function cacheElements() {
+    els.app = $('#app');
+    els.sidebar = $('#sidebar');
+    els.collapseSidebar = $('#collapseSidebar');
+    els.railLeft = $('#railLeft');
+    els.railRight = $('#railRight');
+    els.agentPanel = $('#agentPanel');
+    els.agentPanelClose = $('#agentPanelClose');
+    els.agentIntegrationButton = $('#agentIntegrationButton');
+    els.newChatBtn = $('#newChatBtn');
+    els.modelsNavBtn = $('#modelsNavBtn');
+    els.modelsNavCount = $('#modelsNavCount');
+    els.searchNavBtn = $('#searchNavBtn');
+    els.workspacePanelNavBtn = $('#workspacePanelNavBtn');
+    els.connectorsNavBtn = $('#connectorsNavBtn');
+    els.connectorsNavCount = $('#connectorsNavCount');
+    els.recentsToggle = $('#recentsToggle');
+    els.recentsBody = $('#recentsBody');
+    els.chatCount = $('#chatCount');
+    els.refreshChats = $('#refreshChats');
+    els.chatSearchWrap = $('#chatSearchWrap');
+    els.chatSearch = $('#chatSearch');
+    els.clearChatSearch = $('#clearChatSearch');
+    els.chatList = $('#chatList');
+    els.accountButton = $('#accountButton');
+    els.accountAvatar = $('#accountAvatar');
+    els.accountName = $('#accountName');
+    els.accountState = $('#accountState');
+    els.accountDot = $('#accountDot');
+    els.sidebarScrim = $('#sidebarScrim');
+    els.mobileMenuBtn = $('#mobileMenuBtn');
+    els.topbarTitle = $('#topbarTitle');
+    els.crumbTitle = $('.crumb-title');
+    els.demoChip = $('#demoChip');
+    els.workspacePanelTopButton = $('#workspacePanelTopButton');
+    els.engineTopButton = $('#engineTopButton');
+    els.connectionBanner = $('#connectionBanner');
+    els.bannerTitle = $('#bannerTitle');
+    els.bannerText = $('#bannerText');
+    els.bannerRetry = $('#bannerRetry');
+    els.bannerDemo = $('#bannerDemo');
+    els.demoBanner = $('#demoBanner');
+    els.demoExitBtn = $('#demoExitBtn');
+    els.footerConnectionDot = $('#footerConnectionDot');
+    els.footerConnectionText = $('#footerConnectionText');
+    els.content = $('#content');
+    els.welcomeView = $('#welcomeView');
+    els.chatView = $('#chatView');
+    els.chatEyebrow = $('#chatEyebrow');
+    els.chatTitle = $('#chatTitle');
+    els.chatMeta = $('#chatMeta');
+    els.chatSettingsButton = $('#chatSettingsButton');
+    els.challengeSlot = $('#challengeSlot');
+    els.messageList = $('#messageList');
+    els.composerForm = $('#composerForm');
+    els.composerCard = $('.composer-card');
+    els.usageBarWrap = $('#usageBarWrap');
+    els.usageBarFill = $('#usageBarFill');
+    els.usageBarLabel = $('#usageBarLabel');
+    els.composerShell = $('.composer-shell');
+    els.welcomeComposerSlot = $('#welcomeComposerSlot');
+    els.mainArea = $('.main-area');
+    els.prompt = $('#prompt');
+    els.attachButton = $('#attachButton');
+    els.fileInput = $('#fileInput');
+    els.attachmentStrip = $('#attachmentStrip');
+    els.dropOverlay = $('#dropOverlay');
+    els.modelStrip = $('#modelStrip');
+    els.modeBar = $('#modeBar');
+    els.modalityBar = $('#modalityBar');
+    els.composerContext = $('#composerContext');
+    els.contextMode = $('#contextMode');
+    els.contextModality = $('#contextModality');
+    els.contextModel = $('#contextModel');
+    els.contextPending = $('#contextPending');
+    els.workspaceButton = $('#workspaceButton');
+    els.workspaceLabel = $('#workspaceLabel');
+    els.modeButton = $('#modeButton');
+    els.modeLabel = $('#modeLabel');
+    els.modalityButton = $('#modalityButton');
+    els.modalityLabel = $('#modalityLabel');
+    els.workspaceResize = $('#workspaceResize');
+    els.workspaceSplitResize = $('#workspaceSplitResize');
+    els.permissionButton = $('#permissionButton');
+    els.workspaceSyncChip = $('#workspaceSyncChip');
+    els.workspaceSyncToggle = $('#workspaceSyncToggle');
+    els.compactButton = $('#compactButton');
+    els.gatewayChip = $('#gatewayChip');
+    els.compactDot = $('#compactDot');
+    els.permissionLabel = $('#permissionLabel');
+    els.pendingPermissionsBadge = $('#pendingPermissionsBadge');
+    els.sendButton = $('#sendButton');
+    els.stopButton = $('#stopButton');
+    els.composerHint = $('#composerHint');
+    els.composerSecondaryHint = $('#composerSecondaryHint');
+    els.workspacePanel = $('#workspacePanel');
+    els.workspacePanelRoot = $('#workspacePanelRoot');
+    els.workspacePanelClose = $('#workspacePanelClose');
+    els.workspaceTree = $('#workspaceTree');
+    els.workspaceOpenButton = $('#workspaceOpenButton');
+    els.workspaceRunButton = $('#workspaceRunButton');
+    els.workspaceRunStatus = $('#workspaceRunStatus');
+    els.workspaceRefreshButton = $('#workspaceRefreshButton');
+    els.connectorsPane = $('#connectorsPane');
+    els.connectorList = $('#connectorList');
+    els.addConnectorButton = $('#addConnectorButton');
+    els.openMcpJsonButton = $('#openMcpJsonButton');
+    els.reloadConnectorsButton = $('#reloadConnectorsButton');
+    els.dockPane = $('#dockPane');
+    els.dockTitle = $('#dockTitle');
+    els.dockSubtitle = $('#dockSubtitle');
+    els.dockCloseButton = $('#dockCloseButton');
+    els.dockRefreshButton = $('#dockRefreshButton');
+    els.dockHideButton = $('#dockHideButton');
+    els.dockDescription = $('#dockDescription');
+    els.dockNote = $('#dockNote');
+    els.popoverRoot = $('#popoverRoot');
+    els.modalRoot = $('#modalRoot');
+    els.toastRoot = $('#toastRoot');
+    els.liveRegion = $('#liveRegion');
+    els.helpButton = $('#helpTopButton');
+  }
+
+  function ensureBypassWarning() {
+    if (!els.composerContext || !els.composerContext.parentNode) return null;
+    let warning = $('#permissionDangerBanner');
+    if (!warning) {
+      warning = el('div', { class: 'composer-warning', id: 'permissionDangerBanner', role: 'alert', hidden: true });
+      warning.append(iconEl('shield-alert'), el('span', { text: "Permission bypass enabled: backend can perform actions without confirmation. This is dangerous outside an isolated environment." }));
+      els.composerContext.insertAdjacentElement('afterend', warning);
+    }
+    warning.hidden = state.permissionMode !== 'bypassPermissions';
+    return warning;
+  }
+
+  function restoreSidebarPreference() {
+    try {
+      const stored = localStorage.getItem('arenaPersonal.sidebarCollapsed.v5');
+      if (stored === '1') setSidebarCollapsed(true);
+      else setSidebarCollapsed(false);
+    } catch {
+      setSidebarCollapsed(false);
+    }
+  }
+
+  function setupNativeBridge() {
+    const markReady = () => {
+      const api = window.pywebview?.api;
+      if (!api) return;
+      if (state.nativeReady) return;
+      state.nativeReady = true;
+      if (state.settingsTab === 'workspace') state.settingsRerender?.();
+      announce("Native pywebview integration is ready. Folder selection is available.");
+    };
+    window.addEventListener('pywebviewready', markReady);
+    document.addEventListener('pywebviewready', markReady);
+    if (window.pywebview?.api) window.setTimeout(markReady, 0);
+  }
+
+  function bindEvents() {
+    els.composerForm?.addEventListener('submit', (event) => {
+      event.preventDefault();
+      void sendMessage();
+    });
+    els.prompt?.addEventListener('input', () => {
+      state.draft = els.prompt.value;
+      saveComposerDraft();
+      resizePrompt();
+      updateComposerState();
+    });
+    document.addEventListener('pointerdown', primeDoneAudio);
+    document.addEventListener('keydown', primeDoneAudio);
+    document.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey
+        && event.key.toLowerCase() === 'f' && state.view === 'chat') {
+        event.preventDefault();
+        toggleFindBar();
+      }
+    });
+    els.prompt?.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.shiftKey || event.isComposing || event.keyCode === 229) return;
+      event.preventDefault();
+      void sendMessage();
+    });
+    els.prompt?.addEventListener('focus', () => {
+      els.prompt?.parentElement?.classList.add('is-focused');
+    });
+    els.prompt?.addEventListener('blur', () => {
+      els.prompt?.parentElement?.classList.remove('is-focused');
+    });
+
+    els.newChatBtn?.addEventListener('click', () => { void createNewChat(); });
+    els.collapseSidebar?.addEventListener('click', () => setSidebarCollapsed(!state.sidebarCollapsed));
+    els.mobileMenuBtn?.addEventListener('click', () => {
+      if (els.app?.classList.contains('mobile-sidebar-open')) closeMobileSidebar();
+      else openMobileSidebar();
+    });
+    els.sidebarScrim?.addEventListener('click', closeMobileSidebar);
+    bindToolbarEvents();
+    bindDevtoolsUI();
+    renderWelcomeStarters();
+    void refreshWorkspaceGit();
+    void refreshContextBreakdown();
+    els.refreshChats?.addEventListener('click', async () => {
+      if (state.chatsLoading) return;
+      els.refreshChats.classList.add('is-spinning');
+      await loadChats();
+      els.refreshChats.classList.remove('is-spinning');
+    });
+    els.recentsToggle?.addEventListener('click', () => {
+      const expanded = els.recentsToggle.getAttribute('aria-expanded') !== 'false';
+      els.recentsToggle.setAttribute('aria-expanded', String(!expanded));
+      els.recentsBody.hidden = expanded;
+    });
+    els.searchNavBtn?.addEventListener('click', () => {
+      openGlobalSearchPalette();
+    });
+    els.modelsNavBtn?.addEventListener('click', () => {
+      if (!allowsManualModels()) {
+        toast("In this mode, model selection is disabled.", 'info');
+        return;
+      }
+      if (state.generating) {
+        toast("Models can be changed after generation is complete.", 'info');
+        return;
+      }
+      openModelPicker('a', els.modelsNavBtn);
+    });
+    els.chatSearch?.addEventListener('input', () => {
+      state.chatFilter = els.chatSearch.value;
+      els.clearChatSearch.hidden = !state.chatFilter;
+      renderChats();
+      window.clearTimeout(state._searchTimer);
+      const q = state.chatFilter.trim();
+      if (q.length >= 2) {
+        state._searchTimer = window.setTimeout(async () => {
+          try {
+            const hits = await API.searchChats(q);
+            if (state.chatFilter.trim() === q) {
+              state.searchResults = Array.isArray(hits) ? hits : [];
+              renderChats();
+            }
+          } catch { /* server offline: title filter still works */ }
+        }, 300);
+      } else if (state.searchResults.length) {
+        state.searchResults = [];
+      }
+    });
+    initJumpPill();
+    window.__quickAsk = (text) => {
+      const t = String(text || '').trim();
+      if (!t) return;
+      const begin = () => {
+        if (els.prompt) { els.prompt.value = t; updateComposerState(); void sendMessage(); }
+      };
+      Promise.resolve(createNewChat({ focus: false })).then(begin).catch(begin);
+    };
+    els.clearChatSearch?.addEventListener('click', () => {
+      if (!els.chatSearch) return;
+      els.chatSearch.value = '';
+      state.chatFilter = '';
+      els.clearChatSearch.hidden = true;
+      els.chatSearch.focus();
+      renderChats();
+    });
+    els.accountButton?.addEventListener('click', () => openAccountMenu());
+    els.bannerRetry?.addEventListener('click', () => { void retryConnection(); });
+    els.demoExitBtn?.addEventListener('click', () => { window.location.href = window.location.pathname; });
+    els.bannerDemo?.addEventListener('click', () => { /* Navigation to ?demo=1 is the explicit opt-in. */ });
+
+    els.workspaceButton?.addEventListener('click', () => openWorkspacePopover(els.workspaceButton));
+    els.workspaceOpenButton?.addEventListener('click', () => { void openWorkspaceFolder(state.workspacePanelRoot || state.workspace); });
+    els.workspaceRunButton?.addEventListener('click', () => { void startRunLocal(); });
+    els.workspaceRefreshButton?.addEventListener('click', async () => {
+      els.workspaceRefreshButton.classList.add('is-spinning');
+      try { await loadWorkspaceTree('.', { force: true }); }
+      finally { els.workspaceRefreshButton.classList.remove('is-spinning'); }
+    });
+    els.addConnectorButton?.addEventListener('click', () => openConnectorsPage());
+    $('#manageConnectorsButton')?.addEventListener('click', () => openConnectorsPage());
+    els.openMcpJsonButton?.addEventListener('click', async () => {
+      const path = await openConnectorConfig({ silent: true });
+      if (path) openConnectorJsonOpenedModal(path);
+    });
+    els.reloadConnectorsButton?.addEventListener('click', async () => {
+      els.reloadConnectorsButton.classList.add('is-spinning');
+      try {
+        await Promise.allSettled([
+          loadConnectors({ reload: true }),
+          state.authenticated ? loadArenaConnectors({ silent: true }) : Promise.resolve()
+        ]);
+        toast("Connectors updated: MCP reread, Arena list pulled from the account.", 'success');
+      } finally {
+        els.reloadConnectorsButton.classList.remove('is-spinning');
+      }
+    });
+    els.modeButton?.addEventListener('click', () => {
+      if (!els.modeButton.disabled) openModePopover();
+    });
+    els.modalityButton?.addEventListener('click', () => {
+      if (!els.modalityButton.disabled) openModalityPopover();
+    });
+    els.permissionButton?.addEventListener('click', () => {
+      if (!els.permissionButton.disabled) openPermissionModePopover();
+    });
+    els.workspaceSyncToggle?.addEventListener('change', () => setWorkspaceSync(els.workspaceSyncToggle.checked));
+    els.compactButton?.addEventListener('click', confirmCompact);
+    els.gatewayChip?.addEventListener('click', () => openSettings('gateway'));
+    els.sendButton?.setAttribute('type', 'submit');
+    els.stopButton?.addEventListener('click', () => { void stopGeneration(); });
+    els.chatSettingsButton?.addEventListener('click', () => openSettings('permissions'));
+
+    /* Attachments: +, file picker, paste, drag & drop */
+    els.attachButton?.addEventListener('click', () => {
+      if (!els.attachButton.disabled) openAttachMenu();
+    });
+    els.fileInput?.addEventListener('change', () => {
+      addFiles(els.fileInput.files);
+      els.fileInput.value = '';
+      focusComposer();
+    });
+    els.prompt?.addEventListener('paste', (event) => {
+      const files = event.clipboardData?.files;
+      if (files && files.length) {
+        event.preventDefault();
+        addFiles(files);
+      }
+    });
+    const dropCard = els.composerCard;
+    if (dropCard) {
+      const hasFiles = (event) => Array.from(event.dataTransfer?.types || [])
+        .some((t) => t === 'Files' || String(t).toLowerCase() === 'application/x-arena-workspace-path');
+      const showOverlay = () => { if (els.dropOverlay) els.dropOverlay.hidden = false; };
+      const hideOverlay = () => { if (els.dropOverlay) els.dropOverlay.hidden = true; };
+      dropCard.addEventListener('dragenter', (event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        showOverlay();
+      });
+      dropCard.addEventListener('dragover', (event) => {
+        if (!hasFiles(event)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        showOverlay();
+      });
+      dropCard.addEventListener('dragleave', (event) => {
+        if (event.currentTarget === dropCard && !dropCard.contains(event.relatedTarget)) hideOverlay();
+      });
+      dropCard.addEventListener('drop', (event) => {
+        event.preventDefault();
+        hideOverlay();
+        const workspacePath = event.dataTransfer?.getData('application/x-arena-workspace-path');
+        if (workspacePath) { void attachWorkspaceFile(workspacePath); return; }
+        addFiles(event.dataTransfer?.files);
+      });
+    }
+    window.addEventListener('dragover', (event) => event.preventDefault());
+    window.addEventListener('drop', (event) => event.preventDefault());
+
+    els.dockCloseButton?.addEventListener('click', () => { void hideEngine(); });
+    els.dockHideButton?.addEventListener('click', () => { void hideEngine(); });
+    els.dockRefreshButton?.addEventListener('click', () => { void showEngine(); });
+
+    document.addEventListener('click', handleDelegatedClick);
+    document.addEventListener('keydown', handleGlobalKeydown);
+    window.addEventListener('resize', () => {
+      closePopover(false);
+    });
+    window.addEventListener('offline', () => {
+      state.networkOffline = true;
+      updateConnectionUI();
+      updateComposerState();
+      toast("Network unavailable. Local interface remains open, but sending is blocked.", 'warning', "Offline");
+    });
+    window.addEventListener('online', () => {
+      state.networkOffline = false;
+      updateConnectionUI();
+      updateComposerState();
+      toast("Connection to the network restored. Check the local server.", 'info');
+    });
+    window.addEventListener('beforeunload', (event) => {
+      if (!anyGenerationRunning()) return;
+      event.preventDefault();
+      event.returnValue = "Generation is still in progress.";
+      return event.returnValue;
+    });
+  }
+
+  function handleDelegatedClick(event) {
+    const target = event.target instanceof Element ? event.target : null;
+    if (!target) return;
+
+    const actionNode = target.closest('[data-action]');
+    if (actionNode) {
+      const action = actionNode.dataset.action;
+      if (action) event.preventDefault();
+      switch (action) {
+        case 'home':
+          if (state.generating) {
+            toast("Stop generation before going to the main page.", 'warning');
+          } else {
+            state.historyRequest = (state.historyRequest || 0) + 1;
+            state.activeChatId = null;
+            state.activeChatEvalId = null;
+            state.activeChatSource = null;
+            state.activeChatTitle = '';
+            state.historyChars = 0;
+            state.messages = [];
+            state.artifacts = [];
+            state.historyError = null;
+            state.historyLoading = false;
+            state.challenge = null;
+            updateArtifactCount();
+            updateComposerState();
+            renderChats();
+            renderWelcomeState();
+            closeMobileSidebar();
+          }
+          break;
+        case 'new-chat':
+          void createNewChat();
+          break;
+        case 'models':
+          openModelPicker('a', actionNode);
+          break;
+        case 'workspace':
+          openWorkspacePopover(els.workspaceButton || actionNode);
+          break;
+        case 'workspace-panel':
+          setWorkspacePanelOpen(!state.workspacePanelOpen);
+          closeMobileSidebar();
+          break;
+        case 'connectors-panel':
+          setWorkspacePanelOpen(true, { focusConnectors: true });
+          closeMobileSidebar();
+          break;
+        case 'workspace-panel-close':
+          setWorkspacePanelOpen(false);
+          break;
+        case 'settings':
+        case 'account':
+        case 'settings-connection':
+          openSettings('connection');
+          break;
+        case 'terminal-toggle':
+          toggleTerminalDrawer();
+          break;
+        case 'settings-usage':
+          openUsagePopover(actionNode);
+          break;
+        case 'connectors-page':
+          openConnectorsPage();
+          closeMobileSidebar();
+          break;
+        case 'help':
+          openHelp();
+          break;
+        case 'about':
+        case 'limits':
+        case 'transfer':
+          openSettings('about');
+          break;
+        case 'engine-show':
+          void showEngine();
+          break;
+        case 'engine-hide':
+          void hideEngine();
+          break;
+        case 'retry-connection':
+          void retryConnection();
+          break;
+        case 'retry-chats':
+          void loadChats();
+          break;
+        case 'retry-arena-chats':
+          void loadArenaChats();
+          break;
+        case 'retry-models':
+          void loadModels(state.modality);
+          break;
+        case 'retry-history':
+          void retryPendingHistory();
+          break;
+        default:
+          break;
+      }
+      return;
+    }
+
+    const cloudChatDelete = target.closest('[data-cloud-chat-delete]');
+    if (cloudChatDelete) {
+      event.preventDefault();
+      event.stopPropagation();
+      const id = cloudChatDelete.dataset.cloudChatDelete;
+      const entry = (state.cloudChats || []).find((item) => String(item.eval_id || item.id || '') === String(id));
+      if (entry) confirmArchiveCloudChat(entry);
+      return;
+    }
+
+    const cloudChatOpen = target.closest('[data-cloud-chat-open]');
+    if (cloudChatOpen) {
+      const id = cloudChatOpen.dataset.cloudChatOpen;
+      const entry = state.cloudChats.find((item) => String(item.eval_id || item.id) === String(id))
+        || { eval_id: id, id, type: cloudChatOpen.dataset.cloudChatType || 'evaluation' };
+      void openArenaChat(entry);
+      return;
+    }
+    const chatOpen = target.closest('[data-chat-open]');
+    if (chatOpen) {
+      void openChat(chatOpen.dataset.chatOpen);
+      return;
+    }
+    const chatDelete = target.closest('[data-chat-delete]');
+    if (chatDelete) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (chatIsGenerating(chatDelete.dataset.chatDelete)) {
+        toast("First stop generation in this chat.", 'warning');
+        return;
+      }
+      confirmDeleteChat(chatDelete.dataset.chatDelete);
+      return;
+    }
+
+    const codeCopy = target.closest('[data-copy-code]');
+    if (codeCopy) {
+      const pre = codeCopy.closest('.code-block')?.querySelector('pre');
+      if (!pre) return;
+      void copyText(pre.textContent || '').then((ok) => {
+        if (!ok) {
+          toast("Failed to copy code.", 'error');
+          return;
+        }
+        const label = codeCopy.querySelector('span:last-child');
+        if (label) {
+          const previous = label.textContent;
+          label.textContent = "Copied and copied";
+          window.setTimeout(() => { if (label.isConnected) label.textContent = previous; }, 1500);
+        }
+        announce("Code copied.");
+      });
+      return;
+    }
+
+    const answerCopy = target.closest('[data-copy-answer]');
+    if (answerCopy) {
+      const lane = answerCopy.closest('.assistant-lane');
+      const answerText = lane?.querySelector('.markdown')?.textContent || '';
+      if (!answerText) return;
+      void copyText(answerText).then((ok) => {
+        toast(ok ? "Response text copied to clipboard." : "Failed to copy the response.", ok ? 'success' : 'error');
+      });
+      return;
+    }
+
+    const modelPicker = target.closest('[data-model-picker]');
+    if (modelPicker) {
+      openModelPicker(modelPicker.dataset.modelPicker || 'a', modelPicker);
+      return;
+    }
+
+    const permissionButton = target.closest('[data-permission-decision]');
+    if (permissionButton) {
+      const id = permissionButton.dataset.permissionId;
+      const decision = permissionButton.dataset.permissionDecision;
+      if (id && decision) void decidePermission(id, decision);
+      return;
+    }
+
+    const mediaSave = target.closest('[data-save-media]');
+    if (mediaSave) {
+      void saveMediaFromEvent(mediaSave.dataset.saveMedia, mediaSave, mediaSave.dataset.saveFormat || '');
+    }
+  }
+
+  function handleGlobalKeydown(event) {
+    if (event.key === 'F1') {
+      event.preventDefault();
+      openHelp();
+      return;
+    }
+    if (event.key === 'Escape' && els.app?.dataset.page && !state.activeModal && !document.querySelector('.popover:not([hidden])')) {
+      closePage();
+      return;
+    }
+    if (event.key === 'Escape') {
+      if (state.activeModal) return;
+      if (activePopover) {
+        closePopover();
+        return;
+      }
+      if (els.agentPanel && !els.agentPanel.hidden) {
+        setAgentPanelOpen(false);
+        els.agentIntegrationButton?.focus();
+        return;
+      }
+      closeMobileSidebar();
+      if (!els.chatSearchWrap?.hidden) setChatSearchVisible(false);
+      return;
+    }
+    if (state.activeModal) return;
+    const modifier = event.ctrlKey || event.metaKey;
+    if (!modifier || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key === 'k') {
+      event.preventDefault();
+      openGlobalSearchPalette();
+    } else if (key === 'n') {
+      event.preventDefault();
+      void createNewChat();
+    } else if (key === 'b' && !event.shiftKey) {
+      event.preventDefault();
+      setSidebarCollapsed(!state.sidebarCollapsed);
+    } else if (event.key === ',') {
+      event.preventDefault();
+      openSettings();
+    } else if (event.key === '/') {
+      event.preventDefault();
+      focusComposer();
+    } else if (event.key === '`' || event.code === 'Backquote') {
+      event.preventDefault();
+      toggleTerminalDrawer();
+    } else if (event.key === '.' && !event.shiftKey) {
+      event.preventDefault();
+      if (typeof openSidePanelTab === 'function') openSidePanelTab('context', { toggle: true });
+      else setWorkspacePanelOpen(!state.workspacePanelOpen);
+    } else if (key === 'f' && event.shiftKey) {
+      event.preventDefault();
+      if (typeof openSidePanelTab === 'function') openSidePanelTab('files');
+    } else if (key === 'd' && event.shiftKey) {
+      event.preventDefault();
+      if (typeof openSidePanelTab === 'function') openSidePanelTab('changes');
+    }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* Boot                                                                  */
+  /* ---------------------------------------------------------------------- */
+  /* ---------------------------------------------------------------------- */
+  /* One-time first-run setup: checks what the app needs, offers installs.  */
+  /* ---------------------------------------------------------------------- */
+  async function runFirstRunSetup() {
+    let settings = {};
+    try { settings = await API.getSettings(); } catch { return; }
+    state.appSettings = { ...(state.appSettings || {}), ...settings };
+    hydrateUiPrefs();
+    if (settings?.setup_done || navigator.webdriver) return; // automated browsers (tests) never see the one-time overlay
+
+    const overlay = el('div', { class: 'setup-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'setupTitle' });
+    const list = el('ol', { class: 'setup-steps' });
+    const finish = el('button', { class: 'button setup-finish', type: 'button', disabled: true }, el('span', { text: 'Checking…' }));
+    overlay.appendChild(el('div', { class: 'setup-panel' },
+      el('h2', { class: 'setup-title', id: 'setupTitle', text: 'Setting up Arena Desktop' }),
+      el('p', { class: 'setup-sub', text: 'A one-time check of what this computer has. Optional tools can be installed now or later in Settings → Components.' }),
+      list,
+      el('div', { class: 'setup-actions' }, finish)));
+    document.body.appendChild(overlay);
+
+    const addStep = (label) => {
+      const status = el('span', { class: 'setup-status is-run' }, el('span', { class: 'tool-spinner', 'aria-hidden': 'true' }));
+      const detail = el('span', { class: 'setup-detail', text: '' });
+      const row = el('li', { class: 'setup-step' }, status, el('div', { class: 'setup-copy' }, el('span', { class: 'setup-label', text: label }), detail));
+      list.appendChild(row);
+      return {
+        row,
+        done(text, kind = 'ok') {
+          status.className = `setup-status is-${kind}`;
+          status.replaceChildren(iconEl(kind === 'ok' ? 'check' : kind === 'warn' ? 'alert' : 'x'));
+          detail.textContent = text || '';
+        }
+      };
+    };
+    const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+    const app = addStep('App settings and data folder');
+    await pause(250);
+    app.done(state.appVersion ? `Version ${state.appVersion}` : 'Ready');
+
+    const folder = addStep('Workspace folder');
+    await pause(200);
+    const ws = typeof state.workspace === 'string' ? state.workspace : '';
+    folder.done(ws ? `${ws}${state.workspaceChosen ? '' : ' (default — change it from the folder menu)'}` : 'Pick one from the folder menu when you need it', ws ? 'ok' : 'warn');
+
+    let components = [];
+    try { components = (await API.getComponents())?.components || []; } catch { components = []; }
+    const find = (id) => components.find((c) => c.id === id);
+    const offer = (id, label, why) => {
+      const step = addStep(label);
+      const comp = find(id);
+      if (!comp) { step.done('Could not check', 'warn'); return; }
+      if (comp.installed) { step.done(comp.version ? `Installed · ${comp.version}` : 'Installed'); return; }
+      step.done(`Not installed — ${why}`, 'warn');
+      const install = el('button', { class: 'button button-quiet setup-install', type: 'button' }, el('span', { text: 'Install' }));
+      install.addEventListener('click', async () => {
+        install.disabled = true;
+        install.firstChild.textContent = 'Starting…';
+        try {
+          const res = await installWithChoice(label, (method) => API.installComponent(id, method));
+          if (!res) { install.disabled = false; install.firstChild.textContent = 'Install'; return; }
+          install.firstChild.textContent = res?.open_url ? 'Opened download page' : 'Installer started';
+        } catch (err) {
+          install.disabled = false;
+          install.firstChild.textContent = 'Retry';
+          toast(errorMessage(err), 'error', label);
+        }
+      });
+      step.row.appendChild(install);
+    };
+    await pause(150);
+    offer('webview2', 'Window engine (WebView2)', 'needed to draw the app window');
+    offer('node', 'Node.js', 'needed for npm / npx commands and most MCP servers');
+    offer('python', 'Python', 'needed for Python scripts the agent runs');
+    offer('uv', 'uv (optional)', 'needed by MCP servers such as Git, Fetch, Blender and Ghidra');
+    offer('docker', 'Docker (optional)', 'only for container-based MCP servers; large install');
+
+    // Battle mode (the default) has no model list by design, so ask for the
+    // Direct-chat list to prove the arena.ai connection really works.
+    // The arena.ai window can take a while to load on first start. Check it in
+    // the background so "Get started" is not held up by it.
+    const account = addStep('Arena account');
+    if (ownMode()) {
+      account.done('Using your own API keys: no Arena sign-in needed.', 'ok');
+    } else {
+      account.row.querySelector('.setup-copy')?.appendChild(el('span', { class: 'setup-detail', text: 'Loading the arena.ai window in the background…' }));
+      void (async () => {
+        for (let i = 0; i < 40 && engineStarting(state.status); i += 1) {
+          await pause(500);
+          await loadStatus({ quiet: true }).catch(() => null);
+        }
+        account.row.querySelector('.setup-detail:last-child')?.remove();
+        if (!state.authenticated) {
+          account.done('Not signed in yet. Use Sign in at the top right, or add your own API key in Settings → AI providers.', 'warn');
+          return;
+        }
+        let count = 0;
+        try { count = modelArray(await API.getModels('text', 'direct')).length; } catch { count = 0; }
+        const who = state.email ? `Signed in as ${state.email}` : 'Signed in';
+        account.done(count ? `${who} · ${count} models available` : `${who} · model list did not load, it retries when you pick a model`, count ? 'ok' : 'warn');
+      })();
+    }
+
+    finish.disabled = false;
+    finish.firstChild.textContent = 'Get started';
+    if (soundStyle() !== 'off') playDoneSound(doneAudio || (primeDoneAudio(), doneAudio) || { state: 'closed' }, 'chime');
+    finish.focus();
+    await new Promise((resolve) => finish.addEventListener('click', resolve, { once: true }));
+    try { await API.saveSettings({ setup_done: true }); } catch { /* shown again next launch */ }
+    overlay.classList.add('is-leaving');
+    setTimeout(() => overlay.remove(), 180);
+  }
+
+  function engineStarting(status) {
+    const engine = status?.engine;
+    return Boolean(status && (status.loading || status.engine_loading
+      || (engine && typeof engine === 'object' && (engine.ready === false || engine.challenge))));
+  }
+
+  // Cold start: the arena.ai session loads in the background for a few
+  // seconds. Poll until it is ready, then load account, history and models,
+  // so nobody has to press Refresh after launching the app.
+  function watchEngineUntilReady() {
+    let tries = 0;
+    const tick = async () => {
+      tries += 1;
+      const status = await loadStatus({ quiet: true }).catch(() => null);
+      if (status && !engineStarting(status)) {
+        await Promise.allSettled([loadChats({ silent: true }), loadModels(state.modality, { quiet: true })]);
+        updateAccountUI();
+        renderChats();
+        return;
+      }
+      if (tries < 120) window.setTimeout(tick, 1500);
+    };
+    window.setTimeout(tick, 1200);
+  }
+
+  async function boot() {
+    loadUnreadDone();
+    cacheElements();
+    hydrateIcons();
+    (window.requestIdleCallback || setTimeout)(() => { void loadBrandIcons(); });
+    ensureBypassWarning();
+    setupNativeBridge();
+    restoreSidebarPreference();
+    restoreWorkspacePanelPreference();
+    setupLayoutResize();
+    bindEvents();
+    if (typeof bindSidePanelUI === 'function') bindSidePanelUI();
+    if (typeof bindSlashMenu === 'function') bindSlashMenu();
+    if (typeof loadSkillsList === 'function') void loadSkillsList({ silent: true });
+    state.view = 'welcome';
+    if (state.engineOpen) syncDock(false);
+    if (state.demo) {
+      document.documentElement.dataset.demo = 'true';
+      document.body.classList.add('demo-mode');
+      document.title = "Demo · Arena Desktop";
+      if (els.demoChip) els.demoChip.hidden = false;
+      if (els.demoBanner) els.demoBanner.hidden = false;
+    }
+    updateConnectionUI();
+    updateAccountUI();
+    renderChats();
+    renderWorkspaceTreePanel();
+    renderConnectorsPanel();
+    renderModelStrip();
+    renderModelsNavCount();
+    updatePendingPermissionsBadge();
+    updateComposerState();
+    setView('welcome');
+    resizePrompt();
+
+    try {
+      const status = await loadStatus({ initial: true });
+      if (status) {
+        await loadByok();
+        updateAccountUI();
+        // Own-key mode has no Agent Mode (it runs on arena.ai).
+        if (ownMode() && state.mode === 'agent') {
+          await changeMode('direct').catch(() => undefined);
+        }
+        await Promise.allSettled([
+          loadChats(),
+          loadModels(state.modality, { quiet: true }),
+          refreshWorkspacePanel(),
+          loadLayoutSettings()
+        ]);
+        await loadPermissions({ quiet: true });
+        if (status.engine && normalizeEngine(status.engine).open) syncDock(false);
+        updateComposerState();
+        if (!state.demo && (engineStarting(status) || state.cloudChatsError)) watchEngineUntilReady();
+        if (!state.demo) {
+          void runFirstRunSetup()
+            .catch(() => { document.querySelector('.setup-overlay')?.remove(); })
+            .then(() => maybeShowOnboarding());
+        }
+      } else {
+        state.chatsLoading = false;
+        state.chatsError = state.serverError || "Local server is unavailable.";
+        state.modelsLoading = false;
+        state.modelsError = state.serverError || "Model list unavailable.";
+        state.chats = [];
+        state.models = [];
+        renderChats();
+        renderModelStrip();
+        renderModelsNavCount();
+        updateComposerState();
+        updateConnectionUI();
+      }
+    } catch (error) {
+      state.serverError = errorMessage(error);
+      state.phase = 'offline';
+      state.chatsLoading = false;
+      state.modelsLoading = false;
+      state.chatsError = state.serverError;
+      state.modelsError = state.serverError;
+      updateAllUI();
+    } finally {
+      state.booted = true;
+      state.phase = state.serverError ? 'offline' : 'ready';
+      ensureBypassWarning();
+      updateAllUI();
+      if (!state.demo) {
+        document.documentElement.classList.remove('demo-mode');
+      }
+      // Nothing fake is inserted when status/API loading failed.
+      if (state.serverError) {
+        announce("Local server unavailable. The interface shows the actual status and offers demo separately.");
+      }
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => { void boot(); }, { once: true });
+  } else {
+    void boot();
+  }
+  // ═══ 15-project.js ═══
+  /* ---------------------------------------------------------------------- */
+  /* Code-mode project files: a small tree of the chat's own project folder, */
+  /* shown above the composer and refreshed while the sandbox writes files.  */
+  /* Clicking a file opens the same preview/editor as the workspace panel.   */
+  /* ---------------------------------------------------------------------- */
+
+  const chatProject = {
+    chatId: null,
+    rel: '',
+    name: '',
+    open: true,
+    ready: false,
+    loading: false,
+    error: '',
+    expanded: new Set(),
+    dirs: new Map()
+  };
+  let chatProjectTimer = null;
+
+  function chatProjectPanelEl() {
+    return document.getElementById('chatProjectPanel');
+  }
+
+  function resetChatProject() {
+    chatProject.chatId = null;
+    chatProject.rel = '';
+    chatProject.name = '';
+    chatProject.ready = false;
+    chatProject.loading = false;
+    chatProject.error = '';
+    chatProject.expanded = new Set();
+    chatProject.dirs = new Map();
+    const panel = chatProjectPanelEl();
+    if (panel) panel.hidden = true;
+    clear(panel || document.createElement('div'));
+  }
+
+  async function setupChatProject(chatId, modality) {
+    resetChatProject();
+    const canonical = ({ chat: 'text', webdev: 'code' })[modality] || modality;
+    if (!chatId || canonical !== 'code') return;
+    const panel = chatProjectPanelEl();
+    if (!panel) return;
+    chatProject.chatId = String(chatId);
+    chatProject.loading = true;
+    panel.hidden = false;
+    renderChatProjectPanel();
+    try {
+      const info = await API.getChatProject(chatId);
+      if (String(chatProject.chatId) !== String(chatId)) return;
+      if (!info || info.demo || typeof info.rel === 'string') {
+        chatProject.rel = String(info?.rel ?? '.');
+        chatProject.name = String(info?.name || 'Project');
+        chatProject.ready = true;
+        await loadChatProjectDir(chatProject.rel);
+      } else {
+        chatProject.error = 'The project folder for this chat is not available.';
+      }
+    } catch (error) {
+      if (String(chatProject.chatId) !== String(chatId)) return;
+      chatProject.error = errorMessage(error);
+    }
+    chatProject.loading = false;
+    renderChatProjectPanel();
+  }
+
+  async function loadChatProjectDir(path) {
+    try {
+      const data = await API.getWorkspaceTree(path);
+      chatProject.dirs.set(path, Array.isArray(data?.entries) ? data.entries : []);
+      chatProject.error = '';
+    } catch (error) {
+      chatProject.error = errorMessage(error);
+    }
+    renderChatProjectPanel();
+  }
+
+  function scheduleChatProjectRefresh() {
+    if (!chatProject.ready || !chatProject.chatId) return;
+    if (chatProjectTimer) return;
+    chatProjectTimer = setTimeout(() => {
+      chatProjectTimer = null;
+      void refreshChatProject();
+    }, 600);
+  }
+
+  async function refreshChatProject() {
+    if (!chatProject.ready || !chatProject.chatId) return;
+    const paths = [chatProject.rel, ...Array.from(chatProject.expanded)];
+    await Promise.all(paths.map((path) => loadChatProjectDir(path).catch(() => {})));
+    renderChatProjectPanel();
+  }
+
+  function chatProjectRow(entry, depth) {
+    const row = el('div', {
+      class: `chat-project-row${entry.is_dir ? ' is-dir' : ''}`,
+      role: 'treeitem',
+      'data-path': entry.path,
+      style: `padding-left:${depth * 14}px`,
+      title: entry.path
+    });
+    row.appendChild(el('span', { class: 'chat-project-caret', 'aria-hidden': 'true' },
+      entry.is_dir ? iconEl('chevron-right') : iconEl('file')));
+    row.appendChild(el('span', { class: 'chat-project-name', text: entry.name }));
+    if (entry.is_dir) {
+      row.addEventListener('click', () => {
+        if (chatProject.expanded.has(entry.path)) {
+          chatProject.expanded.delete(entry.path);
+          renderChatProjectPanel();
+        } else {
+          chatProject.expanded.add(entry.path);
+          renderChatProjectPanel();
+          if (!chatProject.dirs.has(entry.path)) void loadChatProjectDir(entry.path);
+        }
+      });
+    } else {
+      row.addEventListener('click', () => {
+        void openWorkspaceFilePreview(entry);
+      });
+    }
+    return row;
+  }
+
+  function chatProjectChildren(path, depth, out) {
+    const entries = chatProject.dirs.get(path) || [];
+    for (const entry of entries) {
+      out.push(chatProjectRow(entry, depth));
+      if (entry.is_dir && chatProject.expanded.has(entry.path)) {
+        chatProjectChildren(entry.path, depth + 1, out);
+      }
+    }
+  }
+
+  function renderChatProjectPanel() {
+    const panel = chatProjectPanelEl();
+    if (!panel) return;
+    if (!chatProject.chatId) {
+      panel.hidden = true;
+      return;
+    }
+    panel.hidden = false;
+    clear(panel);
+    const head = el('button', {
+      class: 'chat-project-head',
+      type: 'button',
+      'aria-expanded': String(chatProject.open)
+    });
+    head.appendChild(iconEl('folder', 'chat-project-icon'));
+    head.appendChild(el('span', { class: 'chat-project-title', text: chatProject.name || 'Project files' }));
+    if (chatProject.loading) head.appendChild(el('span', { class: 'mini-spinner' }));
+    head.addEventListener('click', () => {
+      chatProject.open = !chatProject.open;
+      renderChatProjectPanel();
+    });
+    const refresh = el('button', {
+      class: 'button button-small button-quiet chat-project-refresh',
+      type: 'button',
+      title: 'Refresh the file tree'
+    }, iconEl('refresh'), el('span', { text: 'Refresh' }));
+    refresh.addEventListener('click', (event) => {
+      event.stopPropagation();
+      void refreshChatProject();
+    });
+    head.appendChild(refresh);
+    panel.appendChild(head);
+    if (!chatProject.open) return;
+    const body = el('div', { class: 'chat-project-body', role: 'tree' });
+    if (chatProject.error && !chatProject.dirs.size) {
+      body.appendChild(el('div', { class: 'workspace-tree-error', text: chatProject.error }));
+    } else {
+      const rows = [];
+      chatProjectChildren(chatProject.rel, 1, rows);
+      if (!rows.length) {
+        body.appendChild(el('div', { class: 'workspace-tree-empty',
+          text: chatProject.loading ? 'Loading files…' : 'No files yet - they appear here as the AI writes them.' }));
+      }
+      rows.forEach((row) => body.appendChild(row));
+      if (chatProject.error) body.appendChild(el('div', { class: 'workspace-tree-error', text: chatProject.error }));
+    }
+    panel.appendChild(body);
+  }
+
+  // ═══ 16-byok.js ═══
+  /* ---------------------------------------------------------------------- */
+  /* Your own AI providers (v1.7.0)                                          */
+  /* API keys and endpoints the user adds. Their models join the Direct      */
+  /* picker; their chats never go to Arena and work while signed out.        */
+  /* ---------------------------------------------------------------------- */
+  const BYOK_PREFIX = 'byok:';
+  const BYOK_TOOL_LABELS = {
+    verified: 'Can edit files (checked)', yes: 'Can edit files', likely: 'Tools: likely',
+    unknown: 'Tools: unknown', no: 'Chat only', failed: 'Chat only (no tools)'
+  };
+
+  function isByokId(id) { return String(id ?? '').startsWith(BYOK_PREFIX); }
+  // Own-key mode and Arena mode never mix: each shows and sends only its own models and chats.
+  function ownMode() { return !state.demo && state.byok?.onboarding === 'own'; }
+  function formatContext(tokens) {
+    const n = Number(tokens);
+    if (!n) return '';
+    return n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M` : `${Math.round(n / 1000)}K`;
+  }
+
+  async function setUseMode(choice) {
+    await API.request('/api/onboarding', { method: 'POST', body: { choice } });
+    await loadByok();
+    updateAccountUI();
+    await Promise.allSettled([loadModels(state.modality, { quiet: true }), loadChats({ silent: true })]);
+    renderUsageBar();
+    updateComposerState();
+  }
+
+  async function loadByok({ quiet = true } = {}) {
+    if (state.demo) return null;
+    try {
+      state.byok = await API.request('/api/providers');
+    } catch (error) {
+      if (!quiet) toast(errorMessage(error), 'error', 'AI providers');
+      state.byok = state.byok || { presets: [], providers: [], models: [], onboarding: 'arena' };
+    }
+    return state.byok;
+  }
+
+  function byokPickerModels(mode = state.mode, modality = state.modality) {
+    // Your models answer in Text, Code and Web Search, in every mode that lets you pick.
+    if (!ownMode() || !(mode === 'direct' || twoModels(mode)) || !['text', 'code', 'search'].includes(modality)) return [];
+    return (state.byok?.models || []).map((m) => normalizeModel({
+      id: m.uid,
+      name: m.name,
+      org: m.org || '',
+      capabilities: [m.provider_name || 'Your API key', BYOK_TOOL_LABELS[m.tools] || BYOK_TOOL_LABELS.unknown,
+        ...(m.context ? [`${formatContext(m.context)} context`] : []), ...(m.vision ? ['Vision'] : [])],
+      byok: true
+    })).filter(Boolean);
+  }
+
+  /* First start: Arena account or your own key ---------------------------- */
+  async function maybeShowOnboarding() {
+    if (state.demo || navigator.webdriver) return;
+    const data = state.byok || await loadByok();
+    if (!data || data.onboarding) return;
+    const choose = async (choice) => {
+      try {
+        await API.request('/api/onboarding', { method: 'POST', body: { choice } });
+        state.byok.onboarding = choice;
+      } catch (error) { toast(errorMessage(error), 'error'); }
+    };
+    const card = (icon, title, text, onPick) => {
+      const button = el('button', { class: 'onboard-choice', type: 'button' },
+        el('span', { class: 'onboard-icon' }, iconEl(icon)),
+        el('span', { class: 'onboard-copy' }, el('strong', { text: title }), el('span', { text })));
+      button.addEventListener('click', onPick);
+      return button;
+    };
+    let mounted = null;
+    const content = el('div', { class: 'onboard-choices' },
+      card('login', 'Continue with Arena.ai', 'Sign in to your arena.ai account: Battle, Side by Side, Direct, Agent and Code, with Arena\'s daily balance.', async () => {
+        await choose('arena');
+        mounted?.close();
+        if (!state.authenticated) void startLogin();
+      }),
+      card('plug', 'Use my own API key', 'Connect OpenAI, Gemini, OpenRouter, Grok, Qwen, Claude, a local Ollama or any OpenAI-compatible endpoint. No Arena account needed.', async () => {
+        mounted?.close();
+        try { await setUseMode('own'); } catch (error) { toast(errorMessage(error), 'error'); }
+        openSettings('providers');
+      }));
+    mounted = mountModal({
+      title: 'How do you want to use Arena Desktop?',
+      subtitle: 'You can use both. Change this any time in Settings → AI providers.',
+      content,
+      actions: [{ label: 'Decide later', variant: 'quiet' }]
+    });
+  }
+
+  /* Settings → AI providers ---------------------------------------------- */
+  function renderProvidersPanel(refreshPanel) {
+    const wrap = el('div', { class: 'byok-panel' });
+    const data = state.byok;
+    if (!data) {
+      wrap.appendChild(el('p', { class: 'a-settings__lede', text: 'Loading…' }));
+      loadByok({ quiet: false }).then(() => { if (state.settingsTab === 'providers') refreshPanel(); });
+      return wrap;
+    }
+    // Which account answers. The two never mix.
+    const own = data.onboarding === 'own';
+    const use = el('div', { class: 'a-group', role: 'radiogroup', 'aria-label': 'Answers come from' });
+    [['arena', 'arena.ai account', 'Battle, Side by Side, Direct, Agent and Code on arena.ai. Your own keys are off.'],
+      ['own', 'My own API keys & Local Models (Ollama)', 'Battle, Side by Side, Direct and Merge with your keys or offline local models on this PC. Nothing goes to arena.ai.']].forEach(([choice, title, desc]) => {
+      const radio = el('input', { class: 'a-radio', type: 'radio', name: 'use-mode', value: choice, checked: (choice === 'own') === own });
+      radio.addEventListener('change', async () => {
+        try { await setUseMode(choice); refreshPanel(); toast(choice === 'own' ? 'Using your own API keys. arena.ai is off.' : 'Using arena.ai. Your own keys are off.', 'success'); }
+        catch (error) { toast(errorMessage(error), 'error'); }
+      });
+      use.appendChild(el('label', { class: 'a-radio-row' }, radio, el('span', { class: 'a-setting__text' }, el('b', { text: title }), el('small', { text: desc }))));
+    });
+    wrap.append(el('p', { class: 'a-group__label', text: 'Answers come from' }), use);
+
+    // Local Offline Models — Direct Hugging Face (.gguf) without Ollama + optional Ollama detection
+    if (!state.demo) {
+      const localCard = el('div', { class: 'a-group local-models-card' },
+        el('div', { class: 'a-setting' },
+          el('span', { class: 'a-setting__text' },
+            el('b', { text: 'Scanning this PC for offline AI models…' }),
+            el('small', { text: 'Checking downloaded Hugging Face .gguf files and Ollama.' }))));
+      wrap.append(el('p', { class: 'a-group__label', text: 'Offline AI on this PC (No Ollama · No Internet Needed)' }), localCard);
+
+      const pollLocalJob = (statusEl, barFill, barWrap) => {
+        const tick = async () => {
+          if (!localCard.isConnected) return;
+          try {
+            const job = await API.getLocalModelJob();
+            if (!job) return;
+            if (job.active) {
+              barWrap.hidden = false;
+              const mbDone = job.done_bytes ? `${(job.done_bytes / 1048576).toFixed(0)} MB` : '';
+              const mbTot = job.total_bytes ? ` / ${(job.total_bytes / 1048576).toFixed(0)} MB` : '';
+              statusEl.textContent = `${job.label || 'Setting up…'}${mbDone ? ` (${mbDone}${mbTot} · ${job.pct}%)` : ''}`;
+              barFill.style.width = `${Math.max(4, job.pct || 0)}%`;
+              window.setTimeout(tick, 600);
+            } else if (job.phase === 'done') {
+              barWrap.hidden = true;
+              statusEl.textContent = job.label || 'Offline model is ready!';
+              await loadByok({ quiet: true });
+              updateAccountUI();
+              await loadModels(state.modality, { quiet: true, force: true });
+              toast(job.label || 'Offline model is ready to chat!', 'success', 'Offline AI');
+              refreshPanel();
+            } else if (job.phase === 'error') {
+              barWrap.hidden = true;
+              statusEl.textContent = `Setup issue: ${job.error || 'Unknown error'}`;
+              toast(job.error || 'Offline model setup failed.', 'error', 'Offline AI');
+            }
+          } catch { /* ignore transient poll error */ }
+        };
+        window.setTimeout(tick, 400);
+      };
+
+      void API.getLocalModels?.().then((info) => {
+        if (!localCard.isConnected || !info) return;
+        clear(localCard);
+
+        const jobStatus = el('p', { class: 'modal-note', style: { margin: '6px 0 0' }, text: '' });
+        const barFill = el('span', { class: 'update-bar-fill' });
+        const barWrap = el('div', { class: 'update-bar', hidden: true, style: { marginTop: '6px' } }, barFill);
+
+        // Header: Pick any .gguf file already downloaded from Hugging Face
+        const pickBtn = el('button', { class: 'a-btn a-btn--primary a-btn--sm', type: 'button' },
+          el('span', { text: 'Choose .gguf file on PC' }));
+        pickBtn.addEventListener('click', async () => {
+          pickBtn.disabled = true;
+          try {
+            const picked = await API.pickGgufFile();
+            if (picked?.ok && picked.path) {
+              const res = await API.runGgufModel(picked.path, true);
+              if (!res?.ok) throw new Error(res?.error || 'Could not load model.');
+              pollLocalJob(jobStatus, barFill, barWrap);
+            }
+          } catch (err) {
+            toast(errorMessage(err), 'error', 'Offline AI');
+          } finally {
+            pickBtn.disabled = false;
+          }
+        });
+
+        const activeNote = info.llama_running && info.llama_active_model
+          ? `Running offline now: ${info.llama_active_model} (no internet or Ollama required).`
+          : 'Works for any student (Arts, Law, Business, CS). Pick any .gguf model from Hugging Face or download one matched to your PC below — Arena Desktop sets everything up automatically.';
+        localCard.appendChild(el('div', { class: 'a-setting' },
+          el('span', { class: 'a-setting__text' },
+            el('b', { text: info.llama_running ? `Offline AI active · ${info.llama_active_model || 'GGUF'}` : 'Run Hugging Face models directly (no Ollama needed)' }),
+            el('small', { text: activeNote }),
+            jobStatus,
+            barWrap),
+          el('div', { class: 'a-row' }, pickBtn)));
+
+        // Detected PC Hardware specs banner (CPU + RAM + Laptop/Desktop GPU & Shared Memory)
+        if (info.hardware) {
+          const hw = info.hardware;
+          const memPill = hw.has_discrete_gpu
+            ? `${hw.ram_total_gb} GB RAM · ${hw.best_vram_gb} GB VRAM`
+            : hw.has_shared_gpu
+              ? `${hw.ram_total_gb} GB RAM · ~${hw.shared_vram_gb} GB Shared GPU`
+              : `${hw.ram_total_gb} GB RAM · CPU`;
+          localCard.appendChild(el('div', { class: 'a-setting hw-spec-row' },
+            el('span', { class: 'a-setting__text' },
+              el('b', { text: `Detected PC: ${hw.tier_label || 'Scanned'}` }),
+              el('small', { text: hw.summary || `${hw.cpu_name} · ${hw.ram_total_gb} GB RAM` })),
+            el('span', { class: 'byok-state is-ok', text: memPill })));
+        }
+
+        // Live Hugging Face GGUF Model Search (auto-scored against THIS PC's hardware)
+        const hfSearchIn = el('input', {
+          class: 'a-input', type: 'search',
+          placeholder: 'Search Hugging Face GGUF models (e.g. phi-3.5, qwen coder, llama uncensored)…',
+          'aria-label': 'Search Hugging Face GGUF models'
+        });
+        const hfSearchBtn = el('button', { class: 'a-btn a-btn--sm a-btn--primary', type: 'button' }, el('span', { text: 'Search' }));
+        const hfResultsBox = el('div', { class: 'hf-search-results' });
+        const runHfSearch = async () => {
+          const q = hfSearchIn.value.trim();
+          if (!q) { clear(hfResultsBox); return; }
+          hfSearchBtn.disabled = true;
+          hfResultsBox.replaceChildren(el('p', { class: 'modal-note', text: `Searching Hugging Face for "${q}" and checking hardware fit…` }));
+          try {
+            const res = await API.searchLocalModels(q, 8);
+            const items = Array.isArray(res?.results) ? res.results : [];
+            clear(hfResultsBox);
+            if (!items.length) {
+              hfResultsBox.appendChild(el('p', { class: 'modal-note', text: 'No matching GGUF models found. Try another keyword.' }));
+              return;
+            }
+            const FIT_MAP = { recommended: 'is-ok', compatible: '', tight: 'is-wait', too_heavy: 'is-err' };
+            items.forEach((m) => {
+              const traits = (m.traits || []).length ? ` · ${m.traits.join(' · ')}` : '';
+              const sz = m.size_mb >= 1024 ? `${(m.size_mb / 1024).toFixed(1)} GB` : `${m.size_mb} MB`;
+              const dlBtn = m.url
+                ? el('button', {
+                    class: `a-btn a-btn--sm${m.fit === 'too_heavy' ? '' : ' a-btn--primary'}`,
+                    type: 'button',
+                    onclick: async (ev) => {
+                      ev.currentTarget.disabled = true;
+                      try {
+                        const r = await API.downloadLocalModel({ url: m.url, switch_to_own: true });
+                        if (!r?.ok) throw new Error(r?.error || 'Download failed.');
+                        pollLocalJob(jobStatus, barFill, barWrap);
+                      } catch (err) {
+                        toast(errorMessage(err), 'error', 'Offline AI');
+                        ev.currentTarget.disabled = false;
+                      }
+                    }
+                  }, el('span', { text: `Download (~${sz})` }))
+                : el('a', { class: 'a-btn a-btn--sm', href: m.page_url, target: '_blank', rel: 'noopener noreferrer' }, el('span', { text: 'View on HF' }));
+              hfResultsBox.appendChild(el('div', { class: 'a-setting byok-model-row hf-result-row' },
+                el('span', { class: 'a-setting__text' },
+                  el('b', { text: `${m.name} (${m.params})${traits}` }),
+                  el('small', { text: `${m.reason || ''}${m.speed ? ` · Est. ${m.speed}` : ''}${m.filename ? ` · ${m.filename}` : ''}` })),
+                el('div', { class: 'a-row' },
+                  el('span', { class: `byok-state ${FIT_MAP[m.fit] || ''}`, text: m.fit_label || m.fit || '' }),
+                  dlBtn)));
+            });
+          } catch (err) {
+            hfResultsBox.replaceChildren(el('p', { class: 'modal-note', text: errorMessage(err) }));
+          } finally {
+            hfSearchBtn.disabled = false;
+          }
+        };
+        hfSearchBtn.addEventListener('click', () => { void runHfSearch(); });
+        hfSearchIn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); void runHfSearch(); } });
+        localCard.appendChild(el('div', { class: 'a-setting hf-search-wrap' },
+          el('div', { class: 'hf-search-bar' }, hfSearchIn, hfSearchBtn),
+          hfResultsBox));
+
+        // Detected local .gguf files already on this computer (Downloads, models folder, LM Studio)
+        const ggufs = Array.isArray(info.gguf_models) ? info.gguf_models : [];
+        ggufs.forEach((g) => {
+          const isActive = info.llama_running && info.llama_active_model === g.id;
+          const runBtn = el('button', { class: `a-btn a-btn--sm${isActive ? '' : ' a-btn--primary'}`, type: 'button' },
+            el('span', { text: isActive ? 'Running' : 'Load & Chat' }));
+          runBtn.disabled = isActive;
+          runBtn.addEventListener('click', async () => {
+            runBtn.disabled = true;
+            try {
+              const res = await API.runGgufModel(g.path, true);
+              if (!res?.ok) throw new Error(res?.error || 'Could not start model.');
+              pollLocalJob(jobStatus, barFill, barWrap);
+            } catch (err) {
+              toast(errorMessage(err), 'error', 'Offline AI');
+              runBtn.disabled = false;
+            }
+          });
+          localCard.appendChild(el('div', { class: 'a-setting byok-model-row' },
+            el('span', { class: 'a-setting__text' },
+              el('b', { text: g.name }),
+              el('small', { text: `Found on PC${g.size_gb ? ` · ${g.size_gb} GB` : ''} · ${g.path}` })),
+            el('div', { class: 'a-row' }, runBtn)));
+        });
+
+        // Hardware-scored Hugging Face catalog (Recommended first)
+        const FIT_CLS = { recommended: 'is-ok', compatible: '', tight: 'is-wait', too_heavy: 'is-err' };
+        (info.catalog || []).forEach((item) => {
+          const fit = item.fit || 'compatible';
+          const btn = el('button', { class: `a-btn a-btn--sm${item.downloaded ? ' a-btn--primary' : ''}`, type: 'button' },
+            el('span', { text: item.downloaded ? 'Run Offline' : `Download (${item.size_mb >= 1000 ? `${(item.size_mb / 1024).toFixed(1)} GB` : `${item.size_mb} MB`})` }));
+          btn.addEventListener('click', async () => {
+            btn.disabled = true;
+            try {
+              const res = await API.downloadLocalModel({ catalog_id: item.id, switch_to_own: true });
+              if (!res?.ok) throw new Error(res?.error || 'Could not start download.');
+              pollLocalJob(jobStatus, barFill, barWrap);
+            } catch (err) {
+              toast(errorMessage(err), 'error', 'Offline AI');
+              btn.disabled = false;
+            }
+          });
+          const fitBadge = el('span', {
+            class: `byok-state ${FIT_CLS[fit] || ''}`,
+            title: item.reason || '',
+            text: item.fit_label || fit
+          });
+          localCard.appendChild(el('div', { class: `a-setting byok-model-row${fit === 'too_heavy' ? ' is-heavy-model' : ''}` },
+            el('span', { class: 'a-setting__text' },
+              el('b', { text: item.name }),
+              el('small', { text: `${item.audience}${item.reason ? ` — ${item.reason}` : ''}` })),
+            el('div', { class: 'a-row' }, fitBadge, btn)));
+        });
+
+        // Optional: also show existing Ollama models if already installed on this PC
+        const ollamaModels = Array.isArray(info.models) ? info.models : [];
+        if (info.ollama_installed && ollamaModels.length) {
+          const names = ollamaModels.map((m) => m.name + (m.size_gb ? ` (${m.size_gb} GB)` : '')).join(', ');
+          const oBtn = el('button', { class: 'a-btn a-btn--sm', type: 'button' },
+            el('span', { text: info.ollama_running && info.ollama_configured ? 'Use Ollama Models' : 'Connect Ollama' }));
+          oBtn.addEventListener('click', async () => {
+            oBtn.disabled = true;
+            oBtn.firstChild.textContent = 'Connecting…';
+            try {
+              const res = await API.activateLocalModels(true);
+              if (!res?.ok) throw new Error(res?.error || 'Could not connect Ollama.');
+              await loadByok({ quiet: true });
+              updateAccountUI();
+              await loadModels(state.modality, { quiet: true, force: true });
+              toast(`Ollama connected (${(res.models || []).length} models).`, 'success', 'Local Models');
+              refreshPanel();
+            } catch (err) {
+              toast(errorMessage(err), 'error', 'Ollama');
+              oBtn.disabled = false;
+              oBtn.firstChild.textContent = 'Connect Ollama';
+            }
+          });
+          localCard.appendChild(el('div', { class: 'a-setting' },
+            el('span', { class: 'a-setting__text' },
+              el('b', { text: `Ollama also detected (${ollamaModels.length} models)` }),
+              el('small', { text: names })),
+            el('div', { class: 'a-row' }, oBtn)));
+        }
+
+        if (info.job?.active) pollLocalJob(jobStatus, barFill, barWrap);
+      }).catch(() => {
+        if (localCard.isConnected) localCard.hidden = true;
+      });
+    }
+
+    const after = async (promise, ok) => {
+      const result = await promise;
+      if (result && result.providers) state.byok = result;
+      if (result?.warning) toast(result.warning, 'warning', 'Saved, but the model list failed');
+      else if (ok) toast(ok, 'success');
+      refreshPanel();
+      void loadModels(state.modality, { quiet: true });
+      return result;
+    };
+    const small = (text, onClick, danger = false) => el('button', { class: `a-btn a-btn--sm${danger ? ' a-btn--danger' : ''}`, type: 'button', onclick: onClick }, el('span', { text }));
+    const BYOK_AVAILABLE = { ok: ['Works', 'is-ok'], unavailable: ['Not available for this key', 'is-err'], limited: ['Rate-limited now', 'is-wait'], busy: ['Busy, try later', 'is-wait'] };
+    (data.providers || []).forEach((p) => {
+      const models = (p.models || []).filter((m) => m.kind === 'chat');
+      const working = models.filter((m) => m.available === 'ok').length;
+      const checked = models.some((m) => m.available && m.available !== 'unknown');
+      const rows = [el('div', { class: 'a-setting' },
+        el('span', { class: 'a-setting__text' },
+          el('b', { text: p.name }),
+          el('small', { class: 'mono', text: `${p.base_url}${p.key_hint ? ` · key ${p.key_hint}` : ''}` }),
+          el('small', { text: checked ? `${working} of ${models.length} chat models work with this key` : `${models.length} chat models, not checked yet` })),
+        el('div', { class: 'a-row' },
+          small(checked ? 'Check again' : 'Check models', () => after(API.request(`/api/providers/${encodeURIComponent(p.id)}/check-models`, { method: 'POST', body: {} }),
+            'Checked. Models your key cannot use are hidden from the picker.')),
+          small('Refresh', () => after(API.request(`/api/providers/${encodeURIComponent(p.id)}/models`, { method: 'POST', body: {} }), 'Model list updated')),
+          settingSwitch(`${p.name} on`, Boolean(p.enabled), () => after(API.request('/api/providers', { method: 'POST', body: { id: p.id, enabled: !p.enabled, refresh: false } }))),
+          small('Remove', async () => {
+            if (!window.confirm(`Remove ${p.name} and its saved key?`)) return;
+            await after(API.request(`/api/providers/${encodeURIComponent(p.id)}/delete`, { method: 'POST', body: {} }), 'Provider removed');
+          }, true)))];
+      models.slice(0, 200).forEach((m) => {
+        const avail = BYOK_AVAILABLE[m.available];
+        const right = el('div', { class: 'a-row' },
+          avail ? el('span', { class: `byok-state ${avail[1]}`, text: avail[0] }) : el('span', { class: 'byok-state', text: 'Not checked' }),
+          el('span', { class: 'byok-state', text: BYOK_TOOL_LABELS[m.tools] || m.tools }));
+        if (['likely', 'unknown'].includes(m.tools)) {
+          right.appendChild(small('Check tools', async () => {
+            const result = await API.request(`/api/providers/${encodeURIComponent(p.id)}/probe`, { method: 'POST', body: { model: m.id } });
+            await after(Promise.resolve(result), result.tools ? `${m.name} can use tools and edit files.` : `${m.name} answered without calling the tool: chat only.`);
+          }));
+        }
+        rows.push(el('div', { class: 'a-setting byok-model-row' },
+          el('span', { class: 'a-setting__text' }, el('b', { class: 'mono', text: m.id }),
+            el('small', { text: [m.context ? `${formatContext(m.context)} context` : '', m.vision ? 'Vision' : ''].filter(Boolean).join(' · ') || m.name })),
+          right));
+      });
+      wrap.append(el('p', { class: 'a-group__label', text: p.enabled ? 'Provider' : 'Provider · off' }), el('div', { class: `a-group${p.enabled ? '' : ' is-off'}` }, ...rows));
+    });
+
+    // Add a provider
+    const presets = data.presets || [];
+    const presetSelect = el('select', { class: 'input', 'aria-label': 'Provider type' },
+      ...presets.map((p) => el('option', { value: p.id, text: p.name })));
+    const urlInput = el('input', { class: 'input mono', type: 'url', placeholder: 'https://…/v1', 'aria-label': 'Endpoint URL', spellcheck: 'false' });
+    const keyInput = el('input', { class: 'input mono', type: 'password', placeholder: 'API key', 'aria-label': 'API key', autocomplete: 'off', spellcheck: 'false' });
+    const modelsInput = el('input', { class: 'input mono', type: 'text', placeholder: 'Optional: model ids, comma-separated (for endpoints without a model list)', 'aria-label': 'Model ids', spellcheck: 'false' });
+    const keyLink = el('a', { class: 'field-help', target: '_blank', rel: 'noopener' });
+    const result = el('p', { class: 'modal-note', role: 'status' });
+    const syncPreset = () => {
+      const preset = presets.find((p) => p.id === presetSelect.value) || {};
+      urlInput.value = preset.base_url || '';
+      keyInput.placeholder = preset.key_optional ? 'API key (optional for local servers)' : 'API key';
+      keyLink.textContent = preset.keys_url ? `Get a ${preset.name} key` : '';
+      keyLink.href = preset.keys_url || '#';
+      keyLink.hidden = !preset.keys_url;
+      result.textContent = '';
+    };
+    presetSelect.addEventListener('change', syncPreset);
+    syncPreset();
+    const body = () => ({ preset: presetSelect.value, base_url: urlInput.value.trim(), api_key: keyInput.value.trim(), models: modelsInput.value });
+    const field = (label, input) => el('label', { class: 'byok-field' }, el('span', { class: 'field-label', text: label }), input);
+    const addBox = el('details', { class: 'a-group byok-add', open: !(data.providers || []).length },
+      el('summary', { class: 'a-setting' }, el('span', { class: 'a-setting__text' }, el('b', { text: 'Add a provider' }),
+        el('small', { text: 'OpenAI, Gemini, OpenRouter, Anthropic, DeepSeek, a local Ollama or LM Studio, or any OpenAI-compatible endpoint.' })),
+        iconEl('plus')),
+      el('div', { class: 'byok-add-body' }, field('Provider', presetSelect), field('Endpoint', urlInput), field('API key', keyInput), keyLink, field('Models', modelsInput)));
+    wrap.appendChild(addBox);
+    const addBody = addBox.querySelector('.byok-add-body');
+    addBody.appendChild(el('div', { class: 'setting-actions' },
+      settingsActionButton('Test', 'flask', async () => {
+        result.textContent = 'Testing…';
+        let r;
+        try { r = await API.request('/api/providers/test', { method: 'POST', body: body() }); }
+        catch (error) { r = { ok: false, error: errorMessage(error) }; }
+        if (!r.ok) { result.textContent = `Failed: ${r.error}`; return; }
+        if (r.base_url) urlInput.value = r.base_url;
+        const names = (r.models || []).filter((m) => m.kind === 'chat').map((m) => m.name || m.id);
+        const list = names.slice(0, 20).join(', ') + (names.length > 20 ? ` and ${names.length - 20} more` : '');
+        result.textContent = r.list_error
+          ? `Could not read the model list: ${r.list_error} Only the ids you typed will be added: ${list}.`
+          : `Found ${r.chat_count} chat models (${r.tools_count} can likely edit files): ${list}. Press Save to add them.`;
+      }),
+      settingsActionButton('Save', 'check', async () => {
+        const saved = await after(API.request('/api/providers', { method: 'POST', body: body() }), 'Provider added. Checking which models work with your key…');
+        const added = (saved?.providers || []).slice(-1)[0];
+        if (added?.id) void after(API.request(`/api/providers/${encodeURIComponent(added.id)}/check-models`, { method: 'POST', body: {} }), 'Model check finished: the models your key cannot use are hidden.').catch(() => null);
+        keyInput.value = '';
+      }, { variant: 'primary' })));
+    addBody.appendChild(result);
+    wrap.appendChild(el('p', { class: 'field-help', text: 'Keys are encrypted on this computer and never shown again. Usage and billing are tracked by your provider, not by Arena.' }));
+
+    // Skills for own-key chats
+    wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Skills' }));
+    wrap.appendChild(el('p', { class: 'setting-desc', text: 'A skill is a SKILL.md with instructions. Start a message with /name to use it for that message; with Workspace Sync on, the model can also load skills by itself. Skills in the project\'s .arena/skills or .claude/skills folders are found too.' }));
+    const skillsHost = el('div', { class: 'byok-models' }, el('p', { class: 'modal-note', text: 'Loading…' }));
+    const fillSkills = (res) => {
+      clear(skillsHost);
+      const list = res?.skills || [];
+      if (!list.length) skillsHost.appendChild(el('p', { class: 'field-help', text: 'No skills yet.' }));
+      list.forEach((s) => {
+        const row = el('div', { class: 'byok-model' },
+          el('span', { class: 'byok-model-name mono', text: `/${s.name}`, title: s.path }),
+          el('span', { class: 'byok-badge', text: s.global ? 'All projects' : 'This project' }),
+          el('span', { class: 'field-help byok-model-name', text: s.description }));
+        if (s.global) {
+          row.appendChild(settingsActionButton('Remove', 'trash', async () => {
+            fillSkills(await API.request(`/api/skills/${encodeURIComponent(s.name)}/delete`, { method: 'POST', body: {} }));
+          }, { variant: 'danger' }));
+        }
+        skillsHost.appendChild(row);
+      });
+    };
+    const skillInput = el('textarea', { class: 'input mono', rows: '5', spellcheck: 'false', 'aria-label': 'SKILL.md content',
+      placeholder: '---\nname: release-notes\ndescription: Write release notes from a git log\n---\nInstructions for the model…' });
+    const skillFile = el('input', { type: 'file', accept: '.md,text/markdown,text/plain', hidden: true });
+    skillFile.addEventListener('change', async () => { if (skillFile.files[0]) skillInput.value = await skillFile.files[0].text(); });
+    wrap.append(skillsHost, skillInput, skillFile, el('div', { class: 'setting-actions' },
+      settingsActionButton('Open SKILL.md…', 'file', () => skillFile.click()),
+      settingsActionButton('Save skill', 'check', async () => {
+        fillSkills(await API.request('/api/skills', { method: 'POST', body: { content: skillInput.value } }));
+        skillInput.value = '';
+        toast('Skill saved. Type /its-name in a chat to use it.', 'success');
+      }, { variant: 'primary' })));
+    API.request('/api/skills').then(fillSkills).catch(() => fillSkills({ skills: [] }));
+
+    // Local OpenAI-compatible endpoint (issue #17)
+    wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Local OpenAI-compatible API' }));
+    wrap.appendChild(el('p', { class: 'modal-note', text: 'Lets IDEs and tools that speak the OpenAI API (Continue, Cline, Open WebUI, scripts…) use your providers and, while signed in, Arena\'s Direct models through this app. Listens on this computer only. Send the header X-Session-Id to keep one Arena conversation per client chat.' }));
+    const srvHost = el('div', {}, el('p', { class: 'modal-note', text: 'Loading…' }));
+    wrap.appendChild(srvHost);
+    const fillServer = (s) => {
+      clear(srvHost);
+      const toggle = el('input', { type: 'checkbox', class: 'switch-input', checked: Boolean(s.enabled), 'aria-label': 'Enable the local OpenAI-compatible API' });
+      toggle.addEventListener('change', async () => {
+        try { fillServer(await API.request('/api/openai-server', { method: 'POST', body: { enabled: toggle.checked } })); }
+        catch (error) { toast(errorMessage(error), 'error'); toggle.checked = !toggle.checked; }
+      });
+      srvHost.appendChild(el('label', { class: 'setting-toggle-row' }, el('span', { text: s.running ? `Running at ${s.base_url}` : 'Off' }),
+        el('span', { class: 'switch' }, toggle, el('span', { class: 'switch-track', 'aria-hidden': 'true' }))));
+      if (s.error) srvHost.appendChild(el('p', { class: 'connector-error', text: s.error }));
+      const masked = `${s.key.slice(0, 12)}…`;
+      srvHost.appendChild(el('div', { class: 'setting-actions' },
+        settingsActionButton('Copy base URL', 'copy', () => copyText(s.base_url)),
+        settingsActionButton(`Copy key (${masked})`, 'copy', () => copyText(s.key)),
+        settingsActionButton('New key', 'refresh', async () => {
+          if (!window.confirm('Make a new key? Apps using the old key stop working.')) return;
+          fillServer(await API.request('/api/openai-server', { method: 'POST', body: { rotate_key: true } }));
+        })));
+    };
+    API.request('/api/openai-server').then(fillServer).catch((error) => { srvHost.textContent = errorMessage(error); });
+    return wrap;
+  }
+
+  // ═══ 17-toolbar.js ═══
+  /* ---------------------------------------------------------------------- */
+  /* Toolbar layout: chat tabs and the Agent integration panel              */
+  /* Only function declarations here: boot() runs before this part is       */
+  /* reached, and declarations are hoisted while let/const are not.         */
+  /* ---------------------------------------------------------------------- */
+  function railChip(chat) {
+    const active = String(state.activeChatId) === String(chat.id);
+    const running = chatIsGenerating(chat.id);
+    return el('button', {
+      class: `rail-chip${active ? ' is-active' : ''}${running ? ' is-running' : ''}`,
+      type: 'button',
+      title: chat.title,
+      'data-chat-open': chat.id,
+      'aria-current': active ? 'page' : false,
+      text: chat.title
+    });
+  }
+
+  // Newest chat sits right of "New chat", the next one left of it, and so on.
+  // The full history stays in the drawer, so only a handful are drawn here.
+  function renderRailChats() {
+    if (!els.railLeft || !els.railRight) return;
+    const left = [];
+    const right = [];
+    (state.chats || []).slice(0, 8).forEach((chat, index) => {
+      if (index % 2 === 0) right.push(railChip(chat));
+      else left.unshift(railChip(chat));
+    });
+    els.railLeft.replaceChildren(...left);
+    els.railRight.replaceChildren(...right);
+  }
+
+  function setAgentPanelOpen(open) {
+    if (!els.agentPanel) return;
+    els.agentPanel.hidden = !open;
+    els.agentIntegrationButton?.setAttribute('aria-expanded', String(Boolean(open)));
+  }
+
+  // The permission mode and Workspace Sync live inside the panel, so the
+  // button has to show their state while the panel is closed.
+  function syncAgentButton() {
+    const button = els.agentIntegrationButton;
+    if (!button) return;
+    const bypass = state.permissionMode === 'bypassPermissions';
+    const sync = Boolean(els.workspaceSyncToggle?.checked);
+    const gateway = Boolean(els.gatewayChip && !els.gatewayChip.hidden);
+    button.classList.toggle('is-danger', bypass);
+    button.classList.toggle('is-on', sync || gateway);
+    button.title = bypass ? 'Agent integration: permission bypass is ON'
+      : gateway ? 'Agent integration: Gateway is on'
+        : sync ? 'Agent integration: Workspace Sync is on'
+          : 'Folder, permissions, Workspace Sync and connectors';
+  }
+
+  // Sleek rounded composer layout: chat input + mode/model/send stay clean
+  // inside the rounded box; folder, Git branch, permissions and Workspace Sync
+  // sit in a compact bar cleanly outside underneath (never crowding the input).
+  function unfoldAgentChips() {
+    const left = document.getElementById('composerMetaLeft');
+    const right = document.getElementById('composerMetaRight');
+    const bar = document.querySelector('.composer-toolbar');
+    const spacer = bar?.querySelector('.toolbar-spacer');
+    if (left && right) {
+      ['workspaceButton', 'gitBranchChip'].forEach((id) => {
+        const node = document.getElementById(id);
+        if (node) left.appendChild(node);
+      });
+      ['permissionButton', 'workspaceSyncChip', 'gatewayChip'].forEach((id) => {
+        const node = document.getElementById(id);
+        if (node) right.appendChild(node);
+      });
+      if (!document.getElementById('composerTerminalChip')) {
+        const termBtn = el('button', {
+          class: 'composer-chip composer-term-chip',
+          type: 'button',
+          id: 'composerTerminalChip',
+          'data-action': 'terminal-toggle',
+          'data-tip': 'Open built-in Terminal (Ctrl+`)',
+          'data-tip-side': 'top',
+          'aria-label': 'Built-in Terminal'
+        }, iconEl('terminal'), el('span', { class: 'chip-label', text: 'Terminal' }));
+        left.appendChild(termBtn);
+      }
+    } else if (bar && spacer) {
+      ['workspaceButton', 'gitBranchChip', 'permissionButton', 'workspaceSyncChip', 'gatewayChip'].forEach((id) => {
+        const node = document.getElementById(id);
+        if (node) bar.insertBefore(node, spacer);
+      });
+    }
+    if (els.agentIntegrationButton) els.agentIntegrationButton.hidden = true;
+    if (els.agentPanel) els.agentPanel.hidden = true;
+    const tips = {
+      attachButton: 'Attach files or images',
+      workspaceButton: 'Folder the agent and Workspace Sync work in',
+      permissionButton: 'What the agent may do without asking',
+      workspaceSyncChip: 'Let the model read and edit files in your folder',
+      gatewayChip: 'Agent Gateway is on',
+      modeButton: 'Mode: Battle, Side by Side, Direct, Agent',
+      modalityButton: 'Type of work: text, code, image, web search',
+      sendButton: 'Send (Enter)',
+      stopButton: 'Stop (Esc)'
+    };
+    Object.entries(tips).forEach(([id, tip]) => {
+      const node = document.getElementById(id);
+      if (!node) return;
+      node.setAttribute('data-tip', tip);
+      node.setAttribute('data-tip-side', 'top');
+      node.removeAttribute('title');
+    });
+    // Header and sidebar icon buttons: the design's tooltip instead of the slow native one.
+    document.querySelectorAll('.topbar .icon-button[title], .sidebar-account .icon-button[title]').forEach((node) => {
+      node.setAttribute('data-tip', node.getAttribute('title'));
+      node.removeAttribute('title');
+    });
+  }
+
+  function bindToolbarEvents() {
+    unfoldAgentChips();
+    els.agentIntegrationButton?.addEventListener('click', () => {
+      setAgentPanelOpen(Boolean(els.agentPanel?.hidden));
+    });
+    els.agentPanelClose?.addEventListener('click', () => setAgentPanelOpen(false));
+    document.addEventListener('pointerdown', (event) => {
+      const target = event.target instanceof Element ? event.target : null;
+      if (!target) return;
+      // Menus, dialogs and toasts opened from here are not "outside".
+      if (target.closest('#popoverRoot, #modalRoot, #toastRoot')) return;
+      if (els.agentPanel && !els.agentPanel.hidden
+        && !target.closest('#agentPanel, #agentIntegrationButton')) setAgentPanelOpen(false);
+      if (els.app?.classList.contains('mobile-sidebar-open')
+        && !target.closest('#sidebar, #mobileMenuBtn')) closeMobileSidebar();
+    }, true);
+    els.gatewayChip && new MutationObserver(syncAgentButton)
+      .observe(els.gatewayChip, { attributes: true, attributeFilter: ['hidden'] });
+  }
+
+  // ═══ 18-pages.js ═══
+  /* ---------------------------------------------------------------------- */
+  /* Pages: Settings and Connectors open in the main area, not as dialogs   */
+  /* (the approved design). The sidebar stays; any chat or New chat closes  */
+  /* the page.                                                              */
+  /* ---------------------------------------------------------------------- */
+  let _pageClose = null;
+  function showPage(id, title, node, onClose = null) {
+    const host = els.pageHost || (els.pageHost = document.getElementById('pageHost'));
+    if (!host) return;
+    if (_pageClose) { const prev = _pageClose; _pageClose = null; prev(); }
+    host.replaceChildren(node);
+    host.hidden = false;
+    els.app?.setAttribute('data-page', id);
+    _pageClose = onClose;
+    if (els.topbarTitle) els.topbarTitle.textContent = title;
+    document.querySelectorAll('.sidebar-nav [data-action]').forEach((n) => {
+      const on = (id === 'settings' && n.dataset.action === 'settings') || (id === 'connectors' && n.dataset.action === 'connectors-page');
+      if (on) n.setAttribute('aria-current', 'page'); else n.removeAttribute('aria-current');
+    });
+    hydrateIcons(host);
+  }
+
+  function closePage() {
+    const host = els.pageHost || document.getElementById('pageHost');
+    if (!host || host.hidden) return;
+    host.hidden = true;
+    host.replaceChildren();
+    els.app?.removeAttribute('data-page');
+    document.querySelectorAll('.sidebar-nav [aria-current]').forEach((n) => n.removeAttribute('aria-current'));
+    if (_pageClose) { const fn = _pageClose; _pageClose = null; fn(); }
+    updateTopbarTitle();
+  }
+
+  /* Plugins page: unified Claude-style Plugins catalog with All | Connectors | Skills tabs. */
+  const _connPage = { query: '', category: 'All', kind: 'all', tab: 'all' };
+  let _skillsList = [];
+  let _skillsLoaded = false;
+
+  async function loadSkillsList({ silent = true } = {}) {
+    if (state.demo || state.serverError || !API.getSkills) return _skillsList;
+    try {
+      const res = await API.getSkills();
+      _skillsList = Array.isArray(res?.skills) ? res.skills : [];
+      _skillsLoaded = true;
+      state.skills = _skillsList;
+      if (els.app?.dataset.page === 'connectors') renderConnectorsPage();
+      if (typeof refreshContextBreakdown === 'function') void refreshContextBreakdown();
+    } catch (err) {
+      if (!silent) toast(errorMessage(err), 'error', 'Skills');
+    }
+    return _skillsList;
+  }
+
+  function openImportSkillModal() {
+    const nameIn = el('input', { class: 'a-input', type: 'text', placeholder: 'Display name (optional — reads from frontmatter)' });
+    const pathIn = el('input', { class: 'a-input', type: 'text', placeholder: 'Or paste a local SKILL.md / folder path on this PC…' });
+    const bodyIn = el('textarea', { class: 'a-input mono', rows: 9, placeholder: '---\nname: my-skill\ndescription: What this skill does\n---\n\n# Instructions\n...' });
+    mountModal({
+      title: 'Install Agent Skill (SKILL.md)',
+      subtitle: 'Works with both arena.ai (auto-chunked for long skills) and local/BYOK models',
+      size: 'medium',
+      content: el('div', { class: 'skill-import-form' },
+        el('div', { class: 'a-row', style: { marginBottom: '10px' } },
+          el('button', {
+            class: 'a-btn a-btn--sm a-btn--primary', type: 'button',
+            onclick: async () => {
+              try {
+                const res = await API.pickSkillFile();
+                if (res && res.ok) {
+                  closeModal();
+                  toast(`Installed skill "${res.skill?.name || 'Skill'}". Use /${res.skill?.slug} in chat.`, 'success', 'Skills');
+                  await loadSkillsList({ silent: true });
+                } else if (res && !res.cancelled) {
+                  toast(res.error || 'Could not import SKILL.md.', 'error', 'Skills');
+                }
+              } catch (err) { toast(errorMessage(err), 'error', 'Skills'); }
+            }
+          }, iconEl('folder'), el('span', { text: 'Choose SKILL.md file on PC…' }))),
+        el('label', { class: 'skill-field-label', text: 'Skill name (optional)' }),
+        nameIn,
+        el('label', { class: 'skill-field-label', text: 'Folder or SKILL.md path on PC' }),
+        pathIn,
+        el('label', { class: 'skill-field-label', text: 'Or paste SKILL.md markdown directly' }),
+        bodyIn),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        {
+          label: 'Install skill', variant: 'primary',
+          onClick: async () => {
+            const res = await API.importSkill({
+              name: nameIn.value.trim(),
+              path: pathIn.value.trim(),
+              content: bodyIn.value
+            });
+            if (!res?.ok) throw new Error(res?.error || 'Could not install skill.');
+            toast(`Installed "${res.skill?.name}". Type /${res.skill?.slug} in any chat to use it.`, 'success', 'Skills');
+            await loadSkillsList({ silent: true });
+          }
+        }
+      ]
+    });
+  }
+
+  function openSkillDetailModal(skill) {
+    const renameIn = el('input', { class: 'a-input', type: 'text', value: skill.title || skill.name || skill.slug });
+    const pre = el('pre', { class: 'skill-preview-pre mono', text: 'Loading SKILL.md…' });
+    mountModal({
+      title: skill.title || skill.name || skill.slug,
+      subtitle: `/${skill.slug} · ${skill.lines || 0} lines · ~${Math.round((skill.tokens_est || 0) / 100) / 10}K tokens${(skill.chars || 0) > 10000 ? ' (auto-chunked on Arena)' : ''}`,
+      size: 'medium',
+      content: el('div', { class: 'skill-detail-wrap' },
+        el('div', { class: 'a-row', style: { gap: '8px', marginBottom: '10px' } },
+          renameIn,
+          el('button', {
+            class: 'a-btn a-btn--sm', type: 'button',
+            onclick: async () => {
+              const nm = renameIn.value.trim();
+              if (!nm) return;
+              const r = await API.updateSkill(skill.slug, { name: nm });
+              if (r?.ok) { toast('Skill renamed.', 'success', 'Skills'); await loadSkillsList({ silent: true }); }
+            }
+          }, el('span', { text: 'Rename' })),
+          el('button', {
+            class: 'a-btn a-btn--sm a-btn--primary', type: 'button',
+            onclick: () => {
+              closeModal();
+              closePage();
+              if (els.prompt) {
+                els.prompt.value = `/${skill.slug} `;
+                autoSizePrompt();
+                updateComposerState();
+                els.prompt.focus();
+              }
+            }
+          }, el('span', { text: `Use /${skill.slug}` }))),
+        pre),
+      actions: [
+        {
+          label: 'Delete', variant: 'danger',
+          onClick: async () => {
+            const r = await API.deleteSkill(skill.slug);
+            if (!r?.ok) throw new Error(r?.error || 'Could not delete skill.');
+            toast(`Removed skill "${skill.name}".`, 'info', 'Skills');
+            await loadSkillsList({ silent: true });
+          }
+        },
+        { label: 'Close', variant: 'quiet' }
+      ]
+    });
+    if (API.getSkill) {
+      void API.getSkill(skill.slug).then((r) => {
+        if (pre.isConnected) pre.textContent = (r?.skill?.content || '').slice(0, 30000) || '(Empty)';
+      }).catch(() => { if (pre.isConnected) pre.textContent = 'Could not load SKILL.md preview.'; });
+    }
+  }
+
+  function renderSkillsSection(page, query) {
+    const q = String(query || '').trim().toLowerCase();
+    const list = (_skillsList || []).filter((s) =>
+      !q || `${s.name} ${s.slug} ${s.description} ${s.category}`.toLowerCase().includes(q));
+
+    const drop = el('div', { class: 'skill-dropzone', tabindex: 0 },
+      iconEl('download'),
+      el('div', { class: 'skill-drop-copy' },
+        el('strong', { text: 'Drop a SKILL.md file here, or click to import' }),
+        el('span', { text: 'Invoke any enabled skill with /skill-name in Arena.ai, Local GGUF, or BYOK chats. Huge 10,000-line skills auto-chunk to fit context.' })),
+      el('button', { class: 'a-btn a-btn--sm a-btn--primary', type: 'button', onclick: (e) => { e.stopPropagation(); openImportSkillModal(); } },
+        iconEl('plus'), el('span', { text: 'Install skill' })));
+    drop.addEventListener('click', () => openImportSkillModal());
+    drop.addEventListener('dragover', (e) => { e.preventDefault(); drop.classList.add('is-drag'); });
+    drop.addEventListener('dragleave', () => drop.classList.remove('is-drag'));
+    drop.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      drop.classList.remove('is-drag');
+      const file = e.dataTransfer?.files?.[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const res = await API.importSkill({ content: text, filename: file.name });
+        if (res?.ok) {
+          toast(`Installed skill "${res.skill?.name}" (/${res.skill?.slug}).`, 'success', 'Skills');
+          await loadSkillsList({ silent: true });
+        } else {
+          toast(res?.error || 'Could not install dropped file.', 'error', 'Skills');
+        }
+      } catch (err) { toast(errorMessage(err), 'error', 'Skills'); }
+    });
+    page.appendChild(drop);
+
+    page.appendChild(el('p', { class: 'a-group__label', text: `Skills · ${list.length}` }));
+    const grid = el('div', { class: 'a-conns conn-section' });
+    if (!list.length) {
+      grid.appendChild(el('p', { class: 'conn-note', text: _skillsLoaded ? 'No matching skills. Click "Install skill" or drop a SKILL.md file above.' : 'Loading installed skills…' }));
+    }
+    list.forEach((sk) => {
+      const sw = connSwitch(`Toggle ${sk.name}`, Boolean(sk.enabled), async (on) => {
+        try {
+          await API.updateSkill(sk.slug, { enabled: on });
+          await loadSkillsList({ silent: true });
+        } catch (err) { toast(errorMessage(err), 'error', 'Skills'); }
+      });
+      const sizeNote = `${sk.lines || 0} lines · /${sk.slug}${(sk.chars || 0) > 10000 ? ' · auto-chunked' : ''}`;
+      const card = connCard(
+        iconEl('spark'),
+        sk.title || sk.name,
+        sw,
+        `${sk.description || ''}`,
+        { onOpen: () => openSkillDetailModal(sk), title: `Inspect, rename or use /${sk.slug}` }
+      );
+      card.appendChild(el('span', { class: 'conn-tag' + (sk.enabled ? ' is-found' : ''), text: `${sk.builtin ? 'Built-in' : 'By you'} · ${sizeNote}` }));
+      grid.appendChild(card);
+    });
+    page.appendChild(grid);
+  }
+
+  function connCard(logo, name, control, desc, { onOpen = null, title = '' } = {}) {
+    const card = el('div', { class: 'a-conn', title },
+      el('span', { class: 'a-conn__icon' }, logo),
+      el('span', { class: 'a-conn__name', text: name }),
+      control || el('span'),
+      el('span', { class: 'a-conn__desc', text: desc }));
+    if (onOpen) {
+      card.classList.add('is-clickable');
+      card.addEventListener('click', (event) => { if (!event.target.closest('button, input, label')) onOpen(); });
+    }
+    return card;
+  }
+  function connSwitch(label, checked, onChange, disabled = false) {
+    const input = el('input', { class: 'a-switch', type: 'checkbox', role: 'switch', 'aria-label': label, checked, disabled });
+    input.addEventListener('change', () => onChange(input.checked));
+    return input;
+  }
+  function connButton(text, onClick, primary = false) {
+    return el('button', { class: `a-btn a-btn--sm${primary ? ' a-btn--primary' : ''}`, type: 'button', onclick: onClick }, el('span', { text }));
+  }
+  function dsSeg(label, options, value, onPick) {
+    return el('div', { class: 'a-seg', role: 'radiogroup', 'aria-label': label },
+      ...options.map(([id, text]) => el('button', {
+        class: 'a-seg__item', type: 'button', role: 'radio', 'aria-checked': String(id === value), text,
+        onclick: () => onPick(id)
+      })));
+  }
+
+  function renderConnectorsPage() {
+    const page = el('div', { class: 'a-settings__page conn-page' });
+    const search = el('input', { class: 'a-input', type: 'search', placeholder: 'Filter your plugins, connectors & skills…', 'aria-label': 'Filter plugins', value: _connPage.query });
+    search.addEventListener('input', () => {
+      _connPage.query = search.value;
+      renderConnectorsPage();
+      const again = document.querySelector('.conn-page .plugins-top-search input');
+      again?.focus();
+      again?.setSelectionRange(search.value.length, search.value.length);
+    });
+
+    page.appendChild(el('div', { class: 'page-head' },
+      el('div', {},
+        el('h1', { class: 'a-settings__title', text: 'Plugins' }),
+        el('p', { class: 'a-settings__lede', text: 'Connectors, local MCP servers, and installable SKILL.md workflows — all in one place for Arena.ai and local/BYOK models.' })),
+      el('div', { class: 'a-row' },
+        el('button', { class: 'a-btn a-btn--sm', type: 'button', onclick: () => openImportSkillModal() },
+          iconEl('spark'), el('span', { text: 'Install skill' })),
+        el('button', { class: 'a-btn a-btn--sm', type: 'button', 'data-tip': 'Open mcp.json in your editor', onclick: () => void openConnectorConfig() },
+          iconEl('file-text'), el('span', { text: 'Edit mcp.json' })),
+        el('button', { class: 'a-btn a-btn--sm a-btn--primary', type: 'button', 'data-tip': 'Add a server by command, URL or JSON', onclick: () => openCliConnectorModal() },
+          iconEl('plus'), el('span', { text: 'Add server' })))));
+
+    page.appendChild(el('div', { class: 'plugins-filter-bar' },
+      el('div', { class: 'a-input-icon plugins-top-search' }, iconEl('search'), search),
+      dsSeg('Plugin type', [['all', 'All'], ['connectors', 'Connectors'], ['skills', 'Skills']], _connPage.tab, (id) => {
+        _connPage.tab = id;
+        renderConnectorsPage();
+      })));
+
+    if (_connPage.tab === 'all' || _connPage.tab === 'skills') {
+      renderSkillsSection(page, _connPage.query);
+    }
+
+    if (_connPage.tab === 'all' || _connPage.tab === 'connectors') {
+      if (!ownMode()) {
+        const arena = arenaConnectorsList();
+        page.appendChild(el('p', { class: 'a-group__label', text: `Arena connectors · ${arena.length}` }));
+        const grid = el('div', { class: 'a-conns conn-section' });
+        if (!state.authenticated) grid.appendChild(el('p', { class: 'conn-note', text: 'Sign in to arena.ai to use Gmail, Drive, GitHub and the other Arena connectors.' }));
+        arena.forEach((item) => {
+          const connected = Boolean(item.connected || item.auth_status === 'connected');
+          const control = state.arenaConnectorBusy.has(item.slug) ? el('span', { class: 'mini-spinner' })
+            : connected ? connSwitch(`Use ${item.name} in Agent Mode`, !state.arenaConnectorsOff.has(item.slug), (on) => setArenaConnectorEnabled(item, on))
+              : connButton('Connect', () => void connectArenaConnectorFlow(item));
+          grid.appendChild(connCard(connectorLogoNode(item), item.name, control,
+            item.description || (connected ? 'Connected to your arena.ai account' : 'Not connected')));
+        });
+        page.appendChild(grid);
+      }
+
+      const servers = connectorServersList();
+      page.appendChild(el('p', { class: 'a-group__label', text: 'Local MCP servers · On this computer' }));
+      const mine = el('div', { class: 'a-conns conn-section' });
+      if (!servers.length) mine.appendChild(el('p', { class: 'conn-note', text: 'No MCP servers yet. Add one from the catalogue below.' }));
+      servers.forEach((server) => {
+        const name = String(server.name || server.id || '');
+        const tools = Array.isArray(server.tools) ? server.tools.length : 0;
+        const connected = Boolean(server.running || server.status === 'connected');
+        const failed = server.status === 'error' || Boolean(server.error);
+        const desc = !server.enabled ? 'Off' : failed ? `Failed: ${String(server.error || 'could not start').slice(0, 90)}`
+          : connected ? `Connected · ${tools} tool${tools === 1 ? '' : 's'}` : 'Starts when a chat needs it';
+        const control = state.connectorBusy.has(name) ? el('span', { class: 'mini-spinner' })
+          : connSwitch(`Turn ${name} ${server.enabled ? 'off' : 'on'}`, Boolean(server.enabled),
+            (on) => void runConnectorAction(name, () => API.setConnectorEnabled(name, on)));
+        const card = connCard(connectorLogoNode(server), server.title || name, control, desc, { onOpen: () => openConnectorDetails(server), title: `Open ${name}` });
+        if (failed) card.classList.add('is-error');
+        mine.appendChild(card);
+      });
+      page.appendChild(mine);
+
+      const all = connectorPresetsList();
+      const cats = ['All', ...new Set(all.map((p) => p.category || 'Developer'))];
+      const q = _connPage.query.trim().toLowerCase();
+      const shown = all
+        .filter((p) => (_connPage.category === 'All' || (p.category || 'Developer') === _connPage.category)
+          && (_connPage.kind === 'all' || (_connPage.kind === 'remote' ? p.kind === 'remote' : p.kind !== 'remote'))
+          && (!q || `${p.name} ${p.vendor} ${p.description} ${p.category}`.toLowerCase().includes(q)))
+        .sort((a, b) => Number(Boolean(a.installed)) - Number(Boolean(b.installed))
+          || Number(Boolean(b.found)) - Number(Boolean(a.found)) || presetMissing(a).length - presetMissing(b).length);
+      page.appendChild(el('div', { class: 'conn-catalogue-head' },
+        el('p', { class: 'a-group__label' }, el('span', { text: 'MCP Catalogue ' }), el('span', { class: 'conn-count', text: `· ${all.length}` })),
+        el('div', { class: 'a-row conn-filters' },
+          dsSeg('Where it runs', [['all', 'All'], ['local', 'On this PC'], ['remote', 'Hosted']], _connPage.kind, (id) => { _connPage.kind = id; renderConnectorsPage(); }))));
+      page.appendChild(el('div', { class: 'conn-cats' },
+        dsSeg('Category', cats.map((c) => [c, c]), _connPage.category, (id) => { _connPage.category = id; renderConnectorsPage(); })));
+      const catalogue = el('div', { class: 'a-conns' });
+      if (!all.length) catalogue.appendChild(el('p', { class: 'conn-note', text: state.connectorsLoading ? 'Loading the catalogue…' : (state.connectorsError || 'The catalogue did not load.') }));
+      shown.forEach((preset) => {
+        const missing = presetMissing(preset);
+        const control = preset.installed ? el('span', { class: 'conn-added', text: 'Added' }) : connButton('Add', () => openPresetConnectorModal(preset));
+        const where = preset.kind === 'remote' ? 'Hosted · sign in' : preset.found ? 'Found on this PC'
+          : missing.length ? `Needs ${missing.map((k) => connectorRuntimes()[k]?.label || k).join(', ')}` : '';
+        const card = connCard(connectorLogoNode(preset), preset.name, control, preset.description || '', { title: preset.vendor || '' });
+        if (where) card.appendChild(el('span', { class: `conn-tag${preset.found ? ' is-found' : missing.length && preset.kind !== 'remote' ? ' is-warn' : ''}`, text: where }));
+        catalogue.appendChild(card);
+      });
+      page.appendChild(catalogue);
+    }
+
+    const host = els.pageHost || document.getElementById('pageHost');
+    if (els.app?.dataset.page === 'connectors' && host) { host.replaceChildren(page); hydrateIcons(host); }
+    return page;
+  }
+
+  function openConnectorsPage(tab = null) {
+    if (tab && ['all', 'connectors', 'skills'].includes(tab)) _connPage.tab = tab;
+    showPage('connectors', 'Plugins', renderConnectorsPage());
+    try { void loadSkillsList({ silent: true }); } catch { /* shown on the page */ }
+    try { void loadConnectors({ silent: true }); } catch { /* shown on the page */ }
+    if (!ownMode() && state.authenticated) { try { void loadArenaConnectors({ silent: true }); } catch { /* shown on the page */ } }
+  }
+
+  // ═══ 19-devtools.js ═══
+  /* ---------------------------------------------------------------------- */
+  /* Developer & Offline Tools (v1.9.5 sprint):                             */
+  /* - Built-in cross-platform Terminal drawer (Ctrl+`)                     */
+  /* - Workspace Git branch & GitHub repo awareness + Context meter         */
+  /* - Plan Usage & Rate-Limit quick popover                                */
+  /* ---------------------------------------------------------------------- */
+  var _termOpen = false;
+  var _termAbort = null;
+  var _termHistory = [];
+  var _termHistIdx = -1;
+  var _termSession = null;
+  var _gitState = null;
+
+  function _stripAnsi(text) {
+    return String(text || '').replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '').replace(/\x1b\][^\x07]*\x07/g, '');
+  }
+
+  function _termNodes() {
+    return {
+      drawer: document.getElementById('terminalDrawer'),
+      out: document.getElementById('terminalOutput'),
+      input: document.getElementById('terminalInput'),
+      cwd: document.getElementById('terminalCwd'),
+      shell: document.getElementById('terminalShell'),
+      toggleBtn: document.getElementById('terminalTopButton')
+    };
+  }
+
+  function _appendTerminalOutput(text) {
+    var nodes = _termNodes();
+    if (!nodes.out || !text) return;
+    var clean = _stripAnsi(text);
+    if (!clean) return;
+    nodes.out.appendChild(document.createTextNode(clean));
+    if (nodes.out.textContent.length > 160000) {
+      nodes.out.textContent = nodes.out.textContent.slice(-120000);
+    }
+    nodes.out.scrollTop = nodes.out.scrollHeight;
+  }
+
+  function _updateTerminalMeta(sess) {
+    if (!sess) return;
+    _termSession = sess;
+    var nodes = _termNodes();
+    if (nodes.cwd) {
+      nodes.cwd.textContent = sess.cwd || '';
+      nodes.cwd.title = sess.cwd || '';
+    }
+    if (nodes.shell) nodes.shell.textContent = sess.shell || 'shell';
+  }
+
+  function _stopTerminalStream() {
+    if (_termAbort) {
+      try { _termAbort.abort(); } catch { /* ignore */ }
+      _termAbort = null;
+    }
+  }
+
+  async function _connectTerminalStream() {
+    _stopTerminalStream();
+    if (state.demo) {
+      _updateTerminalMeta({ cwd: state.workspace || '~/project', shell: 'demo-shell', alive: true });
+      var n = _termNodes();
+      if (n.out && !n.out.textContent) _appendTerminalOutput('Arena Desktop Demo Terminal — type any command.\n');
+      return;
+    }
+    var ctrl = new AbortController();
+    _termAbort = ctrl;
+    try {
+      var resp = await fetch('/api/terminal/stream', {
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'X-Arena-Token': _apiToken },
+        signal: ctrl.signal
+      });
+      if (!resp.ok || !resp.body) return;
+      var reader = resp.body.getReader();
+      var dec = new TextDecoder();
+      var buf = '';
+      for (;;) {
+        var chunk = await reader.read();
+        if (chunk.done) break;
+        buf += dec.decode(chunk.value, { stream: true });
+        var parts = buf.split('\n\n');
+        buf = parts.pop() || '';
+        for (var i = 0; i < parts.length; i += 1) {
+          var line = parts[i].trim();
+          if (!line.startsWith('data:')) continue;
+          try {
+            var ev = JSON.parse(line.slice(5).trim());
+            if (ev.type === 'meta' && ev.session) _updateTerminalMeta(ev.session);
+            else if (ev.type === 'output' && ev.data) _appendTerminalOutput(ev.data);
+            else if (ev.type === 'cwd' && ev.cwd) {
+              _updateTerminalMeta(Object.assign({}, _termSession || {}, { cwd: ev.cwd }));
+              void refreshWorkspaceGit();
+            } else if (ev.type === 'exit') {
+              _appendTerminalOutput('\n[shell exited — press Reset to start a new shell]\n');
+            }
+          } catch { /* ignore malformed frame */ }
+        }
+      }
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+    }
+  }
+
+  function setTerminalOpen(open) {
+    var nodes = _termNodes();
+    if (!nodes.drawer) return;
+    _termOpen = Boolean(open);
+    nodes.drawer.hidden = !_termOpen;
+    if (nodes.toggleBtn) nodes.toggleBtn.setAttribute('aria-pressed', String(_termOpen));
+    if (_termOpen) {
+      if (nodes.out && !nodes.out.textContent && !state.demo) {
+        void API.startTerminal().then(function (r) {
+          if (r && r.session) _updateTerminalMeta(r.session);
+          return _connectTerminalStream();
+        }).catch(function (err) {
+          _appendTerminalOutput('Could not start terminal: ' + errorMessage(err) + '\n');
+        });
+      } else if (!_termAbort) {
+        void _connectTerminalStream();
+      }
+      window.setTimeout(function () { nodes.input && nodes.input.focus(); }, 30);
+    } else {
+      _stopTerminalStream();
+    }
+  }
+
+  function toggleTerminalDrawer() {
+    setTerminalOpen(!_termOpen);
+  }
+
+  async function _sendTerminalLine(cmd) {
+    var text = String(cmd || '');
+    if (text.trim()) {
+      _termHistory.push(text);
+      if (_termHistory.length > 100) _termHistory.shift();
+    }
+    _termHistIdx = _termHistory.length;
+    if (state.demo) {
+      _appendTerminalOutput('$ ' + text + '\n[demo terminal output]\n');
+      return;
+    }
+    try {
+      await API.sendTerminalInput(text + '\n');
+    } catch (err) {
+      _appendTerminalOutput('Error: ' + errorMessage(err) + '\n');
+    }
+  }
+
+  function bindDevtoolsUI() {
+    var nodes = _termNodes();
+    if (nodes.input) {
+      nodes.input.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          var val = nodes.input.value;
+          nodes.input.value = '';
+          void _sendTerminalLine(val);
+        } else if (event.key === 'ArrowUp') {
+          if (!_termHistory.length) return;
+          event.preventDefault();
+          _termHistIdx = Math.max(0, _termHistIdx - 1);
+          nodes.input.value = _termHistory[_termHistIdx] || '';
+        } else if (event.key === 'ArrowDown') {
+          if (!_termHistory.length) return;
+          event.preventDefault();
+          _termHistIdx = Math.min(_termHistory.length, _termHistIdx + 1);
+          nodes.input.value = _termHistory[_termHistIdx] || '';
+        } else if (event.key === 'c' && (event.ctrlKey || event.metaKey) && !window.getSelection()?.toString()) {
+          event.preventDefault();
+          void API.interruptTerminal?.().catch(function () {});
+        }
+      });
+    }
+    document.getElementById('terminalInterruptBtn')?.addEventListener('click', function () {
+      void API.interruptTerminal?.().catch(function () {});
+      _appendTerminalOutput('^C\n');
+    });
+    document.getElementById('terminalClearBtn')?.addEventListener('click', function () {
+      var n = _termNodes();
+      if (n.out) n.out.textContent = '';
+    });
+    document.getElementById('terminalResetBtn')?.addEventListener('click', function () {
+      var n = _termNodes();
+      if (n.out) n.out.textContent = '';
+      if (state.demo) return;
+      void API.resetTerminal().then(function (r) {
+        if (r && r.session) _updateTerminalMeta(r.session);
+        return _connectTerminalStream();
+      }).catch(function (err) {
+        toast(errorMessage(err), 'error', 'Terminal reset');
+      });
+    });
+    document.getElementById('terminalCloseBtn')?.addEventListener('click', function () {
+      setTerminalOpen(false);
+    });
+    // Vertical resize handle for terminal drawer
+    var resizer = document.getElementById('terminalResize');
+    if (resizer && nodes.drawer) {
+      resizer.addEventListener('pointerdown', function (e) {
+        e.preventDefault();
+        var startY = e.clientY;
+        var startH = nodes.drawer.getBoundingClientRect().height || 220;
+        var onMove = function (ev) {
+          var next = Math.max(130, Math.min(520, startH + (startY - ev.clientY)));
+          nodes.drawer.style.height = next + 'px';
+        };
+        var onUp = function () {
+          window.removeEventListener('pointermove', onMove);
+          window.removeEventListener('pointerup', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+      });
+    }
+  }
+
+  /* ---------- Git branch & GitHub repo + Context strip ---------- */
+  function renderWorkspaceEnvStrip() {
+    var chip = document.getElementById('gitBranchChip');
+    var chipLabel = document.getElementById('gitBranchLabel');
+    var strip = document.getElementById('workspaceEnvStrip');
+    var g = _gitState;
+    if (chip && chipLabel) {
+      if (g && g.is_repo && g.branch) {
+        chip.hidden = false;
+        chipLabel.textContent = g.branch + (g.dirty ? ` *${g.changed_files}` : '');
+        chip.classList.toggle('is-dirty', Boolean(g.dirty));
+        var tip = 'Git branch: ' + g.branch
+          + (g.dirty ? ' (' + g.changed_files + ' modified)' : ' (clean)')
+          + (g.repo_name ? ' · GitHub: ' + g.repo_name : '')
+          + ' — click to open Terminal';
+        chip.setAttribute('data-tip', tip);
+      } else {
+        chip.hidden = true;
+      }
+    }
+    if (!strip) return;
+    var parts = [];
+    if (g && g.is_repo && g.branch) {
+      parts.push(el('span', { class: 'env-pill' + (g.dirty ? ' is-dirty' : ''), title: 'Current Git branch' },
+        iconEl('git-branch'),
+        el('span', { text: g.branch + (g.dirty ? ` *${g.changed_files}` : '') })));
+      if (g.github_url) {
+        parts.push(el('a', {
+          class: 'env-pill env-link',
+          href: g.github_url,
+          target: '_blank',
+          rel: 'noopener noreferrer',
+          title: 'Open GitHub repository'
+        }, iconEl('external'), el('span', { text: g.repo_name || 'GitHub' })));
+      }
+    }
+    // Context usage estimate for current active chat
+    var msgChars = (state.messages || []).reduce(function (sum, m) {
+      return sum + String(m?.text || '').length + String(m?.text_b || '').length;
+    }, 0);
+    if (msgChars > 0) {
+      var pct = Math.min(100, Math.round((msgChars / CONTEXT_WARN_CHARS) * 100));
+      parts.push(el('span', {
+        class: 'env-pill' + (pct >= 80 ? ' is-warn' : ''),
+        title: `Approximate chat context: ${Math.round(msgChars / 1000)}K / ${Math.round(CONTEXT_WARN_CHARS / 1000)}K chars`
+      }, el('span', { text: `Context ${pct}%` })));
+    }
+    if (!parts.length) {
+      strip.hidden = true;
+      clear(strip);
+      return;
+    }
+    strip.hidden = false;
+    strip.replaceChildren.apply(strip, parts);
+  }
+
+  async function refreshWorkspaceGit() {
+    if (state.demo || state.serverError) return;
+    try {
+      var info = await API.getWorkspaceGit();
+      _gitState = info || null;
+      renderWorkspaceEnvStrip();
+    } catch { /* ignore */ }
+  }
+
+  /* ---------- Plan Usage & Rate-Limit Popover (sidebar click) ---------- */
+  function openUsagePopover(trigger) {
+    if (!trigger) { openSettings('usage'); return; }
+    if (activePopover && activePopover.trigger === trigger) { closePopover(); return; }
+    var content = el('div', { class: 'usage-popover' });
+    var reading = usageReading();
+    var head = el('div', { class: 'usage-pop-head' },
+      el('span', { class: 'usage-pop-title', text: 'Plan usage limits · ' + (ownMode() ? 'Own key / Local' : 'arena.ai') }),
+      el('button', {
+        class: 'usage-pop-all', type: 'button',
+        onclick: function () { closePopover(false); openSettings('usage'); }
+      }, el('span', { text: 'See all →' }))
+    );
+    content.appendChild(head);
+
+    var barBlock = function (label, sub, pct, level) {
+      var clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+      return el('div', { class: 'usage-pop-row', 'data-level': level || (clamped >= 90 ? 'danger' : clamped >= 70 ? 'warn' : 'ok') },
+        el('div', { class: 'usage-pop-meta' },
+          el('span', { class: 'usage-pop-label', text: label }),
+          el('span', { class: 'usage-pop-sub', text: `${sub}  ${clamped}%` })
+        ),
+        el('div', { class: 'usage-bar-track' },
+          el('span', { class: 'usage-bar-fill', style: { transform: `scaleX(${clamped / 100})` } })
+        )
+      );
+    };
+
+    if (reading && !ownMode()) {
+      content.appendChild(barBlock(
+        'Daily credits',
+        reading.reset ? `Resets ${reading.reset}` : 'Resets daily',
+        reading.used,
+        reading.level
+      ));
+    }
+    var cooldownLeft = Math.max(0, Math.round(((state.rateLimitUntil || 0) - Date.now()) / 1000));
+    content.appendChild(barBlock(
+      'Rate-limit cooldown',
+      cooldownLeft > 0 ? `Resets in ~${Math.ceil(cooldownLeft / 60)}m` : 'Ready',
+      cooldownLeft > 0 ? 100 : 0,
+      cooldownLeft > 0 ? 'danger' : 'ok'
+    ));
+
+    var weekSlot = el('div', { class: 'usage-pop-week' },
+      el('span', { class: 'usage-pop-sub', text: 'Loading 7-day activity…' }));
+    content.appendChild(weekSlot);
+
+    openPopover(trigger, { title: 'Usage limits', content: content, menu: true, role: 'dialog' });
+
+    if (!state.demo && API.getUsage) {
+      void API.getUsage().then(function (data) {
+        if (!weekSlot.isConnected) return;
+        var days = (data && data.days) || {};
+        var recent = Object.entries(days).sort(function (a, b) { return a[0] < b[0] ? 1 : -1; }).slice(0, 7);
+        var sends = recent.reduce(function (n, pair) {
+          return n + Object.values(pair[1] || {}).reduce(function (m, a) { return m + (a.sends || 0); }, 0);
+        }, 0);
+        var rls = recent.reduce(function (n, pair) {
+          return n + Object.values(pair[1] || {}).reduce(function (m, a) { return m + (a.rate_limits || 0); }, 0);
+        }, 0);
+        weekSlot.replaceChildren(barBlock(
+          '7-day activity · all models',
+          `${sends} sends · ${rls} rate limits`,
+          Math.min(100, Math.round(sends / 2)),
+          rls >= 5 ? 'warn' : 'ok'
+        ));
+      }).catch(function () {
+        if (weekSlot.isConnected) weekSlot.textContent = '';
+      });
+    }
+  }
+
+  /* ---------- Modular Right Side Panel (Context / Files / Changes / Plugins) ---------- */
+  var _sidePanelTab = 'context';
+  var _sidePanelSections = null;
+
+  function _loadSideSections() {
+    if (_sidePanelSections) return _sidePanelSections;
+    try {
+      var saved = JSON.parse(localStorage.getItem('ap-side-sections') || 'null');
+      if (saved && typeof saved === 'object') { _sidePanelSections = saved; return saved; }
+    } catch { /* ignore */ }
+    // By default show clean single-tab view (not crammed); user can toggle combined mode in Customize
+    _sidePanelSections = { mode: 'tabs', env: true, context: true, files: false, changes: false, connectors: false };
+    return _sidePanelSections;
+  }
+
+  function _saveSideSections(sec) {
+    _sidePanelSections = sec;
+    try { localStorage.setItem('ap-side-sections', JSON.stringify(sec)); } catch { /* ignore */ }
+  }
+
+  function renderSideEnvironmentCard() {
+    var box = document.getElementById('sideEnvCard');
+    if (!box) return;
+    var g = _gitState || {};
+    var folderName = state.workspace ? baseName(state.workspace) : 'No folder selected';
+    var folderPath = state.workspace || 'Choose a folder to enable local files & git';
+    var rows = [
+      el('div', { class: 'side-env-row' },
+        iconEl('terminal'),
+        el('span', { class: 'side-env-k', text: ownMode() ? 'Local / BYOK' : 'Arena + Local' }),
+        el('button', {
+          class: 'side-env-act', type: 'button',
+          onclick: function () { openSettings('providers'); }
+        }, el('span', { text: 'Switch' }))),
+      el('div', { class: 'side-env-row is-click', title: folderPath, onclick: function () { openWorkspacePopover(els.workspaceButton); } },
+        iconEl('folder'),
+        el('span', { class: 'side-env-k', text: folderName }),
+        el('span', { class: 'side-env-v mono', text: truncate(folderPath, 26) }))
+    ];
+    if (g.is_repo && g.branch) {
+      rows.push(el('div', { class: 'side-env-row is-click', onclick: function () { openSidePanelTab('changes'); } },
+        iconEl('git-branch'),
+        el('span', { class: 'side-env-k', text: g.branch }),
+        el('span', { class: 'side-env-v' + (g.dirty ? ' is-dirty' : ''), text: g.dirty ? `+${g.changed_files} changed` : 'clean' })));
+    }
+    rows.push(
+      el('div', { class: 'side-env-row is-click', onclick: function () { openSettings('memory'); } },
+        iconEl('archive'),
+        el('span', { class: 'side-env-k', text: 'Memory' }),
+        el('span', { class: 'side-env-v', text: 'MEMORY.md' })),
+      el('div', { class: 'side-env-row is-click', onclick: function () { openConnectorsPage('skills'); } },
+        iconEl('spark'),
+        el('span', { class: 'side-env-k', text: 'Skills & Plugins' }),
+        el('span', { class: 'side-env-v', text: `${(state.skills || []).filter(function (s) { return s.enabled; }).length} active` })),
+      el('div', { class: 'side-env-row is-click', onclick: function () { toggleTerminalDrawer(); } },
+        iconEl('terminal'),
+        el('span', { class: 'side-env-k', text: 'Terminal' }),
+        el('span', { class: 'side-env-v mono', text: 'Ctrl+`' }))
+    );
+    box.replaceChildren(el('div', { class: 'side-env-title', text: 'Environment' }), ...rows);
+    hydrateIcons(box);
+  }
+
+  function _renderColorizedDiff(diffBox, diffText, imageInfo, filePath) {
+    clear(diffBox);
+    diffBox.hidden = false;
+    if (imageInfo && imageInfo.data_url) {
+      var kb = imageInfo.size_bytes ? `${(imageInfo.size_bytes / 1024).toFixed(1)} KB` : '';
+      var dims = (imageInfo.width && imageInfo.height) ? `${imageInfo.width} × ${imageInfo.height} px` : '';
+      diffBox.appendChild(el('div', { class: 'diff-img-card' },
+        el('div', { class: 'diff-img-meta' },
+          el('strong', { text: baseName(filePath || 'Image') }),
+          el('span', { class: 'mono', text: [dims, kb].filter(Boolean).join(' · ') })),
+        el('img', { class: 'diff-img-preview', src: imageInfo.data_url, alt: filePath || 'Changed image' })));
+      return;
+    }
+    if (!diffText) {
+      diffBox.appendChild(el('div', { class: 'diff-empty', text: 'No textual diff available for this file.' }));
+      return;
+    }
+    var lines = String(diffText).split('\n');
+    var table = el('div', { class: 'diff-table mono' });
+    var oldNo = 0, newNo = 0;
+    lines.forEach(function (ln) {
+      var cls = 'diff-line';
+      var oStr = '', nStr = '';
+      if (ln.startsWith('@@')) {
+        cls += ' is-hunk';
+        var m = ln.match(/@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/);
+        if (m) { oldNo = parseInt(m[1], 10); newNo = parseInt(m[2], 10); }
+      } else if (ln.startsWith('+++') || ln.startsWith('---') || ln.startsWith('diff ') || ln.startsWith('index ')) {
+        cls += ' is-meta';
+      } else if (ln.startsWith('+')) {
+        cls += ' is-add';
+        nStr = String(newNo++);
+      } else if (ln.startsWith('-')) {
+        cls += ' is-del';
+        oStr = String(oldNo++);
+      } else {
+        oStr = oldNo ? String(oldNo++) : '';
+        nStr = newNo ? String(newNo++) : '';
+      }
+      table.appendChild(el('div', { class: cls },
+        el('span', { class: 'diff-ln', text: oStr }),
+        el('span', { class: 'diff-ln', text: nStr }),
+        el('span', { class: 'diff-code', text: ln || ' ' })));
+    });
+    diffBox.appendChild(table);
+  }
+
+  async function refreshGitChanges() {
+    var list = document.getElementById('sideChangesList');
+    var diffBox = document.getElementById('sideChangesDiff');
+    var br = document.getElementById('sideChangesBranch');
+    var badge = document.getElementById('changesTabBadge');
+    if (state.demo || state.serverError || !API.getGitChanges) return;
+    try {
+      var data = await API.getGitChanges('');
+      var files = Array.isArray(data?.files) ? data.files : [];
+      if (badge) {
+        badge.textContent = files.length ? `+${files.length}` : '';
+        badge.hidden = !files.length;
+      }
+      if (br) br.textContent = data?.is_repo ? `Changes · ${data.branch || 'git'} (${files.length})` : 'Not a Git repository';
+      if (!list) return;
+      clear(list);
+      if (diffBox) { diffBox.hidden = true; clear(diffBox); }
+      if (!data?.is_repo) {
+        list.appendChild(el('p', { class: 'side-changes-empty', text: 'Choose a Git repository folder to inspect modified files and diffs.' }));
+        return;
+      }
+      if (!files.length) {
+        list.appendChild(el('p', { class: 'side-changes-empty', text: 'Working tree clean — no uncommitted changes.' }));
+        return;
+      }
+      files.forEach(function (f) {
+        var row = el('button', {
+          class: 'side-change-row', type: 'button', title: f.path,
+          onclick: async function () {
+            list.querySelectorAll('.side-change-row').forEach(function (n) { n.classList.remove('is-selected'); });
+            row.classList.add('is-selected');
+            if (!diffBox) return;
+            diffBox.hidden = false;
+            diffBox.textContent = 'Loading diff…';
+            try {
+              var d = await API.getGitChanges(f.path);
+              _renderColorizedDiff(diffBox, d && d.diff, d && d.image, f.path);
+            } catch (err) {
+              diffBox.textContent = errorMessage(err);
+            }
+          }
+        },
+          el('span', { class: 'side-change-code mono', text: f.status }),
+          el('span', { class: 'side-change-path mono', text: f.path }));
+        list.appendChild(row);
+      });
+    } catch { /* ignore */ }
+  }
+
+  function applySidePanelLayout() {
+    var sec = _loadSideSections();
+    var wsCard = document.querySelector('#workspacePanel .workspace-card');
+    var wsHead = document.getElementById('workspacePanelHead');
+    var envStrip = document.getElementById('workspaceEnvStrip');
+    var envCard = document.getElementById('sideEnvCard');
+    var ctxCard = document.getElementById('workspaceContextCard');
+    var filesPane = document.getElementById('workspaceFilesPane');
+    var changesPane = document.getElementById('sideChangesPane');
+    var split = document.getElementById('workspaceSplitResize');
+    var connPane = document.getElementById('connectorsPane');
+
+    document.querySelectorAll('#sidePanelTabs .side-panel-tab').forEach(function (btn) {
+      var active = btn.dataset.panelTab === _sidePanelTab;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+
+    var custom = sec.mode === 'custom';
+    var showEnv = custom ? Boolean(sec.env) : (_sidePanelTab === 'context');
+    var showCtx = custom ? Boolean(sec.context) : (_sidePanelTab === 'context');
+    var showFiles = custom ? Boolean(sec.files) : (_sidePanelTab === 'files');
+    var showChanges = custom ? Boolean(sec.changes) : (_sidePanelTab === 'changes');
+    var showConn = custom ? Boolean(sec.connectors) : (_sidePanelTab === 'connectors');
+
+    if (wsHead) wsHead.hidden = !showFiles;
+    if (envStrip) envStrip.hidden = true; // Replaced by cleaner sideEnvCard
+    if (envCard) envCard.hidden = !showEnv;
+    if (ctxCard) ctxCard.hidden = !showCtx;
+    if (filesPane) filesPane.hidden = !showFiles;
+    if (changesPane) changesPane.hidden = !showChanges;
+    if (wsCard) wsCard.hidden = !(showEnv || showCtx || showFiles || showChanges);
+    if (connPane) connPane.hidden = !showConn;
+    if (split) split.hidden = !(showConn && (showEnv || showCtx || showFiles || showChanges));
+    var panelEl = document.getElementById('workspacePanel');
+    if (panelEl) panelEl.dataset.onlyConnectors = (showConn && !(showEnv || showCtx || showFiles || showChanges)) ? '1' : '0';
+
+    if (showEnv) renderSideEnvironmentCard();
+    if (showCtx) void refreshContextBreakdown();
+    if (showChanges) void refreshGitChanges();
+    if (showFiles && !state.workspaceTreeLoaded) void loadWorkspaceTree('.', { force: true });
+  }
+
+  function openSidePanelTab(tab, opts) {
+    var toggle = Boolean(opts && opts.toggle);
+    if (toggle && state.workspacePanelOpen && _sidePanelTab === tab) {
+      setWorkspacePanelOpen(false);
+      return;
+    }
+    _sidePanelTab = tab || 'context';
+    var sec = _loadSideSections();
+    if (sec.mode === 'custom') {
+      sec.mode = 'tabs';
+      _saveSideSections(sec);
+    }
+    if (!state.workspacePanelOpen) setWorkspacePanelOpen(true, { focusConnectors: tab === 'connectors' });
+    applySidePanelLayout();
+  }
+
+  function openSidePanelCustomizePopover(trigger) {
+    if (!trigger) return;
+    if (activePopover && activePopover.trigger === trigger) { closePopover(); return; }
+    var sec = Object.assign({}, _loadSideSections());
+    var wrap = el('div', { class: 'side-cust-pop' });
+    wrap.appendChild(el('p', { class: 'side-cust-note', text: 'Pick single-tab mode (cleanest) or combine sections side by side:' }));
+
+    var makeCheck = function (key, label, hint) {
+      var cb = el('input', { type: 'checkbox', checked: sec.mode === 'custom' ? Boolean(sec[key]) : (_sidePanelTab === key || (key === 'env' && _sidePanelTab === 'context')) });
+      cb.addEventListener('change', function () {
+        sec.mode = 'custom';
+        sec[key] = cb.checked;
+        if (!sec.env && !sec.context && !sec.files && !sec.changes && !sec.connectors) sec.context = true;
+        _saveSideSections(sec);
+        applySidePanelLayout();
+      });
+      return el('label', { class: 'side-cust-row' }, cb, el('span', { text: label }), el('kbd', { text: hint || '' }));
+    };
+
+    wrap.append(
+      makeCheck('env', 'Environment', 'Ctrl+.'),
+      makeCheck('context', 'Context breakdown', 'Ctrl+.'),
+      makeCheck('files', 'Workspace files', 'Ctrl+Shift+F'),
+      makeCheck('changes', 'Git changes', 'Ctrl+Shift+D'),
+      makeCheck('connectors', 'Connectors & MCP', ''),
+      el('div', { class: 'side-cust-foot' },
+        el('button', {
+          class: 'button button-small button-quiet', type: 'button',
+          onclick: function () {
+            _saveSideSections({ mode: 'tabs', env: true, context: true, files: false, changes: false, connectors: false });
+            applySidePanelLayout();
+            closePopover(false);
+          }
+        }, el('span', { text: 'Reset to clean tabs' })))
+    );
+    openPopover(trigger, { title: 'Side panel sections', content: wrap, menu: true, role: 'dialog' });
+  }
+
+  function bindSidePanelUI() {
+    try {
+      var savedTab = localStorage.getItem('ap-side-tab');
+      if (savedTab && ['context', 'files', 'changes', 'connectors'].includes(savedTab)) _sidePanelTab = savedTab;
+    } catch { /* ignore */ }
+    document.querySelectorAll('#sidePanelTabs .side-panel-tab').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        _sidePanelTab = btn.dataset.panelTab || 'context';
+        try { localStorage.setItem('ap-side-tab', _sidePanelTab); } catch { /* ignore */ }
+        var sec = _loadSideSections();
+        if (sec.mode === 'custom') { sec.mode = 'tabs'; _saveSideSections(sec); }
+        applySidePanelLayout();
+      });
+    });
+    document.getElementById('sidePanelCustomizeBtn')?.addEventListener('click', function (e) {
+      openSidePanelCustomizePopover(e.currentTarget);
+    });
+    document.getElementById('sideChangesRefreshBtn')?.addEventListener('click', function () {
+      void refreshGitChanges();
+    });
+    applySidePanelLayout();
+  }
+
+  /* ---------- Real Claude-Style Context Breakdown Card ---------- */
+  function _fmtTok(n) {
+    var v = Number(n) || 0;
+    if (v >= 1000000) return (v / 1000000).toFixed(1) + 'M';
+    if (v >= 1000) return (v / 1000).toFixed(1) + 'K';
+    return String(v);
+  }
+
+  async function refreshContextBreakdown() {
+    var pctEl = document.getElementById('ctxSummaryPct');
+    var body = document.getElementById('ctxBody');
+    if (!pctEl || !body || state.demo || state.serverError) return;
+    try {
+      var data = await API.getChatContext(state.activeChatId || '');
+      if (!data) return;
+      var limit = Math.max(1, Number(data.limit_tokens) || 128000);
+      var b = data.breakdown || {};
+      var counts = data.counts || {};
+      var pct = Math.min(100, Number(data.pct_used) || 0);
+      pctEl.textContent = `${pct}% used · ${_fmtTok(data.total_tokens)} / ${_fmtTok(limit)}`;
+
+      var seg = function (val, cls) {
+        var w = Math.min(100, (Number(val || 0) / limit) * 100);
+        return el('span', { class: 'ctx-seg ' + cls, style: { width: (w > 0 ? Math.max(1.5, w) : 0) + '%' } });
+      };
+      var bar = el('div', { class: 'ctx-bar', title: data.source_label || 'Context breakdown' },
+        seg(b.messages, 'is-msg'),
+        seg(b.mcp, 'is-mcp'),
+        seg(b.system_tools, 'is-systool'),
+        seg(b.memory, 'is-mem'),
+        seg(b.skills, 'is-skill'),
+        seg(b.system, 'is-sys')
+      );
+      var row = function (cls, label, val) {
+        var share = ((Number(val || 0) / limit) * 100).toFixed(1) + '%';
+        return el('div', { class: 'ctx-row' },
+          el('span', { class: 'ctx-row-left' }, el('span', { class: 'ctx-dot ' + cls }), el('span', { text: label })),
+          el('span', { class: 'ctx-row-right mono' },
+            el('span', { text: _fmtTok(val) }),
+            el('span', { class: 'ctx-row-pct', text: share }))
+        );
+      };
+
+      var select = el('select', { class: 'ctx-compact-select', 'aria-label': 'Auto-compact threshold' },
+        el('option', { value: 'auto', text: 'Auto' }),
+        el('option', { value: '128k', text: '128K' }),
+        el('option', { value: '256k', text: '256K' }),
+        el('option', { value: '500k', text: '500K' }),
+        el('option', { value: '1m', text: '1M' }),
+        el('option', { value: '5m', text: '5M' })
+      );
+      select.value = data.auto_compact_at || 'auto';
+      select.addEventListener('change', function () {
+        void API.saveSettings({ auto_compact_at: select.value }).then(function () {
+          void refreshContextBreakdown();
+        }).catch(function () {});
+        toast(`Auto-compact set to ${select.value.toUpperCase()}.`, 'info', 'Context');
+      });
+
+      var compactBtn = el('button', {
+        class: 'button button-small button-quiet ctx-compact-now', type: 'button',
+        title: 'Summarize this chat in-place (same chat, fewer tokens)',
+        onclick: function () {
+          if (state.activeChatId && typeof runCompact === 'function') void runCompact(state.activeChatId, { fromSlash: true });
+          else toast('Open a chat with messages first to compact it.', 'info', 'Compact');
+        }
+      }, el('span', { text: '/compact' }));
+
+      var head = el('div', { class: 'ctx-head-row' },
+        el('span', { class: 'ctx-sub', text: data.source_label || 'Context window' }),
+        el('div', { class: 'ctx-head-controls' },
+          el('label', { class: 'ctx-compact-wrap' }, el('span', { text: 'Auto-compact' }), select),
+          compactBtn)
+      );
+
+      // Expandable real inventory rows (MCP tools, Memory files, Skills)
+      var inv = el('div', { class: 'ctx-inventory' });
+      var addInv = function (label, count, lines) {
+        var d = el('details', { class: 'ctx-inv-item' },
+          el('summary', { class: 'ctx-inv-sum' },
+            el('span', { text: label }),
+            el('span', { class: 'mono', text: String(count) })));
+        if (lines.length) {
+          var ul = el('div', { class: 'ctx-inv-list' });
+          lines.forEach(function (ln) { ul.appendChild(el('div', { class: 'ctx-inv-line mono', text: ln })); });
+          d.appendChild(ul);
+        } else {
+          d.appendChild(el('div', { class: 'ctx-inv-line', text: 'None active' }));
+        }
+        inv.appendChild(d);
+      };
+      addInv('MCP servers & tools', counts.mcp_tools || counts.mcp_servers || 0,
+        (data.mcp_servers || []).map(function (s) { return `${s.name}: ${s.active ? s.tools + ' live tools' : 'starts on demand'}`; }));
+      addInv('Memory files', counts.memory_files || 0,
+        (data.memory_files || []).map(function (m) { return `${m.name} (${_fmtTok(Math.round(m.chars / 4))} tok)`; }));
+      addInv('Active skills', counts.skills || 0,
+        (data.skills || []).map(function (s) { return `/${s.slug} — ${s.name} (~${_fmtTok(s.tokens_est)} full)`; }));
+
+      var nodes = [
+        bar,
+        head,
+        row('is-msg', 'Messages', b.messages),
+        row('is-mcp', 'MCP tools', b.mcp),
+        row('is-systool', 'System tools', b.system_tools),
+        row('is-mem', 'Memory files', b.memory),
+        row('is-skill', 'Skills index', b.skills),
+        row('is-sys', 'System prompt', b.system),
+        el('div', { class: 'ctx-divider' }),
+        row('is-free', 'Free space', data.free_tokens),
+        inv
+      ];
+      if (data.compacted_at) {
+        var dt = new Date(data.compacted_at);
+        var dtStr = isNaN(dt.getTime()) ? '' : dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+        nodes.push(el('div', { class: 'ctx-compacted-stamp', text: `Compacted ${dtStr || 'recently'}${data.compacted_from_tokens ? ' · from ' + _fmtTok(data.compacted_from_tokens) : ''}` }));
+      }
+      body.replaceChildren.apply(body, nodes);
+    } catch { /* ignore */ }
+  }
+
+  /* ---------- Real `/` Slash Command Menu in Composer ---------- */
+  var _slashMenuEl = null;
+  var _slashIdx = 0;
+  var _slashItems = [];
+
+  function closeSlashMenu() {
+    if (_slashMenuEl) {
+      _slashMenuEl.remove();
+      _slashMenuEl = null;
+    }
+    _slashItems = [];
+    _slashIdx = 0;
+  }
+
+  function _buildSlashItems(filter) {
+    var q = String(filter || '').trim().toLowerCase();
+    var out = [];
+    var skills = (state.skills || []).filter(function (s) { return s.enabled; });
+    skills.forEach(function (s) {
+      var cmd = '/' + s.slug;
+      if (!q || cmd.includes(q) || (s.name || '').toLowerCase().includes(q) || (s.description || '').toLowerCase().includes(q)) {
+        out.push({
+          group: 'Skills',
+          cmd: cmd,
+          label: s.title || s.name || s.slug,
+          hint: `/${s.slug}`,
+          fill: `/${s.slug} `,
+          run: null
+        });
+      }
+    });
+    var cmds = [
+      { cmd: '/compact', label: 'Compact session', hint: 'Summarize in-place', run: function () {
+        if (state.activeChatId && typeof runCompact === 'function') void runCompact(state.activeChatId, { fromSlash: true });
+        else toast('Open a chat with messages first to compact it.', 'info', 'Compact');
+      } },
+      { cmd: '/research', label: 'Academic paper search', hint: 'OpenAlex · Free DOIs', fill: '/research ' },
+      { cmd: '/plugins', label: 'Plugins (Connectors & Skills)', hint: 'Manage', run: function () { openConnectorsPage('all'); } },
+      { cmd: '/skills', label: 'Skills manager', hint: 'Install SKILL.md', run: function () { openConnectorsPage('skills'); } },
+      { cmd: '/mcp', label: 'MCP servers', hint: 'Connectors', run: function () { openConnectorsPage('connectors'); } },
+      { cmd: '/terminal', label: 'Toggle Terminal', hint: 'Ctrl+`', run: function () { toggleTerminalDrawer(); } },
+      { cmd: '/changes', label: 'Git changes', hint: 'Ctrl+Shift+D', run: function () { openSidePanelTab('changes'); } },
+      { cmd: '/files', label: 'Workspace files', hint: 'Ctrl+Shift+F', run: function () { openSidePanelTab('files'); } },
+      { cmd: '/search', label: 'Global search', hint: 'Ctrl+K', run: function () { openGlobalSearchPalette(); } },
+      { cmd: '/clear', label: 'New chat', hint: 'Ctrl+N', run: function () { void createNewChat(); } }
+    ];
+    cmds.forEach(function (c) {
+      if (!q || c.cmd.includes(q) || c.label.toLowerCase().includes(q)) {
+        out.push(Object.assign({ group: 'Commands' }, c));
+      }
+    });
+    return out;
+  }
+
+  function _pickSlashItem(item) {
+    if (!item) return;
+    closeSlashMenu();
+    if (item.run) {
+      if (els.prompt) { els.prompt.value = ''; autoSizePrompt(); updateComposerState(); }
+      item.run();
+    } else if (item.fill && els.prompt) {
+      els.prompt.value = item.fill;
+      autoSizePrompt();
+      updateComposerState();
+      els.prompt.focus();
+      els.prompt.setSelectionRange(els.prompt.value.length, els.prompt.value.length);
+    }
+  }
+
+  function renderSlashMenu(filter) {
+    _slashItems = _buildSlashItems(filter);
+    if (!_slashItems.length) { closeSlashMenu(); return; }
+    if (_slashIdx >= _slashItems.length) _slashIdx = 0;
+    if (!_slashMenuEl) {
+      _slashMenuEl = el('div', { class: 'slash-menu', id: 'slashMenu', role: 'listbox', 'aria-label': 'Slash commands and skills' });
+      var host = els.composerCard || els.composerShell;
+      if (host) host.prepend(_slashMenuEl);
+    }
+    clear(_slashMenuEl);
+    var lastGroup = '';
+    _slashItems.forEach(function (it, idx) {
+      if (it.group !== lastGroup) {
+        lastGroup = it.group;
+        _slashMenuEl.appendChild(el('div', { class: 'slash-group', text: it.group }));
+      }
+      var btn = el('button', {
+        class: 'slash-item' + (idx === _slashIdx ? ' is-selected' : ''),
+        type: 'button', role: 'option', 'aria-selected': String(idx === _slashIdx),
+        onmousedown: function (e) { e.preventDefault(); _pickSlashItem(it); }
+      },
+        el('span', { class: 'slash-item-name', text: it.label }),
+        el('span', { class: 'slash-item-hint mono', text: it.hint || it.cmd }));
+      _slashMenuEl.appendChild(btn);
+    });
+  }
+
+  function handleSlashCommand(text) {
+    var trimmed = String(text || '').trim();
+    if (!trimmed.startsWith('/')) return false;
+    var cmd = trimmed.split(/\s+/)[0].toLowerCase();
+    if (cmd === '/compact') {
+      if (state.activeChatId && typeof runCompact === 'function') void runCompact(state.activeChatId, { fromSlash: true });
+      else toast('Start or open a chat first before running /compact.', 'info', 'Compact');
+      return true;
+    }
+    if (cmd === '/plugins') { openConnectorsPage('all'); return true; }
+    if (cmd === '/skills') { openConnectorsPage('skills'); return true; }
+    if (cmd === '/mcp') { openConnectorsPage('connectors'); return true; }
+    if (cmd === '/terminal') { toggleTerminalDrawer(); return true; }
+    if (cmd === '/changes') { openSidePanelTab('changes'); return true; }
+    if (cmd === '/files') { openSidePanelTab('files'); return true; }
+    if (cmd === '/search') { openGlobalSearchPalette(); return true; }
+    if (cmd === '/clear') { void createNewChat(); return true; }
+    // /research <topic> and /<skill-slug> <prompt> go to the backend!
+    return false;
+  }
+
+  function bindSlashMenu() {
+    var prompt = els.prompt || document.getElementById('prompt');
+    if (!prompt) return;
+    prompt.addEventListener('input', function () {
+      var val = prompt.value || '';
+      if (val.startsWith('/') && !val.includes('\n') && !/\s/.test(val)) {
+        renderSlashMenu(val.slice(1));
+      } else {
+        closeSlashMenu();
+      }
+    });
+    prompt.addEventListener('keydown', function (e) {
+      if (!_slashMenuEl || !_slashItems.length) return;
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        _slashIdx = (_slashIdx + 1) % _slashItems.length;
+        renderSlashMenu((prompt.value || '').slice(1));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        _slashIdx = (_slashIdx - 1 + _slashItems.length) % _slashItems.length;
+        renderSlashMenu((prompt.value || '').slice(1));
+      } else if (e.key === 'Tab') {
+        e.preventDefault();
+        e.stopPropagation();
+        var picked = _slashItems[_slashIdx];
+        if (picked && els.prompt) {
+          els.prompt.value = picked.fill || (picked.cmd + ' ');
+          autoSizePrompt();
+          updateComposerState();
+          els.prompt.focus();
+          els.prompt.setSelectionRange(els.prompt.value.length, els.prompt.value.length);
+          closeSlashMenu();
+        }
+      } else if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        _pickSlashItem(_slashItems[_slashIdx]);
+      } else if (e.key === 'Escape') {
+        e.preventDefault();
+        closeSlashMenu();
+      }
+    }, true);
+    prompt.addEventListener('blur', function () {
+      window.setTimeout(closeSlashMenu, 140);
+    });
+  }
+
+  /* ---------- Global Search & Command Palette (Ctrl+K) ---------- */
+  var _paletteEl = null;
+
+  function closeGlobalSearchPalette() {
+    if (_paletteEl) {
+      _paletteEl.remove();
+      _paletteEl = null;
+    }
+  }
+
+  function openGlobalSearchPalette() {
+    if (_paletteEl) { closeGlobalSearchPalette(); return; }
+    var TABS = [
+      { id: 'all', label: 'All' },
+      { id: 'chats', label: 'Chats' },
+      { id: 'code', label: 'Code' },
+      { id: 'settings', label: 'Settings' },
+      { id: 'connectors', label: 'Connectors' },
+      { id: 'templates', label: 'Templates' }
+    ];
+    var SETTINGS_ITEMS = [
+      { title: 'Offline AI & Local Models (Hugging Face .gguf / Ollama)', sub: 'Settings → AI providers', action: function () { openSettings('providers'); } },
+      { title: 'Account & Sign-in', sub: 'Settings → Account', action: function () { openSettings('connection'); } },
+      { title: 'Appearance & Theme (Dark / Light)', sub: 'Settings → Appearance', action: function () { openSettings('appearance'); } },
+      { title: 'Notifications & Sounds', sub: 'Settings → Notifications', action: function () { openSettings('notifications'); } },
+      { title: 'Permissions & Local Models / Agent', sub: 'Settings → Permissions', action: function () { openSettings('permissions'); } },
+      { title: 'Plan Usage & Rate Limits', sub: 'Settings → Usage', action: function () { openSettings('usage'); } },
+      { title: 'Persistent Memory (MEMORY.md)', sub: 'Settings → Memory', action: function () { openSettings('memory'); } },
+      { title: 'Scheduled Automations', sub: 'Settings → Automations', action: function () { openSettings('automations'); } },
+      { title: 'Open Built-in Terminal (Ctrl+`)', sub: 'Workspace shell', action: function () { setTerminalOpen(true); } },
+      { title: 'Manage Connectors & 112 MCP Presets', sub: 'Connectors page', action: function () { openConnectorsPage(); } }
+    ];
+
+    var activeTab = 'all';
+    var selectedIdx = 0;
+    var items = [];
+
+    var overlay = el('div', { class: 'palette-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Global search' });
+    var modal = el('div', { class: 'palette-modal' });
+    var input = el('input', { class: 'palette-input', type: 'search', placeholder: 'Search chats, code sessions, settings, connectors, templates…', autocomplete: 'off' });
+    var closeBtn = el('button', { class: 'icon-button tiny', type: 'button', 'aria-label': 'Close search', onclick: closeGlobalSearchPalette }, iconEl('x'));
+    var head = el('div', { class: 'palette-head' }, iconEl('search'), input, closeBtn);
+    var tabsBar = el('div', { class: 'palette-tabs', role: 'tablist' });
+    var list = el('div', { class: 'palette-list', role: 'listbox' });
+    var foot = el('div', { class: 'palette-foot' },
+      el('span', { text: 'Esc Close' }),
+      el('span', { text: '← → Switch tab' }),
+      el('span', { text: '↑ ↓ Move · Enter Open' })
+    );
+    modal.append(head, tabsBar, list, foot);
+    overlay.appendChild(modal);
+    overlay.addEventListener('pointerdown', function (e) { if (e.target === overlay) closeGlobalSearchPalette(); });
+
+    var collect = function (query) {
+      var q = String(query || '').trim().toLocaleLowerCase('en');
+      var out = [];
+      var match = function (s) { return !q || String(s || '').toLocaleLowerCase('en').includes(q); };
+
+      if (activeTab === 'all' || activeTab === 'chats' || activeTab === 'code') {
+        (state.chats || []).forEach(function (c) {
+          var isCode = c.modality === 'code' || c.mode === 'agent';
+          if (activeTab === 'code' && !isCode) return;
+          var wsName = c.raw && c.raw.workspace ? baseName(c.raw.workspace) : '';
+          if (match(c.title + ' ' + wsName + ' ' + (c.mode || ''))) {
+            out.push({
+              icon: isCode ? 'code' : 'message',
+              title: c.title || 'Chat',
+              sub: [wsName, c.mode, relativeTime(c.updated_at || c.created_at)].filter(Boolean).join(' · '),
+              action: function () { void openChat(c.id); }
+            });
+          }
+        });
+      }
+      if (activeTab === 'all' || activeTab === 'templates') {
+        (typeof WELCOME_STARTERS !== 'undefined' ? WELCOME_STARTERS : []).forEach(function (s) {
+          if (match(s.title + ' ' + s.tag + ' ' + s.prompt)) {
+            out.push({
+              icon: 'spark',
+              title: s.title,
+              sub: `Quick-start · ${s.tag}`,
+              action: function () { void createNewChat().then(function () { return applyWelcomeStarter(s); }); }
+            });
+          }
+        });
+      }
+      if (activeTab === 'all' || activeTab === 'settings') {
+        SETTINGS_ITEMS.forEach(function (s) {
+          if (match(s.title + ' ' + s.sub)) {
+            out.push({ icon: 'settings', title: s.title, sub: s.sub, action: s.action });
+          }
+        });
+      }
+      if (activeTab === 'all' || activeTab === 'connectors') {
+        var presets = (state.connectors && state.connectors.presets) || [];
+        presets.slice(0, q ? 120 : 12).forEach(function (p) {
+          if (match((p.name || '') + ' ' + (p.description || '') + ' ' + (p.category || ''))) {
+            out.push({
+              icon: 'plug',
+              title: p.name || p.id,
+              sub: `Connector · ${p.category || 'MCP'}`,
+              action: function () { openConnectorsPage(); }
+            });
+          }
+        });
+      }
+      return out.slice(0, 40);
+    };
+
+    var renderTabs = function () {
+      clear(tabsBar);
+      TABS.forEach(function (t) {
+        var btn = el('button', {
+          class: 'palette-tab' + (activeTab === t.id ? ' is-active' : ''),
+          type: 'button', role: 'tab', 'aria-selected': String(activeTab === t.id),
+          onclick: function () { activeTab = t.id; selectedIdx = 0; renderTabs(); renderList(); }
+        }, el('span', { text: t.label }));
+        tabsBar.appendChild(btn);
+      });
+    };
+
+    var renderList = function () {
+      items = collect(input.value);
+      if (selectedIdx >= items.length) selectedIdx = Math.max(0, items.length - 1);
+      clear(list);
+      if (!items.length) {
+        list.appendChild(el('div', { class: 'palette-empty', text: 'No matching chats, settings, or connectors.' }));
+        return;
+      }
+      items.forEach(function (it, idx) {
+        var row = el('button', {
+          class: 'palette-item' + (idx === selectedIdx ? ' is-selected' : ''),
+          type: 'button', role: 'option', 'aria-selected': String(idx === selectedIdx),
+          onclick: function () { closeGlobalSearchPalette(); it.action(); }
+        },
+          iconEl(it.icon || 'search'),
+          el('span', { class: 'palette-item-title', text: it.title }),
+          el('span', { class: 'palette-item-sub', text: it.sub || '' })
+        );
+        list.appendChild(row);
+      });
+    };
+
+    input.addEventListener('input', function () { selectedIdx = 0; renderList(); });
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); closeGlobalSearchPalette(); }
+      else if (e.key === 'ArrowDown') { e.preventDefault(); selectedIdx = Math.min(items.length - 1, selectedIdx + 1); renderList(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); selectedIdx = Math.max(0, selectedIdx - 1); renderList(); }
+      else if (e.key === 'Enter' && items[selectedIdx]) { e.preventDefault(); var fn = items[selectedIdx].action; closeGlobalSearchPalette(); fn(); }
+      else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && !input.value) {
+        e.preventDefault();
+        var cur = TABS.findIndex(function (t) { return t.id === activeTab; });
+        var next = (cur + (e.key === 'ArrowRight' ? 1 : -1) + TABS.length) % TABS.length;
+        activeTab = TABS[next].id;
+        selectedIdx = 0;
+        renderTabs();
+        renderList();
+      }
+    });
+
+    renderTabs();
+    renderList();
+    document.body.appendChild(overlay);
+    _paletteEl = overlay;
+    window.setTimeout(function () { input.focus(); }, 20);
+  }
+
+})();

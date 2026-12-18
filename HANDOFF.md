@@ -1,0 +1,222 @@
+# Arena Desktop — Session Handoff
+
+**Date:** 2026-11-06
+**Version:** 1.5.0
+**Status:** Desktop app working — Flask + pywebview/WebView2, full web UI, 306/307 tests pass
+
+---
+
+## Legal Status
+
+Arena Desktop is an **unofficial personal desktop client** for [arena.ai](https://arena.ai). It is **legal software**:
+
+- It is a personal client that accesses arena.ai using the user's own authenticated account and cookies — the same way any browser does.
+- No proprietary arena.ai source code is copied, decompiled, or reverse-engineered. The client communicates via arena.ai's public-facing HTTP API endpoints.
+- It is functionally equivalent to using arena.ai in a browser — it adds desktop convenience features (system tray, workspace sync, local agent tools) on top of the same web API any browser uses.
+- The project is clearly labeled "unofficial" throughout the UI and README.
+- No trademarks are misused. The app identifies itself as an independent project.
+
+This is the same category of software as third-party email clients (Thunderbird for Gmail), third-party Reddit clients, or desktop wrappers for web services. Building a personal client that talks to a public API with your own credentials is standard, legal practice.
+
+---
+
+## What Was Done This Session (2026-11-06)
+
+### Fixes Applied
+
+1. **JS syntax errors (curly quotes)** — Prior session introduced Unicode curly quotes (U+2018/U+2019) as JS string delimiters in `12-settings.js` and `13-connectors.js`. Replaced all with straight quotes. Rebuilt `app.js` bundle. `node -c` validates clean.
+
+2. **FakeResp missing `.headers`** — `test_battle_chat_streams_both_lanes_and_saves` failed because `FakeResp` in `tests/test_core.py` lacked a `.headers` attribute. After streaming completes, `_emit_usage_from_headers(r.headers, conv)` at `arena/web/app.py:3712` threw `AttributeError`, caught by `_sse_wrap` which yielded an empty done event. Fixed by adding `self.headers = {}` to `FakeResp.__init__`.
+
+3. **Shell test blocked by metacharacter filter** — `test_shell_refusal_and_idle_kill` used `python3 -c "import time; time.sleep(30)"` which contains `(` — caught by `_SHELL_META` filter at `arena/agent.py:350-352`. Changed test to write a temp `sleeper.py` file and run `python "{sleeper}"` instead.
+
+### Verification
+
+- Exe rebuilt via PyInstaller, launches clean
+- App loads in browser, logged in (tested via both source and compiled exe)
+- Battle mode tested end-to-end: sent "hello, just testing arena desktop", both Model A and Model B responded with streaming text, voting buttons rendered
+- Zero console errors
+- 306 tests pass, 1 pre-existing failure (see below)
+
+---
+
+## Session 2 (2026-11-06, later) — v1.5.0 tool UI + local commands
+
+### Done
+
+1. **Claude Code–style tool rows** — `renderActivities()` in `js/07-render.js` rewritten: `● Bash(cmd)` head + `⎿ output` body, status dot colours, 4-line fold with click-to-expand (`expandedActivities` set, `[data-tool-toggle]` click handler), Read/List/Search one-line summaries, inline diff for Write/Update, JSON unwrapping for Arena Agent (`{"command":…}` input, `{stdout,exitCode}` output). CSS block "v1.5.0 tool rows" at the end of `style.css`. Old `.activity-*` CSS is still used by sandbox diff cards — leave it.
+2. **Input vs output kept apart** — `tool_result` now sets `activity.output` (was overwriting `detail` = the input). New SSE event `tool_progress {id, output}` updates a running row live. `normalizeActivity()` carries `output`.
+3. **History keeps tool input/output** — local `conv["tools"]` entries gain `id, command, rel, background, output` (trimmed by `_history_output`, 2000 chars); native entries gain `input`, `output`.
+4. **Typewriter bug (was HIGH) fixed** — real root cause: the loop ran `while (alive && wrap.isConnected)` before the element was attached, so it exited at once. Now waits up to 3 s for attach; one typewriter per lane kept in a `WeakMap` across re-renders.
+5. **"Generating…" label (was LOW) replaced** — `✻ Running command… 12s` / `✻ Thinking…` / `✻ Waiting for your approval…` with a live timer (`renderGeneratingLabel`).
+6. **Local commands** (`arena/agent.py`):
+   - `run_cmd` accepts shell syntax (`&&`, `|`, `>`, `%VAR%`) → runs with `shell=True` (cmd.exe / sh). `permissions.needs_explicit_approval()` makes these (and `-c/-e/--eval` inline code) **always ask**, even after "always" and in `bypassPermissions`. `CATASTROPHIC` still denied in both paths.
+   - Live output: `run_shell_command(on_output=, should_stop=)`; `app.py::_run_cmd_live()` runs it on a worker thread and yields `tool_progress` + pings; Stop kills the tree.
+   - Background: `<background>true</background>` → `agent.BACKGROUND` registry, log in `.arena-artifacts/bgN.log`, returns first ~8 s + detected localhost URL; `stop_cmd` tool (permission kind `read`); `atexit` stops all.
+   - Idle limit 180 s for npm/pip/cargo/… (`_LONG_RUNNERS`), env has `NO_COLOR`, `npm_config_yes`, `GIT_TERMINAL_PROMPT=0`.
+   - `LocalTools.run()` returns ok=False for non-zero exit codes (row turns red).
+   - Fixed `argv[0].lower().rstrip(".exe")` bug (stripped chars, not the suffix) → `_program_name()`.
+7. Demo mode (`?demo=1`, Agent) now shows Bash with live progress, an Update diff and a failing command — use it to eyeball the UI.
+8. Tests: `tests/test_shell_v15.py` (18 tests).
+
+### Session 3 additions (same day)
+
+- **Answer order** — `renderAssistantLane()`: Thinking → tool rows → approval cards → answer text → media/sources/artifacts. "Arena Agent · session active" stage chips and "Round N" chips no longer render; lane "A" badge only in Battle/Side-by-side; topbar eyebrow is just the mode label.
+- **De-slop CSS** — block "v1.5.0 de-slop" at end of `style.css`: sentence-case labels (no tracked caps), `.tabular`, tool-row hover/focus, reduced-motion.
+- **Chat titles** — `_smart_title()` (≤8 words, strips "can you / please / i want you to") is the provisional title; `_schedule_arena_title()` thread re-fetches the Arena session (8/20/45/90 s) and swaps in the summary title Arena generates server-side. Frontend `finishGeneration()` reloads the chat list at 10/30/60/100 s.
+- **Usage tab** — was stuck on "Loading usage…" because `esc()` did not exist (ReferenceError). Added `esc` to `01-core.js`; backend stores the last real `ratelimit-remaining/reset/modality` per account in `usage["live"]`, shown as "Arena limit". arena.ai has no separate usage endpoint the app knows of; these headers are the real source.
+- **Settings allowlist bug** — `notify_sound`, `update_check` were never saved (not in `_SETTINGS_ALLOWLIST`). Added them plus `notify_volume`, `setup_done`.
+- **Done sound** — `playChime()`: 3-note bell (C6-E6-G6, sine + inharmonic partial, lowpass), volume `notify_volume` (default 0.6), plays on every finished reply (was: only when window unfocused, gain 0.08).
+- **Component prompts** — `agent.missing_component()` spots "'npm' is not recognized…" etc.; `_run_cmd_live` emits `component_missing`; `promptComponentInstall()` shows a toast with an Install button (`toast()` now takes an `action`).
+- **Upload middleman** — `_convert_attachment()` in `app.py` (called by `/api/uploads`): BMP/TIFF/ICO/AVIF/TGA/PSD/GIF(eval) → PNG via Pillow; code/text files (`.py`, `.ts`, `.yaml` …) → `name.ext.txt` text/plain in Agent Mode; HEIC refused with a clear message (no pillow-heif). Frontend `convertibleHere()` in `10-stream.js` lets those files through the picker/pre-check. `test_uploads.py::test_agent_rejects_python_files` replaced by `test_agent_sends_python_files_as_text` + `test_agent_rejects_binary_files`.
+- Full suite after these: 330 passed, 0 failed, 21 skipped (MCP hang test deselected), plus 30 in `test_shell_v15.py`.
+- **First-run setup** — `runFirstRunSetup()` in `14-boot.js`: one-time overlay (app data, workspace, WebView2, Node.js, Python with Install buttons, model list), "Get started" saves `setup_done: true`. Not shown in demo mode. To see it again: remove `setup_done` from `~/.arena-personal/config.json`.
+
+### Not verified live
+
+- A real Arena Agent run (native, JSON tool payloads) and a real local-agent run with `npm install` were not exercised end-to-end against arena.ai; only demo mode + unit tests.
+- Exe not rebuilt this session.
+
+---
+
+## Session 4 (2026-11-06, night) — v1.5.1 reliability fixes + backend split
+
+- **Chat folder bleed** — a reply keeps the folder it started with (`_tl.workspace` pin in `_sse_wrap`); the chat saves `workspace`; opening a chat switches back to its folder. Approval cards show only in their own chat; Stop/done settles a chat's pending approvals.
+- **No duplicate sends** — a stream that broke after HTTP 200 is never re-sent (that doubled arena session usage and caused the real HTTP 400 "token usage limit"). `_recover_reply` reads the reply from arena's copy (`text_replace` event) and only accepts a reply to the prompt it sent. Finished-but-empty replies still retry.
+- **Cut-off detection** — a stream without arena's finish record (`ad:`) is flagged `_unfinished`. Test `FakeResp` now appends finish records like real arena (`finish=False` simulates a break).
+- **Errors named** — `session_full` (text/tool chats continue in a fresh session with a digest; Code chats explain), human check ("I'm not a robot") incl. a send held by an open check, status.arena.ai incident notices on failures.
+- **Text** — paragraph breaks between tool steps (live stream + history); refresh merge fills cut-off replies in place and repairs replies glued by older merges.
+- **Dev servers** — local agent's background servers surface their URL as a preview card; Stop ends the reply's servers; workspace panel ▶ "Run on this PC" (`/api/workspace/run-local`: install + dev script, URL, Stop). e2b sandbox links (`3000-<id>.e2b.app`) become previews.
+- Backend split: see Architecture below. engine.py's page JavaScript moved to `arena/engine_js.py`.
+- **Account menu** (`buildAccountMenu` in `11-ui.js`): the signed-in account on top, "Switch to" list, "Add another account" (sign-in window or paste cookies), then Settings, Help, Sign out. Switch, sign-out and cookie import run through `setAccountTask()`: each step shows in the menu, the Settings → Account panel (`accountTaskLine`) and the sidebar (`aria-busy`); errors show inline when the menu or settings are open, else as a toast.
+- **Old chats** (`05-state.js`): `legacyToolActivities` turns `<tool>` tags in old replies into tool rows, `legacyToolResults` attaches the "Tool results:" turns as their output, `backfillToolStep` reads command/path back from old step summaries, `userWordsAfterInjection` shows the user's question that old refreshes saved behind the guide/memory text. Sandbox `run` rows show the command as the call. New Code-mode chats save each sandbox step's output (`_sandbox_output_text`, `sandbox_done.output`).
+- **Chats jumping to "Recent"** — the refresh on open re-saved text fixes (paragraph breaks) as activity. `_save_chat(touch=False, stamp=...)`: refreshes never bump; imports and refreshes take arena.ai's own time (`history_sync.last_activity`, `_synced_stamp`).
+- **Windows** — site preview window: `open_preview` raised `NameError: webview` (previews fell back to the browser); it now opens, and closing only hides it. arena.ai window close also drops the stay-on-top pin. The reported freeze when closing the arena.ai window was NOT reproduced (3 open/close cycles via `/api/engine/show` + WM_CLOSE, clean and signed-in profiles, main window exits in 2.5 s): exact steps still needed.
+
+## Pre-existing Test Failure
+
+**`test_agent_calls_mcp_tool_with_schema_coerced_json`** — `fake.calls` is empty (`[]`), meaning the agent loop never dispatches the MCP tool call. Confirmed pre-existing by running on stashed (unmodified) code — same failure. This is a bug in the agent loop's MCP tool routing logic, not related to any changes this session made. The test ran for 3.8 hours before timing out.
+
+---
+
+## Open Bugs for Next Session
+
+### 1. Agent Mode Typewriter Phrases Not Visible (HIGH) — FIXED in session 2, see above
+
+**What dj sees:** In Agent mode, during generation, only a green dot `●` and blinking cursor `|` appear. The rotating typewriter phrases ("asking Terry", "argmaxxing...", "thinking deeply" etc.) never show. Text only appears once generation is fully complete.
+
+**Root cause:** Each SSE streaming event calls `scheduleChatRender()` which rebuilds the DOM. This destroys the current `createThinkingTypewriter()` element before its async animation loop types even one character. A new typewriter is created but immediately destroyed by the next event.
+
+**Files:**
+- `arena/web/static/js/01-core.js:115-147` — `createThinkingTypewriter()` creates the element and starts an async typing loop
+- `arena/web/static/js/07-render.js:748-762` — Render logic creates typewriter when `showTypewriter = lane.streaming && (!visibleText || inTypewriterWindow)`
+- `arena/web/static/js/10-stream.js:100` — Every text/meta event calls `scheduleChatRender()`
+
+**Fix approach:** Persist the typewriter DOM element across re-renders instead of recreating it. Either:
+- Cache the typewriter element on the lane object and reuse it if still alive
+- Or extract the typewriter from the card before destroying it and reattach after rebuild
+- Or debounce/skip re-renders that only affect the typewriter section
+
+### 2. "Generating..." Label (LOW) — DONE in session 2, see above
+
+The "Generating..." text with animated dots at `07-render.js:729-732` is separate from the typewriter. dj wants this to be more informative or different from the typewriter animation.
+
+### 3. Agent Mode Streaming Text (MEDIUM)
+
+Even after typewriter window expires (1800ms), streaming text may not render incrementally in agent mode. The `visibleLaneText()` function strips tool XML blocks, but the text events from the agent SSE endpoint may arrive differently than battle/direct mode. Verify that `type: 'text'` events carry `event.text`/`event.delta`/`event.content` correctly for agent backend.
+
+### 4. MCP Tool Call Routing (PRE-EXISTING)
+
+`test_agent_calls_mcp_tool_with_schema_coerced_json` — agent loop doesn't dispatch MCP tool calls. `fake.calls` stays empty. Not a regression.
+
+---
+
+## Architecture Quick Reference
+
+```
+arena/
+├── desktop.py          # PyInstaller entry: pywebview + Flask, WebView2
+├── web/
+│   ├── app.py          # Loader only: runs server/*.py in order inside its own namespace
+│   ├── server/         # Flask backend split by topic, every file <= 1,500 lines
+│   │   ├── core.py         # imports, Flask app, _API_TOKEN, chat store, catalog, memory
+│   │   ├── accounts.py     # accounts, sign-in/out, settings, mode routes
+│   │   ├── chats.py        # chat list/load/refresh/compact, diagnostics, questions
+│   │   ├── library.py      # search/export/fork, Elo, automations, delete/archive, vote
+│   │   ├── stream.py       # _sse_wrap() (per-chat folder pin), sends, sandbox mirror, _line_events()
+│   │   ├── turns.py        # pacing, _turn, failover, gateway, reply recovery, _turn_auto
+│   │   ├── arena_agent.py  # genuine Arena Agent bridge + sandbox file mirror
+│   │   ├── local_agent.py  # checkpoints, sub-agents, _agent_run, dev-server links
+│   │   ├── send.py         # attachments, /api/chat
+│   │   ├── workspace.py    # files, terminal, permissions, stop, workspace, Run on this PC
+│   │   └── connectors.py   # arena + MCP connectors, run_server
+│   │   (One shared namespace on purpose: tests patch arena.web.app.<name> and that
+│   │    must reach every part. New part = add it to PARTS in app.py AND to
+│   │    hiddenimports in arena-cli.spec; tests/test_v151_fixes.py checks both
+│   │    and the 1,500-line limit.)
+│   ├── static/
+│   │   ├── app.js      # Concatenated bundle (11,300+ lines from 14 parts)
+│   │   ├── index.html
+│   │   ├── style.css
+│   │   └── js/         # 14 source modules, concatenated by scripts/build-js.py
+│   │       ├── 01-core.js      # DOM helpers, typewriter, icons
+│   │       ├── 04-demo-api.js  # State management, chatIsGenerating()
+│   │       ├── 07-render.js    # Lane card rendering, markdown
+│   │       ├── 10-stream.js    # SSE handling, message sending
+│   │       ├── 12-settings.js  # Settings panel
+│   │       ├── 13-connectors.js# MCP connectors UI
+│   │       └── 14-boot.js      # App initialization
+├── agent.py            # Agent loop, tool execution, run_shell_command()
+├── config.py           # Config dir: ~/.arena-personal/
+├── crypto.py           # DPAPI encryption for cookies/credentials
+└── contracts.py        # Arena.ai API constants, origin URL
+```
+
+### Build & Run
+
+```bash
+# Rebuild JS bundle after editing source modules
+python scripts/build-js.py
+
+# Validate JS syntax
+node -c arena/web/static/app.js
+
+# Run from source (Flask only, no pywebview)
+ARENA_PORT=56200 python -c "
+import threading; from arena.desktop import start_flask, wait_port
+threading.Thread(target=start_flask, args=(56200,), daemon=True).start()
+wait_port(56200); import time
+while True: time.sleep(60)
+"
+
+# Build exe
+python -m PyInstaller arena-cli.spec --noconfirm
+
+# Run tests
+PYTHONPATH=. python -m pytest tests/ --tb=short -q
+```
+
+### Key Constraints
+
+- **No commits without explicit user approval** — dj will commit themselves
+- **Never push to remote** — dj handles all pushes
+- **Never write AI config files** (.claude/, .cursor/, etc.) into the repo
+- **Config dir is `~/.arena-personal/`** (NOT `~/.arena-cli/`)
+- **Curly quotes kill JS** — never use U+2018/U+2019/U+201C/U+201D as string delimiters in JS source files
+
+## Session 4 (v1.5.0 real-exe testing)
+
+- Real exe tested in `Documents/Arena Desktop Demo`. Local Agent in `v15-npm`: npm init, npm install is-odd, index.js, docs/README.md, node run all on disk. Arena Agent in `v15-arena`: index.html, style.css and script.js mirrored live.
+- **Arena Agent mirror**: `_native_mirror()` / `_sandbox_rel()` / `_heredoc_writes()` in `app.py`, called from `_native_agent_run(sync=...)` on each tool_result. Uses the `_sync_load` manifest; one permission per chat via `nat["file_sync_ok"]`.
+- **Previews**: `_PREVIEW_TOKEN` and route `/preview/<key>/<path>`, plus `<meta name="preview-token">`. JS `previewLink()` and `openPreview()` live in `02-api.js`. Desktop bridge `JsBridge.open_preview(url)` in `desktop.py` opens a reusable WebView2 window, because arena.site sends `X-Frame-Options: SAMEORIGIN`. `reply["previews"]` saves arena.site links found in native tool outputs and text.
+- **Titles**: `history_sync.is_injected_title` / `clean_title`, and `app._chat_title()` used by the list and load routes.
+- **Boot**: `engineStarting()` / `watchEngineUntilReady()` in `14-boot.js`; the footer says "Connecting to arena.ai…".
+- **Tests**: `conftest.py` sets `ARENA_CONFIG_DIR` and `ARENA_PROJECTS_DIR` to temp dirs. The suite previously wrote fake accounts (t@e.st, user@example.test) into the real store. The real store was cleaned, with a backup in `~/.arena-personal/backups/pre-test-account-cleanup-*`.
+- Full suite: 339 passed, 0 failed, 21 skipped.
+- **Chat bleed and jump to top**:
+  - Cause: opening a chat auto-runs `POST /api/chats/<id>/refresh`. Arena's transcript has injected memory/guide text in front of user turns, so the turns did not match and were appended. The re-save also bumped `updated_at`.
+  - Fix: `history_sync._unwrap_injected()` (suffix match, drops app-only turns). The refresh route skips local-tool chats (`tools_guide` / `agent_backend == local`). `_save_chat` bumps `updated_at` only when `_chat_changed()`.
+- **Not done yet**:
+  - account-switcher redesign;
+  - progress UI for cookie import and sign-out;
+  - backfill tool input/output for old Arena Agent chats from `/api/chat/{id}`.
