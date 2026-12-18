@@ -902,6 +902,17 @@ _R = [
      "Serverless Postgres: projects, branches and SQL."),
     ("exa", "Exa Search", "Browser & web", "https://mcp.exa.ai/mcp", "open", "exa.ai",
      "Web and code search built for AI agents."),
+    # Added 2026-12-12 from the services' own documentation pages.
+    ("github_remote", "GitHub", "Developer", "https://api.githubcopilot.com/mcp/", "key", "github.com",
+     "Repositories, issues, pull requests and Actions. Sign in with a personal access token."),
+    ("attio", "Attio", "Sales & CRM", "https://mcp.attio.com/mcp", "oauth", "attio.com",
+     "Search and update people, companies, deals and tasks in your Attio CRM."),
+    ("buildkite", "Buildkite", "Developer", "https://mcp.buildkite.com/mcp", "oauth", "buildkite.com",
+     "Pipelines, builds, jobs and logs. Read-only variant: append /readonly to the URL."),
+    ("semgrep", "Semgrep", "Developer", "https://mcp.semgrep.ai/mcp", "open", "semgrep.dev",
+     "Scan code for security findings. Hosted and experimental; the local Semgrep binary is steadier."),
+    ("composio", "Composio", "Productivity", "https://connect.composio.dev/mcp", "oauth", "composio.dev",
+     "One connection in front of many apps; each app is authorised in the browser when first used."),
 ]
 
 AUTH_LABELS = {"open": "No sign-in", "oauth": "Sign in", "client": "Sign in (own app)", "key": "API key"}
