@@ -40,7 +40,7 @@ if ($env:OS -ne "Windows_NT") {
 
 $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Arena Desktop'
 $exe = Join-Path $installDir 'Arena-Desktop.exe'
-$uninstaller = Join-Path $installDir 'Uninstall-Arena Desktop.exe'
+$uninstaller = Join-Path $installDir 'Uninstall Arena Desktop.exe'  # adı Setup belirliyor
 $shortcut = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Arena Desktop.lnk'
 $regKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\ArenaDesktop'
 $dataDir = Join-Path $env:USERPROFILE '.arena-personal'
@@ -76,7 +76,7 @@ Check (Test-Path $regKey) "Kaldırma kaydı yazıldı (HKCU uninstall anahtarı)
 if (Test-Path $regKey) {
   $props = Get-ItemProperty $regKey
   Check ($props.DisplayName -eq 'Arena Desktop') "Kayıttaki ad doğru: $($props.DisplayName)"
-  Check ($props.QuietUninstallString -like '*Uninstall-Arena-Desktop.exe*') "Sessiz kaldırma komutu kayıtlı"
+  Check ($props.QuietUninstallString -like '*Uninstall Arena Desktop.exe* /S') "Sessiz kaldırma komutu kayıtlı"
 }
 
 Step "Uygulama açılıyor mu (yerel port dinleniyor mu)"
