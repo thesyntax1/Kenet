@@ -80,17 +80,30 @@ def _register_account(user: dict, cookie: str) -> Optional[str]:
             name = record["name"]
         if not avatar:
             avatar = record.get("avatar_url")
-        try:
-            enc_cookie = crypto.encrypt(cookie.encode("utf-8")).decode("ascii")
-        except Exception:
-            enc_cookie = cookie
+        enc_cookie, persisted = _encrypt_cookie(cookie)
         record.update({
             "email": email, "name": str(name), "avatar_url": avatar,
-            "cookie": enc_cookie, "updated_at": now, "expired": False,
+            "cookie": enc_cookie, "cookie_persisted": persisted,
+            "updated_at": now, "expired": False,
         })
         store["current"] = account_id
         _accounts_save(store)
     return account_id
+
+
+def _encrypt_cookie(cookie: str):
+    """Protect a session cookie before it goes into accounts.json.
+
+    Returns (value, persisted). There is no plaintext fallback: a cookie that
+    cannot be protected is not written at all. The account stays saved without
+    a session and the user signs in to it again; a session token sitting in
+    clear text on disk is exactly what someone with file access wants.
+    """
+    try:
+        return crypto.encrypt(cookie.encode("utf-8")).decode("ascii"), True
+    except Exception as exc:  # DPAPI missing or failing
+        LOG.warning("session cookie could not be protected and was not saved: %s", exc)
+        return "", False
 
 
 def _sync_current_account_cookie(cookie: str):
@@ -104,10 +117,8 @@ def _sync_current_account_cookie(cookie: str):
             return
         for record in store["accounts"]:
             if record.get("id") == current:
-                try:
-                    enc_cookie = crypto.encrypt(cookie.encode("utf-8")).decode("ascii")
-                except Exception:
-                    enc_cookie = cookie
+                enc_cookie, persisted = _encrypt_cookie(cookie)
+                record["cookie_persisted"] = persisted
                 if record.get("cookie") != enc_cookie:
                     record["cookie"] = enc_cookie
                 record["updated_at"] = datetime.now(timezone.utc).isoformat()

@@ -85,14 +85,18 @@ Dürüst liste, sırayla:
 
 1. **İmza yok.** SmartScreen uyarısı, antivirüsün şüphelenmesi normal. Kod
    imzalama sertifikası olmadan "profesyonel kurulum" sayılmaz.
-2. **Kurulum/kaldırma otomatik test edilmiyor.** Bu Windows turu elle.
-   Otomatikleştirmek için ayrı bir iş gerekiyor (sessiz kurulum + kaldırma +
-   kalan dosya denetimi).
+2. **Kurulum/kaldırma artık otomatik test ediliyor.** `desktop-build.yml`
+   içindeki "Windows · kurulum duman testi" işi paketi gerçek bir Windows
+   makinesinde sessizce kuruyor, kısayolu ve kaydı denetliyor, uygulamayı açıp
+   yerel portu dinlediğini görüyor, sonra sessizce kaldırıp iz kalmadığını
+   doğruluyor. Yine de senin makinende elle bir tur değerli: kurulum ekranı,
+   SmartScreen ve giriş akışı orada görülüyor.
 3. **Uzun süreli kullanım denenmedi.** Saatlerce açık kalan uygulamada bellek
    ve akış davranışı ölçülmedi.
 4. **Güncelleyici kendi kendine test edilmedi.** Uygulama içi güncelleme, GitHub
    sürümüne bağlı; gerçek bir sürüm yayınlanmadan denenemez.
-5. **Ağ tarafı.** `SECURITY_AUDIT.md`'deki üç indirme yolunda DNS yeniden
-   çözümlemesi duruyor (SSRF). Bu paket onu düzeltmiyor.
+5. **Ağ tarafı.** Üç indirme yolu artık sabitlenmiş taşıma kullanıyor
+   (`arena/pinned_https.py`): adres bir kez çözülüp doğrulanıyor, soket o
+   adrese bağlanıyor. Ayrıntı `KNOWN_ISSUES.md` içinde.
 6. **Gizlilik metni yok.** Uygulama kendi hesabınla arena.ai'ye bağlanıyor;
    ayrı bir gizlilik/veri metni yazılmadı.
