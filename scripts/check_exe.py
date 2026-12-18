@@ -1,7 +1,11 @@
 """Verify the built onefile EXE really embeds the fixed code.
 
+    python scripts/check_exe.py dist/release/Arena-Desktop.exe
+    python scripts/check_exe.py --source .        # same list, no build
+
 Parses the PyInstaller CArchive + PYZ with the stdlib only and byte-searches
-the decompressed modules / data files for the markers that matter.
+the decompressed modules / data files for the markers that matter. In EXE mode
+the expected version is read from arena/__init__.py in the checkout.
 """
 import marshal
 import re
@@ -136,9 +140,11 @@ def exe_bytes(path: str) -> tuple:
     modules = read_pyz(entries[pyz_name])
     short = {k: modules.get(name, b"") for k, name in MODULES.items()}
     data = {k: entries.get(v, b"") for k, v in DATA.items()}
-    match = VERSION_RE.search(modules.get("arena", b""))
+    # Compiled bytecode keeps constants but not the source form of the
+    # assignment, so the expected version comes from the checkout.
+    init = Path("arena/__init__.py")
+    match = VERSION_RE.search(init.read_bytes()) if init.exists() else None
     version = match.group(1) if match else b""
-    short["version"] = modules.get("arena", b"")
     return short, data, version
 
 
