@@ -16,13 +16,15 @@ Thanks for helping. These rules exist so that two people (or two AI agents) neve
 - Open a draft PR early if the work takes more than a day, so others can see it is in progress.
 
 ## 3. Tests must pass
-- Every PR runs the **Unit testing** check on Windows and Linux (Python 3.11 and 3.13) plus a JS bundle check. A red check cannot be merged.
-- Run them locally first:
+- Every PR runs the **Unit testing** check on Windows and Linux (Python 3.11 and 3.13) plus a **Static checks** job. A red check cannot be merged.
+- Run the same things locally first:
   ```
   pip install --require-hashes -r requirements-dev.lock
-  python -m pytest tests/ --ignore=tests/test_ui_browser.py
-  python scripts/build-js.py   # if you changed arena/web/static/js/
+  python scripts/verify.py            # lint, UI bundle drift, packed-code markers, repo rules
+  python scripts/verify.py --tests    # and the whole pytest suite (~3 minutes)
   ```
+  `scripts/verify.py` is the single gate: if it passes here, the static job passes in CI.
+- Lint is `ruff` with the configuration in `pyproject.toml`. It reports real mistakes (undefined names, redefinitions), not formatting. `arena/web/server/*.py` are exempt from `F821` on purpose: they are exec'd into one namespace by `arena/web/app.py`, so a name from an earlier part is genuinely in scope.
 - Edit the parts in `arena/web/static/js/`, never `app.js` directly: `scripts/build-js.py` builds it.
 - New behaviour needs a test that fails without your change.
 
@@ -33,5 +35,5 @@ No API keys, cookies, tokens or personal paths. Keys belong in the app's setting
 Read this file before changing anything, then:
 - Work only on the issue you were given. If it is assigned to someone else, stop and say so.
 - Don't touch `.github/workflows/`, the release signing keys, `requirements*.lock` or version numbers unless the issue asks for it.
-- Keep Arena connectors (managed by arena.ai, `arena/web/server/connectors.py` → `/api/arena-connectors`) and local MCP servers (`arena/connectors.py`) separate. New MCP templates go in `official_presets`, `software_presets` or `_REMOTE` in `arena/connectors.py`, with a test.
+- Keep Arena connectors (managed by arena.ai, `arena/web/server/connectors.py` → `/api/arena-connectors`) and local MCP servers (`arena/connectors.py`) separate. New MCP templates go in `official_presets`, `software_presets` in `arena/connectors.py`, or in the hosted endpoint table `arena/mcp_endpoints.py`, with a test.
 - Run the tests above and report the real result.

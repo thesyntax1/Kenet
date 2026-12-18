@@ -1021,6 +1021,52 @@ def build_preset_entry(preset_id: str, workspace: Path, values: Optional[Dict[st
     raise ValueError(f"Unknown official connector: {preset_id}")
 
 
+# ---------- Moving a setup between machines ----------
+# mcp.json holds commands, URLs and, often, credentials (env values, an
+# Authorization header, a key in the query string). An export is meant to be
+# pasted into a file or a chat, so by default every secret is replaced by
+# REDACTED and the reply says so; the values have to be entered again on the
+# other machine. `include_secrets=True` keeps them and is the caller's explicit
+# choice.
+REDACTED = "REDACTED"
+_SECRET_HEADERS = ("authorization", "x-api-key", "api-key", "x-consumer-api-key", "private-token", "x-goog-api-key")
+_SECRET_QUERY = ("tavilyapikey", "apikey", "api_key", "key", "token", "access_token")
+
+
+def _redact_url(url: str) -> Tuple[str, bool]:
+    """Blank the value of any credential-looking query parameter."""
+    import urllib.parse
+    parts = urllib.parse.urlsplit(str(url))
+    if not parts.query:
+        return str(url), False
+    hit = False
+    pairs = []
+    for chunk in parts.query.split("&"):
+        name, sep, value = chunk.partition("=")
+        if sep and value and name.lower() in _SECRET_QUERY:
+            hit = True
+            chunk = f"{name}={REDACTED}"
+        pairs.append(chunk)
+    return urllib.parse.urlunsplit(parts._replace(query="&".join(pairs))), hit
+
+
+def redact_entry(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """A copy of one mcp.json entry with every credential removed."""
+    entry = json.loads(json.dumps(raw, default=str))
+    if isinstance(entry.get("env"), dict):
+        entry["env"] = {key: REDACTED for key in entry["env"]}
+    headers = entry.get("headers")
+    if isinstance(headers, dict):
+        entry["headers"] = {
+            key: (REDACTED if str(key).lower() in _SECRET_HEADERS else value)
+            for key, value in headers.items()
+        }
+    for field in ("url", "uri"):
+        if isinstance(entry.get(field), str):
+            entry[field], _ = _redact_url(entry[field])
+    return entry
+
+
 class ConnectorManager:
     def __init__(self, workspace_provider: Callable[[], Path], config_path: Optional[Path] = None):
         self._workspace_provider = workspace_provider
@@ -1228,6 +1274,67 @@ class ConnectorManager:
         save_config(data, self._config_path)
         self._errors.pop(name, None)
         return self.list()
+
+    def export_servers(self, include_secrets: bool = False) -> Dict[str, Any]:
+        """Every configured server as plain JSON, ready for a file or a paste."""
+        data = read_config(self._config_path)
+        servers = data.get("mcpServers") or {}
+        exported = {}
+        for name, raw in servers.items():
+            if not isinstance(raw, dict):
+                continue
+            exported[name] = json.loads(json.dumps(raw, default=str)) if include_secrets else redact_entry(raw)
+        return {
+            "version": 1,
+            "generated_by": "Arena Desktop",
+            "secrets_included": bool(include_secrets),
+            "secrets": REDACTED,
+            "servers": exported,
+        }
+
+    def import_servers(self, payload: Any, overwrite: bool = False) -> Dict[str, Any]:
+        """Merge an export into this machine's mcp.json.
+
+        Nothing existing is touched unless `overwrite` is set, every entry is
+        validated before a single write happens, and the reply names what was
+        added, what was skipped and what was rejected (with the reason).
+        """
+        if not isinstance(payload, dict) or not isinstance(payload.get("servers"), dict):
+            raise ValueError("Expected an export file: a JSON object with a servers object.")
+        incoming = payload["servers"]
+        if len(incoming) > 200:
+            raise ValueError("That file has too many servers (limit 200).")
+        data = read_config(self._config_path)
+        servers = data.setdefault("mcpServers", {})
+        added, skipped, invalid = [], [], {}
+        pending = {}
+        for raw_name, raw in incoming.items():
+            try:
+                name = validate_server_name(str(raw_name))
+                normalize_server_entry(name, raw)
+            except ValueError as e:
+                invalid[str(raw_name)] = str(e)
+                continue
+            # A server needs something to run or somewhere to connect; an entry
+            # with neither would sit in mcp.json doing nothing.
+            if not (str(raw.get("command") or "").strip() or str(raw.get("url") or raw.get("uri") or "").strip()):
+                invalid[str(raw_name)] = "no command and no url"
+                continue
+            if name in servers and not overwrite:
+                skipped.append(name)
+                continue
+            pending[name] = raw
+        if not pending:
+            return {"added": [], "skipped": skipped, "invalid": invalid}
+        for name, raw in pending.items():
+            servers[name] = raw
+            added.append(name)
+        save_config(data, self._config_path)
+        with self._lock:
+            for name in added:
+                self.disconnect(name)
+                self._errors.pop(name, None)
+        return {"added": added, "skipped": skipped, "invalid": invalid}
 
     def add_entry(self, name: str, entry: Dict[str, Any], overwrite: bool = False) -> Dict[str, Any]:
         name = validate_server_name(name)

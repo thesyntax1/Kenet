@@ -1,0 +1,33 @@
+# Tooling configuration for Arena Desktop.
+#
+# The application itself is not packaged from here: arena-cli.py plus
+# arena-cli.spec (PyInstaller) produce the Windows release. This file only
+# configures the checks that run locally and in CI.
+
+[tool.ruff]
+target-version = "py311"
+line-length = 130
+extend-exclude = [".git", "build", "dist", "node_modules", ".venv", "arena/web/static"]
+
+[tool.ruff.lint]
+# F821 (undefined name) and F811 (redefinition) are reported as errors in the
+# shipped code: they are how a typo or a half-renamed variable gets caught
+# before a user does. F401 is off because this codebase re-exports on purpose
+# (arena/web/server/* parts share one namespace, and several modules import
+# names only so tests can patch them).
+select = ["E9", "F"]
+ignore = ["F401"]
+
+[tool.ruff.lint.per-file-ignores]
+# arena/web/server/*.py are not standalone modules: arena/web/app.py execs them
+# one after another into its own namespace, so a name defined in an earlier part
+# is in scope in a later one and ruff cannot see it from a single file.
+"arena/web/server/*.py" = ["F821"]
+# Test functions take fixtures that shadow module-level imports of the same name
+# (the `web` fixture and `import arena.web.app as web`), which is deliberate:
+# the fixture yields the module under test.
+"tests/*.py" = ["F811", "F841"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["error::DeprecationWarning:arena.*"]

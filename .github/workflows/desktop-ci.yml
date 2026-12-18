@@ -1,4 +1,4 @@
-name: Desktop · birim testleri
+name: Desktop · testler ve denetimler
 
 # The desktop app had its own CI file upstream, but it only listened on `main`
 # and never arrived with the import. This job is the app's gate in this repo:
@@ -59,10 +59,10 @@ jobs:
           ARENA_CONFIG_DIR: ${{ runner.temp }}/arena-config
           ARENA_PROJECTS_DIR: ${{ runner.temp }}/arena-projects
 
-  js-bundle:
-    name: UI bundle is in sync
+  static:
+    name: Static checks
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -70,16 +70,17 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.13'
+          cache: pip
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24.24.0'
           package-manager-cache: false
-      - name: Rebuild app.js and fail on drift
-        run: |
-          python scripts/build-js.py
-          if ! git diff --quiet -- arena/web/static/app.js; then
-            echo "::error file=arena/web/static/app.js,line=1::app.js is out of date — run python scripts/build-js.py and commit the result."
-            exit 1
-          fi
+      - name: Install pinned, hash-verified dependencies
+        run: pip install --require-hashes -r requirements-dev.lock
+      - name: Lint, bundle drift, packed-code markers, repo rules
+        run: python scripts/verify.py
+        env:
+          ARENA_CONFIG_DIR: ${{ runner.temp }}/arena-config
+          ARENA_PROJECTS_DIR: ${{ runner.temp }}/arena-projects
       - name: Syntax-check the bundle
         run: node --check arena/web/static/app.js

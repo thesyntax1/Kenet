@@ -57,10 +57,7 @@ import codecs
 import functools
 import http.server
 import io
-import mimetypes
 import urllib.parse
-
-import requests
 from datetime import datetime, timezone
 
 
@@ -367,7 +364,8 @@ def _save_chat(chat_id: str, title: str, messages: list,
                mcp_guide_hash: str = None, memory_hash: str = None,
                pending_digest: str = None, parent_id: str = None,
                delegate_guide: bool = None, gateway_session: str = None,
-               workspace: str = None, touch: bool = True, stamp: str = None):
+               workspace: str = None,  # noqa: F811 - a chat's folder *name*, not arena.workspace
+               touch: bool = True, stamp: str = None):
     """Save a chat. touch=False: a sync from arena.ai, not new activity here,
     so it never moves the chat up the list. stamp: the conversation's own last
     activity on arena.ai (imports and refreshes keep arena's time)."""

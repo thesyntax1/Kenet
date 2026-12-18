@@ -299,6 +299,32 @@ def api_connectors_reload():
     return jsonify(CONNECTORS.list())
 
 
+@app.route("/api/connectors/export")
+def api_connectors_export():
+    """Every configured server as JSON, for a backup or another machine.
+    Secrets are REDACTED unless ?secrets=include is passed on purpose."""
+    include = str(request.args.get("secrets") or "").lower() == "include"
+    payload = CONNECTORS.export_servers(include_secrets=include)
+    resp = jsonify(payload)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/api/connectors/import", methods=["POST"])
+def api_connectors_import():
+    data = request.get_json(silent=True) or {}
+    overwrite = bool(data.get("overwrite"))
+    try:
+        result = CONNECTORS.import_servers(data, overwrite=overwrite)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    except Exception as exc:  # noqa: BLE001 - reported to the caller as-is
+        return jsonify({"ok": False, "error": f"Import failed: {exc}"}), 500
+    resp = jsonify(dict(ok=True, **result))
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @app.route("/api/connectors/config/open", methods=["POST"])
 def api_connectors_config_open():
     try:

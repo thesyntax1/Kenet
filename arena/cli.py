@@ -118,7 +118,7 @@ def cmd_login() -> None:
                 if proc:
                     import time as _t
                     _t.sleep(3)
-                    con.print(f"  [bold #10B981]✓ CDP browser launched on port 9222[/bold #10B981]")
+                    con.print("  [bold #10B981]✓ CDP browser launched on port 9222[/bold #10B981]")
                 else:
                     con.print("  [dim yellow]Could not launch CDP browser. Chat may require manual browser setup.[/dim yellow]")
 
@@ -143,10 +143,9 @@ def cmd_login() -> None:
     con.print("\n  [bold white]Select how you want to log in:[/bold white]\n")
 
     options = []
-    idx = 1
     # Prioritize Brave if present
     if "Brave" in browsers:
-        options.append(("Brave", browsers["Brave"], f"[bold #10B981]Brave Browser[/bold #10B981] [dim](Recommended - already logged in)[/dim]"))
+        options.append(("Brave", browsers["Brave"], "[bold #10B981]Brave Browser[/bold #10B981] [dim](Recommended - already logged in)[/dim]"))
     for b_name, b_path in browsers.items():
         if b_name != "Brave":
             options.append((b_name, b_path, f"{b_name}"))
@@ -597,7 +596,7 @@ def cmd_chat(initial_msg: Optional[str] = None) -> None:
                             "You are a helpful AI coding assistant",
                             arg[:500]
                         )
-                        con.print(f"[bold #10B981]Persona updated.[/bold #10B981]")
+                        con.print("[bold #10B981]Persona updated.[/bold #10B981]")
                     else:
                         con.print("[dim]Usage: /persona <your custom system prompt>[/dim]")
                         con.print("[dim]Example: /persona You are a security expert who writes Python exploits[/dim]")
@@ -723,7 +722,7 @@ def cmd_chat(initial_msg: Optional[str] = None) -> None:
                     if err:
                         if "No CDP browser" in str(err) or "No browser" in str(err):
                             client.use_cdp = False
-                            con.print(f"\n[dim yellow]CDP browser disconnected — falling back to direct API.[/dim yellow]")
+                            con.print("\n[dim yellow]CDP browser disconnected — falling back to direct API.[/dim yellow]")
                         elif "429" in str(err) or "Rate limit" in str(err):
                             con.print(f"\n[yellow]{err}[/yellow]")
                             break
@@ -737,10 +736,10 @@ def cmd_chat(initial_msg: Optional[str] = None) -> None:
                             con.print(f"\n[yellow]{err}[/yellow]")
                             break
                         elif "CDP connection error" in str(err):
-                            con.print(f"\n[dim yellow]Browser connection lost. Retrying...[/dim yellow]")
+                            con.print("\n[dim yellow]Browser connection lost. Retrying...[/dim yellow]")
                             client.use_cdp = _cdp_find_arena_tab(client.cdp_port) is not None
                             if not client.use_cdp:
-                                con.print(f"[dim yellow]CDP unavailable — falling back to direct API.[/dim yellow]")
+                                con.print("[dim yellow]CDP unavailable — falling back to direct API.[/dim yellow]")
                         else:
                             con.print(f"\n[red]{err}[/red]")
                             break
