@@ -1,0 +1,85 @@
+name: Desktop · birim testleri
+
+# The desktop app had its own CI file upstream, but it only listened on `main`
+# and never arrived with the import. This job is the app's gate in this repo:
+# every pull request to main and every push that touches app code runs it.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, 'arena/**']
+    paths:
+      - 'arena/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'requirements*.txt'
+      - 'requirements*.lock'
+      - '.github/workflows/desktop-ci.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'arena/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'requirements*.txt'
+      - 'requirements*.lock'
+      - '.github/workflows/desktop-ci.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }}, py${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: true # one red platform is enough to block the change
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ['3.11', '3.13']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+      - name: Install pinned, hash-verified dependencies
+        run: pip install --require-hashes -r requirements-dev.lock
+      - name: Run the test suite
+        run: python -m pytest tests -q --timeout=120 --timeout-method=thread
+        env:
+          # conftest.py isolates the config dir too; this makes it impossible for
+          # CI to touch a real profile even if that isolation regresses.
+          ARENA_CONFIG_DIR: ${{ runner.temp }}/arena-config
+          ARENA_PROJECTS_DIR: ${{ runner.temp }}/arena-projects
+
+  js-bundle:
+    name: UI bundle is in sync
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+      - name: Rebuild app.js and fail on drift
+        run: |
+          python scripts/build-js.py
+          if ! git diff --quiet -- arena/web/static/app.js; then
+            echo "::error file=arena/web/static/app.js,line=1::app.js is out of date — run python scripts/build-js.py and commit the result."
+            exit 1
+          fi
+      - name: Syntax-check the bundle
+        run: node --check arena/web/static/app.js
