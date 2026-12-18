@@ -22,34 +22,26 @@ genel soru için kullanılmamalı.
 Depo bağlantısı, anahtar, ekran görüntüsü veya günlük **ekleme**; soru bunlar olmadan
 anlaşılır. Herkese açık bir geliştirici başvuru kanalı bulunamadı (17 Aralık 2026).
 
-## Konu
-
-```text
-Custom MCP server support in Agent Mode
-```
-
-## Gönderilecek metin
+**Subject:** Custom MCP server support in Agent Mode
 
 ```text
 Hi Arena team,
 
 I'm building a small Windows desktop app that exposes a few read-only local MCP
 tools. It only makes outbound connections, never opens a port, and needs a click
-in its own window before any single tool call. Each result is bound to one
-operation and one session; nothing is stored on a server.
+in its own window before any single tool call.
 
 Question: can an active Agent Mode chat on the Arena website call a user-hosted
 MCP server? If connectors need approval, is there a developer application or a
 waitlist I can join?
 
-I'd also like to know:
-- how a tool result is returned to the same open chat, and
-- how a user revokes access, and what the agent sees after revocation.
+Two smaller questions. How is a tool result returned to the same chat? How does a
+user revoke access, and what does the agent see after revocation?
 
 No access to anyone's account is needed for a first test; I would start with
 synthetic data on my own machine.
 
-Please route this to the Agent Mode / Connectors team.
+Please route this to the Agent Mode and Connectors team.
 
 Thanks!
 ```

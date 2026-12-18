@@ -14,7 +14,11 @@ function page(preview) {
   const draft = file('./ARENA.md').toString().replaceAll('\r\n', '\n');
   const subject = draft.match(/^\*\*Subject:\*\* (.+)$/m)?.[1];
   const body = draft.match(/```text\n([^`]+)\n```/)?.[1];
-  ensure(subject && /^[a-z ]{1,120}$/i.test(subject) && body && /^[a-z .,?!'\n-]{1,1200}$/i.test(body), 'invalid');
+  // The draft is a fixed, plain-text message from this repository. No request
+// data reaches it, so the allowed set only has to admit ordinary prose: no
+// angle brackets, quotes, ampersands, backticks or line breaks inside a line.
+  ensure(subject && /^[a-z0-9 .,!'()/-]{1,120}$/i.test(subject)
+    && body && /^[a-z0-9 .,?!'();:\-\n]{1,1600}$/i.test(body), 'invalid');
   const address = 'privacy@arena.ai';
   const message = body.split('\n\n').map(p => p.replaceAll('\n', ' ')).join('\n\n');
   const mailto = 'mailto:' + address + '?subject=' + encodeURIComponent(subject) +
