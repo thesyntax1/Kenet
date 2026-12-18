@@ -1,0 +1,83 @@
+name: Desktop · Windows paketi
+
+# Builds the Windows release files on a real Windows runner, so a change can be
+# tried on a PC without a local toolchain:
+#   Arena-Desktop.exe          the app the in-app updater downloads
+#   Arena-Desktop-Setup.exe    the small installer
+#   Arena-Desktop.exe.sha256   checksum to verify the download
+# The files are unsigned; Windows SmartScreen will warn until signing exists
+# (see docs/RELEASE_SIGNING.md). Download the artifact from the run page.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: Windows · PyInstaller
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: |
+            requirements.lock
+            requirements-build.lock
+      - name: Bağımlılıkları kur (kilitli)
+        run: |
+          python -m pip install --require-hashes -r requirements.lock -r requirements-build.lock
+          if ($LASTEXITCODE -ne 0) { throw 'Bağımlılıklar kurulamadı.' }
+      - name: Sürümü oku
+        id: ver
+        run: |
+          $v = (python -c "import re,pathlib;print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', pathlib.Path('arena/__init__.py').read_text(encoding='utf-8')).group(1))")
+          if ($LASTEXITCODE -ne 0 -or -not $v) { throw 'Sürüm okunamadı.' }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "Arena Desktop $v"
+      - name: Paketi üret
+        run: |
+          python scripts/build.py
+          if ($LASTEXITCODE -ne 0) { throw 'Paket üretilemedi.' }
+      - name: Exe içindeki kodu doğrula
+        run: |
+          python scripts/check_exe.py dist/release/Arena-Desktop.exe
+          if ($LASTEXITCODE -ne 0) { throw 'Exe beklenen kodu taşımıyor.' }
+      - name: Dosyaları ve özeti doğrula
+        run: |
+          $exe = Get-Item 'dist/release/Arena-Desktop.exe'
+          $setup = Get-Item 'dist/release/Arena-Desktop-Setup.exe'
+          $sum = 'dist/release/Arena-Desktop.exe.sha256'
+          if (-not $sum) { throw 'Özet dosyası yok.' }
+          foreach ($f in @($exe, $setup)) {
+            if ($f.Length -lt 5MB) { throw "$($f.Name) beklenenden küçük: $($f.Length) bayt" }
+          }
+          $expected = ((Get-Content $sum) -split '\s+')[0].ToLower()
+          $actual = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
+          if ($expected -ne $actual) { throw 'Özet dosyası exe ile uyuşmuyor.' }
+          Write-Host "exe=$($exe.Length) bayt setup=$($setup.Length) bayt sha256=$actual"
+      - name: Paketi yükle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Arena-Desktop-${{ steps.ver.outputs.version }}-windows-x64
+          path: |
+            dist/release/Arena-Desktop.exe
+            dist/release/Arena-Desktop-Setup.exe
+            dist/release/Arena-Desktop.exe.sha256
+          if-no-files-found: error
+          retention-days: 14
