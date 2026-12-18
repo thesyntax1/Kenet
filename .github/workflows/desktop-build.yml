@@ -46,8 +46,9 @@ jobs:
       - name: Sürümü oku
         id: ver
         run: |
-          $v = (python -c "import re,pathlib;print(re.search(r'__version__\s*=\s*\"([^\"]+)\"', pathlib.Path('arena/__init__.py').read_text(encoding='utf-8')).group(1))")
+          $v = (python -c "import arena; print(arena.__version__)").Trim()
           if ($LASTEXITCODE -ne 0 -or -not $v) { throw 'Sürüm okunamadı.' }
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { throw "Sürüm biçimi beklenmedik: $v" }
           "version=$v" >> $env:GITHUB_OUTPUT
           Write-Host "Arena Desktop $v"
       - name: Paketi üret
