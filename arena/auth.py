@@ -1,0 +1,308 @@
+"""
+Authentication and cookie management for Arena CLI.
+Supports Brave, Edge, Chrome, clipboard detection, and smart cookie parsing.
+"""
+
+import base64
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+try:
+    import winreg
+except ImportError:  # Allow portable unit tests; Windows remains the desktop target.
+    winreg = None
+from pathlib import Path
+from typing import Dict, List, Optional, Tuple, Any
+
+from rich.panel import Panel
+from arena.console import con
+from arena.config import save_cookie, get_cookie, load_config, save_config, UserAbort
+
+
+def detect_installed_browsers() -> Dict[str, str]:
+    """
+    Detect installed browsers on Windows, macOS and Linux.
+    Returns dict mapping friendly name -> executable path.
+    """
+    candidates = {
+        "Brave": [
+            r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
+            r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe",
+            os.path.expandvars(r"%LOCALAPPDATA%\BraveSoftware\Brave-Browser\Application\brave.exe"),
+        ],
+        "Microsoft Edge": [
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            os.path.expandvars(r"%LOCALAPPDATA%\Microsoft\Edge\Application\msedge.exe"),
+        ],
+        "Google Chrome": [
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+            os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
+        ],
+        "Mozilla Firefox": [
+            r"C:\Program Files\Mozilla Firefox\firefox.exe",
+            r"C:\Program Files (x86)\Mozilla Firefox\firefox.exe",
+        ],
+        "Opera": [
+            os.path.expandvars(r"%LOCALAPPDATA%\Programs\Opera\launcher.exe"),
+            os.path.expandvars(r"%LOCALAPPDATA%\Programs\Opera GX\launcher.exe"),
+        ],
+        "Vivaldi": [
+            os.path.expandvars(r"%LOCALAPPDATA%\Vivaldi\Application\vivaldi.exe"),
+            r"C:\Program Files\Vivaldi\Application\vivaldi.exe",
+        ],
+    }
+
+    found: Dict[str, str] = {}
+    for name, paths in candidates.items():
+        for p in paths:
+            if os.path.isfile(p):
+                found[name] = p
+                break
+
+    # Also check Windows App Paths registry
+    reg_keys = [
+        ("Brave", "brave.exe"),
+        ("Microsoft Edge", "msedge.exe"),
+        ("Google Chrome", "chrome.exe"),
+        ("Mozilla Firefox", "firefox.exe"),
+    ]
+    for b_name, exe in reg_keys:
+        if b_name not in found:
+            try:
+                with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, rf"SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\{exe}") as k:
+                    val, _ = winreg.QueryValueEx(k, "")
+                    if os.path.isfile(val):
+                        found[b_name] = val
+            except Exception:
+                pass
+
+    # macOS application bundles
+    mac_bundles = {
+        "Brave": "/Applications/Brave Browser.app/Contents/MacOS/Brave Browser",
+        "Google Chrome": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "Microsoft Edge": "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        "Mozilla Firefox": "/Applications/Firefox.app/Contents/MacOS/firefox",
+        "Opera": "/Applications/Opera.app/Contents/MacOS/Opera",
+        "Vivaldi": "/Applications/Vivaldi.app/Contents/MacOS/Vivaldi",
+    }
+    for b_name, p in mac_bundles.items():
+        if b_name not in found and os.path.isfile(p):
+            found[b_name] = p
+
+    # PATH lookup (Linux, macOS, portable installs on any platform)
+    which_names = {
+        "Brave": ("brave", "brave-browser", "brave-browser-stable"),
+        "Google Chrome": ("google-chrome", "google-chrome-stable", "chrome"),
+        "Microsoft Edge": ("microsoft-edge", "microsoft-edge-stable", "msedge"),
+        "Mozilla Firefox": ("firefox", "firefox-esr"),
+        "Opera": ("opera",),
+        "Vivaldi": ("vivaldi", "vivaldi-stable"),
+    }
+    for b_name, cmds in which_names.items():
+        if b_name not in found:
+            for cmd in cmds:
+                hit = shutil.which(cmd)
+                if hit:
+                    found[b_name] = hit
+                    break
+
+    return found
+
+
+def parse_cookie_input(raw: str) -> Tuple[str, Dict[str, str], Optional[Dict[str, Any]]]:
+    """
+    Parse cookie string from any input format:
+    1. Raw cookie header: 'name=val; name2=val2'
+    2. DevTools Application tab copy (tab-separated lines):
+       'arena-auth-prod-v1.0\tbase64-...\tarena.ai\t/ ...'
+    3. JSON dictionary: '{"name": "value"}'
+    
+    Returns:
+      (normalized_cookie_header, cookie_dict, decoded_user_info)
+    """
+    raw = raw.strip()
+    cookies: Dict[str, str] = {}
+
+    def _arena_domain_ok(domain: str) -> bool:
+        d = domain.strip().lower().lstrip(".")
+        return d in ("arena.ai", "lmarena.ai") or d.endswith(".arena.ai") or d.endswith(".lmarena.ai")
+
+    def _parse_cookie_pairs(text: str) -> None:
+        for item in re.split(r"[;\r\n]+", text):
+            item = item.strip()
+            if "=" in item:
+                k, v = item.split("=", 1)
+                k, v = k.strip(), v.strip()
+                if k:
+                    cookies[k] = v
+            elif item.startswith("base64-"):
+                cookies["arena-auth-prod-v1.0"] = item
+
+    # Format 0: DevTools Network -> "Copy as cURL" (bash or Windows cmd)
+    if re.match(r"^\s*curl\s+", raw, re.I):
+        normalized_curl = raw.replace("^\r\n", " ").replace("^\n", " ").replace("\\\r\n", " ").replace("\\\n", " ")
+        normalized_curl = normalized_curl.replace('^"', '"').replace("^^", "^")
+        header_match = re.findall(r"""(?:-H|--header|-b|--cookie)\s+(['"])(.*?)\1""", normalized_curl, re.I | re.S)
+        for _, payload in header_match:
+            if re.match(r"^\s*cookie\s*:", payload, re.I):
+                _parse_cookie_pairs(re.sub(r"^\s*cookie\s*:\s*", "", payload, flags=re.I))
+            elif "=" in payload and ":" not in payload.split("=", 1)[0]:
+                _parse_cookie_pairs(payload)
+
+    # Strip literal "Cookie: " header prefix if pasted directly
+    if not cookies and re.match(r"^\s*cookie\s*:", raw, re.I):
+        raw = re.sub(r"^\s*cookie\s*:\s*", "", raw, count=1, flags=re.I).strip()
+
+    # Format 2: Tab-separated table lines from Chrome/Brave/Edge DevTools (Application > Cookies)
+    lines = raw.splitlines()
+    if not cookies and any("\t" in line for line in lines):
+        rows = [line.split("\t") for line in lines if "\t" in line]
+        has_domain_rows = any(
+            len(parts) >= 3 and parts[2].strip() and "." in parts[2]
+            for parts in rows
+            if not (parts[0].strip().lower() == "name" and parts[1].strip().lower() == "value")
+        )
+        for parts in rows:
+            if len(parts) < 2:
+                continue
+            name = parts[0].strip()
+            val = parts[1].strip()
+            if not name or not val:
+                continue
+            if name.lower() == "name" and val.lower() == "value":
+                continue
+            if has_domain_rows:
+                # Skip 2-column non-cookie lines (e.g. localStorage rows) and non-Arena domains (.google.com, etc.)
+                if len(parts) < 3:
+                    continue
+                domain = parts[2].strip()
+                if domain and not _arena_domain_ok(domain):
+                    continue
+            cookies[name] = val
+
+    # Format 3: JSON object or JSON array of cookie objects (Cookie-Editor / EditThisCookie)
+    elif not cookies and ((raw.startswith("{") and raw.endswith("}")) or (raw.startswith("[") and raw.endswith("]"))):
+        try:
+            data = json.loads(raw)
+            if isinstance(data, dict):
+                cookies = {str(k): str(v) for k, v in data.items() if str(k)}
+            elif isinstance(data, list):
+                for item in data:
+                    if not isinstance(item, dict):
+                        continue
+                    domain = str(item.get("domain") or "")
+                    if domain and not _arena_domain_ok(domain):
+                        continue
+                    k = str(item.get("name") or item.get("key") or "").strip()
+                    v = str(item.get("value") or "").strip()
+                    if k:
+                        cookies[k] = v
+        except Exception:
+            pass
+
+    # Format 1: Standard 'name=value; name2=value2' or individual lines
+    if not cookies and not any("\t" in line for line in lines):
+        _parse_cookie_pairs(raw)
+
+    # Normalize cookie header
+    cookie_str = "; ".join(f"{k}={v}" for k, v in cookies.items())
+
+    # Decode Supabase session if present to verify user info
+    user_info = None
+    v0 = cookies.get("arena-auth-prod-v1.0", "")
+    v1 = cookies.get("arena-auth-prod-v1.1", "")
+    if v0:
+        try:
+            combined = v0.replace("base64-", "") + v1
+            # Add padding
+            combined += "=" * ((4 - len(combined) % 4) % 4)
+            decoded_text = base64.b64decode(combined).decode("utf-8", errors="ignore")
+            session_data = json.loads(decoded_text)
+            user_obj = session_data.get("user", {})
+            meta = user_obj.get("user_metadata", {})
+            user_info = {
+                "email": user_obj.get("email") or session_data.get("email"),
+                "id": user_obj.get("id"),
+                "full_name": meta.get("full_name") or meta.get("name"),
+                "avatar_url": meta.get("avatar_url") or meta.get("picture"),
+                "expires_at": session_data.get("expires_at"),
+                "access_token": session_data.get("access_token"),
+            }
+        except Exception:
+            pass
+
+    return cookie_str, cookies, user_info
+
+
+def _clipboard_command() -> Optional[List[str]]:
+    """The command that prints clipboard text on this system, or None if no tool is available."""
+    if os.name == "nt":
+        return ["powershell", "-NoProfile", "-Command", "Get-Clipboard"]
+    if sys.platform == "darwin":
+        return ["pbpaste"]
+    if os.environ.get("WAYLAND_DISPLAY") and shutil.which("wl-paste"):
+        return ["wl-paste", "--no-newline"]
+    if os.environ.get("DISPLAY") and shutil.which("xclip"):
+        return ["xclip", "-selection", "clipboard", "-o"]
+    return None
+
+
+def get_clipboard_text() -> str:
+    """Read text from the system clipboard. Returns "" if no clipboard tool is available."""
+    cmd = _clipboard_command()
+    if cmd is None:
+        return ""
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=3)
+        return (res.stdout or "").strip()
+    except Exception:
+        return ""
+
+
+def check_clipboard_for_cookies() -> Optional[Tuple[str, Optional[Dict[str, Any]]]]:
+    """Inspect clipboard for valid Arena cookies."""
+    text = get_clipboard_text()
+    if not text:
+        return None
+    if "arena-auth-prod" in text or "base64-eyJh" in text or "arena.ai" in text:
+        header, c_dict, user_info = parse_cookie_input(text)
+        if "arena-auth-prod-v1.0" in c_dict or any("auth" in k for k in c_dict):
+            return header, user_info
+    return None
+
+
+def launch_browser_cdp(browser_path: str, port: int = 9222) -> Optional[subprocess.Popen]:
+    """
+    Launch browser with remote debugging enabled.
+    Uses a persistent profile to maintain Cloudflare clearance across sessions.
+    """
+    from arena.config import CONFIG_DIR
+    profile_dir = CONFIG_DIR / "cdp_profile"
+    profile_dir.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        browser_path,
+        f"--remote-debugging-port={port}",
+        f"--user-data-dir={str(profile_dir)}",
+        "--no-first-run",
+        "--no-default-browser-check",
+        "--disable-blink-features=AutomationControlled",
+        "--disable-features=IsolateOrigins,site-per-process",
+        "https://arena.ai",
+    ]
+    try:
+        proc = subprocess.Popen(
+            cmd,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return proc
+    except Exception as e:
+        con.print(f"[red]Failed to launch {browser_path}: {e}[/red]")
+        return None
