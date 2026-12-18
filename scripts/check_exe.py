@@ -89,7 +89,7 @@ def run_checks(module_bytes: dict, data_bytes: dict, version: bytes) -> list:
         return all(marker in code for marker in markers)
 
     return [
-        ("version stamp carried by the bundle",
+        (f"version stamp carried by the bundle (looking for {version!r})",
          bool(version) and any(version in code for code in m.values())),
         ("engine: fetch signature carries cx arguments", has("engine_js", b"wantCx", b"cxModuleId")),
         ("engine: vote action rediscovery + rate-limit retry",
@@ -145,6 +145,7 @@ def exe_bytes(path: str) -> tuple:
     init = Path("arena/__init__.py")
     match = VERSION_RE.search(init.read_bytes()) if init.exists() else None
     version = match.group(1) if match else b""
+    short["version"] = modules.get("arena", b"")
     return short, data, version
 
 
