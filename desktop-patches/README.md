@@ -12,7 +12,7 @@ git checkout master
 git apply desktop-patches/0001-portable-repo-identity-test.patch
 ```
 
-Yamanın uygulandığı doğrulandı: temiz kopyada **620 geçti, 33 atlandı, 0 hata**.
+Yama bu dalda uygulandı; birleştirilmiş depoda **620 geçti, 33 atlandı, 0 hata**.
 
 ## Neden gerekliydi?
 
