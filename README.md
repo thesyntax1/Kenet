@@ -786,3 +786,16 @@ Released under the [MIT License](LICENSE). Not affiliated with Arena AI Inc.
 DMs open — `@playzae`. For bugs and features: [GitHub Issues](../../issues).
 
 [![Star History Chart](https://app.repohistory.com/api/svg?repo=PlayzAe/arena.ai-desktop&type=Date&background=0D1117&color=f8d862)](https://app.repohistory.com/star-history)
+
+---
+
+## Kenet · this repository's local MCP manager
+
+Alongside Arena Desktop, this repository also holds **Kenet**, a separate Windows app
+that runs your approved local MCP tools as **single-use reads**. It stays offline,
+stores no tokens and never executes commands for you.
+
+- Install and limits: [desktop/README.md](desktop/README.md)
+- Decisions, measurements and evidence: [PROJECT_MEMORY.md](PROJECT_MEMORY.md)
+- Outbound-only bridge prototype: [desktop/bridge/README.md](desktop/bridge/README.md)
+- Review notes for the imported desktop app: [desktop-patches/README.md](desktop-patches/README.md)

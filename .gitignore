@@ -1,3 +1,8 @@
+node_modules/
+.kenet/
+*.sqlite*
+*.zip
+.env*
 __pycache__/
 *.pyc
 *.pyo
@@ -27,7 +32,6 @@ TESTS_v*.md
 chunks/
 
 # files the app and its tests write into project folders
-node_modules/
 .arena-artifacts/
 .arena-files.json
 .env

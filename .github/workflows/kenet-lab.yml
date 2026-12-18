@@ -1,0 +1,100 @@
+name: Kenet Lab · İzin provası
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['**']
+    paths:
+      - '.github/workflows/kenet-lab.yml'
+      - 'lab/pairing/**'
+      - '!lab/pairing/README.md'
+      - 'lab/memory/*.mjs'
+      - 'lab/memory/package*.json'
+      - 'lab/studio/*.mjs'
+      - 'core/*.mjs'
+      - 'site/fonts/*.woff2'
+      - 'site/mark.svg'
+      - 'package*.json'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kenet-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  panel:
+    name: Windows · Microsoft Edge
+    runs-on: windows-2025
+    timeout-minutes: 8
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          architecture: x64
+          package-manager-cache: false
+      - name: Kilitli bağımlılıkları kur
+        run: |
+          foreach ($dir in @('.', 'lab/memory', 'lab/pairing/browser')) {
+            npm ci --prefix $dir '--include=dev' --ignore-scripts --no-fund --no-audit
+            if ($LASTEXITCODE -ne 0) { throw 'Bağımlılıklar kurulamadı.' }
+          }
+      - name: İmzaları ve paneli atlamasız sına
+        id: tests
+        run: |
+          $tap = node --test '--test-reporter=tap' '--test-concurrency=1' '--test-timeout=30000' lab/pairing/checks.mjs lab/pairing/panel-checks.mjs
+          $code = $LASTEXITCODE
+          $tap
+          if ($code -ne 0 -or $tap -cnotcontains '# skipped 0' -or $tap -cnotcontains '# todo 0') {
+            throw 'Başarısız veya atlanmış sınama var.'
+          }
+          $total = [regex]::Match(($tap -join "`n"), '(?m)^# pass ([1-9][0-9]*)$')
+          if (-not $total.Success) { throw 'Sınama sayısı bulunamadı.' }
+          "passed=$($total.Groups[1].Value)" >> $env:GITHUB_OUTPUT
+      - name: Edge ile gerçek paneli ve terminal çıktısını karşılaştır
+        id: browser
+        env:
+          KENET_LAB_SCREENSHOTS: ${{ runner.temp }}/kenet-lab-screens
+        run: node lab/pairing/browser/check.mjs
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Kenet-Lab-Windows-Edge
+          path: ${{ runner.temp }}/kenet-lab-screens/*.png
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
+      - name: Yalnız doğrulanmış sentetik sonucu raporla
+        env:
+          PASSED: ${{ steps.tests.outputs.passed }}
+          EDGE: ${{ steps.browser.outputs.edge }}
+          REF: ${{ steps.browser.outputs.reference }}
+          OPEN_TASKS: ${{ steps.browser.outputs.open_tasks }}
+        run: |
+          if ($env:PASSED -cnotmatch '\A[1-9][0-9]*\z' -or $env:EDGE -cnotmatch '\A[0-9]+(\.[0-9]+){3}\z' -or
+              $env:REF -cnotmatch '\A[A-F0-9]{8}\z' -or $env:OPEN_TASKS -cnotmatch '\A[1-9][0-9]?\z') {
+            throw 'Doğrulanmış sonuç eksik.'
+          }
+          $stamp = "sha=$env:GITHUB_SHA · run=$env:GITHUB_RUN_ID/$env:GITHUB_RUN_ATTEMPT"
+          $result = "Kenet Lab · Windows Edge $env:EDGE · $env:PASSED test · Atlas (sentetik) · $env:OPEN_TASKS açık görev · ref=$env:REF"
+          @(
+            "### $result"
+            'Bu bir tarayıcı otomasyonu. İnsan onayı, masaüstü kurulumu veya kişisel cihaz bağlantısı değil.'
+            ''
+            '| Deneme | Doğrulanan sonuç |'
+            '| --- | --- |'
+            '| İptal | Geciken hazırlık yanıtı kararı değiştirmedi. |'
+            '| Ret | İkinci sekme engellendi. İlk sekme reddetti. |'
+            '| Süre sonu | 60 saniye onay verilmedi, sayı dönmedi. |'
+            '| Tek okuma | Çift tıklamada tek onay. Kayıp HTTP yanıtı aynı istek için durum sorgusuyla bulundu. |'
+            '| Karşılaştırma | Tarayıcı ve terminal dört kararda da eşleşti. |'
+            ''
+            $stamp
+          ) | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          Write-Host "::notice::$result · $stamp"

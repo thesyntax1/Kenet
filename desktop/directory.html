@@ -1,0 +1,46 @@
+<svg class="sprites" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M8 7V3m8 4V3M5 7h14v2a7 7 0 0 1-14 0ZM12 16v5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18m-15 0 1 14a1.2 1.2 0 0 0 1.2 1h7.6a1.2 1.2 0 0 0 1.2-1l1-14M9 6V3h6v3m-5 4v7m4-7v7"/></symbol>
+  <symbol id="i-http" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="7" rx="2"/><rect x="3" y="14" width="18" height="7" rx="2"/><path d="M7 6.5h.5M7 17.5h.5M16 6.5h1M16 17.5h1"/></symbol>
+  <symbol id="i-tick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></symbol>
+</svg>
+<section id="directory" hidden aria-label="Kayıtlı MCP bağlantıları">
+  <div id="directory-status" class="flex between" hidden>
+    <span class="flex"><svg class="icon"><use href="#i-shield"/></svg><span id="directory-note" role="status"></span></span>
+    <button class="link" id="directory-revoke">Tüm izinleri kaldır</button>
+  </div>
+  <div class="panel directory-list">
+    <div class="bar flex between">
+      <div class="flex book-filters">
+        <button aria-pressed="true" id="all-connections">Tümü</button>
+        <button aria-pressed="false" id="my-connections">Eklediklerim</button>
+      </div>
+      <label class="search flex"><svg class="icon"><use href="#i-search"/></svg><input id="find-connection" type="search" aria-label="Bağlantı ara" placeholder="Bağlantı ara…" autocomplete="off" maxlength="80"><kbd>/</kbd></label>
+    </div>
+    <div class="book-line columns"><span>Bağlantı</span><span>Tür</span><span>Durum</span><span></span></div>
+    <ul id="connection-list"></ul>
+    <div id="no-connections" hidden>
+      <svg class="icon"><use href="#i-plug"/></svg><p></p><button class="link"></button>
+    </div>
+  </div>
+  <aside class="panel choices">
+    <h2>Bağlantı ekle</h2>
+    <button id="add-clock" class="clock">
+      <span class="tile mini"><svg class="icon"><use href="#i-clock"/></svg></span>
+      <span><b>Dünya saati</b><small>Bir şehir seç, tarih ve saati çevrimdışı oku.</small></span>
+      <svg class="icon"><use href="#i-plus"/></svg>
+    </button>
+    <button id="add-http" class="http">
+      <span class="tile mini"><svg class="icon"><use href="#i-http"/></svg></span>
+      <span><b>Yerel MCP</b><small>Araçları listele, desteklenenleri tek tek onayla.</small></span>
+      <svg class="icon"><use href="#i-plus"/></svg>
+    </button>
+    <div class="sample-link flex between">
+      <span>Sunucun yok mu?</span>
+      <button class="link" id="try-example"><svg class="icon"><use href="#i-play"/></svg>Örnekle dene</button>
+    </div>
+    <div class="privacy flex"><svg class="icon"><use href="#i-lock"/></svg><p>Bağlantı bilgileri bu bilgisayarda kalır. İzinler kaydedilmez.</p></div>
+  </aside>
+</section>

@@ -1,0 +1,26 @@
+{
+  "name": "kenet-probe",
+  "version": "0.4.0",
+  "description": "Kenet Faz 0 — izinli MCP keşfi, tek seferlik dinleyici ve kesinti sonrası doğrulama",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.17"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.mjs",
+    "tools": "node --disable-warning=ExperimentalWarning tools.mjs",
+    "listen": "node --disable-warning=ExperimentalWarning listen.mjs",
+    "status": "node --disable-warning=ExperimentalWarning status.mjs",
+    "request": "node --disable-warning=ExperimentalWarning request.mjs",
+    "read": "node --disable-warning=ExperimentalWarning read.mjs",
+    "mcp:request": "node --disable-warning=ExperimentalWarning src/reader.mjs --request",
+    "mcp": "node --disable-warning=ExperimentalWarning src/reader.mjs",
+    "test": "node --disable-warning=ExperimentalWarning --test test/probe.test.mjs test/link.test.mjs test/catalog.test.mjs test/listener.test.mjs test/recovery.test.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
+    "@modelcontextprotocol/server": "2.5.0",
+    "zod": "4.6.7"
+  }
+}

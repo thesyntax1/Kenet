@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8fc">
+  <title>Araç merkezi · Kenet Core</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/core.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <svg class="sprites" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="2" y="3.5" width="20" height="14" rx="2.5"/><path d="M12 18v2.5M8 21h8"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 19a5 5 0 1 1-1-9.9 7 7 0 0 1 13.6 1.7A4.2 4.2 0 0 1 18 19z"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a2.8 2.8 0 1 1 4.2 2.4c-1.1.65-1.4 1.4-1.4 2.1M12 17h.01"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M21 10a9 9 0 0 0-15-4L3 9m0-6v6h6M3 14a9 9 0 0 0 15 4l3-3m0 6v-6h-6"/></symbol>
+    <symbol id="i-log" viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 2.2 7M3 5v6h6M12 7v5l3 2"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 7h3m4 0h11M3 17h11m4 0h3"/><circle cx="8" cy="7" r="2.25"/><circle cx="16" cy="17" r="2.25"/></symbol>
+    <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="i-studio" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z" fill="currentColor" fill-opacity=".11"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></symbol>
+    <symbol id="i-atlas" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.3" ry="9.5"/><path d="M2.5 12h19M4.5 6.5q7.5 3 15 0M4.5 17.5q7.5-3 15 0"/></symbol>
+    <symbol id="i-pusula" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m17 7-3 7-7 3 3-7Z" fill="currentColor" fill-opacity=".14"/><circle cx="12" cy="12" r="1" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-boyut" viewBox="0 0 24 24"><path d="M10 3.25V14h10.75A9 9 0 1 1 10 3.25ZM14 2a9 9 0 0 1 8 8h-8Z"/></symbol>
+    <symbol id="i-modul" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="6" rx="1.6"/><rect x="2" y="16" width="6" height="6" rx="1.6"/><rect x="16" y="16" width="6" height="6" rx="1.6"/><path d="M5 16v-4h14v4M12 8v4"/></symbol>
+    <symbol id="i-kilit" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5m-9 5v10M7.5 4.5l9 5"/></symbol>
+    <symbol id="i-tasks" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="18" rx="3"/><rect x="8" y="2" width="8" height="4.5" rx="1.5" fill="var(--tile,white)"/><path d="m8.5 14 2.5 2.5 5-5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 4.8a1.4 1.4 0 0 1 2.1-1.2l12 7.2a1.4 1.4 0 0 1 0 2.4l-12 7.2A1.4 1.4 0 0 1 6 19z" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM8.8 11.8l2.2 2.3 4.5-4.6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4.5" y="10" width="15" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v1"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-13h-8Z"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></symbol>
+  </svg>
+  <header class="mast">
+    <div class="wrap flex between">
+      <div class="brand flex"><img src="/mark.svg" width="30" height="30" alt="">Kenet<span>@edition@</span></div>
+      <nav id="views" class="flex" aria-label="Kenet sayfaları" hidden>
+        <button id="hub-tab" aria-current="page"><svg class="icon"><use href="#i-grid"/></svg>Araç merkezi</button>
+        <button id="directory-tab"><svg class="icon"><use href="#i-plug"/></svg>Bağlantılar<span id="view-count"></span></button>
+      </nav>
+      <div class="nav flex">
+        <span class="place flex"><svg class="icon"><use href="#i-@icon@"/></svg>@location@</span>
+        <button id="guide" aria-label="Nasıl çalışır?"><svg class="icon"><use href="#i-help"/></svg><span>Nasıl çalışır?</span></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro flex between">
+      <div>
+        <h1>Araç merkezi</h1>
+        <p class="meta flex"><span id="summary">Sunucular denetleniyor…</span><span class="flex" id="clock" hidden><svg class="icon"><use href="#i-clock"/></svg><span id="time"></span></span></p>
+      </div>
+      <div class="actions flex">
+        <button class="btn" id="history" aria-label="İşlem günlüğü" disabled><svg class="icon"><use href="#i-log"/></svg><span>İşlem günlüğü</span></button>
+        <button class="btn primary" id="scan" disabled><svg class="icon"><use href="#i-refresh"/></svg><span>Yeniden tara</span></button>
+        <button class="btn primary" id="new-connection" hidden disabled><svg class="icon"><use href="#i-plus"/></svg>Bağlantı ekle</button>
+      </div>
+    </div>
+    <noscript>Bu panel için JavaScript gerekli.</noscript>
+    <div id="warning" role="alert" hidden></div>
+    <!-- desktop-directory -->
+    <section id="servers" aria-label="MCP bağlantıları"></section>
+    <div class="workspace">
+      <section class="panel inventory" aria-labelledby="list-title">
+        <div class="bar flex between">
+          <h2 id="list-title">MCP araçları <span id="count">0</span></h2>
+          <div class="filters flex">
+            <label class="search flex"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="query" maxlength="100" placeholder="Araç ara…" aria-label="Araç ara" autocomplete="off"><kbd>/</kbd></label>
+            <label class="filter flex"><svg class="icon"><use href="#i-filter"/></svg><span id="filter-label">Tümü</span><svg class="icon down"><use href="#i-chevron"/></svg>
+              <select id="filter" aria-label="Araçları filtrele"><option value="all">Tümü</option><option value="enabled">İzinli</option><option value="disabled">Kapalı</option><optgroup label="Sunucu" id="names"></optgroup></select>
+            </label>
+          </div>
+        </div>
+        <div class="columns row"><span>Araç</span><span>Sunucu</span><span>İzin</span><span>İşlem</span></div>
+        <ul id="tools" aria-label="Araç izinleri"></ul>
+        <div id="empty" hidden><svg class="icon"><use href="#i-search"/></svg><p>Bu filtreye uyan araç yok.</p><button id="reset" class="link">Filtreleri temizle</button></div>
+      </section>
+      <aside class="panel access" aria-labelledby="access-title">
+        <div id="diagram" aria-hidden="true">
+          <svg viewBox="0 0 324 148" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <defs>
+              <linearGradient id="tile" x2=".8" y2="1"><stop stop-color="#7693ff"/><stop offset=".5" stop-color="#4166ff"/><stop offset="1" stop-color="#2544df"/></linearGradient>
+              <linearGradient id="white" x2=".3" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#f5f8ff"/></linearGradient>
+              <g id="small"><rect x="-17" y="-14" width="34" height="34" rx="10" fill="#b8c9f9"/><rect x="-17" y="-17" width="34" height="34" rx="10" stroke="#cfddfd" fill="url(#white)"/></g>
+            </defs>
+            <g stroke="#9db4f5" stroke-width="1.5" class="pipes">
+              <path data-wire="studio" d="M69 29h13c26 0 17 37 47 37h11"/>
+              <path data-wire="atlas" d="M69 74h71"/>
+              <path data-wire="pusula" d="M69 119h13c26 0 17-37 47-37h11"/>
+              <path data-wire="clock" display="none" d="M69 129h13c26 0 17-44 47-44h11"/>
+              <path data-wire="out" d="M190 74h66"/>
+            </g>
+            <g stroke="currentColor" stroke-width="1.85">
+              <g transform="translate(51 29)" class="studio"><use href="#small"/><use href="#i-studio" x="-10" y="-10" width="20" height="20"/></g>
+              <g transform="translate(51 74)" class="atlas"><use href="#small"/><use href="#i-atlas" x="-10" y="-10" width="20" height="20"/></g>
+              <g transform="translate(51 119)" class="pusula"><use href="#small"/><use href="#i-pusula" x="-10" y="-10" width="20" height="20"/></g>
+              <g transform="translate(51 129)" display="none" class="clock"><use href="#small"/><use href="#i-clock" x="-10" y="-10" width="20" height="20"/></g>
+              <g transform="translate(273 74) scale(1.29)" stroke="#4560b9"><use href="#small"/><use href="#i-code" x="-10" y="-10" width="20" height="20"/></g>
+            </g>
+            <g transform="translate(162 74)">
+              <circle r="52" stroke="#aec4f9" stroke-dasharray="2 5"/>
+              <circle r="44" stroke="#b9ccfd" stroke-width="1.2"/>
+              <rect x="-32" y="-27" width="64" height="64" rx="19" fill="#2447dc" stroke="#3353f2"/>
+              <rect x="-32" y="-32" width="64" height="64" rx="19" fill="url(#tile)" stroke="#99acff" stroke-width="1.4"/>
+              <path transform="translate(-18 -18) scale(.9)" fill="white" d="M2 6Q2 3 5 3H12V15L2 25ZM2 30 29 3H40L22.8 20.1 39.8 37H26.9L16.4 26.5 6 37H2Z"/>
+            </g>
+          </svg>
+        </div>
+        <div class="session">
+          <div class="flex between"><h2 id="access-title">Oturum izinleri</h2><span id="access-badge">Kapalı</span></div>
+          <p id="hint">Araçlar kapalı başlar. İzin vermek aracı çalıştırmaz.</p>
+          <dl>
+            <div><dt><svg class="icon"><use href="#i-shield"/></svg>Erişim türü</dt><dd>Salt okunur</dd></div>
+            <div><dt><svg class="icon"><use href="#i-clock"/></svg><span id="duration">İzin süresi</span></dt><dd id="left">15 dakika</dd></div>
+            <div><dt><svg class="icon"><use href="#i-bolt"/></svg>Çağrı sayısı</dt><dd id="quota">0 / 20</dd></div>
+          </dl>
+          <button class="btn" id="revoke" disabled><svg class="icon"><use href="#i-lock"/></svg>Tüm izinleri kaldır</button>
+        </div>
+      </aside>
+    </div>
+    <div id="toast" role="status" aria-live="polite"></div>
+  </main>
+  <dialog aria-labelledby="modal-title">
+    <div class="dialog-head flex between"><h2 id="modal-title"></h2><button id="close" aria-label="Kapat" autofocus><svg class="icon"><use href="#i-close"/></svg></button></div>
+    <div id="modal-body"></div>
+  </dialog>
+</body>
+</html>

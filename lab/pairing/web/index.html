@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f7fc">
+  <title>İzin provası · Kenet Lab</title>
+  <link rel="icon" type="image/svg+xml" href="/mark.svg">
+  <link rel="stylesheet" href="/panel.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body data-phase="ready" data-mode="@mode@">
+  <svg xmlns="http://www.w3.org/2000/svg" class="sprites" aria-hidden="true">
+    <symbol id="cloud" viewBox="0 0 24 24"><path d="M7 19a5 5 0 1 1-1-9.9 7 7 0 0 1 13.6 1.7A4.2 4.2 0 0 1 18 19z"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.2 9.3a2.8 2.8 0 1 1 4.2 2.4c-1.1.65-1.4 1.4-1.4 2.1M12 17h.01"/></symbol>
+    <symbol id="history" viewBox="0 0 24 24"><path d="M3 10a9 9 0 1 1 1.5 7M3 4v6h6M12 7v5l3 2"/></symbol>
+    <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.4" ry="9.5"/><path d="M2.5 12h19M4.5 6.5q7.5 3 15 0M4.5 17.5q7.5-3 15 0"/></symbol>
+    <symbol id="eye" viewBox="0 0 24 24"><path d="M1.6 12s3.8-7 10.4-7 10.4 7 10.4 7-3.8 7-10.4 7S1.6 12 1.6 12Z"/><circle cx="12" cy="12" r="3.2"/></symbol>
+    <symbol id="time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></symbol>
+    <symbol id="zap" viewBox="0 0 24 24"><path d="M14 2 4 13h7l-1 9 10-12h-7z"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M6 18 18 6M6 6h12v12"/></symbol>
+    <symbol id="pen" viewBox="0 0 24 24"><path d="M12.5 17.5 3 21l3.5-9.5 7-5.5L18 10.5zM3.7 20.3l5.8-5.8M13.5 6l3-3a1.8 1.8 0 0 1 2.5 0l2 2a1.8 1.8 0 0 1 0 2.5l-3 3"/><circle cx="10.8" cy="13.2" r="1.6"/></symbol>
+    <symbol id="user" viewBox="0 0 24 24"><circle cx="9" cy="7.5" r="4"/><path d="M2 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1M16 10l2 2 4-5"/></symbol>
+    <symbol id="data" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3.25"/><path d="M4 5.5v13a8 3.25 0 0 0 16 0v-13M4 12a8 3.25 0 0 0 16 0"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6q0 7-8 11-8-4-8-11V5zM8.8 11.8l2.2 2.3 4.5-4.6"/></symbol>
+    <symbol id="code" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5M17 7l5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="mail" viewBox="0 0 24 24"><rect x="2" y="4.5" width="20" height="15" rx="3"/><path d="m3 6 7.5 6a2.5 2.5 0 0 0 3 0L21 6"/></symbol>
+    <symbol id="x" viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m4.5 12.5 5 5 10-11"/></symbol>
+    <symbol id="again" viewBox="0 0 24 24"><path d="M20.5 10a8.5 8.5 0 1 0-.6 6M21 4.5V10h-5.5"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M15.5 5V4.5A1.5 1.5 0 0 0 14 3H5a2 2 0 0 0-2 2v9a1.5 1.5 0 0 0 1.5 1.5H5"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap row spread">
+      <div class="brand row"><img src="/mark.svg" alt="" width="30" height="30">Kenet<span>Lab</span></div>
+      <div class="nav row">
+        <span class="location row"><svg class="icon"><use href="#cloud"/></svg>@location@</span>
+        <button data-open="guide" aria-label="Nasıl çalışır?"><svg class="icon"><use href="#help"/></svg><span>Nasıl çalışır?</span></button>
+      </div>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro row spread">
+      <div><h1>İzin provası</h1><p>Tek seferlik bir okuma isteğini dene. Bu prova bilgisayarına bağlanmaz.</p></div>
+      <button class="btn" data-open="log" aria-label="İşlem geçmişi"><svg class="icon"><use href="#history"/></svg><span>İşlem geçmişi</span></button>
+    </div>
+    <noscript>İzin provası için JavaScript’i açmalısın. Henüz bir istek başlatılmadı.</noscript>
+    <div class="workspace">
+      <section class="panel request" aria-labelledby="headline">
+        <div class="illustration" aria-hidden="true">@art@</div>
+        <div class="card-content">
+          <div class="row spread card-head">
+            <div class="source row"><svg class="icon"><use href="#globe"/></svg>Atlas<span>Örnek proje</span></div>
+            <span class="badge" id="badge">İzin kapalı</span>
+          </div>
+          <div id="feedback" role="status" aria-live="polite" aria-atomic="true">
+            <h2 id="headline" tabindex="-1">Açık görev sayısı</h2>
+            <p id="description">Yalnızca örnek bir sayı okunur. Görev adları ve içerikleri paylaşılmaz.</p>
+          </div>
+          <ul class="facts row" aria-label="İzin kapsamı">
+            <li><svg class="icon"><use href="#eye"/></svg>Salt okunur</li>
+            <li><svg class="icon"><use href="#zap"/></svg>Tek çağrı</li>
+            <li id="time-left"><svg class="icon"><use href="#time"/></svg><span id="clock">60 saniye</span></li>
+          </ul>
+          <div class="actions row">
+            <button class="btn primary" id="prepare" disabled>İsteği hazırla<svg class="icon"><use href="#arrow"/></svg></button>
+            <button class="btn" id="decline" hidden><svg class="icon"><use href="#x"/></svg>Reddet</button>
+            <button class="btn primary" id="approve" hidden><svg class="icon"><use href="#check"/></svg>Bir kez izin ver</button>
+            <button class="btn" id="cancel" hidden>İptal et</button>
+            <button class="btn loading" disabled hidden><svg class="icon"><use href="#again"/></svg><span id="working"></span></button>
+            <button class="btn primary" id="recover" hidden>Durumu kontrol et<svg class="icon"><use href="#again"/></svg></button>
+            <button class="btn" id="reset" hidden><svg class="icon"><use href="#again"/></svg>Yeni prova</button>
+          </div>
+        </div>
+      </section>
+      <aside class="panel flow" aria-labelledby="flow-title">
+        <div class="row spread"><h2 id="flow-title">İşlem akışı</h2><span class="counter" id="progress" aria-label="Tamamlanan adımlar">0 / 4</span></div>
+        <ol id="steps">
+          <li><span class="step-icon"><svg class="icon"><use href="#pen"/></svg></span><div><h3>İmzalı istek</h3><p>İki taraf kendi anahtarını üretir.</p></div></li>
+          <li><span class="step-icon"><svg class="icon"><use href="#user"/></svg></span><div><h3>Senin onayın</h3><p>İzin vermeden okuma başlamaz.</p></div></li>
+          <li><span class="step-icon"><svg class="icon"><use href="#data"/></svg></span><div><h3>Atlas okuması</h3><p>Yalnızca istenen sayı alınır.</p></div></li>
+          <li><span class="step-icon"><svg class="icon"><use href="#shield"/></svg></span><div><h3>Yanıt kontrolü</h3><p>İmza ve istek eşleşmesi doğrulanır.</p></div></li>
+        </ol>
+        <button class="technical" data-open="details"><svg class="icon"><use href="#code"/></svg>Teknik ayrıntılar<span id="reference"></span><svg class="icon"><use href="#chevron"/></svg></button>
+      </aside>
+    </div>
+    <section class="panel support row" aria-labelledby="draft-title">
+      <span class="envelope"><svg class="icon"><use href="#mail"/></svg></span>
+      <div><h2 id="draft-title">Arena’ya bağlantı sorusu</h2><p>Hazır taslağı kontrol et. Mesajı yalnızca sen gönderebilirsin.</p></div>
+      <div class="links row">
+        <button class="link" data-open="draft">Taslağı gör</button>
+        <a class="btn" href="@mail@" rel="noreferrer">E-postada aç<svg class="icon"><use href="#out"/></svg></a>
+      </div>
+    </section>
+  </main>
+  <dialog id="guide" aria-labelledby="guide-label">
+    <div class="dialog-head row spread"><h2 id="guide-label">Nasıl çalışır?</h2><button class="close" aria-label="Kapat" autofocus><svg class="icon"><use href="#x"/></svg></button></div>
+    <div class="dialog-body guide-text">
+      <p>İstemci ve Kenet aynı çalışma alanında iki ayrı süreçtir. Bu deney gerçek hesaplara, kişisel bilgisayarına veya Arena’nın araç menüsüne bağlanmaz.</p>
+      <ol>
+        <li><b>İsteği hazırla.</b> İki geçici anahtar üretilir. Bu adım Atlas’ı okumaz.</li>
+        <li><b>Karar ver.</b> İstek imzalandığı andan itibaren 60 saniye geçerlidir. Reddedersen okuma yapılmaz.</li>
+        <li><b>Sonucu gör.</b> İzin verirsen Kenet yalnızca örnek sayıyı okur. İstekle eşleşen imzalı yanıt, bu ekranda ve provayı başlatan terminalde görünür.</li>
+      </ol>
+      <p>Yalnızca bulut önizlemesinde asistan da deneme çıktısını okuyabilir. Sohbete “kontrol et” yazman yeterli. Panel kendiliğinden mesaj göndermez.</p>
+      <p>Gönderilmiş bir çağrı geri alınamaz. İptal, henüz doğrulanmamış sonucun yayımlanmasını durdurur.</p>
+    </div>
+  </dialog>
+  <dialog id="details" aria-labelledby="details-label">
+    <div class="dialog-head row spread"><h2 id="details-label">Teknik ayrıntılar</h2><button class="close" aria-label="Kapat" autofocus><svg class="icon"><use href="#x"/></svg></button></div>
+    <div class="dialog-body">
+      <dl>
+        <div><dt>İstek referansı</dt><dd><code id="detail-ref">Henüz yok</code></dd></div>
+        <div><dt>Kaynak</dt><dd>Atlas · Sentetik veri</dd></div>
+        <div><dt>MCP sunucusu</dt><dd>Memory 2.2.3</dd></div>
+        <div><dt>Araç</dt><dd><code>atlas__open_nodes</code></dd></div>
+        <div><dt>İzin</dt><dd>Bir kez okuma · 60 sn</dd></div>
+        <div><dt>İmza ve özet</dt><dd>Ed25519 · SHA-256</dd></div>
+      </dl>
+      <p>İki anahtarı yerel başlatıcı eşleştirir. Referans, imzalı isteğin özetinden alınır; tek başına onay veya kimlik kanıtı değildir.</p>
+    </div>
+  </dialog>
+  <dialog id="log" aria-labelledby="log-label">
+    <div class="dialog-head row spread"><h2 id="log-label">İşlem geçmişi</h2><button class="close" aria-label="Kapat" autofocus><svg class="icon"><use href="#x"/></svg></button></div>
+    <div class="dialog-body">
+      <div id="empty"><svg class="icon"><use href="#history"/></svg><b>Henüz tamamlanan bir prova yok.</b></div>
+      <ol id="events"></ol>
+      <p>Bu sekmedeki son 8 işlem gösterilir. Görev sayısı geçmişe yazılmaz. Sayfayı yenilediğinde geçmiş silinir.</p>
+    </div>
+  </dialog>
+  <dialog id="draft" aria-labelledby="draft-label">
+    <div class="dialog-head row spread"><h2 id="draft-label">E-posta taslağı</h2><button class="close" aria-label="Kapat" autofocus><svg class="icon"><use href="#x"/></svg></button></div>
+    <div class="dialog-body">
+      <p>Bu, Arena’nın genel soru adresidir. Bağlantı başvuruları için özel bir kanal olduğu doğrulanmadı. Taslak hiçbir kişisel veri veya deneme sonucu içermez.</p>
+      <div class="mail-fields"><p><b>Alıcı</b><span>@address@</span></p><p><b>Konu</b><span lang="en">@subject@</span></p></div>
+      <div id="mail-body" lang="en" tabindex="0">@message@</div>
+      <div class="row links"><button class="btn" id="copy-mail"><svg class="icon"><use href="#copy"/></svg>Metni kopyala</button><a class="btn primary" href="@mail@" rel="noreferrer">E-postada aç<svg class="icon"><use href="#out"/></svg></a></div>
+      <p id="copy-status" role="status">E-posta uygulaman açılmazsa metni kopyalayabilirsin.</p>
+    </div>
+  </dialog>
+</body>
+</html>
