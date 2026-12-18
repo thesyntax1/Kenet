@@ -22,6 +22,7 @@ a = Analysis(
         'arena.auth',
         'arena.config',
         'arena.console',
+        'arena.mcp_endpoints',
         'arena.menu',
         'arena.models',
         'arena.desktop',
