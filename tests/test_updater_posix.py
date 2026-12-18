@@ -67,6 +67,7 @@ def _download_with(monkeypatch, tmp_path, body, platform, tag):
     _set_platform(monkeypatch, platform)
     monkeypatch.setattr(updater, "UPDATES_DIR", tmp_path / "up")
     monkeypatch.setattr(updater, "_job", {})
+    monkeypatch.setattr(updater, "REQUIRE_SIGNATURE", False)  # transport layer; the signature gate has its own tests
 
     class _S:
         def __init__(self, b):

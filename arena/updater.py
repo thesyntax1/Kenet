@@ -35,10 +35,18 @@ UNINSTALL_KEY = r"HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Aren
 # Release authenticity: while this holds a base64 Ed25519 public key (32 raw
 # bytes), every update must ship a detached signature (Arena-Desktop.exe.sig)
 # that verifies against it, or it is refused before anything is installed.
-# The maintainer creates the key with scripts/sign_release.py keygen and pins
-# the printed public key here; the secret never leaves their machine. Empty
-# keeps today's behavior (checksum-only, unsigned releases still install).
+# The maintainer creates the key with scripts/sign_release.py keygen, pins the
+# printed public key here and stores the secret seed as the repository secret
+# RELEASE_SIGNING_KEY; the Windows build signs the exe with it. The secret
+# never enters the repository.
+#
+# While no key is pinned the app cannot tell an official build from a tampered
+# one, so REQUIRE_SIGNATURE keeps one-click updating off: a checksum only proves
+# the bytes survived the trip, not who produced them, and it travels the same
+# channel as the exe. The user is pointed at the release page instead.
 RELEASE_PUBKEY = ""
+REQUIRE_SIGNATURE = True
+RELEASES_URL = "https://github.com/PlayzAe/arena.ai-desktop/releases/latest"
 
 _job: Dict[str, Any] = {"state": "idle"}
 _lock = threading.Lock()
@@ -175,7 +183,11 @@ def _fetch_sha(release: Dict[str, Any]) -> str:
 
 def status() -> Dict[str, Any]:
     with _lock:
-        return dict(_job)
+        state = dict(_job)
+    # The UI shows this next to the update button: "verified" means an update
+    # can prove where it came from, "manual" means the user downloads it.
+    state.setdefault("signature", signature_state())
+    return state
 
 
 def _set(**kw: Any) -> None:
@@ -225,6 +237,12 @@ def _download(url: str, dest: Path, want_sha: str, version: str, expected: int =
             _set(state="error", error="Downloaded file is not a valid app. Nothing was installed.")
             return
         verified: Any = bool(want_sha)
+        if REQUIRE_SIGNATURE and not RELEASE_PUBKEY:
+            # Defence in depth: a direct call must not bypass the gate above.
+            tmp.unlink(missing_ok=True)
+            _set(state="error", error="This build cannot verify update signatures. Nothing was installed.",
+                 url=RELEASES_URL)
+            return
         if RELEASE_PUBKEY:
             # Fail closed: with a pinned key, only a correctly signed release
             # may ever be swapped in. The signature covers the exact bytes the
@@ -253,9 +271,18 @@ def _download(url: str, dest: Path, want_sha: str, version: str, expected: int =
         _set(state="error", error=f"Download failed: {e}")
 
 
+def signature_state() -> str:
+    """'verified' when updates can be authenticated, 'manual' when they cannot."""
+    return "verified" if RELEASE_PUBKEY else ("manual" if REQUIRE_SIGNATURE else "unverified")
+
+
 def start_download(info: Dict[str, Any], release: Dict[str, Any]) -> Dict[str, Any]:
     if not getattr(sys, "frozen", False):
         return {"ok": False, "error": "One-click updates work in the installed app. Download the new version from GitHub."}
+    if REQUIRE_SIGNATURE and not RELEASE_PUBKEY:
+        return {"ok": False, "state": "manual", "url": RELEASES_URL,
+                "error": f"This build cannot verify update signatures, so it will not replace itself. "
+                         f"Download the new version from {RELEASES_URL}"}
     url = info.get("asset_url")
     if not url:
         name = _ASSET_PREFERENCES[_platform_key()][0]

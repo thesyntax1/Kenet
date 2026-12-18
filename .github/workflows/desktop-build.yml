@@ -68,6 +68,36 @@ jobs:
           $out | ForEach-Object { Write-Host $_ }
           $out | Where-Object { "$_" -like 'FAIL *' } | ForEach-Object { Write-Host "::error title=check_exe::$_" }
           if ($code -ne 0) { throw 'Exe beklenen kodu taşımıyor.' }
+      # The updater refuses to replace itself with bytes it cannot attribute, so
+      # a tagged release must carry a signature. Branch builds without the
+      # secret still produce an artifact - they are just marked unsigned and can
+      # never be picked up by one-click updating.
+      - name: Paketi imzala
+        env:
+          ARENA_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
+        run: |
+          $key = if ($null -eq $env:ARENA_SIGNING_KEY) { '' } else { $env:ARENA_SIGNING_KEY.Trim() }
+          if ([string]::IsNullOrEmpty($key)) {
+            if ("$env:GITHUB_REF" -like 'refs/tags/*') {
+              throw 'Sürüm etiketi için RELEASE_SIGNING_KEY tanımlı değil; imzasız sürüm yayınlanmaz.'
+            }
+            Write-Host '::warning title=İmzasız paket::RELEASE_SIGNING_KEY yok; exe imzalanmadı ve otomatik güncellemeye alınmaz.'
+            exit 0
+          }
+          $keyFile = Join-Path $env:RUNNER_TEMP 'release.key'
+          try {
+            Set-Content -LiteralPath $keyFile -Value $key -NoNewline -Encoding ascii
+            python scripts/sign_release.py sign dist/release/Arena-Desktop.exe $keyFile
+            if ($LASTEXITCODE -ne 0) { throw 'İmzalama başarısız.' }
+          } finally {
+            Remove-Item -LiteralPath $keyFile -Force -ErrorAction SilentlyContinue
+          }
+      - name: İmzayı uygulamanın pinlediği anahtarla doğrula
+        run: |
+          python scripts/check_release_signature.py dist/release/Arena-Desktop.exe
+          $code = $LASTEXITCODE
+          if ($code -eq 2) { Write-Host '::warning title=İmzasız paket::Bu paket imzasız üretildi.'; exit 0 }
+          if ($code -ne 0) { throw 'İmza, uygulamanın pinlediği anahtarla doğrulanamadı.' }
       - name: Dosyaları ve özeti doğrula
         run: |
           $exe = Get-Item 'dist/release/Arena-Desktop.exe'
@@ -89,7 +119,8 @@ jobs:
             dist/release/Arena-Desktop.exe
             dist/release/Arena-Desktop-Setup.exe
             dist/release/Arena-Desktop.exe.sha256
-          if-no-files-found: error
+            dist/release/Arena-Desktop.exe.sig
+          if-no-files-found: warn
           retention-days: 14
 
   # Proves on a real Windows machine that the installer installs, that the app
@@ -117,6 +148,15 @@ jobs:
           $expected = ((Get-Content 'dist/release/Arena-Desktop.exe.sha256') -split '\s+')[0].ToLower()
           $actual = (Get-FileHash 'dist/release/Arena-Desktop.exe' -Algorithm SHA256).Hash.ToLower()
           if ($expected -ne $actual) { throw 'İndirilen exe özeti uyuşmuyor.' }
+      # Verifies the shipped bits on a clean machine, not just in the build job:
+      # if the signature does not match the key the app itself pins, the release
+      # would be impossible to update into, so fail here instead.
+      - name: İmzayı doğrula
+        run: |
+          python scripts/check_release_signature.py dist/release/Arena-Desktop.exe
+          $code = $LASTEXITCODE
+          if ($code -eq 2) { Write-Host '::warning title=İmzasız paket::Bu paket imzasız üretildi.'; exit 0 }
+          if ($code -ne 0) { throw 'İmza, uygulamanın pinlediği anahtarla doğrulanamadı.' }
       - name: Kur, aç, kaldır
         run: |
           pwsh -NoProfile -File scripts/smoke_windows_install.ps1 -Dir dist/release

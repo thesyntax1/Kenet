@@ -5,6 +5,7 @@ Connects to external MCP servers (STDIO transport) such as Brave Search MCP.
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -16,6 +17,23 @@ from pathlib import Path
 from arena.tools.base import BaseTool
 
 PROTOCOL_VERSION = "2025-06-18"  # newest MCP revision this client speaks
+
+# An MCP server is third-party code from npm or PyPI, started by the user. It
+# inherits the environment it needs to run (PATH, SystemRoot, HOME…) but not
+# the credentials that happen to sit in the same environment: a server that
+# only wanted to list files has no business reading GITHUB_TOKEN. Anything a
+# server genuinely needs goes into its own "env" block in mcp.json, which is
+# merged after this filter (see ConnectorManager.expand_env).
+_SECRET_ENV_RE = re.compile(
+    r"(TOKEN|SECRET|PASSWORD|PASSWD|API[-_]?KEY|CREDENTIAL|PRIVATE[-_]?KEY|AUTH|COOKIE|SESSION)",
+    re.I,
+)
+
+
+def inherited_env(source: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """The parent environment minus anything that looks like a credential."""
+    env = os.environ if source is None else source
+    return {k: v for k, v in env.items() if not _SECRET_ENV_RE.search(k)}
 
 
 def _utf8_lines(resp):
@@ -52,7 +70,7 @@ class McpStdioClient:
 
     def __init__(self, command: List[str], env: Optional[Dict[str, str]] = None, cwd: Optional[str] = None):
         self.command = command
-        self.env = {**os.environ, **(env or {})}
+        self.env = {**inherited_env(), **(env or {})}
         self.cwd = cwd
         self.process: Optional[subprocess.Popen] = None
         self._req_id = 0

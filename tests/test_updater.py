@@ -54,6 +54,7 @@ def test_download_verifies_checksum_and_exe_header(served, tmp_path, monkeypatch
 
     monkeypatch.setattr(updater, "UPDATES_DIR", tmp_path / "up")
     monkeypatch.setattr(updater, "_job", {})
+    monkeypatch.setattr(updater, "REQUIRE_SIGNATURE", False)  # transport layer; the signature gate has its own tests
     monkeypatch.setattr(updater.sys, "platform", "win32", raising=False)  # MZ bodies
     monkeypatch.setattr(updater, "_open_stream",
                         lambda url, timeout=0: _FileStream((tmp_path / url.rsplit("/", 1)[-1]).read_bytes()))
