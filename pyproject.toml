@@ -1,8 +1,13 @@
 # Tooling configuration for Arena Desktop.
 #
 # The application itself is not packaged from here: arena-cli.py plus
-# arena-cli.spec (PyInstaller) produce the Windows release. This file only
-# configures the checks that run locally and in CI.
+# arena-cli.spec (PyInstaller) produce the Windows release. There is therefore
+# deliberately no [build-system] and no [project] table - adding them would
+# invite `pip install .` and produce an artefact nobody runs.
+#
+#   ruff check .              lint, the same command the Static checks job runs
+#   python scripts/verify.py  lint + UI bundle drift + packed markers + repo rules
+#   python -m pytest tests -q the suite (pytest options below)
 
 [tool.ruff]
 target-version = "py311"

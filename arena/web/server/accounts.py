@@ -303,10 +303,16 @@ def _activate_cookie(cookie_str: str, method: str):
     if not user:
         return jsonify({"ok": False, "error": f"arena.ai rejected this session ({err}). Sign in on arena.ai again, then copy fresh cookies."}), False
     ensure_config_dir()
-    try:
-        write_private(COOKIE_FILE, crypto.encrypt(candidate.cookie_str.encode("utf-8")))
-    except Exception:
-        write_private(COOKIE_FILE, candidate.cookie_str)
+    # Same contract as accounts.json: a cookie that cannot be protected is not
+    # written at all. The session still works in memory for this run.
+    protected, persisted = _encrypt_cookie(candidate.cookie_str)
+    if persisted:
+        write_private(COOKIE_FILE, protected.encode("ascii"))
+    else:
+        try:
+            COOKIE_FILE.unlink(missing_ok=True)
+        except OSError:
+            pass
     _client = candidate
     _me_cache.update(t=time.time(), user=user, err=None)
     _register_account(user, candidate.cookie_str)

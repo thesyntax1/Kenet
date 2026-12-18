@@ -624,13 +624,17 @@ Arena-Desktop/
 ├── docs/                   # screenshots
 ├── scripts/                # build verification
 ├── tests/                  # pytest suites (unit/API + browser UI)
+├── .github/                # CI, issue/PR templates, dependabot
 ├── arena-cli.spec          # PyInstaller spec → Arena-Desktop.exe
-├── requirements.txt
+├── requirements.txt        # + hash-pinned requirements.lock
+├── pyproject.toml          # ruff and pytest configuration
 ├── START_ARENA_DESKTOP.bat # one-click source launcher
-├── CONTRIBUTING.md        # how to claim an issue and open a PR
+├── CHANGELOG.md            # what changed, release by release
+├── CONTRIBUTING.md         # how to claim an issue and open a PR
+├── SECURITY.md             # how to report a vulnerability
 ├── KNOWN_ISSUES.md
-├── HANDOFF.md
-└── SECURITY_AUDIT.md
+├── HANDOFF.md              # historical: 1.5.0 session note
+└── SECURITY_AUDIT.md       # point-in-time audit, statuses kept current
 ```
 
 ## Run from source

@@ -65,3 +65,44 @@ def test_a_working_protection_still_persists_the_session(monkeypatch):
     assert record["cookie_persisted"] is True
     assert record["cookie"].startswith("enc:")
     assert web.crypto.decrypt(record["cookie"].encode("ascii")).decode() == "session=KEEP"
+
+
+# ---------- the cookie file, not just accounts.json ----------
+
+def test_save_cookie_never_writes_plaintext(monkeypatch, tmp_path):
+    from arena import config, crypto
+
+    monkeypatch.setattr(config, "COOKIE_FILE", tmp_path / "cookie.txt")
+
+    def boom(_data):
+        raise OSError("CryptProtectData failed")
+
+    monkeypatch.setattr(crypto, "encrypt", boom)
+    assert config.save_cookie("session=SECRET-TOKEN") is False
+    assert not config.COOKIE_FILE.exists(), "a cookie that cannot be protected is not written"
+
+
+def test_save_cookie_replaces_an_older_value_only_when_protected(monkeypatch, tmp_path):
+    from arena import config, crypto
+
+    target = tmp_path / "cookie.txt"
+    monkeypatch.setattr(config, "COOKIE_FILE", target)
+    monkeypatch.setattr(crypto, "encrypt", lambda data: b"DPAPI:" + data)
+    assert config.save_cookie("session=FIRST") is True
+    assert target.read_bytes() == b"DPAPI:session=FIRST"
+
+    def boom(_data):
+        raise OSError("CryptProtectData failed")
+
+    monkeypatch.setattr(crypto, "encrypt", boom)
+    assert config.save_cookie("session=SECOND") is False
+    assert not target.exists(), "a failed save must not leave the old session behind either"
+
+
+def test_reading_a_legacy_plaintext_file_still_works(monkeypatch, tmp_path):
+    from arena import config
+
+    target = tmp_path / "cookie.txt"
+    target.write_text("session=LEGACY", encoding="utf-8")
+    monkeypatch.setattr(config, "COOKIE_FILE", target)
+    assert config.get_cookie() == "session=LEGACY"

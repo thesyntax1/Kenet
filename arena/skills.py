@@ -12,6 +12,8 @@ into ~/.arena-personal/skills/ on first access if not already present or deleted
 
 from __future__ import annotations
 
+from arena import __version__
+
 import json
 import re
 import shutil
@@ -24,7 +26,7 @@ from typing import Optional
 from arena import config as _cfg
 from arena.paths import ensure_private_dir, write_private
 
-_USER_AGENT = "ArenaDesktop/1.9.5 (https://github.com/PlayzAe/arena.ai-desktop; academic-research)"
+_USER_AGENT = f"ArenaDesktop/{__version__} (https://github.com/PlayzAe/arena.ai-desktop; academic-research)"
 
 _BUILTIN_SKILLS: dict[str, dict] = {
     "final-year-project": {

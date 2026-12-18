@@ -28,10 +28,17 @@ Thanks for helping. These rules exist so that two people (or two AI agents) neve
 - Edit the parts in `arena/web/static/js/`, never `app.js` directly: `scripts/build-js.py` builds it.
 - New behaviour needs a test that fails without your change.
 
-## 4. Never commit secrets
+## 4. Keep the paperwork true
+- Anything a user can notice goes into `CHANGELOG.md` under *Unreleased*.
+- The version lives in exactly one place, `arena/__init__.py`. Never paste a version number into a module, a User-Agent or the spec: `tests/test_version_single_source.py` fails when a second copy appears.
+- If you move a file, move the links with it. `scripts/verify.py` and `tests/test_docs_links.py` check every relative link in the docs.
+- Do not quote a test count in a document without saying when it was measured; the authoritative number is the latest CI run.
+- Use the issue templates and the PR template: they exist so a reviewer can see what was measured rather than what was hoped.
+
+## 5. Never commit secrets
 No API keys, cookies, tokens or personal paths. Keys belong in the app's settings, not in code or tests.
 
-## 5. If you are an AI agent
+## 6. If you are an AI agent
 Read this file before changing anything, then:
 - Work only on the issue you were given. If it is assigned to someone else, stop and say so.
 - Don't touch `.github/workflows/`, the release signing keys, `requirements*.lock` or version numbers unless the issue asks for it.

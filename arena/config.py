@@ -3,12 +3,15 @@ Configuration, paths, and persistent settings for Arena CLI.
 """
 
 import json
+import logging
 import os
 import sys
 import atexit
 from pathlib import Path
 from typing import Dict, Any, Optional
 from arena.paths import ensure_private_dir, write_private
+
+LOG = logging.getLogger("arena.config")
 
 
 def _config_dir() -> Path:
@@ -86,14 +89,28 @@ def get_cookie() -> Optional[str]:
     return None
 
 
-def save_cookie(val: str) -> None:
-    """Save cookie string to disk (DPAPI-encrypted on Windows)."""
+def save_cookie(val: str) -> bool:
+    """Save the session cookie to disk, DPAPI-encrypted on Windows.
+
+    Returns True only when a protected value reached the file. There is no
+    plaintext fallback: a session token sitting readable on disk is exactly what
+    someone with file access wants, so if protection fails the cookie stays in
+    memory for this run and the next start asks the user to sign in again. This
+    mirrors accounts.json, which has held that contract since the audit
+    (tests/test_cookie_persistence.py).
+    """
     ensure_config_dir()
     try:
         from arena.crypto import encrypt
         write_private(COOKIE_FILE, encrypt(val.strip().encode("utf-8")))
-    except Exception:
-        write_private(COOKIE_FILE, val.strip())
+        return True
+    except Exception as exc:  # DPAPI missing or failing, or the write failed
+        LOG.warning("session cookie could not be protected and was not saved: %s", exc)
+        try:
+            COOKIE_FILE.unlink(missing_ok=True)  # never leave an older value behind
+        except OSError:
+            pass
+        return False
 
 
 def clear_cookie() -> None:

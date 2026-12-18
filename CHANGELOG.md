@@ -1,0 +1,76 @@
+# Changelog
+
+All notable changes to Arena Desktop (branded **Kenet** on Windows). Dates are
+ISO. This file starts keeping a proper record from the 1.9.6 work; the detailed
+history of 1.9.5 and earlier lives in the README's
+[What's new](README.md#whats-new-in-v195) section.
+
+## [Unreleased]
+
+Nothing here is a release yet: this is the state of the `main` line since
+1.9.5. Publishing it means tagging, signing with the release key, and attaching
+the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
+
+### Security
+
+- **Updates are only installed when they can be attributed.** The updater
+  requires a detached Ed25519 signature over the exe, verified against a public
+  key pinned in the app. A checksum only proves the bytes survived the trip and
+  travels the same channel as the binary. Until a key is pinned the app refuses
+  one-click updates and points at the release page instead of replacing itself
+  with bytes it cannot verify. The Windows build signs with the repository
+  secret `RELEASE_SIGNING_KEY`, verifies its own signature against the pinned
+  key, and fails a tagged release that has no key.
+- **MCP servers no longer inherit credentials.** A server started from the
+  catalog runs with `PATH`, `SystemRoot`, `HOME` and friends but not with
+  `*TOKEN*`, `*SECRET*`, `*PASSWORD*`, `*API_KEY*`, `*CREDENTIAL*`, `*AUTH*`,
+  `*COOKIE*` or `*SESSION*` variables. What a server genuinely needs goes into
+  its own `env` block in `mcp.json`, which is the explicit opt-in.
+- Local HTTP API: per-request rate limiting with `Retry-After`, and the plain
+  cookie fallback is gone (`cookie_persisted: false`).
+
+### Added
+
+- **Connector list export/import.** `GET /api/connectors/export` writes the
+  servers as JSON with every credential redacted by default (`?secrets=include`
+  is an explicit opt-in); `POST /api/connectors/import` validates every entry
+  before touching the file, never overwrites an existing server unless asked,
+  and reports what was added, skipped and why anything was refused.
+- **Hosted MCP catalog: 53 → 70 servers** (129 templates in total), endpoints
+  and auth modes pinned in `arena/mcp_endpoints.py` and in
+  `tests/test_remote_catalog.py`. New: GitHub, GitLab, Datadog, Grafana Cloud,
+  Airtable, Todoist, Salesforce, Snowflake, BigQuery, Miro, Attio, Buildkite,
+  Semgrep, Composio, Tavily, Apify, Twilio Docs.
+- `scripts/verify.py`: one command for lint, UI-bundle drift, packed-code
+  markers and repository rules (`--tests` adds the suite).
+
+### Changed
+
+- **The version lives in one place.** `arena/__init__.py` is the only module
+  that may name it; User-Agent strings, the build, the installer and the UI read
+  it from there. `tests/test_version_single_source.py` fails the day a second
+  copy appears.
+- CI grew a **Static checks** job (ruff + bundle drift + packed markers + repo
+  rules). ruff is pinned in `requirements-dev.lock` with hashes.
+- Code cleanup: dead variables, duplicate imports, f-strings without
+  placeholders; `ruff check .` is clean.
+
+### Windows packaging
+
+- PyInstaller build with `check_exe` marker verification, plus an install-smoke
+  job that silently installs, launches, probes `127.0.0.1`, uninstalls and
+  checks the leftovers on a real Windows runner.
+
+### Known gaps
+
+- Binaries are **not Authenticode-signed**, so SmartScreen warns.
+- No pinned release key yet, so one-click updating is off by design.
+- No long-run endurance test.
+
+## [1.9.5] — 2026-12
+
+Merge mode for Arena.ai accounts, local MCP servers on Arena.ai accounts, the
+Unreal Engine preset, the live app scan in Connectors, guided setup for every
+preset, larger Memory limits, community Linux support, and fixes for MCP
+`WinError 267`, cookie sign-in parsing, chat titles and settings persistence.
+Full detail: [README § What's new in v1.9.5](README.md#whats-new-in-v195).

@@ -1,0 +1,41 @@
+name: Feature request
+description: Suggest a capability, or an MCP server worth adding to the catalog.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For an MCP server, the link to its **official documentation** is the
+        important part: the catalog only accepts endpoints a vendor documents,
+        never guessed URLs.
+  - type: dropdown
+    id: kind
+    attributes:
+      label: Kind
+      options:
+        - New MCP server / connector
+        - Improvement to an existing feature
+        - Something else
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem does it solve
+      description: Describe the situation, not the implementation.
+    validations:
+      required: true
+  - type: input
+    id: docs
+    attributes:
+      label: Documentation link
+      description: For connectors, the vendor page that states the endpoint and auth mode.
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched the existing issues and the connector catalog.
+          required: true

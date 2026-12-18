@@ -11,6 +11,7 @@ What it checks
                      Windows build runs against the packed .exe
   4. repo rules    - every arena module listed in arena-cli.spec, no backend
                      file over 1,500 lines (tests/test_spec.py, test_v151_fixes.py)
+  5. doc links     - relative links in the Markdown files still resolve
 
 Nothing here is a substitute for the test suite or for the Windows build job;
 it is the cheap gate to run before pushing.
@@ -63,6 +64,37 @@ def check_packed_markers() -> bool:
     return _run("packed-code markers", [sys.executable, "scripts/check_exe.py", "--source", "."])[0]
 
 
+def check_doc_links() -> bool:
+    """Relative links in the hand-written docs must point at real files."""
+    import re
+
+    docs = [ROOT / name for name in ("README.md", "CONTRIBUTING.md", "SECURITY.md",
+                                     "CHANGELOG.md", "KNOWN_ISSUES.md", "HANDOFF.md",
+                                     "PROJECT_MEMORY.md", "SECURITY_AUDIT.md")]
+    docs += sorted((ROOT / "docs").glob("*.md"))
+    link = re.compile(r"\]\(([^)\s]+)\)")
+    broken = []
+    for doc in docs:
+        if not doc.is_file():
+            continue
+        for target in link.findall(doc.read_text(encoding="utf-8", errors="replace")):
+            if target.startswith(("http://", "https://", "#", "mailto:")) or "?" in target:
+                continue
+            path = target.split("#")[0]
+            if not path:
+                continue
+            resolved = (doc.parent / path).resolve()
+            try:
+                resolved.relative_to(ROOT)
+            except ValueError:
+                continue  # links that leave the repository are GitHub's business
+            if not resolved.exists():
+                broken.append(f"{doc.relative_to(ROOT)} -> {target}")
+    ok = not broken
+    RESULTS.append(("doc links", ok, "" if ok else "missing targets:\n  " + "\n  ".join(broken)))
+    return ok
+
+
 def check_repo_rules() -> bool:
     return _run("repo rules (spec, file size)",
                 [sys.executable, "-m", "pytest", "tests/test_spec.py", "tests/test_v151_fixes.py", "-q"])[0]
@@ -78,7 +110,7 @@ def main() -> int:
     parser.add_argument("--tests", action="store_true", help="also run the full pytest suite")
     args = parser.parse_args()
 
-    checks = [check_ruff, check_bundle, check_packed_markers, check_repo_rules]
+    checks = [check_ruff, check_bundle, check_packed_markers, check_repo_rules, check_doc_links]
     if args.tests:
         checks.append(run_tests)
 
