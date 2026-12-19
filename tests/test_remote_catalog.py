@@ -38,12 +38,55 @@ def test_newly_added_hosted_servers_match_their_documentation(tmp_path):
         "salesforce": ("https://api.salesforce.com/platform/mcp/v1/platform/sobject-all", "client"),
         "snowflake": ("https://ORG-ACCOUNT.snowflakecomputing.com/api/v2/databases/DATABASE/schemas/PUBLIC/mcp-servers/MCP_SERVER", "client"),
         "bigquery": ("https://bigquery.googleapis.com/mcp", "client"),
+        # 2026-12-12, third batch: hosting, data, docs and web tooling.
+        "netlify": ("https://netlify-mcp.netlify.app/mcp", "oauth"),
+        "render": ("https://mcp.render.com/mcp", "key"),
+        "railway": ("https://mcp.railway.com", "oauth"),
+        "heroku": ("https://mcp.heroku.com/mcp", "oauth"),
+        "postman": ("https://mcp.postman.com/mcp", "oauth"),
+        "aws_knowledge": ("https://knowledge-mcp.global.api.aws", "open"),
+        "mongodb_atlas": ("https://mcp.mongodb.com", "client"),
+        "clickhouse": ("https://mcp.clickhouse.cloud/mcp", "oauth"),
+        "posthog": ("https://mcp.posthog.com/mcp", "oauth"),
+        "mixpanel": ("https://mcp.mixpanel.com/mcp", "oauth"),
+        "launchdarkly": ("https://mcp.launchdarkly.com/mcp", "oauth"),
+        "pagerduty": ("https://mcp.pagerduty.com/mcp", "client"),
+        "box": ("https://mcp.box.com", "client"),
+        "granola": ("https://mcp.granola.ai/mcp", "oauth"),
+        "calendly": ("https://mcp.calendly.com", "oauth"),
+        "firecrawl_remote": ("https://mcp.firecrawl.dev/v2/mcp", "key"),
+        "parallel": ("https://mcp.parallel.ai/mcp", "open"),
+        "brightdata": ("https://mcp.brightdata.com/mcp", "oauth"),
     }
     for pid, (url, auth) in expected.items():
         preset = presets[pid]
         assert preset["kind"] == "remote", pid
         assert preset["auth"] == auth, pid
         assert preset["Fields"][0]["default"] == url, pid
+
+
+def test_the_catalog_is_broad_and_every_hosted_entry_is_filled_in(tmp_path):
+    """Breadth matters: the wizard promises a lot of services, so keep it honest."""
+    presets = connectors.remote_presets()
+    assert len(presets) >= 88, f"only {len(presets)} hosted presets"
+    for preset in presets:
+        assert preset["description"].strip(), preset["id"]
+        assert preset["category"], preset["id"]
+        assert preset["requirements"], preset["id"]
+
+
+def test_no_hosted_id_collides_with_a_local_template(tmp_path):
+    """Two presets with one id means one of them can never be added."""
+    ids = [p["id"] for p in connectors.ConnectorManager(lambda: tmp_path, tmp_path / "mcp.json").list()["presets"]]
+    assert len(ids) == len(set(ids))
+
+
+def test_services_without_a_hosted_server_are_not_pretended_to_have_one(tmp_path):
+    """Snyk told us outright that it has no remote MCP; a template claiming one
+    would hand the user a URL that answers 404."""
+    ids = {p["id"] for p in connectors.remote_presets()}
+    assert "snyk" not in ids
+    assert "snyk_remote" not in ids
 
 
 def test_github_token_travels_in_a_header_not_in_a_command_line(tmp_path):

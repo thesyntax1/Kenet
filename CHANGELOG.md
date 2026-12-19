@@ -11,6 +11,15 @@ Nothing here is a release yet: this is the state of the `main` line since
 1.9.5. Publishing it means tagging, signing with the release key, and attaching
 the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
 
+### Added
+- **18 more hosted MCP servers**, each URL taken from the service's own documentation on
+  2026-12-12: Netlify, Render, Railway, Heroku, Postman, AWS Knowledge, MongoDB Atlas,
+  ClickHouse Cloud, PostHog, Mixpanel, LaunchDarkly, PagerDuty, Box, Granola, Calendly,
+  Bright Data, Parallel and Firecrawl. The hosted catalog now holds 88 servers; with the
+  local templates the wizard offers 147.
+- Snyk was checked and left out: its own docs say it ships no hosted MCP server, so a
+  template would be a dead button. A test pins that decision.
+
 ### Security
 
 - **Updates are only installed when they can be attributed.** The updater
