@@ -3384,7 +3384,15 @@ body.is-resizing-y, body.is-resizing-y * { cursor: ns-resize !important; }
 .setup-panel {
   width: min(480px, 100%); padding: 28px 28px 24px; background: var(--surface);
   border: 1px solid var(--line); border-radius: var(--radius-xl); box-shadow: var(--shadow-pop);
+  /* Seven checks on a 768 px laptop are taller than the window: scroll the
+     panel instead of pushing "Get started" off the bottom of the screen. */
+  max-height: calc(100vh - 48px); overflow-y: auto; overscroll-behavior: contain;
 }
+.setup-head { display: flex; align-items: flex-start; gap: 12px; }
+.setup-close { flex: 0 0 auto; margin: -6px -8px 0 auto; width: 28px; height: 28px; padding: 0; display: grid; place-items: center;
+  border-radius: var(--radius-md); color: var(--muted); background: transparent; border: 0; cursor: pointer; }
+.setup-close:hover { color: var(--text); background: var(--surface-soft); }
+.setup-close .icon { width: 14px; height: 14px; }
 .setup-title { margin: 0 0 6px; color: var(--text); font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
 .setup-sub { margin: 0 0 20px; color: var(--muted); font-size: 13px; line-height: 1.55; }
 .setup-steps { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
