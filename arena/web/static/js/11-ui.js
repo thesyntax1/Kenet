@@ -258,6 +258,7 @@
           closePopover(false);
           try {
             const result = await API.clearWorkspace();
+            state.workspaceSeq = (state.workspaceSeq || 0) + 1;
             state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || state.workspace;
             state.workspaceChosen = false;
             state.workspacePanelRoot = '';
@@ -681,6 +682,7 @@
     if (!isAbsolutePath(clean)) throw new ApiError("Full path is required, for example C:\\Projects\\Arena.");
     if (state.serverError) throw new ApiError("Local server is unavailable.");
     const result = await API.setWorkspace(clean);
+    state.workspaceSeq = (state.workspaceSeq || 0) + 1;
     state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || clean;
     state.workspaceChosen = true;
     state.workspacePanelRoot = '';

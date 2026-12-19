@@ -267,6 +267,7 @@
       if (state.workspaceChosen) {
         actions.appendChild(settingsActionButton('Use default folder', 'x', async () => {
           const result = await API.clearWorkspace();
+          state.workspaceSeq = (state.workspaceSeq || 0) + 1;
           state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || state.workspace;
           state.workspaceChosen = false;
           state.workspacePanelRoot = '';

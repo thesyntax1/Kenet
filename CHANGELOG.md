@@ -47,6 +47,20 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   the ones that did not answer.
 
 ### Fixed
+- **The app reopens the conversation you were in.** Leaving for the home page
+  is remembered as leaving; otherwise the next launch goes back to that chat —
+  draft included — instead of an empty welcome screen, which is what a reload
+  on arena.ai does. A deleted chat is forgotten quietly, and demo mode or a
+  deep link still win.
+- **An idle chat opens with one read.** The chat load already carried the saved
+  transcript, and the window asked for it again: a second round trip before you
+  could type, and a second chance to show a different conversation. The extra
+  request now only happens for a reply that is still streaming.
+- **A slow status poll cannot put the old folder back.** The chip above the
+  message box reverted to the previous folder for a moment when a poll answer
+  arrived after you had switched chats' folders. Folder changes made here are
+  now newer than any answer that was already in flight — and clearing the
+  folder actually clears it instead of keeping the last path on screen.
 - **Chats no longer borrow each other's transcript.** `/api/history` answered
   with whichever chat the server had loaded last, so a refresh or an
   automation finishing at the wrong moment could put another conversation on

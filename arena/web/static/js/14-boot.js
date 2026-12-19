@@ -387,6 +387,21 @@
     });
   }
 
+  async function resumeLastChat() {
+    if (state.demo || state.activeChatId) return;
+    const wanted = lastChatId();
+    if (!wanted) return;
+    if (!state.chats.some((chat) => String(chat.id) === String(wanted))) {
+      forgetLastChat(wanted);
+      return;
+    }
+    try {
+      await openChat(wanted, { quiet: true });
+    } catch {
+      forgetLastChat(wanted);
+    }
+  }
+
   function handleDelegatedClick(event) {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
@@ -415,6 +430,7 @@
           state.historyError = null;
           state.historyLoading = false;
           state.challenge = null;
+          rememberLastChat(null);
           restoreComposerDraft();
           updateArtifactCount();
           syncGenerationState();
@@ -891,6 +907,9 @@
           loadLayoutSettings()
         ]);
         await loadPermissions({ quiet: true });
+        // Reopen where you were (draft included).  An explicit deep link and
+        // demo mode win; a chat that no longer exists is forgotten quietly.
+        void resumeLastChat();
         if (status.engine && normalizeEngine(status.engine).open) syncDock(false);
         updateComposerState();
         if (!state.demo && (engineStarting(status) || state.cloudChatsError)) watchEngineUntilReady();

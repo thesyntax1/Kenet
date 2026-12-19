@@ -145,6 +145,30 @@
 
   function draftKey() { return state.activeChatId ? String(state.activeChatId) : '__home__'; }
 
+  // Which chat the window is in, so the next launch comes back to it (the way
+  // arena.ai comes back to the conversation you had open) instead of a blank
+  // home page.  Nothing but an id is stored.
+  const LAST_CHAT_KEY = 'ap-last-chat';
+
+  function rememberLastChat(chatId) {
+    try {
+      if (chatId) localStorage.setItem(LAST_CHAT_KEY, String(chatId));
+      else localStorage.removeItem(LAST_CHAT_KEY);
+    } catch { /* storage unavailable */ }
+  }
+
+  function forgetLastChat(chatId) {
+    try {
+      if (!chatId || localStorage.getItem(LAST_CHAT_KEY) === String(chatId)) {
+        localStorage.removeItem(LAST_CHAT_KEY);
+      }
+    } catch { /* storage unavailable */ }
+  }
+
+  function lastChatId() {
+    try { return localStorage.getItem(LAST_CHAT_KEY) || ''; } catch { return ''; }
+  }
+
   function persistDrafts() {
     try {
       const entries = [...composerDrafts.entries()].filter(([, value]) => value).slice(-60);

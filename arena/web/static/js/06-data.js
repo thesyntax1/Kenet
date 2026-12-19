@@ -327,6 +327,7 @@
       updateConnectionUI();
     }
     try {
+      const wsSeq = state.workspaceSeq;
       const raw = await API.getStatus();
       const status = normalizeStatus(raw);
       const oldMode = state.mode;
@@ -356,8 +357,13 @@
           || (status.accounts.find((a) => a.current) || {}).id || null;
       }
       state.permissionCount = status.pending_permissions;
-      if (status.workspace) state.workspace = status.workspace;
-      state.workspaceChosen = Boolean(status.workspace_chosen);
+      // A folder picked while this answer was in flight is newer than the
+      // answer, so a slow status poll must not put the previous folder (and
+      // "chosen") back on the composer.
+      if (state.workspaceSeq === wsSeq) {
+        state.workspace = status.workspace;
+        state.workspaceChosen = Boolean(status.workspace_chosen);
+      }
       if (status.workspace_missing && !state.missingFolderShown) {
         state.missingFolderShown = true;
         toast('The folder you chose no longer exists. Pick another one with the folder button above the message box.', 'warning', 'Folder not found');

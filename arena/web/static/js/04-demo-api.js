@@ -924,6 +924,7 @@ You can start with a more structured option: one script, short captions, and a c
     generations: new Map(),
     chatTurns: {},
     chatScroll: {},   // chatId -> where the transcript was scrolled when you left
+    workspaceSeq: 0,  // bumped when the folder is changed here, so a stale status cannot undo it
     unreadDone: new Set(),
     accounts: [],
     currentAccountId: null,

@@ -2313,6 +2313,7 @@ You can start with a more structured option: one script, short captions, and a c
     generations: new Map(),
     chatTurns: {},
     chatScroll: {},   // chatId -> where the transcript was scrolled when you left
+    workspaceSeq: 0,  // bumped when the folder is changed here, so a stale status cannot undo it
     unreadDone: new Set(),
     accounts: [],
     currentAccountId: null,
@@ -3385,6 +3386,7 @@ You can start with a more structured option: one script, short captions, and a c
       updateConnectionUI();
     }
     try {
+      const wsSeq = state.workspaceSeq;
       const raw = await API.getStatus();
       const status = normalizeStatus(raw);
       const oldMode = state.mode;
@@ -3414,8 +3416,13 @@ You can start with a more structured option: one script, short captions, and a c
           || (status.accounts.find((a) => a.current) || {}).id || null;
       }
       state.permissionCount = status.pending_permissions;
-      if (status.workspace) state.workspace = status.workspace;
-      state.workspaceChosen = Boolean(status.workspace_chosen);
+      // A folder picked while this answer was in flight is newer than the
+      // answer, so a slow status poll must not put the previous folder (and
+      // "chosen") back on the composer.
+      if (state.workspaceSeq === wsSeq) {
+        state.workspace = status.workspace;
+        state.workspaceChosen = Boolean(status.workspace_chosen);
+      }
       if (status.workspace_missing && !state.missingFolderShown) {
         state.missingFolderShown = true;
         toast('The folder you chose no longer exists. Pick another one with the folder button above the message box.', 'warning', 'Folder not found');
@@ -4156,6 +4163,30 @@ You can start with a more structured option: one script, short captions, and a c
   })();
 
   function draftKey() { return state.activeChatId ? String(state.activeChatId) : '__home__'; }
+
+  // Which chat the window is in, so the next launch comes back to it (the way
+  // arena.ai comes back to the conversation you had open) instead of a blank
+  // home page.  Nothing but an id is stored.
+  const LAST_CHAT_KEY = 'ap-last-chat';
+
+  function rememberLastChat(chatId) {
+    try {
+      if (chatId) localStorage.setItem(LAST_CHAT_KEY, String(chatId));
+      else localStorage.removeItem(LAST_CHAT_KEY);
+    } catch { /* storage unavailable */ }
+  }
+
+  function forgetLastChat(chatId) {
+    try {
+      if (!chatId || localStorage.getItem(LAST_CHAT_KEY) === String(chatId)) {
+        localStorage.removeItem(LAST_CHAT_KEY);
+      }
+    } catch { /* storage unavailable */ }
+  }
+
+  function lastChatId() {
+    try { return localStorage.getItem(LAST_CHAT_KEY) || ''; } catch { return ''; }
+  }
 
   function persistDrafts() {
     try {
@@ -7280,7 +7311,7 @@ You can start with a more structured option: one script, short captions, and a c
   /* ---------------------------------------------------------------------- */
   /* Chat navigation and empty/error states                                */
   /* ---------------------------------------------------------------------- */
-  async function openChat(chatId, { retry = false, skipRefresh = false } = {}) {
+  async function openChat(chatId, { retry = false, skipRefresh = false, quiet = false } = {}) {
     if (!chatId) return;
     if (state.creatingChat) return;
     closePopover(false);
@@ -7288,6 +7319,7 @@ You can start with a more structured option: one script, short captions, and a c
     if (String(state.activeChatId) !== String(chatId)) stashActiveTurns();
     saveComposerDraft();
     markChatSeen(chatId);
+    rememberLastChat(chatId);
     const known = state.chats.find((chat) => chat.id === String(chatId));
     state.activeChatId = String(chatId);
     state.activeChatEvalId = known?.eval_id || null;
@@ -7331,7 +7363,7 @@ You can start with a more structured option: one script, short captions, and a c
         const chatFolder = typeof chat.raw?.workspace === 'string' ? chat.raw.workspace : '';
         if (chatFolder && chatFolder !== state.workspace && !chatIsGenerating(chatId)) {
           applyWorkspacePath(chatFolder)
-            .then(() => toast(`Folder: ${chatFolder}`, 'info', "Switched to this chat's folder"))
+            .then(() => { if (!quiet) toast(`Folder: ${chatFolder}`, 'info', "Switched to this chat's folder"); })
             .catch(() => toast(`This chat worked in ${chatFolder}, which is not available now.`, 'warning', 'Folder missing'));
         }
         state.historyChars = Number(chat.raw?.history_chars || 0);
@@ -7360,11 +7392,20 @@ You can start with a more structured option: one script, short captions, and a c
         // instead of the server's last saved snapshot.
         state.messages = liveTurns;
       } else {
-        const historyRaw = await API.getHistory(chatId).catch((error) => {
-          // Deleted while it was opening: an empty transcript, not a broken one.
-          if (error && (error.status === 404 || error.code === 'not_found')) return [];
-          throw error;
-        });
+        // The chat load above already carried the saved transcript, so an idle
+        // chat opens with what was just read: asking again was a second round
+        // trip (a visible pause before you could type) and a second chance to
+        // describe a different conversation.  Only a reply that is streaming
+        // needs the live copy from the server.
+        const saved = chat?.raw?.messages;
+        let historyRaw = Array.isArray(saved) ? saved : null;
+        if (!historyRaw) {
+          historyRaw = await API.getHistory(chatId).catch((error) => {
+            // Deleted while it was opening: an empty transcript, not a broken one.
+            if (error && (error.status === 404 || error.code === 'not_found')) return [];
+            throw error;
+          });
+        }
         if (historyToken !== state.historyRequest || String(state.activeChatId) !== String(chatId)) return;
         state.messages = normalizeHistory(historyRaw);
         state.chatTurns[String(chatId)] = state.messages;
@@ -7415,6 +7456,7 @@ You can start with a more structured option: one script, short captions, and a c
       state.activeChatId = String(chatId);
       state.activeChatEvalId = null;
       state.activeChatSource = 'local';
+      rememberLastChat(chatId);
       restoreComposerDraft();
       state.activeChatTitle = String(raw?.title ?? raw?.chat?.title ?? "New chat");
       state.messages = [];
@@ -7469,6 +7511,7 @@ You can start with a more structured option: one script, short captions, and a c
                 && (!chat.eval_id || String(item.eval_id || item.id || '') !== String(chat.eval_id)));
               if (String(state.activeChatId) === String(chatId)) {
                 state.historyRequest = (state.historyRequest || 0) + 1;
+                forgetLastChat(chatId);
                 state.activeChatId = null;
                 state.activeChatEvalId = null;
                 state.activeChatSource = null;
@@ -9302,6 +9345,7 @@ You can start with a more structured option: one script, short captions, and a c
           closePopover(false);
           try {
             const result = await API.clearWorkspace();
+            state.workspaceSeq = (state.workspaceSeq || 0) + 1;
             state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || state.workspace;
             state.workspaceChosen = false;
             state.workspacePanelRoot = '';
@@ -9725,6 +9769,7 @@ You can start with a more structured option: one script, short captions, and a c
     if (!isAbsolutePath(clean)) throw new ApiError("Full path is required, for example C:\\Projects\\Arena.");
     if (state.serverError) throw new ApiError("Local server is unavailable.");
     const result = await API.setWorkspace(clean);
+    state.workspaceSeq = (state.workspaceSeq || 0) + 1;
     state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || clean;
     state.workspaceChosen = true;
     state.workspacePanelRoot = '';
@@ -10585,6 +10630,7 @@ You can start with a more structured option: one script, short captions, and a c
       if (state.workspaceChosen) {
         actions.appendChild(settingsActionButton('Use default folder', 'x', async () => {
           const result = await API.clearWorkspace();
+          state.workspaceSeq = (state.workspaceSeq || 0) + 1;
           state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || state.workspace;
           state.workspaceChosen = false;
           state.workspacePanelRoot = '';
@@ -14026,6 +14072,21 @@ You can start with a more structured option: one script, short captions, and a c
     });
   }
 
+  async function resumeLastChat() {
+    if (state.demo || state.activeChatId) return;
+    const wanted = lastChatId();
+    if (!wanted) return;
+    if (!state.chats.some((chat) => String(chat.id) === String(wanted))) {
+      forgetLastChat(wanted);
+      return;
+    }
+    try {
+      await openChat(wanted, { quiet: true });
+    } catch {
+      forgetLastChat(wanted);
+    }
+  }
+
   function handleDelegatedClick(event) {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
@@ -14054,6 +14115,7 @@ You can start with a more structured option: one script, short captions, and a c
           state.historyError = null;
           state.historyLoading = false;
           state.challenge = null;
+          rememberLastChat(null);
           restoreComposerDraft();
           updateArtifactCount();
           syncGenerationState();
@@ -14530,6 +14592,9 @@ You can start with a more structured option: one script, short captions, and a c
           loadLayoutSettings()
         ]);
         await loadPermissions({ quiet: true });
+        // Reopen where you were (draft included).  An explicit deep link and
+        // demo mode win; a chat that no longer exists is forgotten quietly.
+        void resumeLastChat();
         if (status.engine && normalizeEngine(status.engine).open) syncDock(false);
         updateComposerState();
         if (!state.demo && (engineStarting(status) || state.cloudChatsError)) watchEngineUntilReady();

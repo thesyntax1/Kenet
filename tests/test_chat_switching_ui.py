@@ -53,3 +53,30 @@ def test_going_home_keeps_the_draft_and_does_not_require_stopping():
 
 def test_coming_back_restores_where_you_were_reading():
     assert "restoreChatScroll(chatId)" in _open_chat_body()
+
+
+def test_an_idle_chat_transcript_comes_from_the_one_read_that_opened_it():
+    body = _open_chat_body()
+    assert "chat?.raw?.messages" in body, "a second request was a second chance to mismatch"
+    assert "normalizeHistory(historyRaw)" in body
+
+
+def test_the_app_comes_back_to_the_chat_you_were_in():
+    composer = COMPOSER.read_text(encoding="utf-8")
+    assert "rememberLastChat(chatId);" in _open_chat_body()
+    assert "forgetLastChat(chatId);" in composer, "deleting the open chat must forget the pointer"
+    boot = BOOT.read_text(encoding="utf-8")
+    assert "resumeLastChat()" in boot and "openChat(wanted, { quiet: true })" in boot
+    home = boot[boot.index("case 'home':"):]
+    home = home[:home.index("case 'new-chat':")]
+    assert "rememberLastChat(null)" in home, "leaving for the home page is not 'where you were'"
+
+
+def test_a_slow_status_answer_cannot_put_the_old_folder_back():
+    data = (JS / "06-data.js").read_text(encoding="utf-8")
+    start = data.index("async function loadStatus(")
+    body = data[start:start + 2200]
+    assert "const wsSeq = state.workspaceSeq;" in body
+    assert "state.workspaceSeq === wsSeq" in body
+    ui = (JS / "11-ui.js").read_text(encoding="utf-8")
+    assert "state.workspaceSeq = (state.workspaceSeq || 0) + 1;" in ui
