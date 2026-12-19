@@ -60,6 +60,12 @@ def check_bundle() -> bool:
     return ok
 
 
+def check_connections_doc() -> bool:
+    """docs/CONNECTIONS.md is generated; it must not drift from the catalogue."""
+    return _run("connection list in sync",
+                [sys.executable, "scripts/list_connectors.py", "--check"])[0]
+
+
 def check_packed_markers() -> bool:
     return _run("packed-code markers", [sys.executable, "scripts/check_exe.py", "--source", "."])[0]
 
@@ -110,7 +116,8 @@ def main() -> int:
     parser.add_argument("--tests", action="store_true", help="also run the full pytest suite")
     args = parser.parse_args()
 
-    checks = [check_ruff, check_bundle, check_packed_markers, check_repo_rules, check_doc_links]
+    checks = [check_ruff, check_bundle, check_packed_markers, check_connections_doc,
+              check_repo_rules, check_doc_links]
     if args.tests:
         checks.append(run_tests)
 

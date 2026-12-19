@@ -132,6 +132,14 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   (`https://gitmcp.io/docs`, or `https://gitmcp.io/owner/repo` for one project).
   URLs taken from the vendors' own documentation.
 
+### Added
+- **`docs/CONNECTIONS.md` — the whole list, generated.** Every server the app can
+  give a model: 90 hosted MCP endpoints (11 with no account), 149 local reference
+  servers, 50 app bridges, plus the lane table that says which chat can reach
+  which world. Produced by `scripts/list_connectors.py` from the catalogue, and
+  `scripts/verify.py` fails when the document and the code disagree, so the counts
+  cannot go stale. Turkish summary at the top; README links to it.
+
 ### Security
 
 - **Updates are only installed when they can be attributed.** The updater
