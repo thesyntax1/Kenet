@@ -30,7 +30,8 @@ def _native_open_session(session_id, timezone):
     return error
 
 
-def _append_retrying_busy(client, trigger_address, payload, pause: float = 3.0, stop_pause: float = 1.5):
+def _append_retrying_busy(client, trigger_address, payload, pause: float = 3.0,
+                         stop_pause: float = 1.5, recover=None):
     """Send one agent turn, waiting out a session that is still settling.
 
     arena.ai answers 409 while the previous answer on the same session is still
@@ -49,8 +50,18 @@ def _append_retrying_busy(client, trigger_address, payload, pause: float = 3.0, 
     if status != 409:
         return status
     # Still busy: the session's running flag is stale - a turn ended without its
-    # finish record reaching us, so arena.ai believes it is still working. Send
-    # the same stop the Stop button sends, give it a moment, then try again.
+    # finish record reaching us, so arena.ai believes it is still working.
+    # Re-arm the session first (cheap, and it re-registers the trigger), then
+    # send the same stop the Stop button sends, then try once more.
+    if recover is not None:
+        try:
+            recover()
+        except Exception:  # noqa: BLE001 - recovery is best effort, never fatal
+            pass
+        time.sleep(0.5)
+        _, status = _native_append(client, trigger_address, payload)
+        if status != 409:
+            return status
     _native_append(client, trigger_address, native_agent.STOP_BODY)
     time.sleep(stop_pause)
     _, status = _native_append(client, trigger_address, payload)
@@ -602,13 +613,15 @@ def _native_agent_run(client, message: str, existing: dict, timezone, result=Non
             LOG.info("native resume: drained imported session to cursor %s", last_event_id)
         payload = native_agent.build_append_body(message, trigger_address, timezone,
                                                  connectors, cx=pre.get("cx"), files=files)
-        status = _append_retrying_busy(client, trigger_address, payload)
+        status = _append_retrying_busy(client, trigger_address, payload,
+                                        recover=lambda: _native_open_session(session_id, timezone))
         if status in (401, 403, 404) and not _native_open_session(session_id, timezone):
             status = _append_retrying_busy(client, trigger_address, payload)
         LOG.info("native append: HTTP %s (cx=%s)", status, "genuine" if pre.get("cx") else "none")
         if status == 409:
-            yield fail("Arena.ai still reports this chat as busy even after asking it to stop. "
-                       "Press New chat and send there; this conversation can be reopened later.")
+            yield fail("Arena.ai keeps this conversation's session marked as busy, and only a new "
+                       "session clears that. Press Fork from here (the branch icon above this message) "
+                       "or New chat: the conversation moves over with its context intact.")
             return result
         if status != 200:
             yield fail(f"Could not send the message to the agent (HTTP {status}).")

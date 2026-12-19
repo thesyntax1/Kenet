@@ -39,6 +39,35 @@ def test_a_busy_session_is_retried_once(monkeypatch):
     assert stops == [], "no stop while one retry is enough"
 
 
+def test_the_session_is_rearmed_before_the_stop(monkeypatch):
+    calls, sleeps, stops = _fake_append(monkeypatch, [409, 409, 409, 200])
+    rearmed = []
+
+    status = web._append_retrying_busy(object(), "addr", {}, recover=lambda: rearmed.append(1))
+
+    assert status == 200
+    assert rearmed == [1], "the session is reopened before the stop is sent"
+    assert len(calls) == 4 and len(stops) == 1
+    assert sleeps == [3.0, 0.5, 1.5]
+
+
+def test_recovery_that_works_skips_the_stop(monkeypatch):
+    calls, sleeps, stops = _fake_append(monkeypatch, [409, 409, 200])
+
+    assert web._append_retrying_busy(object(), "addr", {}, recover=lambda: None) == 200
+    assert stops == [] and sleeps == [3.0, 0.5]
+
+
+def test_a_failing_recover_does_not_break_the_send(monkeypatch):
+    calls, sleeps, stops = _fake_append(monkeypatch, [409, 409, 200])
+
+    def boom():
+        raise RuntimeError("reopen failed")
+
+    assert web._append_retrying_busy(object(), "addr", {}, recover=boom) == 200
+    assert len(calls) == 3
+
+
 def test_a_stuck_session_is_cleared_with_the_stop_message(monkeypatch):
     """The real report: every send answered 409 for minutes, even after waiting.
 
@@ -50,7 +79,7 @@ def test_a_stuck_session_is_cleared_with_the_stop_message(monkeypatch):
     assert web._append_retrying_busy(object(), "addr", {}) == 200
     assert len(calls) == 3 and len(stops) == 1
     assert stops[0]["kind"] == "stop"
-    assert sleeps == [3.0, 1.5]
+    assert sleeps == [3.0, 1.5], "no session reopen when the caller offers none"
 
 
 def test_a_dead_session_gives_up_after_the_stop(monkeypatch):
@@ -58,6 +87,12 @@ def test_a_dead_session_gives_up_after_the_stop(monkeypatch):
 
     assert web._append_retrying_busy(object(), "addr", {}) == 409
     assert len(calls) == 3 and len(stops) == 1, "three attempts, one stop, then the user decides"
+
+
+def test_the_advice_points_at_forking(monkeypatch):
+    from pathlib import Path
+    part = (Path(__file__).resolve().parents[1] / "arena/web/server/arena_agent.py").read_text(encoding="utf-8")
+    assert "Fork from here" in part, "a dead session is only cured by a new session, so say so"
 
 
 def test_a_clean_send_is_not_delayed(monkeypatch):
@@ -87,7 +122,7 @@ def test_the_busy_message_tells_the_user_what_to_do():
 
     part = (Path(__file__).resolve().parents[1] / "arena/web/server/arena_agent.py").read_text(encoding="utf-8")
     assert "409" in (web._append_retrying_busy.__doc__ or "")
-    assert "still reports this chat as busy" in part
+    assert "keeps this conversation" in part
     assert "Could not send the message to the agent (HTTP 409)" not in part, (
         "a bare 409 must be explained to the user, not printed raw"
     )
