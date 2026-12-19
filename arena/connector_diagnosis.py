@@ -29,6 +29,8 @@ def explain_status(status: str, error: Optional[str], tools_count: int, enabled:
         # class name adds nothing to a sentence a person is reading.
         text = re.sub(r"^[A-Za-z_]+(?:Error|Exception):\s*", "", text)
         if _AUTH_HINT.search(text):
+            if re.match(r"(?i)^(sign[- ]?in|needs a sign|auth)", text):
+                return text  # already says it; do not say it twice
             return "needs a sign-in or a token: " + text
         if _MISSING_CMD.search(text):
             return "its command is not installed: " + text

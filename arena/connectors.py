@@ -23,6 +23,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from arena.config import CONFIG_DIR, ensure_config_dir
 from arena.tools.mcp import McpStdioClient
+from arena import mcp_oauth
 from arena.connector_diagnosis import (  # noqa: F401 - re-exported for callers
     diagnose_connectors, explain_status, missing_text)
 
@@ -805,9 +806,11 @@ AUTH_LABELS = {"open": "No sign-in", "oauth": "Sign in", "client": "Sign in (own
 
 
 def _remote_config(url: str, client_file: str = "") -> Dict[str, Any]:
-    args = ["-y", "mcp-remote", url]
-    if client_file:
-        args += ["--static-oauth-client-info", f"@{client_file}"]
+    """A hosted server signs in natively (arena/mcp_oauth.py, nothing to install);
+    a server that wants a pre-registered client keeps the mcp-remote route."""
+    if not client_file:
+        return {"url": url, "auth": "oauth"}
+    args = ["-y", "mcp-remote", url, "--static-oauth-client-info", f"@{client_file}"]
     return {"command": "npx", "args": args}
 
 
@@ -844,7 +847,8 @@ def _remote_preset(pid: str, name: str, category: str, url: str, auth: str, doma
                        {"key": "client_secret", "label": "Client secret (if the app has one)", "type": "password"}]
         config = lambda v, u=url, a=auth, p=pid: _remote_config(
             v.get("url") or u, _client_info_file(p, v) if a == "client" else "")
-        requirements = "Node.js (npx); your account on the service"
+        requirements = ("Your browser; nothing to install" if auth == "oauth"
+                        else "Node.js (npx); your account on the service")
     return {"id": pid, "name": name, "vendor": domain, "category": category, "kind": "remote", "auth": auth,
             "logo": domain, "description": desc, "docs": f"https://{domain}", "requirements": requirements,
             "Fields": fields, "config": config}
@@ -914,8 +918,10 @@ def runtime_status() -> Dict[str, Dict[str, Any]]:
 
 def preset_needs(preset: Dict[str, Any]) -> List[str]:
     """Runtimes the preset's command needs ([] for a plain HTTP/SSE server)."""
-    if preset.get("auth") in ("oauth", "client"):
-        return ["node"]
+    if preset.get("auth") == "oauth":
+        return []  # arena/mcp_oauth.py runs the sign-in; nothing to install
+    if preset.get("auth") == "client":
+        return ["node"]  # a pre-registered client still goes through mcp-remote
     defaults = {f.get("key"): f.get("default", "") for f in preset.get("Fields", []) if isinstance(f, dict)}
     try:
         entry = preset["config"](defaults)
@@ -1168,7 +1174,8 @@ class ConnectorManager:
         arena/connector_diagnosis.py for the words and the ordering."""
         return diagnose_connectors(self)
 
-    def connect(self, name: str, timeout: float = 45.0) -> Dict[str, Any]:
+    def connect(self, name: str, timeout: float = 45.0,
+                interactive: bool = False) -> Dict[str, Any]:
         servers = self._servers()
         server = servers.get(name)
         if server is None:
@@ -1186,8 +1193,22 @@ class ConnectorManager:
                 self.disconnect(name)
                 from arena.tools.mcp import McpHttpClient, McpSseClient
                 cls = McpSseClient if server["transport"] == "sse" else McpHttpClient
-                client = cls(expand_env_value(server["url"]),
-                             {k: expand_env_value(v) for k, v in (server.get("headers") or {}).items()})
+                headers = {k: expand_env_value(v) for k, v in (server.get("headers") or {}).items()}
+                if mcp_oauth.wants_sign_in(server.get('raw') or {}) and "Authorization" not in headers:
+                    # No Node, no mcp-remote: the browser flow is this app's own.
+                    try:
+                        token = mcp_oauth.access_token(
+                            CONFIG_DIR, name, interactive=interactive,
+                            server_url=expand_env_value(server["url"]))
+                    except mcp_oauth.OAuthError as exc:
+                        self._errors[name] = str(exc)
+                        return self._summary(server)
+                    if not token:
+                        self._errors[name] = ("Sign-in needed: press Connect to open the "
+                                              "browser and approve access.")
+                        return self._summary(server)
+                    headers["Authorization"] = f"Bearer {token}"
+                client = cls(expand_env_value(server["url"]), headers)
                 if client.start(timeout=timeout):
                     self._clients[name] = client
                     self._signatures[name] = self._signature(server)

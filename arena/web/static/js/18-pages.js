@@ -217,6 +217,10 @@
      key, some want your own OAuth app. Saying "sign in" on all of them made the
      catalogue look unusable. */
   function remoteAuthLabel(preset) {
+    // Nothing to install and no account: the easiest kind there is.
+    if (String(preset?.auth || '') === 'open' || (preset?.auth === 'oauth' && !(preset?.needs || []).length)) {
+      return preset.auth === 'oauth' ? 'Hosted · sign in, no install' : 'Hosted · no account';
+    }
     switch (String(preset?.auth || 'oauth')) {
       case 'open': return 'Hosted · no account';
       case 'key': return 'Hosted · API key';

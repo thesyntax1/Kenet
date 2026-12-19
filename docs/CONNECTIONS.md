@@ -186,9 +186,9 @@ vendors that ship one; each runs as a process on this computer.
 
 | Server | Runs on | Needs | Docs |
 |---|---|---|---|
-| **Apify** | this PC | Node.js (npx); your account on the service | [docs](https://apify.com) |
+| **Apify** | this PC | Your browser; nothing to install | [docs](https://apify.com) |
 | **Brave Search** | this PC | Node.js (npx); a Brave Search API key | [docs](https://github.com/brave/brave-search-mcp-server) |
-| **Bright Data** | this PC | Node.js (npx); your account on the service | [docs](https://brightdata.com) |
+| **Bright Data** | this PC | Your browser; nothing to install | [docs](https://brightdata.com) |
 | **Browser MCP** | this PC | Node.js (npx); the Browser MCP extension in Chrome or Brave | [docs](https://docs.browsermcp.io/setup-server) |
 | **Chrome DevTools** | this PC | Node.js (npx); Google Chrome | [docs](https://github.com/ChromeDevTools/chrome-devtools-mcp) |
 | **Exa Search** | this PC | Nothing to install | [docs](https://exa.ai) |
@@ -201,89 +201,89 @@ vendors that ship one; each runs as a process on this computer.
 | **Tavily Search** | this PC | An API key from the service | [docs](https://tavily.com) |
 | **YouTube transcripts** | this PC | Node.js (npx) | [docs](https://github.com/kimtaeyoon83/mcp-server-youtube-transcript) |
 | **Docusign** | this PC | Node.js (npx); your account on the service | [docs](https://docusign.com) |
-| **Shopify** | this PC | Node.js (npx); your account on the service | [docs](https://shopify.com) |
+| **Shopify** | this PC | Your browser; nothing to install | [docs](https://shopify.com) |
 | **Shopify (developer)** | this PC | Node.js (npx) | [docs](https://github.com/Shopify/dev-mcp) |
-| **Squarespace** | this PC | Node.js (npx); your account on the service | [docs](https://squarespace.com) |
+| **Squarespace** | this PC | Your browser; nothing to install | [docs](https://squarespace.com) |
 | **Stripe** | this PC | Node.js (npx); a Stripe secret key | [docs](https://github.com/stripe/agent-toolkit) |
-| **Wix** | this PC | Node.js (npx); your account on the service | [docs](https://wix.com) |
+| **Wix** | this PC | Your browser; nothing to install | [docs](https://wix.com) |
 | **Discord** | this PC | Node.js (npx); a Discord bot token | [docs](https://github.com/barryyip0625/mcp-discord) |
-| **Fireflies** | this PC | Node.js (npx); your account on the service | [docs](https://fireflies.ai) |
+| **Fireflies** | this PC | Your browser; nothing to install | [docs](https://fireflies.ai) |
 | **Gmail** | this PC | Node.js (npx); a Google Cloud OAuth client (gcp-oauth.keys.json) | [docs](https://github.com/GongRzhe/Gmail-MCP-Server) |
-| **Gmail** | this PC | Node.js (npx); your account on the service | [docs](https://mail.google.com) |
-| **Intercom** | this PC | Node.js (npx); your account on the service | [docs](https://intercom.com) |
+| **Gmail** | this PC | Your browser; nothing to install | [docs](https://mail.google.com) |
+| **Intercom** | this PC | Your browser; nothing to install | [docs](https://intercom.com) |
 | **Slack** | this PC | Node.js (npx); a Slack bot token | [docs](https://www.npmjs.com/package/@modelcontextprotocol/server-slack) |
 | **Slack** | this PC | Node.js (npx); your account on the service | [docs](https://slack.com) |
 | **Telegram** | this PC | Node.js (npx); an API ID and hash from my.telegram.org; run its one-time login first | [docs](https://github.com/chaindead/telegram-mcp) |
 | **Twilio Docs** | this PC | Nothing to install | [docs](https://twilio.com) |
 | **Zoom Canvas** | this PC | Node.js (npx); your account on the service | [docs](https://zoom.us) |
 | **Airtable** | this PC | Node.js (npx); an Airtable personal access token | [docs](https://github.com/domdomegg/airtable-mcp-server) |
-| **Airtable** | this PC | Node.js (npx); your account on the service | [docs](https://airtable.com) |
-| **Amplitude** | this PC | Node.js (npx); your account on the service | [docs](https://amplitude.com) |
+| **Airtable** | this PC | Your browser; nothing to install | [docs](https://airtable.com) |
+| **Amplitude** | this PC | Your browser; nothing to install | [docs](https://amplitude.com) |
 | **BigQuery** | this PC | Node.js (npx); your account on the service | [docs](https://google.com) |
-| **ClickHouse Cloud** | this PC | Node.js (npx); your account on the service | [docs](https://clickhouse.com) |
-| **Mixpanel** | this PC | Node.js (npx); your account on the service | [docs](https://mixpanel.com) |
+| **ClickHouse Cloud** | this PC | Your browser; nothing to install | [docs](https://clickhouse.com) |
+| **Mixpanel** | this PC | Your browser; nothing to install | [docs](https://mixpanel.com) |
 | **MongoDB** | this PC | Node.js (npx) | [docs](https://github.com/mongodb-js/mongodb-mcp-server) |
 | **MongoDB Atlas** | this PC | Node.js (npx); your account on the service | [docs](https://mongodb.com) |
-| **Neon** | this PC | Node.js (npx); your account on the service | [docs](https://neon.tech) |
+| **Neon** | this PC | Your browser; nothing to install | [docs](https://neon.tech) |
 | **PostgreSQL** | this PC | Node.js (npx) | [docs](https://www.npmjs.com/package/@modelcontextprotocol/server-postgres) |
-| **PostHog** | this PC | Node.js (npx); your account on the service | [docs](https://posthog.com) |
+| **PostHog** | this PC | Your browser; nothing to install | [docs](https://posthog.com) |
 | **Snowflake** | this PC | Node.js (npx); your account on the service | [docs](https://snowflake.com) |
 | **SQLite** | this PC | Node.js (npx) | [docs](https://github.com/jparkerweb/mcp-sqlite) |
 | **Supabase** | this PC | Node.js (npx); a Supabase personal access token | [docs](https://github.com/supabase-community/supabase-mcp) |
-| **Supabase** | this PC | Node.js (npx); your account on the service | [docs](https://supabase.com) |
+| **Supabase** | this PC | Your browser; nothing to install | [docs](https://supabase.com) |
 | **21st.dev Magic** | this PC | Node.js (npx); a 21st.dev API key | [docs](https://github.com/21st-dev/magic-mcp) |
 | **Ableton Live** | this PC | uv (uvx); Ableton Live with the AbletonMCP Remote Script | [docs](https://github.com/ahujasid/ableton-mcp) |
 | **Blender** | this PC | uv (uvx); Blender with the BlenderMCP add-on | [docs](https://github.com/ahujasid/blender-mcp) |
-| **Canva** | this PC | Node.js (npx); your account on the service | [docs](https://canva.com) |
+| **Canva** | this PC | Your browser; nothing to install | [docs](https://canva.com) |
 | **ElevenLabs** | this PC | uv (uvx); an ElevenLabs API key | [docs](https://github.com/elevenlabs/elevenlabs-mcp) |
-| **Figma** | this PC | Node.js (npx); your account on the service | [docs](https://figma.com) |
+| **Figma** | this PC | Your browser; nothing to install | [docs](https://figma.com) |
 | **Figma (Dev Mode)** | this PC | Figma desktop app | [docs](https://help.figma.com/hc/en-us/articles/32132100833559) |
 | **FreeCAD** | this PC | uv (uvx); FreeCAD with the MCP add-on | [docs](https://github.com/neka-nat/freecad-mcp) |
 | **Godot** | this PC | Node.js (npx); Godot 4 | [docs](https://github.com/Coding-Solo/godot-mcp) |
-| **Higgsfield** | this PC | Node.js (npx); your account on the service | [docs](https://higgsfield.ai) |
-| **Miro** | this PC | Node.js (npx); your account on the service | [docs](https://miro.com) |
+| **Higgsfield** | this PC | Your browser; nothing to install | [docs](https://higgsfield.ai) |
+| **Miro** | this PC | Your browser; nothing to install | [docs](https://miro.com) |
 | **OBS Studio** | this PC | Node.js (npx); OBS 28+ with WebSocket server on (Tools > WebSocket Server Settings) | [docs](https://github.com/royshil/obs-mcp) |
 | **Tripo 3D** | this PC | uv (uvx); Blender with the Tripo AI add-on and the BlenderMCP add-on running | [docs](https://pypi.org/project/tripo-mcp/) |
 | **Unity** | this PC | Unity with the MCP for Unity package | [docs](https://github.com/CoplayDev/unity-mcp) |
 | **Unreal Engine** | this PC | Unreal Engine 5.8+ with Model Context Protocol plugin enabled (or Unreal MCP bridge) | [docs](https://github.com/ChiR24/Unreal_mcp) |
-| **Webflow** | this PC | Node.js (npx); your account on the service | [docs](https://webflow.com) |
+| **Webflow** | this PC | Your browser; nothing to install | [docs](https://webflow.com) |
 | **Any hosted MCP** | this PC | Node.js (npx) | [docs](https://github.com/geelen/mcp-remote) |
 | **AWS Documentation** | this PC | uv (uvx) | [docs](https://awslabs.github.io/mcp/servers/aws-documentation-mcp-server) |
 | **AWS Knowledge** | this PC | Nothing to install | [docs](https://aws.amazon.com) |
-| **Buildkite** | this PC | Node.js (npx); your account on the service | [docs](https://buildkite.com) |
-| **Cloudflare** | this PC | Node.js (npx); your account on the service | [docs](https://cloudflare.com) |
+| **Buildkite** | this PC | Your browser; nothing to install | [docs](https://buildkite.com) |
+| **Cloudflare** | this PC | Your browser; nothing to install | [docs](https://cloudflare.com) |
 | **Cloudflare Docs** | this PC | Nothing to install | [docs](https://cloudflare.com) |
 | **Context7** | this PC | Nothing to install | [docs](https://context7.com) |
 | **Context7 docs** | this PC | Node.js (npx) | [docs](https://github.com/upstash/context7) |
-| **Datadog** | this PC | Node.js (npx); your account on the service | [docs](https://datadoghq.com) |
+| **Datadog** | this PC | Your browser; nothing to install | [docs](https://datadoghq.com) |
 | **DeepWiki** | this PC | Nothing to install | [docs](https://deepwiki.com) |
 | **Desktop Commander** | this PC | Node.js (npx) | [docs](https://github.com/wonderwhy-er/DesktopCommanderMCP) |
-| **GitHits** | this PC | Node.js (npx); your account on the service | [docs](https://githits.com) |
+| **GitHits** | this PC | Your browser; nothing to install | [docs](https://githits.com) |
 | **GitHub** | this PC | An API key from the service | [docs](https://github.com) |
-| **GitLab** | this PC | Node.js (npx); your account on the service | [docs](https://gitlab.com) |
+| **GitLab** | this PC | Your browser; nothing to install | [docs](https://gitlab.com) |
 | **GitMCP** | this PC | Nothing to install | [docs](https://gitmcp.io) |
-| **Grafana Cloud** | this PC | Node.js (npx); your account on the service | [docs](https://grafana.com) |
-| **Heroku** | this PC | Node.js (npx); your account on the service | [docs](https://heroku.com) |
+| **Grafana Cloud** | this PC | Your browser; nothing to install | [docs](https://grafana.com) |
+| **Heroku** | this PC | Your browser; nothing to install | [docs](https://heroku.com) |
 | **Hugging Face** | this PC | Nothing to install | [docs](https://huggingface.co) |
-| **LaunchDarkly** | this PC | Node.js (npx); your account on the service | [docs](https://launchdarkly.com) |
+| **LaunchDarkly** | this PC | Your browser; nothing to install | [docs](https://launchdarkly.com) |
 | **Microsoft Learn** | this PC | Nothing to install | [docs](https://learn.microsoft.com) |
-| **Netlify** | this PC | Node.js (npx); your account on the service | [docs](https://netlify.com) |
+| **Netlify** | this PC | Your browser; nothing to install | [docs](https://netlify.com) |
 | **PagerDuty** | this PC | Node.js (npx); your account on the service | [docs](https://pagerduty.com) |
-| **Postman** | this PC | Node.js (npx); your account on the service | [docs](https://postman.com) |
-| **Railway** | this PC | Node.js (npx); your account on the service | [docs](https://railway.com) |
+| **Postman** | this PC | Your browser; nothing to install | [docs](https://postman.com) |
+| **Railway** | this PC | Your browser; nothing to install | [docs](https://railway.com) |
 | **Render** | this PC | An API key from the service | [docs](https://render.com) |
 | **Semgrep** | this PC | Nothing to install | [docs](https://semgrep.dev) |
 | **Sentry** | this PC | Node.js (npx); a Sentry auth token | [docs](https://github.com/getsentry/sentry-mcp) |
-| **Sentry** | this PC | Node.js (npx); your account on the service | [docs](https://sentry.io) |
-| **Vercel** | this PC | Node.js (npx); your account on the service | [docs](https://vercel.com) |
+| **Sentry** | this PC | Your browser; nothing to install | [docs](https://sentry.io) |
+| **Vercel** | this PC | Your browser; nothing to install | [docs](https://vercel.com) |
 | **Visual Studio Code** | this PC | VS Code with the "VS Code MCP Server" extension (juehang.vscode-mcp-server) turned on | [docs](https://github.com/juehang/vscode-mcp-server) |
-| **Airwallex** | this PC | Node.js (npx); your account on the service | [docs](https://airwallex.com) |
-| **Expensify** | this PC | Node.js (npx); your account on the service | [docs](https://expensify.com) |
-| **Gusto** | this PC | Node.js (npx); your account on the service | [docs](https://gusto.com) |
+| **Airwallex** | this PC | Your browser; nothing to install | [docs](https://airwallex.com) |
+| **Expensify** | this PC | Your browser; nothing to install | [docs](https://expensify.com) |
+| **Gusto** | this PC | Your browser; nothing to install | [docs](https://gusto.com) |
 | **MYOB** | this PC | Node.js (npx); your account on the service | [docs](https://myob.com) |
-| **PayPal** | this PC | Node.js (npx); your account on the service | [docs](https://paypal.com) |
-| **Ramp** | this PC | Node.js (npx); your account on the service | [docs](https://ramp.com) |
-| **Square** | this PC | Node.js (npx); your account on the service | [docs](https://squareup.com) |
+| **PayPal** | this PC | Your browser; nothing to install | [docs](https://paypal.com) |
+| **Ramp** | this PC | Your browser; nothing to install | [docs](https://ramp.com) |
+| **Square** | this PC | Your browser; nothing to install | [docs](https://squareup.com) |
 | **Stripe** | this PC | An API key from the service | [docs](https://stripe.com) |
 | **Xero** | this PC | Node.js (npx); your account on the service | [docs](https://xero.com) |
 | **Minecraft (Java)** | this PC | Node.js (npx); Minecraft Java Edition with the world opened to LAN | [docs](https://github.com/yuniko-software/minecraft-mcp-server) |
@@ -294,42 +294,42 @@ vendors that ship one; each runs as a process on this computer.
 | **Memory** | this PC | Node.js (npx) | [docs](https://github.com/modelcontextprotocol/servers/tree/main/src/memory) |
 | **Sequential Thinking** | this PC | Node.js (npx) | [docs](https://github.com/modelcontextprotocol/servers/tree/main/src/sequentialthinking) |
 | **Time** | this PC | uv (uvx) | [docs](https://github.com/modelcontextprotocol/servers/tree/main/src/time) |
-| **Mailchimp** | this PC | Node.js (npx); your account on the service | [docs](https://mailchimp.com) |
-| **Metricool** | this PC | Node.js (npx); your account on the service | [docs](https://metricool.com) |
-| **TikTok for Business** | this PC | Node.js (npx); your account on the service | [docs](https://tiktok.com) |
+| **Mailchimp** | this PC | Your browser; nothing to install | [docs](https://mailchimp.com) |
+| **Metricool** | this PC | Your browser; nothing to install | [docs](https://metricool.com) |
+| **TikTok for Business** | this PC | Your browser; nothing to install | [docs](https://tiktok.com) |
 | **Asana** | this PC | Node.js (npx); your account on the service | [docs](https://asana.com) |
-| **Atlassian** | this PC | Node.js (npx); your account on the service | [docs](https://atlassian.com) |
+| **Atlassian** | this PC | Your browser; nothing to install | [docs](https://atlassian.com) |
 | **Box** | this PC | Node.js (npx); your account on the service | [docs](https://box.com) |
-| **Calendly** | this PC | Node.js (npx); your account on the service | [docs](https://calendly.com) |
-| **ClickUp** | this PC | Node.js (npx); your account on the service | [docs](https://clickup.com) |
-| **Composio** | this PC | Node.js (npx); your account on the service | [docs](https://composio.dev) |
+| **Calendly** | this PC | Your browser; nothing to install | [docs](https://calendly.com) |
+| **ClickUp** | this PC | Your browser; nothing to install | [docs](https://clickup.com) |
+| **Composio** | this PC | Your browser; nothing to install | [docs](https://composio.dev) |
 | **Excel** | this PC | Node.js (npx) | [docs](https://github.com/negokaz/excel-mcp-server) |
 | **Google Calendar** | this PC | Node.js (npx); a Google Cloud OAuth client file (Desktop app) | [docs](https://github.com/nspady/google-calendar-mcp) |
-| **Google Calendar** | this PC | Node.js (npx); your account on the service | [docs](https://calendar.google.com) |
+| **Google Calendar** | this PC | Your browser; nothing to install | [docs](https://calendar.google.com) |
 | **Google Drive** | this PC | Node.js (npx); a Google Cloud OAuth client | [docs](https://www.npmjs.com/package/@modelcontextprotocol/server-gdrive) |
-| **Google Drive** | this PC | Node.js (npx); your account on the service | [docs](https://drive.google.com) |
-| **Granola** | this PC | Node.js (npx); your account on the service | [docs](https://granola.ai) |
-| **Guru** | this PC | Node.js (npx); your account on the service | [docs](https://getguru.com) |
+| **Google Drive** | this PC | Your browser; nothing to install | [docs](https://drive.google.com) |
+| **Granola** | this PC | Your browser; nothing to install | [docs](https://granola.ai) |
+| **Guru** | this PC | Your browser; nothing to install | [docs](https://getguru.com) |
 | **Jira & Confluence** | this PC | uv (uvx); an Atlassian API token | [docs](https://github.com/sooperset/mcp-atlassian) |
-| **Linear** | this PC | Node.js (npx); your account on the service | [docs](https://linear.app) |
-| **monday.com** | this PC | Node.js (npx); your account on the service | [docs](https://monday.com) |
+| **Linear** | this PC | Your browser; nothing to install | [docs](https://linear.app) |
+| **monday.com** | this PC | Your browser; nothing to install | [docs](https://monday.com) |
 | **n8n** | this PC | Node.js (npx); optional n8n URL and API key | [docs](https://github.com/czlonkowski/n8n-mcp) |
 | **Notion** | this PC | Node.js (npx); a Notion integration token | [docs](https://github.com/makenotion/notion-mcp-server) |
-| **Notion** | this PC | Node.js (npx); your account on the service | [docs](https://notion.so) |
+| **Notion** | this PC | Your browser; nothing to install | [docs](https://notion.so) |
 | **Obsidian** | this PC | uv (uvx); Obsidian with the Local REST API plugin | [docs](https://github.com/MarkusPfundstein/mcp-obsidian) |
 | **Todoist** | this PC | Node.js (npx); a Todoist API token | [docs](https://github.com/abhiz123/todoist-mcp-server) |
-| **Todoist** | this PC | Node.js (npx); your account on the service | [docs](https://todoist.com) |
-| **Trello** | this PC | Node.js (npx); your account on the service | [docs](https://trello.com) |
-| **Zapier** | this PC | Node.js (npx); your account on the service | [docs](https://zapier.com) |
+| **Todoist** | this PC | Your browser; nothing to install | [docs](https://todoist.com) |
+| **Trello** | this PC | Your browser; nothing to install | [docs](https://trello.com) |
+| **Zapier** | this PC | Your browser; nothing to install | [docs](https://zapier.com) |
 | **Ghidra** | this PC | Ghidra with the GhidraMCP plugin; its Python bridge | [docs](https://github.com/LaurieWired/GhidraMCP) |
 | **IDA Pro** | this PC | uv (uvx); IDA Pro 8.3+ with the plugin | [docs](https://github.com/mrexodia/ida-pro-mcp) |
 | **x64dbg** | this PC | x64dbg with an MCP server plugin | [docs](https://x64dbg.com) |
-| **Apollo.io** | this PC | Node.js (npx); your account on the service | [docs](https://apollo.io) |
-| **Attio** | this PC | Node.js (npx); your account on the service | [docs](https://attio.com) |
-| **Clay** | this PC | Node.js (npx); your account on the service | [docs](https://clay.com) |
+| **Apollo.io** | this PC | Your browser; nothing to install | [docs](https://apollo.io) |
+| **Attio** | this PC | Your browser; nothing to install | [docs](https://attio.com) |
+| **Clay** | this PC | Your browser; nothing to install | [docs](https://clay.com) |
 | **HubSpot** | this PC | Node.js (npx); your account on the service | [docs](https://hubspot.com) |
 | **Salesforce** | this PC | Node.js (npx); your account on the service | [docs](https://salesforce.com) |
-| **Similarweb** | this PC | Node.js (npx); your account on the service | [docs](https://similarweb.com) |
+| **Similarweb** | this PC | Your browser; nothing to install | [docs](https://similarweb.com) |
 | **Android & iOS devices** | this PC | Node.js (npx); Android platform-tools (adb) for Android | [docs](https://github.com/mobile-next/mobile-mcp) |
 | **Docker containers** | this PC | uv (uvx); Docker Desktop running | [docs](https://github.com/ckreiling/mcp-server-docker) |
 | **Home Assistant** | this PC | Home Assistant 2025.2+ with the MCP Server integration; a long-lived access token | [docs](https://www.home-assistant.io/integrations/mcp_server/) |

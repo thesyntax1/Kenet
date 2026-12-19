@@ -168,6 +168,21 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   command that will run, shown before it is saved —
   `npx -y @modelcontextprotocol/server-filesystem <target_dir>`.
 
+### Added
+- **Hosted MCP servers sign in through the browser with nothing installed.**
+  Until now every server with a login needed Node.js, because the sign-in ran
+  through `npx mcp-remote`. `arena/mcp_oauth.py` now does the whole flow in the
+  app: protected-resource discovery (RFC 9728), authorization-server metadata
+  (RFC 8414), dynamic client registration (RFC 7591), PKCE S256, a loopback
+  callback on 127.0.0.1, token exchange and refresh. Press **Connect** on Linear,
+  Notion, Vercel, Render, Sentry and the rest and the browser opens — no Node,
+  no npm, no install.
+- Tokens are stored per server, encrypted with the same DPAPI path as cookies,
+  refreshed a minute before they expire, and never refreshed from a background
+  pass: a browser only opens when a person pressed Connect.
+- The catalogue tag now says which hosted servers install nothing at all
+  (`Hosted · sign in, no install`).
+
 ### Security
 
 - **Updates are only installed when they can be attributed.** The updater

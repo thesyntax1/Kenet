@@ -423,7 +423,9 @@ def api_connectors_cli():
 @app.route("/api/connectors/<name>/connect", methods=["POST"])
 def api_connector_connect(name):
     try:
-        server = CONNECTORS.connect(name, timeout=60)
+        # A person pressed Connect, so a browser sign-in is allowed here; the
+        # background passes never open one.
+        server = CONNECTORS.connect(name, timeout=60, interactive=True)
         return jsonify(dict(CONNECTORS.list(), server=server))
     except Exception as e:
         return _connector_error(e)

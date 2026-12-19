@@ -27,6 +27,7 @@ a = Analysis(
         'arena.chat_backup',  # weekly zip of the local chat store
         'arena.connector_diagnosis',  # "why can't the AI use my MCPs?" wording
         'arena.mcp_registry',  # parts[registry]: searching the official MCP Registry
+        'arena.mcp_oauth',  # native browser sign-in for hosted MCP servers
         'arena.menu',
         'arena.models',
         'arena.desktop',
