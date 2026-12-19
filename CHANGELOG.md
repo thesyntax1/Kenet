@@ -44,6 +44,14 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
 - `scripts/verify.py`: one command for lint, UI-bundle drift, packed-code
   markers and repository rules (`--tests` adds the suite).
 
+### Fixed
+
+- **Arena Agent 409.** arena.ai answers `409` while the previous answer on that
+  session is still settling; the app used to print the raw status code. It now
+  retries once after a short pause and, if the chat really is busy elsewhere,
+  says so in words ("still busy on arena.ai - wait a few seconds and send again,
+  or start a new chat").
+
 ### Changed
 
 - **The version lives in one place.** `arena/__init__.py` is the only module

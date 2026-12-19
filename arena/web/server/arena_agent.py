@@ -30,6 +30,22 @@ def _native_open_session(session_id, timezone):
     return error
 
 
+def _append_retrying_busy(client, trigger_address, payload, pause: float = 3.0):
+    """Send one agent turn, waiting out a session that is still settling.
+
+    arena.ai answers 409 while the previous answer on the same session is still
+    finishing - the common case is pressing Send again a second after the last
+    reply ended, or having the same chat open in a browser tab. One short retry
+    clears that; a second 409 means the chat really is busy elsewhere, and the
+    user is told so instead of being shown a bare HTTP code.
+    """
+    _, status = _native_append(client, trigger_address, payload)
+    if status == 409:
+        time.sleep(pause)
+        _, status = _native_append(client, trigger_address, payload)
+    return status
+
+
 def _native_headers(client, base):
     headers = dict(base)
     if client.cookie_str:
@@ -575,10 +591,14 @@ def _native_agent_run(client, message: str, existing: dict, timezone, result=Non
             LOG.info("native resume: drained imported session to cursor %s", last_event_id)
         payload = native_agent.build_append_body(message, trigger_address, timezone,
                                                  connectors, cx=pre.get("cx"), files=files)
-        _, status = _native_append(client, trigger_address, payload)
+        status = _append_retrying_busy(client, trigger_address, payload)
         if status in (401, 403, 404) and not _native_open_session(session_id, timezone):
-            _, status = _native_append(client, trigger_address, payload)
+            status = _append_retrying_busy(client, trigger_address, payload)
         LOG.info("native append: HTTP %s (cx=%s)", status, "genuine" if pre.get("cx") else "none")
+        if status == 409:
+            yield fail("This chat is still busy on arena.ai - the previous answer is finishing. "
+                       "Wait a few seconds and press Send again, or start a new chat.")
+            return result
         if status != 200:
             yield fail(f"Could not send the message to the agent (HTTP {status}).")
             return result
