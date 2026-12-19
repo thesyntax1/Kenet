@@ -291,6 +291,7 @@ def _no_store_ui(resp):
 # Global client instance
 _client: Optional[ArenaClient] = None
 _conversation_history: list = []
+_DELETED_CHATS: set = set()  # ids deleted this session: late saves must not recreate them
 _ui_mode = 'battle'
 _ui_modality = 'auto'
 _current_chat_id: Optional[str] = None
@@ -376,6 +377,9 @@ def _save_chat(chat_id: str, title: str, messages: list,
     if not _validate_chat_id(chat_id):
         return
     chat_dir = CHATS_DIR / chat_id
+    if str(chat_id) in _DELETED_CHATS and not chat_dir.exists():
+        # The chat was deleted while this reply was running.
+        return
     chat_dir.mkdir(parents=True, exist_ok=True)
     chat_file = chat_dir / "chat.json"
     now = datetime.now(timezone.utc).isoformat()
@@ -565,6 +569,11 @@ def _find_chat_by_eval(eval_id: str) -> Optional[dict]:
 def _delete_chat(chat_id: str) -> bool:
     if not _validate_chat_id(chat_id):
         return False
+    # A reply that is still streaming holds this chat in memory and saves it
+    # when it finishes.  Deleting the chat used to be undone by that save a
+    # minute later (the chat reappeared in the sidebar); remember the id so a
+    # late save cannot resurrect it.
+    _DELETED_CHATS.add(str(chat_id))
     chat_dir = CHATS_DIR / chat_id
     if chat_dir.exists() and chat_dir.is_dir():
         shutil.rmtree(chat_dir)

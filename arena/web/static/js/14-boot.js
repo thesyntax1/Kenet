@@ -397,26 +397,30 @@
       if (action) event.preventDefault();
       switch (action) {
         case 'home':
-          if (state.generating) {
-            toast("Stop generation before going to the main page.", 'warning');
-          } else {
-            state.historyRequest = (state.historyRequest || 0) + 1;
-            state.activeChatId = null;
-            state.activeChatEvalId = null;
-            state.activeChatSource = null;
-            state.activeChatTitle = '';
-            state.historyChars = 0;
-            state.messages = [];
-            state.artifacts = [];
-            state.historyError = null;
-            state.historyLoading = false;
-            state.challenge = null;
-            updateArtifactCount();
-            updateComposerState();
-            renderChats();
-            renderWelcomeState();
-            closeMobileSidebar();
-          }
+          // Going home never stops a reply: it keeps running in the
+          // background like any other chat you switch away from (the sidebar
+          // shows it).  The draft and the live turns stay with the chat --
+          // they used to be thrown away, so going back to the main page while
+          // typing lost the text.
+          stashActiveTurns();
+          saveComposerDraft();
+          state.historyRequest = (state.historyRequest || 0) + 1;
+          state.activeChatId = null;
+          state.activeChatEvalId = null;
+          state.activeChatSource = null;
+          state.activeChatTitle = '';
+          state.historyChars = 0;
+          state.messages = [];
+          state.artifacts = [];
+          state.historyError = null;
+          state.historyLoading = false;
+          state.challenge = null;
+          restoreComposerDraft();
+          updateArtifactCount();
+          syncGenerationState();
+          renderChats();
+          renderWelcomeState();
+          closeMobileSidebar();
           break;
         case 'new-chat':
           void createNewChat();

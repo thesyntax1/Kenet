@@ -187,7 +187,10 @@
     saveAutomation(body) { return this.request('/api/automations', { method: 'POST', body }); },
     deleteAutomation(id) { return this.request(`/api/automations/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
     runAutomation(id) { return this.request(`/api/automations/${encodeURIComponent(id)}/run`, { method: 'POST', body: {} }); },
-    getHistory() { return this.request('/api/history'); },
+    getHistory(chatId) {
+      const query = chatId ? `?chat_id=${encodeURIComponent(chatId)}` : '';
+      return this.request(`/api/history${query}`);
+    },
     getPermissions() { return this.request('/api/permissions'); },
     decidePermission(id, decision) {
       return this.request(`/api/permissions/${encodeURIComponent(id)}`, { method: 'POST', body: { decision } });

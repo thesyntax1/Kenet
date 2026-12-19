@@ -1,4 +1,24 @@
   /* ---------------------------------------------------------------------- */
+  // A started chat keeps its own agent (Settings -> Agent: "A started chat
+  // keeps its own agent").  Opening one must not inherit the previous chat's
+  // choice, and a chat that predates the setting falls back to the preference
+  // for new chats rather than to whatever chat happened to be open before.
+  function savedAgentKind() {
+    try { return window.localStorage.getItem('ap-agent-kind') === 'local' ? 'local' : 'native'; }
+    catch { return 'native'; }
+  }
+
+  function applyChatAgentKind(backend) {
+    let kind = savedAgentKind();
+    if (backend === 'arena') kind = 'native';
+    else if (backend === 'local') kind = 'local';
+    if (state.agentKind === kind) return;
+    state.agentKind = kind;
+    pruneAttachmentsForSelection();
+    renderModelStrip();
+    renderComposerContext();
+  }
+
   function setAgentKind(kind) {
     if (kind !== 'native' && kind !== 'local') return;
     state.agentKind = kind;
@@ -937,7 +957,7 @@
         state.modality = selection.modality;
         state.selectionTouched = true;
         void setupChatProject(String(chatId), String(selection.modality || ''));
-        if (chat.agent_backend) state.agentKind = chat.agent_backend === 'arena' ? 'native' : 'local';
+        applyChatAgentKind(chat.agent_backend);
         // Each chat keeps the folder it worked in. Opening it switches back to
         // that folder, so "continue" never runs in the folder of whichever
         // chat was opened last.
@@ -973,7 +993,11 @@
         // instead of the server's last saved snapshot.
         state.messages = liveTurns;
       } else {
-        const historyRaw = await API.getHistory();
+        const historyRaw = await API.getHistory(chatId).catch((error) => {
+          // Deleted while it was opening: an empty transcript, not a broken one.
+          if (error && (error.status === 404 || error.code === 'not_found')) return [];
+          throw error;
+        });
         if (historyToken !== state.historyRequest || String(state.activeChatId) !== String(chatId)) return;
         state.messages = normalizeHistory(historyRaw);
         state.chatTurns[String(chatId)] = state.messages;
@@ -987,6 +1011,7 @@
       renderChatHead();
       updateComposerState();
       renderMessages({ preserveScroll: false });
+      restoreChatScroll(chatId);
       syncGenerationState();
       void loadQuestions();
       void loadMediaChoices();

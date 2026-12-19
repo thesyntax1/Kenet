@@ -47,6 +47,27 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   the ones that did not answer.
 
 ### Fixed
+- **Chats no longer borrow each other's transcript.** `/api/history` answered
+  with whichever chat the server had loaded last, so a refresh or an
+  automation finishing at the wrong moment could put another conversation on
+  screen. The window now asks for the chat it opened (`/api/history?chat_id=`),
+  and that chat keeps its live copy while a reply streams.
+- **Opening a chat takes that chat's agent.** A started chat keeps its own
+  Agent (Arena or this PC), but the window only set it when the stored chat had
+  one — so after a Local chat, an older chat without a stored backend quietly
+  ran on this PC. It now falls back to the preference for new chats instead.
+- **Deleting a chat that is mid-reply stops it, and it stays deleted.** The
+  running reply saved the chat again when it finished, so a deleted chat
+  reappeared in the sidebar a minute later. Delete now signals stop and marks
+  the id, so a late save cannot recreate it.
+- **The home page keeps your draft.** Going back to the main page discarded
+  what you had typed in the chat, and it refused entirely while that chat was
+  replying — while switching to another chat worked fine. It now saves the
+  draft and the live turns, lets the reply continue in the background, and
+  restores the home screen's own draft.
+- **Coming back to a chat lands where you left it.** Scroll position is kept
+  per chat (a live reply still stays at the end), so rereading a long answer
+  does not mean scrolling down again.
 - **"Fork from here" forks the working environment too.** It copied the messages
   and the mode but nothing else, so a fork of a chat that had been working in a
   repository arrived as a bare Agent chat with no folder — the project panel was

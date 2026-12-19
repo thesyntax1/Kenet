@@ -802,7 +802,10 @@
     saveAutomation(body) { return this.request('/api/automations', { method: 'POST', body }); },
     deleteAutomation(id) { return this.request(`/api/automations/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
     runAutomation(id) { return this.request(`/api/automations/${encodeURIComponent(id)}/run`, { method: 'POST', body: {} }); },
-    getHistory() { return this.request('/api/history'); },
+    getHistory(chatId) {
+      const query = chatId ? `?chat_id=${encodeURIComponent(chatId)}` : '';
+      return this.request(`/api/history${query}`);
+    },
     getPermissions() { return this.request('/api/permissions'); },
     decidePermission(id, decision) {
       return this.request(`/api/permissions/${encodeURIComponent(id)}`, { method: 'POST', body: { decision } });
@@ -1714,9 +1717,10 @@
       await sleep(120);
       return { ok: true, arena: 'archived', demo: true };
     },
-    async getHistory() {
+    async getHistory(chatId) {
       await sleep(130);
-      return (demoStore.messages[demoStore.activeChatId] || []).map((message) => ({ ...message }));
+      const key = chatId || demoStore.activeChatId;
+      return (demoStore.messages[key] || []).map((message) => ({ ...message }));
     },
     async getPermissions() { await sleep(80); return demoStore.pendingPermissions.map((item) => ({ ...item })); },
     async decidePermission(id, decision) {
@@ -2308,6 +2312,7 @@ You can start with a more structured option: one script, short captions, and a c
     // syncGenerationState), while these hold every running chat.
     generations: new Map(),
     chatTurns: {},
+    chatScroll: {},   // chatId -> where the transcript was scrolled when you left
     unreadDone: new Set(),
     accounts: [],
     currentAccountId: null,
@@ -2357,6 +2362,24 @@ You can start with a more structured option: one script, short captions, and a c
     if (state.activeChatId && Array.isArray(state.messages) && state.messages.length) {
       state.chatTurns[String(state.activeChatId)] = state.messages;
     }
+    if (state.activeChatId && els.content) {
+      state.chatScroll[String(state.activeChatId)] = els.content.scrollTop;
+    }
+  }
+
+  // Coming back to a chat should land where you left it (the web does this
+  // too): rereading a long answer no longer means scrolling down again.  If
+  // you had reached the bottom, stay at the bottom instead of freezing the
+  // old position above newer turns.
+  function restoreChatScroll(chatId) {
+    const key = chatId ? String(chatId) : null;
+    if (!key || !els.content) return;
+    if (chatIsGenerating(key)) return;   // live replies belong at the end
+    const saved = state.chatScroll[key];
+    if (typeof saved !== 'number') return;
+    const max = Math.max(0, els.content.scrollHeight - els.content.clientHeight);
+    if (saved >= max - 80) return;
+    els.content.scrollTop = Math.min(saved, max);
   }
   function markChatSeen(chatId) {
     if (chatId == null) return;
@@ -6343,6 +6366,26 @@ You can start with a more structured option: one script, short captions, and a c
   /* Composer and model presentation                                       */
   // ═══ 09-composer.js ═══
   /* ---------------------------------------------------------------------- */
+  // A started chat keeps its own agent (Settings -> Agent: "A started chat
+  // keeps its own agent").  Opening one must not inherit the previous chat's
+  // choice, and a chat that predates the setting falls back to the preference
+  // for new chats rather than to whatever chat happened to be open before.
+  function savedAgentKind() {
+    try { return window.localStorage.getItem('ap-agent-kind') === 'local' ? 'local' : 'native'; }
+    catch { return 'native'; }
+  }
+
+  function applyChatAgentKind(backend) {
+    let kind = savedAgentKind();
+    if (backend === 'arena') kind = 'native';
+    else if (backend === 'local') kind = 'local';
+    if (state.agentKind === kind) return;
+    state.agentKind = kind;
+    pruneAttachmentsForSelection();
+    renderModelStrip();
+    renderComposerContext();
+  }
+
   function setAgentKind(kind) {
     if (kind !== 'native' && kind !== 'local') return;
     state.agentKind = kind;
@@ -7281,7 +7324,7 @@ You can start with a more structured option: one script, short captions, and a c
         state.modality = selection.modality;
         state.selectionTouched = true;
         void setupChatProject(String(chatId), String(selection.modality || ''));
-        if (chat.agent_backend) state.agentKind = chat.agent_backend === 'arena' ? 'native' : 'local';
+        applyChatAgentKind(chat.agent_backend);
         // Each chat keeps the folder it worked in. Opening it switches back to
         // that folder, so "continue" never runs in the folder of whichever
         // chat was opened last.
@@ -7317,7 +7360,11 @@ You can start with a more structured option: one script, short captions, and a c
         // instead of the server's last saved snapshot.
         state.messages = liveTurns;
       } else {
-        const historyRaw = await API.getHistory();
+        const historyRaw = await API.getHistory(chatId).catch((error) => {
+          // Deleted while it was opening: an empty transcript, not a broken one.
+          if (error && (error.status === 404 || error.code === 'not_found')) return [];
+          throw error;
+        });
         if (historyToken !== state.historyRequest || String(state.activeChatId) !== String(chatId)) return;
         state.messages = normalizeHistory(historyRaw);
         state.chatTurns[String(chatId)] = state.messages;
@@ -7331,6 +7378,7 @@ You can start with a more structured option: one script, short captions, and a c
       renderChatHead();
       updateComposerState();
       renderMessages({ preserveScroll: false });
+      restoreChatScroll(chatId);
       syncGenerationState();
       void loadQuestions();
       void loadMediaChoices();
@@ -9991,6 +10039,7 @@ You can start with a more structured option: one script, short captions, and a c
     state.cloudChatsError = null;
     state.messages = [];
     state.chatTurns = {};
+    state.chatScroll = {};
     state.activeChatId = null;
     state.activeChatTitle = '';
     state.artifacts = [];
@@ -13987,26 +14036,30 @@ You can start with a more structured option: one script, short captions, and a c
       if (action) event.preventDefault();
       switch (action) {
         case 'home':
-          if (state.generating) {
-            toast("Stop generation before going to the main page.", 'warning');
-          } else {
-            state.historyRequest = (state.historyRequest || 0) + 1;
-            state.activeChatId = null;
-            state.activeChatEvalId = null;
-            state.activeChatSource = null;
-            state.activeChatTitle = '';
-            state.historyChars = 0;
-            state.messages = [];
-            state.artifacts = [];
-            state.historyError = null;
-            state.historyLoading = false;
-            state.challenge = null;
-            updateArtifactCount();
-            updateComposerState();
-            renderChats();
-            renderWelcomeState();
-            closeMobileSidebar();
-          }
+          // Going home never stops a reply: it keeps running in the
+          // background like any other chat you switch away from (the sidebar
+          // shows it).  The draft and the live turns stay with the chat --
+          // they used to be thrown away, so going back to the main page while
+          // typing lost the text.
+          stashActiveTurns();
+          saveComposerDraft();
+          state.historyRequest = (state.historyRequest || 0) + 1;
+          state.activeChatId = null;
+          state.activeChatEvalId = null;
+          state.activeChatSource = null;
+          state.activeChatTitle = '';
+          state.historyChars = 0;
+          state.messages = [];
+          state.artifacts = [];
+          state.historyError = null;
+          state.historyLoading = false;
+          state.challenge = null;
+          restoreComposerDraft();
+          updateArtifactCount();
+          syncGenerationState();
+          renderChats();
+          renderWelcomeState();
+          closeMobileSidebar();
           break;
         case 'new-chat':
           void createNewChat();

@@ -328,9 +328,10 @@
       await sleep(120);
       return { ok: true, arena: 'archived', demo: true };
     },
-    async getHistory() {
+    async getHistory(chatId) {
       await sleep(130);
-      return (demoStore.messages[demoStore.activeChatId] || []).map((message) => ({ ...message }));
+      const key = chatId || demoStore.activeChatId;
+      return (demoStore.messages[key] || []).map((message) => ({ ...message }));
     },
     async getPermissions() { await sleep(80); return demoStore.pendingPermissions.map((item) => ({ ...item })); },
     async decidePermission(id, decision) {
@@ -922,6 +923,7 @@ You can start with a more structured option: one script, short captions, and a c
     // syncGenerationState), while these hold every running chat.
     generations: new Map(),
     chatTurns: {},
+    chatScroll: {},   // chatId -> where the transcript was scrolled when you left
     unreadDone: new Set(),
     accounts: [],
     currentAccountId: null,
@@ -971,6 +973,24 @@ You can start with a more structured option: one script, short captions, and a c
     if (state.activeChatId && Array.isArray(state.messages) && state.messages.length) {
       state.chatTurns[String(state.activeChatId)] = state.messages;
     }
+    if (state.activeChatId && els.content) {
+      state.chatScroll[String(state.activeChatId)] = els.content.scrollTop;
+    }
+  }
+
+  // Coming back to a chat should land where you left it (the web does this
+  // too): rereading a long answer no longer means scrolling down again.  If
+  // you had reached the bottom, stay at the bottom instead of freezing the
+  // old position above newer turns.
+  function restoreChatScroll(chatId) {
+    const key = chatId ? String(chatId) : null;
+    if (!key || !els.content) return;
+    if (chatIsGenerating(key)) return;   // live replies belong at the end
+    const saved = state.chatScroll[key];
+    if (typeof saved !== 'number') return;
+    const max = Math.max(0, els.content.scrollHeight - els.content.clientHeight);
+    if (saved >= max - 80) return;
+    els.content.scrollTop = Math.min(saved, max);
   }
   function markChatSeen(chatId) {
     if (chatId == null) return;

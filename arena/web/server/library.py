@@ -780,10 +780,16 @@ def api_chat_delete(chat_id):
         else:
             arena_state, arena_error = ("skipped",
                                         "Not signed in, so the chat could not be archived on Arena.")
+    was_generating = _chat_generating(chat_id)
     if not _delete_chat(chat_id):
         return jsonify({"error": "Chat not found"}), 404
+    if was_generating:
+        # Deleting a chat that is mid-reply stops the reply, like deleting a
+        # conversation on the website: nobody is reading it any more.
+        _chat_stop_event(chat_id).set()
     _orphan_children(chat_id)
-    return jsonify({"ok": True, "arena": arena_state, "arena_error": arena_error})
+    return jsonify({"ok": True, "arena": arena_state, "arena_error": arena_error,
+                    "stopped": was_generating})
 
 
 @app.route("/api/arena-chats/<session_id>/archive", methods=["POST"])

@@ -995,6 +995,7 @@
     state.cloudChatsError = null;
     state.messages = [];
     state.chatTurns = {};
+    state.chatScroll = {};
     state.activeChatId = null;
     state.activeChatTitle = '';
     state.artifacts = [];

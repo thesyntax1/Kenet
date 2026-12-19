@@ -20,7 +20,22 @@ def api_new_chat():
 
 @app.route("/api/history")
 def api_history():
-    return jsonify(_conversation_history)
+    """One chat's transcript.
+
+    Without `chat_id` this is whatever chat the server last loaded, which is
+    only correct for the window that loaded it.  With `chat_id` the answer is
+    about that chat even when something else has moved the server on since the
+    request left: a late refresh, an automation, a second window.  The open
+    chat keeps its live copy (the file lags while a reply streams)."""
+    want = str(request.args.get("chat_id") or "").strip()
+    if not want:
+        return jsonify(_conversation_history)
+    if _current_chat_id is not None and str(_current_chat_id) == want:
+        return jsonify(_conversation_history)
+    data = _load_chat(want)
+    if not data:
+        return jsonify({"error": "Chat not found", "code": "not_found"}), 404
+    return jsonify(data.get("messages") or [])
 
 
 @app.route("/api/chats")
