@@ -19,8 +19,10 @@ import pytest
 from arena.web import app as web_app
 
 
-CHAT_A = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa"
-CHAT_B = "bbbbbbbb-bbbb-7bbb-8bbb-bbbbbbbbbbbb"
+# Ids no other test uses: deleting a chat is remembered for the whole
+# session (that is the fix), and test_core's fixtures reuse fixed ids.
+CHAT_A = "d1d1d1d1-d1d1-7d1d-8d1d-d1d1d1d1d1d1"
+CHAT_B = "e2e2e2e2-e2e2-7e2e-8e2e-e2e2e2e2e2e2"
 
 
 @pytest.fixture()
@@ -73,7 +75,7 @@ def test_the_live_copy_of_the_open_chat_is_not_replaced_by_the_file(app_ctx):
 
 def test_history_of_a_chat_that_is_gone_says_so(app_ctx):
     _app_mod, client = app_ctx
-    res = client.get("/api/history?chat_id=cccccccc-cccc-7ccc-8ccc-cccccccccccc")
+    res = client.get("/api/history?chat_id=f3f3f3f3-f3f3-7f3f-8f3f-f3f3f3f3f3f3")
     assert res.status_code == 404
     assert res.get_json()["code"] == "not_found"
 
