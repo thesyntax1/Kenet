@@ -874,6 +874,7 @@
       return this.request(`/api/registry/search?${params.toString()}`);
     },
     addMcpRegistryServer(body) { return this.request('/api/registry/add', { method: 'POST', body }); },
+    planMcpRegistryServer(body) { return this.request('/api/registry/plan', { method: 'POST', body }); },
     installConnectorPreset(presetId, values, connect = true) { return this.request('/api/connectors/preset', { method: 'POST', body: { preset_id: presetId, values, connect } }); },
     addConnectorCli(body) { return this.request('/api/connectors/cli', { method: 'POST', body }); },
     connectConnector(name) { return this.request(`/api/connectors/${encodeURIComponent(name)}/connect`, { method: 'POST', body: {} }); },
@@ -1776,6 +1777,7 @@
       await sleep(120);
       return { ok: true, servers: [], next_cursor: '', count: 0, demo: true };
     },
+    async planMcpRegistryServer() { await sleep(60); return { ok: true, requirements: [], options: { packages: [], remotes: [] }, preview: 'npx -y demo', demo: true }; },
     async addMcpRegistryServer() { await sleep(120); return { ok: true, name: 'demo-server', started: false, demo: true }; },
     async diagnoseConnectors() {
       await sleep(20);
@@ -15628,47 +15630,125 @@ You can start with a more structured option: one script, short captions, and a c
     return card;
   }
 
+  /* One dialog for every shape the registry can throw at us: an npm/PyPI/Docker
+     package (with arguments), a hosted URL (with headers and URL variables), or
+     both, in which case the person picks. The server does the deciding — this
+     asks /api/registry/plan and draws whatever it says is needed. */
   function openRegistryAddDialog(server, onDone) {
-    const envItems = ((server.packages || [])[0]?.env || []).filter((item) => item.required);
-    const hosted = Array.isArray(server.remotes) && server.remotes.length > 0;
     const nameIn = el('input', { class: 'a-input', type: 'text', value: (server.name || '').split('/').pop() });
-    const envInputs = new Map();
-    const envWrap = el('div', { class: 'registry-env' });
-    envItems.forEach((item) => {
-      const input = el('input', { class: 'a-input', type: item.secret ? 'password' : 'text', placeholder: item.description || item.name });
-      envInputs.set(item.name, input);
-      envWrap.append(el('label', { class: 'skill-field-label', text: `${item.name}${item.required ? ' (required)' : ''}` }), input);
-    });
-    let mode = hosted ? 'proxy' : 'package';
+    const inputsWrap = el('div', { class: 'registry-env' });
+    const previewLine = el('code', { class: 'registry-preview mono', text: '…' });
+    const status = el('p', { class: 'modal-note', text: '' });
+    const inputs = new Map();
+    let mode = server.remotes?.length ? 'proxy' : 'package';
+    let packageIndex = 0;
+    let remoteIndex = 0;
+    let plan = null;
+
     const modeWrap = el('div', { class: 'a-seg', role: 'radiogroup', 'aria-label': 'How to connect' });
-    const paintMode = () => {
-      modeWrap.replaceChildren(...(hosted
-        ? [['proxy', 'Sign in (mcp-remote)'], ['direct', 'Direct HTTP']]
-        : [['package', 'Run on this PC']]).map(([id, text]) => el('button', {
-          class: 'a-seg__item', type: 'button', role: 'radio', 'aria-checked': String(id === mode), text,
-          onclick: () => { mode = id; paintMode(); }
-        })));
-    };
-    paintMode();
+    const choiceWrap = el('div', { class: 'a-seg', role: 'radiogroup', 'aria-label': 'Which build' });
+
+    function paintModes() {
+      const hosted = Array.isArray(server.remotes) && server.remotes.length > 0;
+      const localBuilds = Array.isArray(server.packages) && server.packages.length > 0;
+      const options = [];
+      if (hosted) options.push(['proxy', 'Sign in (mcp-remote)'], ['direct', 'Direct HTTP']);
+      if (localBuilds) options.push(['package', 'Run on this PC']);
+      if (!options.length) options.push(['package', 'Run on this PC']);
+      modeWrap.replaceChildren(...options.map(([id, text]) => el('button', {
+        class: 'a-seg__item', type: 'button', role: 'radio', 'aria-checked': String(id === mode), text,
+        onclick: () => { mode = id; void refreshPlan(); }
+      })));
+    }
+
+    function paintChoices() {
+      const opts = plan?.options || { packages: [], remotes: [] };
+      const rows = [];
+      if (mode === 'package') {
+        opts.packages.forEach((pkg) => rows.push([`p${pkg.index}`, `${pkg.registry} · ${pkg.identifier}`]));
+      } else {
+        opts.remotes.forEach((remote) => rows.push([`r${remote.index}`, `${remote.type} · ${remote.url}`]));
+      }
+      choiceWrap.replaceChildren(...rows.map(([id, text]) => el('button', {
+        class: 'a-seg__item', type: 'button', role: 'radio',
+        'aria-checked': String(id === (mode === 'package' ? `p${packageIndex}` : `r${remoteIndex}`)), text,
+        onclick: () => {
+          if (id.startsWith('p')) packageIndex = Number(id.slice(1));
+          else remoteIndex = Number(id.slice(1));
+          void refreshPlan();
+        }
+      })));
+      choiceWrap.hidden = rows.length <= 1;
+    }
+
+    function paintInputs(requirements) {
+      inputs.clear();
+      inputsWrap.replaceChildren();
+      requirements.forEach((item) => {
+        let field;
+        if (Array.isArray(item.choices) && item.choices.length) {
+          field = el('select', { class: 'a-input' }, ...item.choices.map((choice) => el('option', { value: choice, text: choice })));
+        } else {
+          field = el('input', { class: 'a-input', type: item.secret ? 'password' : 'text',
+            placeholder: item.default || item.help || item.label });
+        }
+        inputs.set(item.key, field);
+        inputsWrap.append(
+          el('label', { class: 'skill-field-label', text: `${item.label}${item.kind === 'variable' ? ' (URL value)' : ''}` }),
+          field);
+      });
+      inputsWrap.hidden = requirements.length === 0;
+    }
+
+    function collect() {
+      const values = {};
+      inputs.forEach((field, key) => { if (field.value.trim()) values[key] = field.value.trim(); });
+      return values;
+    }
+
+    async function refreshPlan() {
+      paintModes();
+      status.textContent = 'Checking what this server needs…';
+      try {
+        plan = await API.planMcpRegistryServer({ server, mode, package_index: packageIndex, remote_index: remoteIndex });
+      } catch (error) {
+        status.textContent = errorMessage(error);
+        return;
+      }
+      paintChoices();
+      paintInputs(plan?.requirements || []);
+      previewLine.textContent = plan?.preview || plan?.error || '';
+      status.textContent = plan?.ok
+        ? (plan.requirements?.length ? 'Fill the fields below, then add.' : 'Nothing else needed — press Add server.')
+        : String(plan?.error || '');
+    }
+
+    const body = el('div', {},
+      server.description ? el('p', { class: 'modal-copy', text: server.description }) : null,
+      el('label', { class: 'skill-field-label', text: 'Name in your connector list' }),
+      nameIn,
+      el('label', { class: 'skill-field-label', text: 'How should it connect?' }),
+      modeWrap,
+      choiceWrap,
+      el('div', { class: 'registry-plan' },
+        el('span', { class: 'skill-field-label', text: 'What will run' }),
+        previewLine),
+      inputsWrap,
+      status,
+      el('p', { class: 'modal-note', text: 'From the official MCP Registry. The app writes it to mcp.json exactly like a hand-added server; secrets stay on this machine.' }));
+
     mountModal({
       title: `Add ${server.title || server.name}`,
       subtitle: server.name,
       size: 'medium',
-      content: el('div', {},
-        server.description ? el('p', { class: 'modal-copy', text: server.description }) : null,
-        el('label', { class: 'skill-field-label', text: 'Name in your connector list' }),
-        nameIn,
-        el('label', { class: 'skill-field-label', text: hosted ? 'How should it connect?' : 'This runs on this computer' }),
-        modeWrap,
-        hosted ? el('p', { class: 'modal-note', text: 'Sign in through your browser is the safer default: it also works for servers that ask for an account. Direct HTTP sends no credentials.' }) : null,
-        envItems.length ? el('div', {}, el('label', { class: 'skill-field-label', text: 'This server asks for values' }), envWrap) : null,
-        el('p', { class: 'modal-note', text: 'Taken from the official MCP Registry. The app writes it to mcp.json exactly like a hand-added server.' })),
+      content: body,
       actions: [
         { label: 'Cancel', variant: 'quiet' },
         { label: 'Add server', variant: 'primary', onClick: async () => {
-          const env = {};
-          envInputs.forEach((input, key) => { if (input.value.trim()) env[key] = input.value.trim(); });
-          const result = await API.addMcpRegistryServer({ server, mode, env, name: nameIn.value.trim() });
+          const result = await API.addMcpRegistryServer({
+            server, mode, name: nameIn.value.trim(),
+            package_index: packageIndex, remote_index: remoteIndex, values: collect()
+          });
           if (!result?.ok) throw new Error(result?.error || 'Could not add the server.');
           toast(result.started ? `Added “${result.name}” and connected it.` : `Added “${result.name}”.`, 'success', 'MCP Registry');
           closeModal();
@@ -15678,6 +15758,7 @@ You can start with a more structured option: one script, short captions, and a c
         } }
       ]
     });
+    void refreshPlan();
   }
 
   function openRegistrySearchModal({ query = '' } = {}) {

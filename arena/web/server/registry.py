@@ -23,6 +23,22 @@ def api_registry_search():
     return jsonify(payload)
 
 
+@app.route("/api/registry/plan", methods=["POST"])
+def api_registry_plan():
+    """What the add dialog shows: required inputs, choices, and the command preview."""
+    data = request.get_json(silent=True) or {}
+    server = data.get("server")
+    if not isinstance(server, dict):
+        return jsonify({"ok": False, "error": "Pick a server from the search results first."}), 400
+    plan = mcp_registry.plan(
+        server,
+        mode=data.get("mode") if data.get("mode") in ("proxy", "direct", "package") else "proxy",
+        package_index=max(0, int(data.get("package_index") or 0)),
+        remote_index=max(0, int(data.get("remote_index") or 0)),
+        values=data.get("values") if isinstance(data.get("values"), dict) else None)
+    return jsonify(plan)
+
+
 @app.route("/api/registry/add", methods=["POST"])
 def api_registry_add():
     """Add one search result to mcp.json. Body: the row, plus `mode`/`env`/`name`."""
@@ -31,11 +47,20 @@ def api_registry_add():
     if not isinstance(server, dict) or not (server.get("name") or server.get("title")):
         return jsonify({"error": "Pick a server from the search results first."}), 400
     mode = data.get("mode") if data.get("mode") in ("proxy", "direct", "package") else "proxy"
-    env = data.get("env") if isinstance(data.get("env"), dict) else {}
+    values = data.get("values") if isinstance(data.get("values"), dict) else {}
+    if isinstance(data.get("env"), dict):  # older clients sent `env`
+        values = {**{f"env:{k}": v for k, v in data["env"].items()}, **values}
     try:
-        name, entry = mcp_registry.to_entry(server, mode=mode, env=env)
+        name, entry = mcp_registry.to_entry(
+            server, mode=mode, values=values,
+            package_index=max(0, int(data.get("package_index") or 0)),
+            remote_index=max(0, int(data.get("remote_index") or 0)))
     except mcp_registry.RegistryError as exc:
-        return jsonify({"error": str(exc)}), 400
+        return jsonify({"error": str(exc),
+                        "requirements": mcp_registry.requirements(
+                            server, mode=mode,
+                            package_index=max(0, int(data.get("package_index") or 0)),
+                            remote_index=max(0, int(data.get("remote_index") or 0)))}), 400
     wanted = str(data.get("name") or "").strip()
     if wanted:
         name = wanted

@@ -73,7 +73,7 @@ def test_a_dotless_name_still_becomes_something_readable():
 
 def test_an_npm_package_becomes_npx():
     row = mcp_registry.normalize(NPM_ROW)
-    name, entry = mcp_registry.to_entry(row, env={"ACME_KEY": "secret"})
+    name, entry = mcp_registry.to_entry(row, values={"env:ACME_KEY": "secret"})
     assert name == "weather"
     assert entry["command"] == "npx"
     assert entry["args"] == ["-y", "@acme/weather-mcp"]
@@ -265,3 +265,131 @@ def test_the_plugins_page_offers_the_registry():
     assert "openRegistrySearchModal" in js and "openRegistryAddDialog" in js
     assert "searchMcpRegistry" in api and "addMcpRegistryServer" in api
     assert "Load more" in js, "paging through cursor results has to be possible"
+
+
+# ---------------- the rest of the server.json vocabulary ----------------
+
+def test_runtime_hint_and_fixed_arguments_are_kept(tmp_path):
+    """A CLI that bundles an MCP server says so with runtimeHint + packageArguments."""
+    row = mcp_registry.normalize({"server": {"name": "io.snyk/cli-mcp", "packages": [{
+        "registryType": "npm", "identifier": "snyk", "version": "1.1298.0", "runtimeHint": "npx",
+        "packageArguments": [{"type": "positional", "value": "mcp"},
+                             {"type": "named", "name": "-t", "default": "stdio"}]}]}})
+    _, entry = mcp_registry.to_entry(row)
+    assert entry["command"] == "npx"
+    assert entry["args"] == ["-y", "snyk@1.1298.0", "mcp", "-t", "stdio"]
+
+
+def test_a_positional_argument_the_user_must_give_is_asked_for_by_hint():
+    row = mcp_registry.normalize({"server": {"name": "filesystem", "packages": [{
+        "registryType": "npm", "identifier": "@modelcontextprotocol/server-filesystem",
+        "packageArguments": [{"type": "positional", "valueHint": "target_dir", "isRequired": True}]}]}})
+    needs = mcp_registry.requirements(row, mode="package")
+    assert [item["label"] for item in needs] == ["target_dir"]
+    _, entry = mcp_registry.to_entry(row, mode="package", values={"arg:target_dir": "C:/work"})
+    assert entry["args"][-1] == "C:/work"
+
+
+def test_a_package_version_is_pinned_for_every_registry_type():
+    npm = mcp_registry.normalize({"server": {"name": "x/a", "packages": [
+        {"registryType": "npm", "identifier": "pkg", "version": "2.0.1"}]}})
+    assert mcp_registry.to_entry(npm)[1]["args"][1] == "pkg@2.0.1"
+    pypi = mcp_registry.normalize({"server": {"name": "x/b", "packages": [
+        {"registryType": "pypi", "identifier": "pkg", "version": "2.0.1"}]}})
+    assert mcp_registry.to_entry(pypi)[1]["args"][-1] == "pkg==2.0.1"
+    oci = mcp_registry.normalize({"server": {"name": "x/c", "packages": [
+        {"registryType": "oci", "identifier": "ghcr.io/x/y", "version": "2.0.1"}]}})
+    assert mcp_registry.to_entry(oci)[1]["args"][-1] == "ghcr.io/x/y:2.0.1"
+
+
+def test_remote_headers_and_url_variables_are_filled_in():
+    row = mcp_registry.normalize({"server": {"name": "x/multi", "remotes": [{
+        "type": "streamable-http", "url": "https://mcp.x.com/{tenant}/mcp",
+        "headers": [{"name": "X-API-Key", "isRequired": True, "isSecret": True}],
+        "variables": {"tenant": {"isRequired": True, "description": "Your cell"}}}]}})
+    needs = mcp_registry.requirements(row, mode="direct")
+    assert [item["key"] for item in needs] == ["header:X-API-Key", "var:tenant"]
+    _, entry = mcp_registry.to_entry(row, mode="direct",
+                                     values={"var:tenant": "us1", "header:X-API-Key": "k1"})
+    assert entry["url"] == "https://mcp.x.com/us1/mcp"
+    assert entry["headers"] == {"X-API-Key": "k1"}
+
+
+def test_headers_reach_the_sign_in_proxy_as_arguments():
+    row = mcp_registry.normalize({"server": {"name": "x/h", "remotes": [{
+        "url": "https://mcp.x.com/mcp",
+        "headers": [{"name": "X-API-Key", "isRequired": True}]}]}})
+    _, entry = mcp_registry.to_entry(row, mode="proxy", values={"header:X-API-Key": "k1"})
+    assert entry["args"][:4] == ["-y", "mcp-remote", "https://mcp.x.com/mcp", "--header"]
+    assert entry["args"][4] == "X-API-Key: k1"
+
+
+def test_a_defaulted_value_is_used_without_asking():
+    row = mcp_registry.normalize({"server": {"name": "x/d", "packages": [{
+        "registryType": "npm", "identifier": "pkg",
+        "environmentVariables": [{"name": "REGION", "default": "eu", "isRequired": True}]}]}})
+    assert mcp_registry.requirements(row, mode="package") == []
+    assert mcp_registry.to_entry(row, mode="package")[1]["env"] == {"REGION": "eu"}
+
+
+def test_a_server_offering_both_builds_lists_both():
+    row = mcp_registry.normalize({"server": {
+        "name": "hybrid",
+        "packages": [{"registryType": "npm", "identifier": "@x/hybrid", "runtimeHint": "npx"}],
+        "remotes": [{"type": "streamable-http", "url": "https://x.dev/mcp"}]}})
+    opts = mcp_registry.options(row)
+    assert opts["packages"][0]["identifier"] == "@x/hybrid"
+    assert opts["remotes"][0]["type"] == "streamable-http"
+    assert mcp_registry.to_entry(row, mode="package")[1]["command"] == "npx"
+    assert mcp_registry.to_entry(row, mode="direct")[1]["url"] == "https://x.dev/mcp"
+
+
+# ---------------- the plan route ----------------
+
+def test_the_plan_route_previews_the_command(client):
+    test_client, _ = client
+    row = mcp_registry.normalize({"server": {"name": "io.modelcontextprotocol/filesystem", "packages": [{
+        "registryType": "npm", "identifier": "@modelcontextprotocol/server-filesystem",
+        "packageArguments": [{"type": "positional", "valueHint": "target_dir", "isRequired": True}]}]}})
+    plan = test_client.post("/api/registry/plan",
+                            json={"server": row, "mode": "package"}).get_json()
+    assert plan["ok"] is True
+    assert plan["preview"] == "npx -y @modelcontextprotocol/server-filesystem <target_dir>"
+    assert plan["requirements"][0]["key"] == "arg:target_dir"
+
+
+def test_the_add_route_refuses_a_missing_input_and_says_which(client):
+    test_client, _ = client
+    row = mcp_registry.normalize({"server": {"name": "x/multi", "remotes": [{
+        "url": "https://mcp.x.com/{tenant}/mcp",
+        "variables": {"tenant": {"isRequired": True}}}]}})
+    resp = test_client.post("/api/registry/add", json={"server": row, "mode": "direct"})
+    assert resp.status_code == 400
+    payload = resp.get_json()
+    assert "tenant" in payload["error"]
+    assert payload["requirements"][0]["key"] == "var:tenant"
+
+
+def test_the_add_route_writes_the_filled_entry(client, monkeypatch):
+    test_client, manager = client
+    monkeypatch.setattr(manager, "connect", lambda name, timeout=45: {"running": False})
+    row = mcp_registry.normalize({"server": {"name": "x/multi", "remotes": [{
+        "url": "https://mcp.x.com/{tenant}/mcp",
+        "headers": [{"name": "X-API-Key", "isRequired": True}],
+        "variables": {"tenant": {"isRequired": True}}}]}})
+    result = test_client.post("/api/registry/add", json={
+        "server": row, "mode": "direct",
+        "values": {"var:tenant": "us1", "header:X-API-Key": "k1"}}).get_json()
+    assert result["ok"], result
+    saved = json.loads(manager.config_path.read_text(encoding="utf-8"))["mcpServers"]
+    assert saved["multi"]["url"] == "https://mcp.x.com/us1/mcp"
+    assert saved["multi"]["headers"] == {"X-API-Key": "k1"}
+
+
+def test_the_dialog_draws_every_input_kind():
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[1] / "arena/web/static/js/18-pages.js").read_text(encoding="utf-8")
+    assert "planMcpRegistryServer" in js
+    assert "requirements" in js and "choices" in js
+    assert "registry-preview" in js, "the user should see the command before adding it"
+    assert "Which build" in js, "a server with several builds has to be selectable"

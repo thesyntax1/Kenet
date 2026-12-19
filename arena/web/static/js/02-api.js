@@ -259,6 +259,7 @@
       return this.request(`/api/registry/search?${params.toString()}`);
     },
     addMcpRegistryServer(body) { return this.request('/api/registry/add', { method: 'POST', body }); },
+    planMcpRegistryServer(body) { return this.request('/api/registry/plan', { method: 'POST', body }); },
     installConnectorPreset(presetId, values, connect = true) { return this.request('/api/connectors/preset', { method: 'POST', body: { preset_id: presetId, values, connect } }); },
     addConnectorCli(body) { return this.request('/api/connectors/cli', { method: 'POST', body }); },
     connectConnector(name) { return this.request(`/api/connectors/${encodeURIComponent(name)}/connect`, { method: 'POST', body: {} }); },

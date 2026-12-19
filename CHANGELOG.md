@@ -154,6 +154,20 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   UI parses registry JSON. A name that already exists in `mcp.json` gets `-2`
   rather than being overwritten.
 
+### Added
+- **The registry integration now speaks the whole server.json vocabulary.** A
+  registry entry is more than a URL: it can carry `runtimeHint`, fixed and
+  required `packageArguments` (`npx -y snyk@1.1298.0 mcp -t stdio`), `env` with
+  defaults, remote `headers`, and URL templates like
+  `https://mcp.x.com/{tenant}/mcp`. All of it is honoured; missing required
+  values are asked for by name before anything is written, and a server that
+  ships several builds (npm *and* a hosted URL) lets you pick.
+- **Package versions are pinned** (`pkg@2.0.1`, `pkg==2.0.1`,
+  `image:2.0.1`) instead of pulling a moving tag on every launch.
+- **`POST /api/registry/plan` + a command preview in the dialog**: the exact
+  command that will run, shown before it is saved —
+  `npx -y @modelcontextprotocol/server-filesystem <target_dir>`.
+
 ### Security
 
 - **Updates are only installed when they can be attributed.** The updater
