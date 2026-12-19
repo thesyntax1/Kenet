@@ -247,6 +247,7 @@
     },
     getConnectors() { return this.request('/api/connectors'); },
     reloadConnectors() { return this.request('/api/connectors/reload', { method: 'POST', body: {} }); },
+    diagnoseConnectors() { return this.request('/api/connectors/diagnose'); },
     getRuntimes() { return this.request('/api/connectors/runtimes'); },
     detectConnectorApp(presetId) { return this.request(`/api/connectors/detect/${encodeURIComponent(presetId)}`); },
     setupConnectorApp(presetId, values = {}) { return this.request(`/api/connectors/setup/${encodeURIComponent(presetId)}`, { method: 'POST', body: values }); },

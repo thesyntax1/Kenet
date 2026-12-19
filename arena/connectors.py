@@ -23,6 +23,8 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from arena.config import CONFIG_DIR, ensure_config_dir
 from arena.tools.mcp import McpStdioClient
+from arena.connector_diagnosis import (  # noqa: F401 - re-exported for callers
+    diagnose_connectors, explain_status, missing_text)
 
 MCP_CONFIG_FILE = CONFIG_DIR / "mcp.json"
 _SERVER_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
@@ -1160,6 +1162,11 @@ class ConnectorManager:
             "error": self._errors.get(name) or (client.last_error if client else None),
             "server_info": client.server_info if client else {},
         }
+
+    def diagnose(self) -> Dict[str, Any]:
+        """Per-server truth for "why can't the AI use my connectors?" — see
+        arena/connector_diagnosis.py for the words and the ordering."""
+        return diagnose_connectors(self)
 
     def connect(self, name: str, timeout: float = 45.0) -> Dict[str, Any]:
         servers = self._servers()

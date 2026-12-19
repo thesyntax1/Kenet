@@ -3591,6 +3591,9 @@ body.is-resizing-y, body.is-resizing-y * { cursor: ns-resize !important; }
 .mcp-type { font-size: 12px; color: var(--muted); padding: 1px 6px; border: 1px solid var(--line-strong); border-radius: var(--radius-round); }
 .mcp-status { justify-self: end; display: inline-flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); }
 .mcp-status.is-ok { color: var(--accent); }
+.mcp-status.is-warn { color: var(--ochre); }
+.mcp-status.is-off { color: var(--muted); }
+.mcp-desc { font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mcp-status-action { justify-self: end; border: 0; background: none; color: var(--ochre); font-size: 12.5px; cursor: pointer; padding: 2px 0; }
 .mcp-status-action:hover { text-decoration: underline; }
 .mcp-status-action.is-error { color: var(--ember); }

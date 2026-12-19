@@ -279,6 +279,13 @@ def _byok_chat(data: dict):
                     "name": "use_skill", "description": "Load the full instructions of an installed skill.",
                     "parameters": {"type": "object", "required": ["name"],
                                    "properties": {"name": {"type": "string", "enum": sorted(skills)}}}}})
+            if not mcp_tools:
+                try:
+                    _note = connectors.missing_text(CONNECTORS.diagnose())
+                except Exception:  # noqa: BLE001
+                    _note = ""
+                if _note:
+                    yield _sse({"type": "notice", "level": "warn", "text": _note})
             mcp_specs, mcp_names = _byok_mcp_tool_specs(mcp_tools, _BYOK_MAX_TOOLS - len(specs))
             specs += mcp_specs
             if len(mcp_tools) > len(mcp_specs):

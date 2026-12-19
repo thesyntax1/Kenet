@@ -387,6 +387,10 @@
       return { root: demoStore.workspace, rel: '.', name: 'Demo', lane: 'a', mode: 'direct', modality: 'webdev', demo: true };
     },
     async getConnectors() { await sleep(110); return demoConnectorsPayload(); },
+    async diagnoseConnectors() {
+      await sleep(20);
+      return { configured: 0, enabled: 0, tools: 0, servers: [], demo: true };
+    },
     async reloadConnectors() { await sleep(110); return demoConnectorsPayload(); },
     async getRuntimes() { await sleep(80); return { ok: true, runtimes: DEMO_RUNTIMES }; },
     async detectConnectorApp(presetId) { await sleep(80); return { ok: true, preset_id: presetId, detectable: true, found: '', runtimes: DEMO_RUNTIMES }; },

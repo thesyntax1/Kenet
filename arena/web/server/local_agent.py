@@ -565,6 +565,15 @@ def _stop_dev_servers(conv: dict) -> None:
             LOG.warning("could not stop background command %s", bid, exc_info=True)
 
 
+def _mcp_missing_note() -> str:
+    """The chat-side explanation for an empty connector tool list."""
+    try:
+        return connectors.missing_text(CONNECTORS.diagnose())
+    except Exception:  # noqa: BLE001 - a broken mcp.json must not kill the turn
+        LOG.warning("could not diagnose connectors", exc_info=True)
+        return ""
+
+
 def _agent_run(client: ArenaClient, message: str, conv: dict):
     """Local tools in a text chat: each model asks for tools and the app runs them under the permission mode.
     In Battle and Side by Side each model writes to its own copy of the folder (option-a, option-b)."""
@@ -585,6 +594,12 @@ def _agent_run(client: ArenaClient, message: str, conv: dict):
     if mcp_tools:
         yield _sse({"type": "agent", "stage": f"MCP tools available: {len(mcp_tools)}",
                     "connectors": sorted({item['server'] for item in mcp_tools.values()})})
+    else:
+        # Silence here reads as "the AI ignored my connectors". Say which server
+        # is the problem, in the chat, before the model answers.
+        note = _mcp_missing_note()
+        if note:
+            yield _sse({"type": "notice", "level": "warn", "text": note})
     mcp_hash = hashlib.sha1(mcp_guide.encode("utf-8")).hexdigest()[:12] if mcp_guide else None
     delegate_section = agent.delegate_guide(_delegate_models()) if conv.get("allow_delegate") else ""
     session_guide = agent.guide(root, permissions.MODES[mode], agent.MODE_NOTES[mode], dual,

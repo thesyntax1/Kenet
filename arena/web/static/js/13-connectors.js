@@ -1012,7 +1012,48 @@
     const table = el('div', { class: 'mcp-table', role: 'list' });
     servers.forEach((server) => table.appendChild(connectorRow(server)));
     node.appendChild(table);
+    node.appendChild(el('div', { class: 'connector-actions' },
+      el('button', {
+        class: 'button button-small button-quiet', type: 'button',
+        onclick: () => void openConnectorDiagnosis()
+      }, iconEl('info'), el('span', { text: 'Can the AI use these?' }))));
     node.scrollTop = scrollTop;
+  }
+
+  /* "Why can't the AI use my MCPs?" — the same words the chat notice uses,
+     server by server, so nobody has to guess which one is broken. */
+  async function openConnectorDiagnosis() {
+    let report = null;
+    try {
+      report = await API.diagnoseConnectors();
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Connectors');
+      return;
+    }
+    const rows = Array.isArray(report?.servers) ? report.servers : [];
+    const tone = (row) => (row.tools > 0 ? 'is-on' : row.enabled ? 'is-warn' : 'is-off');
+    const table = el('div', { class: 'mcp-table', role: 'list' },
+      ...rows.map((row) => el('div', { class: 'mcp-row', role: 'listitem' },
+        el('span', { class: 'mcp-initial', text: (String(row.title || row.name || '?')[0]).toUpperCase() }),
+        el('span', { class: 'mcp-name', text: String(row.title || row.name || '') }),
+        el('span', { class: 'mcp-desc', text: String(row.reason || '') }),
+        el('span', { class: `mcp-status ${tone(row)}`, text: row.tools > 0 ? `${row.tools} tools` : (row.enabled ? 'no tools' : 'off') }))));
+    const summaryText = rows.length
+      ? `${report.tools} tool${report.tools === 1 ? '' : 's'} from ${report.enabled} of ${report.configured} server${report.configured === 1 ? '' : 's'} reach the AI. A server only counts when it is on and its handshake worked.`
+      : 'No local MCP server is configured yet.';
+    mountModal({
+      title: 'Can the AI use my MCPs?',
+      subtitle: 'One line per server, in the same words the chat uses',
+      content: el('div', {},
+        el('p', { class: 'modal-copy', text: summaryText }),
+        report?.problem ? el('p', { class: 'connector-error', text: String(report.problem) }) : null,
+        rows.length ? table : null,
+        el('p', { class: 'modal-note', text: 'A hosted server that asks for a sign-in has to be connected once in this panel: press Connect and approve in your browser. A local server needs its command installed (node, uv, docker).' })),
+      actions: [
+        { label: 'Close', variant: 'quiet' },
+        { label: 'Re-check', onClick: async () => { await loadConnectors({ reload: true, silent: true }); await openConnectorDiagnosis(); } }
+      ]
+    });
   }
 
   // v1.7.0: Claude-style rows. One line per server: logo, name, type, status.

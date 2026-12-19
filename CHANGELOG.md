@@ -96,6 +96,20 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   section), the one thing standing between this project and free signing for
   open source from the SignPath Foundation.
 
+### Fixed
+- **"The AI can't use my MCPs" now has an answer, in the chat.** A turn that
+  receives no connector tools used to say nothing at all, so the model answered
+  as if the servers did not exist. It now names each one and why:
+  *Linear (needs a sign-in or a token: HTTP 401); Weather (its command is not
+  installed: npx: ENOENT)* — trimmed, with the `RuntimeError:` noise stripped.
+- **Arena Agent says it cannot reach local MCPs.** That lane runs in arena.ai's
+  cloud and never could; it now says so once per turn and points at the lanes
+  that can (Direct, Battle, Side by Side). Turning workspace tools off with
+  connectors configured is explained the same way.
+- **Connectors → "Can the AI use these?"** One line per server, in the same
+  words the chat uses, with the tool count that actually reached the model.
+  Backed by `GET /api/connectors/diagnose`.
+
 ### Security
 
 - **Updates are only installed when they can be attributed.** The updater

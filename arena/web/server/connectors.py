@@ -299,6 +299,16 @@ def api_connectors_reload():
     return jsonify(CONNECTORS.list())
 
 
+@app.route("/api/connectors/diagnose")
+def api_connectors_diagnose():
+    """Why each connector is, or is not, giving the AI something to call."""
+    try:
+        return jsonify(CONNECTORS.diagnose())
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({"configured": 0, "enabled": 0, "tools": 0, "servers": [],
+                        "problem": f"{type(exc).__name__}: {exc}"}), 500
+
+
 @app.route("/api/connectors/export")
 def api_connectors_export():
     """Every configured server as JSON, for a backup or another machine.
