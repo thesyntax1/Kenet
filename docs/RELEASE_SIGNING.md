@@ -93,3 +93,65 @@ Generate a new key pair, pin the new public key in a release that is **still
 signed with the old key**, let users land on that build, and switch signing to
 the new key afterwards. Old builds only trust the old key, so a rotation without
 a signed bridge release strands everyone in between.
+
+## When an antivirus flags the build
+
+This is expected for this package, and it is not a sign that the download was
+tampered with. Four things pile up:
+
+1. **No Authenticode signature.** The file is published by nobody as far as
+   Windows is concerned, so every reputation system starts at zero.
+2. **Prevalence is zero.** Avast, Defender and friends decide partly on "how
+   many people already run this exact file". A build from an hour ago has none.
+3. **PyInstaller packs a program into a program.** The installer carries the app
+   inside itself, and at start it unpacks to a temporary folder — behaviour that
+   droppers also have.
+4. **The version and the hash change every release,** so the reputation that was
+   slowly building is thrown away each time.
+
+### What to tell someone who hits it
+
+- Compare the checksum first: `Arena-Desktop-Setup.exe.sha256` ships next to the
+  file in the release, and `BUILD.txt` repeats both hashes. In PowerShell:
+  `(Get-FileHash .\Arena-Desktop-Setup.exe -Algorithm SHA256).Hash.ToLower()`.
+  If it matches, the bytes are the ones the build produced.
+- Then choose **"Yine de aç"** (Avast) or **More info → Run anyway**
+  (SmartScreen). If the file was already quarantined: Avast → *Karantina* →
+  *Geri yükle* → then add an exclusion for the folder it lives in.
+- Anything else — a different hash, a warning about a *different* file, or the
+  app asking for permissions it never asked for before — stop and treat it as
+  real.
+
+### Report it as a false positive, so the next person does not see it
+
+Both vendors take reports and whitelist the hash within days:
+
+- Avast: <https://www.avast.com/false-positive-file-form.php> — pick *I believe
+  this file is a false positive*, attach the setup, and say it is an unsigned
+  PyInstaller build of an open-source desktop client
+  (`https://github.com/thesyntax1/Kenet`).
+- Microsoft Defender: <https://www.microsoft.com/en-us/wdsi/filesubmission> —
+  choose *Software developer*, then *I believe this file is incorrectly
+  detected*.
+
+A single report only covers that one hash. Signing is what stops the cycle,
+because a valid signature is evidence the reputation systems can keep.
+
+## Free signing for an open-source project
+
+A commercial certificate costs money and now requires a hardware token or cloud
+HSM, which complicates an automated build. **SignPath Foundation** signs
+open-source projects at no cost: the key lives in their HSM, the certificate is
+issued to the foundation, and each release is approved by hand.
+
+Requirements, in short (check <https://signpath.org/terms.html> for the current
+text): an OSI-approved licence with no commercial dual-licensing, no proprietary
+components, builds produced by public CI from this repository, multi-factor
+authentication on the accounts involved, a published **code signing policy**
+(see [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md)), product name and
+version metadata in the binaries (this build sets both), and an uninstaller
+(it ships one).
+
+Apply at <https://signpath.org/apply>. After acceptance, the Windows job gains a
+signing request step between the build and the release upload, and
+`RELEASE_PUBKEY` gets pinned so the updater can verify what it downloads.

@@ -726,7 +726,7 @@ The updater is already cross-platform (download, verify and a swap helper per OS
 - **Arena's limits apply** — daily caps, rate limits, new-account video gate. The app shows you which limit hit and when it resets, but I can't lift them.
 - **Human checks stay manual** by design.
 - **Code mode uses arena's sandbox**, not your machine. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
-- **Not code-signed** — SmartScreen will warn on first run.
+- **Not code-signed yet** — SmartScreen and some antivirus products will warn on first run. Compare the `Arena-Desktop-Setup.exe.sha256` in the release before you run it. See [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md).
 
 ## Why Arena probably won't ship an official desktop app
 
@@ -777,6 +777,20 @@ A claim with no update for 7 days is released so someone else can pick it up. Us
 
 ### Linux & cross-platform contributors
 - **[@HoseinLavaei](https://github.com/HoseinLavaei)** contributed the Linux source launcher (`START_ARENA_DESKTOP.sh` with CLI argument passthrough), POSIX path and private file permission fixes, settings persistence, and the OpenAI endpoint fix (#27, #28, #29, #31). Looking to help with the Linux port? Check open Linux issues or open one for packaging, Secret Service encryption, or Wayland/GTK testing.
+
+## Code signing policy
+
+Windows builds are produced only by
+[`desktop-build.yml`](.github/workflows/desktop-build.yml) — a public GitHub
+Actions run from this repository's source — and each one is approved by hand
+before it is signed. The maintainer holds the author, reviewer and approver
+roles; nothing is signed just because a tag was pushed. Full text:
+[docs/CODE_SIGNING_POLICY.md](docs/CODE_SIGNING_POLICY.md).
+
+Free code signing is provided by [SignPath.io](https://signpath.io), with the
+certificate issued by the [SignPath Foundation](https://signpath.org). This
+project has applied to that programme; until it is accepted, releases are
+unsigned and Windows will warn on first run.
 
 ## Credits & license
 

@@ -84,6 +84,18 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   (tag builds do it on their own) and uploads the exe, the setup, the checksum
   and BUILD.txt to a pre-release, with the unsigned warning in the notes.
 
+- **A checksum for the installer, not just the exe.** `Arena-Desktop-Setup.exe.sha256`
+  now ships in the release and in `BUILD.txt`, because the setup is the file
+  people are asked to trust while an antivirus dialog is on screen.
+- **Antivirus warnings are documented, not hand-waved.** `docs/RELEASE_SIGNING.md`
+  explains why an unsigned PyInstaller build gets flagged (no signature, zero
+  prevalence, a program inside a program, a new hash every release), what to
+  click, how to verify the download, and where to report the false positive to
+  Avast and Microsoft. Release notes link to it.
+- **Code signing policy published** (`docs/CODE_SIGNING_POLICY.md` + a README
+  section), the one thing standing between this project and free signing for
+  open source from the SignPath Foundation.
+
 ### Security
 
 - **Updates are only installed when they can be attributed.** The updater

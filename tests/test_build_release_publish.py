@@ -44,3 +44,33 @@ def test_the_workflow_can_write_but_says_why():
     text = _text()
     assert "permissions:\n  contents: write" in text
     assert "only used by the release step" in text
+
+
+def test_the_installer_gets_its_own_checksum():
+    """The file someone double-clicks is the setup, so it needs a hash too."""
+    text = _text()
+    assert "Arena-Desktop-Setup.exe.sha256" in text
+    build = (ROOT / "scripts/build.py").read_text(encoding="utf-8")
+    assert 'for name in ("Arena-Desktop.exe", "Arena-Desktop-Setup.exe")' in build
+
+
+def test_the_release_notes_warn_about_antivirus_honestly():
+    text = _text()
+    assert "Antivirus" in text
+    assert "docs/RELEASE_SIGNING.md" in text
+
+
+def test_the_signing_docs_explain_the_false_positive_and_where_to_report_it():
+    doc = (ROOT / "docs/RELEASE_SIGNING.md").read_text(encoding="utf-8")
+    assert "false-positive-file-form" in doc, "Avast report link"
+    assert "wdsi/filesubmission" in doc, "Microsoft report link"
+    assert "Yine de aç" in doc, "the actual button the user has to press"
+    assert "Prevalence" in doc, "why it happens"
+
+
+def test_the_repository_publishes_a_code_signing_policy():
+    policy = (ROOT / "docs/CODE_SIGNING_POLICY.md").read_text(encoding="utf-8")
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "## Code signing policy" in readme
+    assert "SignPath Foundation" in policy and "SignPath Foundation" in readme
+    assert "approver" in policy.lower()

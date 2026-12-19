@@ -4,7 +4,7 @@ name: Desktop · Windows paketi
 # tried on a PC without a local toolchain:
 #   Arena-Desktop.exe          the app the in-app updater downloads
 #   Arena-Desktop-Setup.exe    the small installer
-#   Arena-Desktop.exe.sha256   checksum to verify the download
+#   *.sha256                   checksum per file, to verify a download
 # The files are unsigned; Windows SmartScreen will warn until signing exists
 # (see docs/RELEASE_SIGNING.md). Download the artifact from the run page, or
 # dispatch the workflow with publish_release to get a plain download link.
@@ -127,6 +127,12 @@ jobs:
           $actual = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
           if ($expected -ne $actual) { throw 'Özet dosyası exe ile uyuşmuyor.' }
           $setupSha = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          # The installer is the file people double-click, and an antivirus
+          # warning is exactly when they need a checksum to compare.
+          $setupSum = 'dist/release/Arena-Desktop-Setup.exe.sha256'
+          Set-Content -Path $setupSum -Value "$setupSha  Arena-Desktop-Setup.exe" -Encoding utf8
+          $published = ((Get-Content $setupSum -Raw) -split '\s+')[0].ToLower()
+          if ($published -ne $setupSha) { throw 'Kurulum özeti yazılamadı.' }
           $sizeMb = [math]::Round($exe.Length / 1MB, 1)
           Write-Host "exe=$($exe.Length) bayt setup=$($setup.Length) bayt sha256=$actual"
 
@@ -160,6 +166,8 @@ jobs:
             "",
             "Commit ``$($env:COMMIT)`` - run $($env:RUN_ID) - built $built - unsigned (SmartScreen will warn; this build does not self-install updates).",
             "",
+            "Antivirus software may also flag an unsigned, freshly built PyInstaller package. Compare the sha256 above before running it; if it matches, the file is the one this run produced. See ``docs/RELEASE_SIGNING.md``.",
+            "",
             "Verify a download: ``(Get-FileHash .\Arena-Desktop.exe -Algorithm SHA256).Hash.ToLower()`` must equal the line above."
           )
           Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $summary
@@ -171,6 +179,7 @@ jobs:
             dist/release/Arena-Desktop.exe
             dist/release/Arena-Desktop-Setup.exe
             dist/release/Arena-Desktop.exe.sha256
+            dist/release/Arena-Desktop-Setup.exe.sha256
             dist/release/Arena-Desktop.exe.sig
             dist/release/BUILD.txt
           if-no-files-found: warn
@@ -202,6 +211,7 @@ jobs:
             dist/release/Arena-Desktop.exe `
             dist/release/Arena-Desktop-Setup.exe `
             dist/release/Arena-Desktop.exe.sha256 `
+            dist/release/Arena-Desktop-Setup.exe.sha256 `
             dist/release/BUILD.txt --clobber
           if ($LASTEXITCODE -ne 0) { throw 'Dosyalar sürüme yüklenemedi.' }
           Write-Host "Sürüm hazır: https://github.com/$($env:GITHUB_REPOSITORY)/releases/tag/$tag"
