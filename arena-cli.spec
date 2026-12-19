@@ -26,6 +26,7 @@ a = Analysis(
         'arena.searchfold',  # Turkish-aware case folding, imported by the web parts
         'arena.chat_backup',  # weekly zip of the local chat store
         'arena.connector_diagnosis',  # "why can't the AI use my MCPs?" wording
+        'arena.mcp_registry',  # parts[registry]: searching the official MCP Registry
         'arena.menu',
         'arena.models',
         'arena.desktop',
@@ -47,6 +48,7 @@ a = Analysis(
         'arena.web.server.connectors',
         'arena.web.server.byok',
         'arena.web.server.devtools',
+        'arena.web.server.registry',
         'arena.local_models',
         'arena.hardware',
         'arena.terminal',

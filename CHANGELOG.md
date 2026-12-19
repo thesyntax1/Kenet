@@ -140,6 +140,20 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   `scripts/verify.py` fails when the document and the code disagree, so the counts
   cannot go stale. Turkish summary at the top; README links to it.
 
+### Added
+- **Search the official MCP Registry from inside the app.** Plugins → *Search registry*
+  queries `registry.modelcontextprotocol.io` by name and turns a result into an
+  `mcp.json` entry: an npm package becomes `npx -y …`, a PyPI package `uvx …`, an
+  OCI image `docker run -i --rm …`, and a hosted server either a browser sign-in
+  (mcp-remote) or a direct HTTP URL. Required values are asked for by name before
+  anything is written, `version=latest` is always sent (otherwise every version
+  comes back), cursor paging is offered under *Load more*, and results are cached
+  for ten minutes because the registry is slow on a first search.
+- `arena/mcp_registry.py` holds the wire format; `arena/web/server/registry.py`
+  exposes `GET /api/registry/search` and `POST /api/registry/add`; nothing in the
+  UI parses registry JSON. A name that already exists in `mcp.json` gets `-2`
+  rather than being overwritten.
+
 ### Security
 
 - **Updates are only installed when they can be attributed.** The updater

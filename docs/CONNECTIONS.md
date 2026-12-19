@@ -408,4 +408,9 @@ for Agent Mode.
   to sign in if the server asks for it.
 - **Any local server**: Plugins → Add server → paste the `npx`/`uvx`/`docker` command,
   or a JSON block from the server's README.
+- **Something from the registry**: Plugins → **Search registry** asks the official
+  MCP Registry (`registry.modelcontextprotocol.io`) by name and adds what it finds —
+  an npm/PyPI/Docker package or a hosted URL — straight into `mcp.json`. That is where
+  the hundreds of thousands of published servers live; the list above is the curated
+  part of it.
 - **A whole backup**: Connectors → Export/Import moves every entry, secrets optional.

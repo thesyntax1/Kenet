@@ -26,6 +26,7 @@ PARTS = (
     "connectors",
     "byok",
     "devtools",
+    "registry",
 )
 
 

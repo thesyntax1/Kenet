@@ -253,6 +253,12 @@
     setupConnectorApp(presetId, values = {}) { return this.request(`/api/connectors/setup/${encodeURIComponent(presetId)}`, { method: 'POST', body: values }); },
     installRuntime(key, method) { return this.request(`/api/connectors/runtimes/${encodeURIComponent(key)}/install`, { method: 'POST', body: { method } }); },
     openConnectorConfig() { return this.request('/api/connectors/config/open', { method: 'POST', body: {} }); },
+    searchMcpRegistry(q, { cursor = '', limit = 20 } = {}) {
+      const params = new URLSearchParams({ q: q || '', limit: String(limit) });
+      if (cursor) params.set('cursor', cursor);
+      return this.request(`/api/registry/search?${params.toString()}`);
+    },
+    addMcpRegistryServer(body) { return this.request('/api/registry/add', { method: 'POST', body }); },
     installConnectorPreset(presetId, values, connect = true) { return this.request('/api/connectors/preset', { method: 'POST', body: { preset_id: presetId, values, connect } }); },
     addConnectorCli(body) { return this.request('/api/connectors/cli', { method: 'POST', body }); },
     connectConnector(name) { return this.request(`/api/connectors/${encodeURIComponent(name)}/connect`, { method: 'POST', body: {} }); },

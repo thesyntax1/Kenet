@@ -387,6 +387,11 @@
       return { root: demoStore.workspace, rel: '.', name: 'Demo', lane: 'a', mode: 'direct', modality: 'webdev', demo: true };
     },
     async getConnectors() { await sleep(110); return demoConnectorsPayload(); },
+    async searchMcpRegistry() {
+      await sleep(120);
+      return { ok: true, servers: [], next_cursor: '', count: 0, demo: true };
+    },
+    async addMcpRegistryServer() { await sleep(120); return { ok: true, name: 'demo-server', started: false, demo: true }; },
     async diagnoseConnectors() {
       await sleep(20);
       return { configured: 0, enabled: 0, tools: 0, servers: [], demo: true };
