@@ -77,6 +77,13 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   code used `value or default`; zero is now clamped to one day instead of
   silently meaning "a week".
 
+### Changed
+- **A build can publish a release.** A run artifact needs a GitHub login to
+  download and disappears after 14 days, which is not what someone testing on
+  their own PC wants. `desktop-build.yml` now takes a `publish_release` toggle
+  (tag builds do it on their own) and uploads the exe, the setup, the checksum
+  and BUILD.txt to a pre-release, with the unsigned warning in the notes.
+
 ### Security
 
 - **Updates are only installed when they can be attributed.** The updater

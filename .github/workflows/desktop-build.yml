@@ -6,15 +6,23 @@ name: Desktop · Windows paketi
 #   Arena-Desktop-Setup.exe    the small installer
 #   Arena-Desktop.exe.sha256   checksum to verify the download
 # The files are unsigned; Windows SmartScreen will warn until signing exists
-# (see docs/RELEASE_SIGNING.md). Download the artifact from the run page.
+# (see docs/RELEASE_SIGNING.md). Download the artifact from the run page, or
+# dispatch the workflow with publish_release to get a plain download link.
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: 'Dosyaları indirilebilir bir GitHub sürümüne yükle'
+        type: boolean
+        default: false
   push:
     tags: ['v*']
 
+# contents: write is only used by the release step below; everything else in
+# this workflow reads the repository.
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: desktop-build-${{ github.ref }}
@@ -167,6 +175,36 @@ jobs:
             dist/release/BUILD.txt
           if-no-files-found: warn
           retention-days: 14
+      # A run artifact needs a GitHub login to download and is deleted after 14
+      # days. A release is a plain link anyone can use, which is what a person
+      # testing on their own PC actually wants. Tag builds publish on their own;
+      # a manual run asks with publish_release.
+      - name: İndirilebilir sürüm oluştur
+        if: startsWith(github.ref, 'refs/tags/v') || inputs.publish_release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.ver.outputs.version }}
+        run: |
+          $tag = "v$($env:VERSION)"
+          $notes = @(
+            "Windows x64 build of Arena Desktop $($env:VERSION).",
+            "",
+            "Commit: $($env:GITHUB_SHA) - run $($env:GITHUB_RUN_ID).",
+            "",
+            "This package is unsigned: Windows SmartScreen will warn, and it does not install updates by itself. Compare the sha256 next to the exe before running it."
+          ) -join "`n"
+          gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Arena Desktop $tag" --notes $notes --prerelease
+            if ($LASTEXITCODE -ne 0) { throw "Sürüm oluşturulamadı: $tag" }
+          }
+          gh release upload $tag --repo $env:GITHUB_REPOSITORY `
+            dist/release/Arena-Desktop.exe `
+            dist/release/Arena-Desktop-Setup.exe `
+            dist/release/Arena-Desktop.exe.sha256 `
+            dist/release/BUILD.txt --clobber
+          if ($LASTEXITCODE -ne 0) { throw 'Dosyalar sürüme yüklenemedi.' }
+          Write-Host "Sürüm hazır: https://github.com/$($env:GITHUB_REPOSITORY)/releases/tag/$tag"
 
   # Proves on a real Windows machine that the installer installs, that the app
   # starts and serves, and that uninstalling leaves nothing behind. Runs the
