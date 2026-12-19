@@ -206,6 +206,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             gh release create $tag --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title "Arena Desktop $tag" --notes $notes --prerelease
             if ($LASTEXITCODE -ne 0) { throw "Sürüm oluşturulamadı: $tag" }
+          } else {
+            # A second build of the same version must not leave yesterday's
+            # notes describing today's files.
+            gh release edit $tag --repo $env:GITHUB_REPOSITORY --notes $notes
+            if ($LASTEXITCODE -ne 0) { throw "Sürüm notları güncellenemedi: $tag" }
           }
           gh release upload $tag --repo $env:GITHUB_REPOSITORY `
             dist/release/Arena-Desktop.exe `
