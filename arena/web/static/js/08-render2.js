@@ -644,6 +644,9 @@
     const content = els.content;
     const previousScroll = content?.scrollTop || 0;
     const wasNearBottom = content ? content.scrollHeight - content.scrollTop - content.clientHeight < 140 : true;
+    // The find highlight list points at nodes that are about to be thrown away;
+    // clearing it here stops a stale mark from being scrolled to later.
+    if (document.getElementById('findBar')) clearFindHighlights();
     clear(els.messageList);
 
     if (state.historyLoading) {

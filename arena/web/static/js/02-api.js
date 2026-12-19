@@ -117,6 +117,9 @@
       // Redacted by default: the server drops keys and tokens unless asked.
       return this.request(`/api/connectors/export${includeSecrets ? '?secrets=include' : ''}`);
     },
+    testConnector(name, { timeout = 20 } = {}) {
+      return this.request(`/api/connectors/${encodeURIComponent(name)}/test`, { method: 'POST', body: { timeout } });
+    },
     importConnectors(bundle = {}, { overwrite = false } = {}) {
       return this.request('/api/connectors/import', { method: 'POST', body: { ...bundle, overwrite } });
     },

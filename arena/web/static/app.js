@@ -721,6 +721,9 @@
       // Redacted by default: the server drops keys and tokens unless asked.
       return this.request(`/api/connectors/export${includeSecrets ? '?secrets=include' : ''}`);
     },
+    testConnector(name, { timeout = 20 } = {}) {
+      return this.request(`/api/connectors/${encodeURIComponent(name)}/test`, { method: 'POST', body: { timeout } });
+    },
     importConnectors(bundle = {}, { overwrite = false } = {}) {
       return this.request('/api/connectors/import', { method: 'POST', body: { ...bundle, overwrite } });
     },
@@ -1556,6 +1559,7 @@
     async whatsNew() { return {}; },
     async clearWhatsNew() { return { ok: true }; },
     async updateCheck() { await sleep(60); return { enabled: true, current: 'demo', latest: null, update: false, url: null, demo: true }; },
+    async testConnector() { await sleep(60); return { servers: [], server: { name: 'demo', status: 'connected', tools: [] }, demo: true }; },
     async exportConnectors({ includeSecrets = false } = {}) {
       await sleep(40);
       return { version: 1, generated_by: 'Arena Desktop', secrets_included: Boolean(includeSecrets), secrets: '***', servers: {} };
@@ -4103,6 +4107,14 @@ You can start with a more structured option: one script, short captions, and a c
   }
 
   // --- Find in chat (Ctrl+F): WebView2 has no built-in page find ---
+  // Turkish casing: "İSTANBUL".toLowerCase('en') leaves a combining dot, and
+  // "ISTANBUL" folds to a dotless ı, so a plain 'en' fold makes "i" miss both.
+  // Folding to 'tr' and then mapping ı to i keeps one character per character,
+  // so the hit offsets still line up with the text in the DOM.
+  function findFold(text) {
+    return String(text).toLocaleLowerCase('tr').replace(/\u0131/g, 'i');
+  }
+
   let findHits = [];
   let findIndex = -1;
 
@@ -4118,11 +4130,11 @@ You can start with a more structured option: one script, short captions, and a c
   function runFind(query) {
     clearFindHighlights();
     const counter = document.querySelector('#findBar .find-counter');
-    const needle = String(query || '').trim().toLocaleLowerCase('en');
+    const needle = findFold(String(query || '').trim());
     if (!needle || !els.messageList) { if (counter) counter.textContent = ''; return; }
     const walker = document.createTreeWalker(els.messageList, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
-        if (!node.nodeValue || !node.nodeValue.toLocaleLowerCase('en').includes(needle)) return NodeFilter.FILTER_REJECT;
+        if (!node.nodeValue || !findFold(node.nodeValue).includes(needle)) return NodeFilter.FILTER_REJECT;
         const parent = node.parentElement;
         if (!parent || parent.closest('script,style,mark,button')) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
@@ -4132,7 +4144,7 @@ You can start with a more structured option: one script, short captions, and a c
     while (walker.nextNode()) targets.push(walker.currentNode);
     for (const node of targets) {
       const text = node.nodeValue;
-      const lower = text.toLocaleLowerCase('en');
+      const lower = findFold(text);
       const frag = document.createDocumentFragment();
       let at = 0;
       let hit = lower.indexOf(needle, at);
@@ -5836,6 +5848,9 @@ You can start with a more structured option: one script, short captions, and a c
     const content = els.content;
     const previousScroll = content?.scrollTop || 0;
     const wasNearBottom = content ? content.scrollHeight - content.scrollTop - content.clientHeight < 140 : true;
+    // The find highlight list points at nodes that are about to be thrown away;
+    // clearing it here stops a stale mark from being scrolled to later.
+    if (document.getElementById('findBar')) clearFindHighlights();
     clear(els.messageList);
 
     if (state.historyLoading) {
@@ -12166,6 +12181,11 @@ You can start with a more structured option: one script, short captions, and a c
         }, iconEl('braces'), el('span', { text: 'mcp.json' })),
         el('button', {
           class: 'button button-small button-quiet', type: 'button',
+          title: 'Handshake every MCP server and report which ones fail',
+          onclick: () => void checkAllConnectors()
+        }, iconEl('refresh'), el('span', { text: 'Check' })),
+        el('button', {
+          class: 'button button-small button-quiet', type: 'button',
           title: 'Export or import this machine\'s MCP servers',
           onclick: () => openConnectorBackupModal()
         }, iconEl('download'), el('span', { text: 'Backup' })),
@@ -12336,6 +12356,89 @@ You can start with a more structured option: one script, short captions, and a c
         }
       ]
     });
+  }
+
+  // v1.9.6: one click tells you which of your MCP servers still work. The list
+  // is walked in order with a short timeout each, so a dead server costs 15 s
+  // instead of a minute and the rest still get their turn.
+  const CHECK_TIMEOUT = 15;
+
+  async function checkAllConnectors() {
+    const servers = connectorServersList();
+    if (!servers.length) {
+      toast('No MCP servers to check yet. Add one first.', 'warning', 'Check servers');
+      return;
+    }
+    let stopped = false;
+    const statuses = new Map();
+    const table = el('div', { class: 'mcp-table', role: 'list' });
+    servers.forEach((server) => {
+      const name = String(server.name || server.id || '');
+      const status = el('span', { class: 'mcp-status is-off', text: 'Waiting' });
+      statuses.set(name, status);
+      table.appendChild(el('div', { class: 'mcp-row', role: 'listitem' },
+        connectorLogoNode(server) || el('span', { class: 'mcp-initial', text: (name[0] || '?').toUpperCase() }),
+        el('span', { class: 'mcp-name', text: server.title || name, title: name }),
+        status));
+    });
+    const summary = el('p', { class: 'field-help', text: `Checking ${servers.length} servers, up to ${CHECK_TIMEOUT} s each. Anything slow or broken shows up here.` });
+    const setStatus = (name, node) => {
+      const target = statuses.get(name);
+      if (target) target.replaceWith?.(node);
+      statuses.set(name, node);
+    };
+    mountModal({
+      title: 'Check all MCP servers',
+      subtitle: 'One handshake per server',
+      content: el('div', {}, summary, table),
+      onClose: () => { stopped = true; },
+      actions: [{ label: 'Stop', variant: 'quiet', onClick: () => { stopped = true; } }]
+    });
+
+    const failures = [];
+    let ok = 0;
+    let checked = 0;
+    for (const server of servers) {
+      if (stopped) break;
+      const name = String(server.name || server.id || '');
+      setStatus(name, el('span', { class: 'mcp-status' }, el('span', { class: 'mini-spinner' })));
+      const startedAt = Date.now();
+      checked += 1;
+      try {
+        const payload = await API.testConnector(name, { timeout: CHECK_TIMEOUT });
+        const fresh = payload?.server || (payload?.servers || []).find((item) => String(item.name) === name) || {};
+        const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
+        if (fresh.status === 'error' || fresh.error) {
+          const message = String(fresh.error || 'did not start');
+          failures.push({ name, message });
+          setStatus(name, el('span', { class: 'mcp-status is-error', title: message }, el('span', { text: 'Failed' })));
+        } else {
+          const count = Array.isArray(fresh.tools) ? fresh.tools.length : 0;
+          ok += 1;
+          setStatus(name, el('span', { class: 'mcp-status is-ok', title: `${count} tools` },
+            el('span', { text: `${seconds} s · ${count}` })));
+        }
+      } catch (error) {
+        failures.push({ name, message: errorMessage(error) });
+        setStatus(name, el('span', { class: 'mcp-status is-error', text: 'Failed' }));
+      }
+    }
+    await loadConnectors({ silent: true });
+    if (!checked) return;
+    const head = `${checked} checked · ${ok} ok · ${failures.length} failed${stopped ? ' (stopped)' : ''}`;
+    toast(head, failures.length ? 'warning' : 'success', 'Check servers');
+    if (failures.length) {
+      mountModal({
+        title: 'Servers that did not answer',
+        subtitle: head,
+        content: el('div', {},
+          el('p', { class: 'modal-copy', text: 'A server fails for one of three reasons: its command is not installed, the URL is wrong, or its sign-in expired. Open one to see and fix it.' }),
+          el('ul', { class: 'mcp-tool-list' }, ...failures.map((item) =>
+            el('li', {}, el('span', { class: 'mcp-tool-name mono', text: item.name }),
+              el('span', { class: 'mcp-tool-desc', text: String(item.message).split('\n')[0].slice(0, 200) }))))),
+        actions: [{ label: 'Done', variant: 'primary' }]
+      });
+    }
   }
 
   // v1.9.6: one file to carry a machine's MCP servers to another machine.
@@ -13729,6 +13832,10 @@ You can start with a more structured option: one script, short captions, and a c
     }
     if (event.key === 'Escape') {
       if (state.activeModal) return;
+      if (document.getElementById('findBar')) {
+        closeFindBar();
+        return;
+      }
       if (activePopover) {
         closePopover();
         return;
@@ -13768,6 +13875,12 @@ You can start with a more structured option: one script, short captions, and a c
       event.preventDefault();
       if (typeof openSidePanelTab === 'function') openSidePanelTab('context', { toggle: true });
       else setWorkspacePanelOpen(!state.workspacePanelOpen);
+    } else if (key === 'f' && !event.shiftKey) {
+      // The find bar was written for WebView2 (no built-in page find) but had
+      // no key bound to it, so the only way in was... nothing. Ctrl+F now does
+      // what every other browser does.
+      event.preventDefault();
+      toggleFindBar();
     } else if (key === 'f' && event.shiftKey) {
       event.preventDefault();
       if (typeof openSidePanelTab === 'function') openSidePanelTab('files');

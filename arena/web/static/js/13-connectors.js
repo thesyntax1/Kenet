@@ -973,6 +973,11 @@
         }, iconEl('braces'), el('span', { text: 'mcp.json' })),
         el('button', {
           class: 'button button-small button-quiet', type: 'button',
+          title: 'Handshake every MCP server and report which ones fail',
+          onclick: () => void checkAllConnectors()
+        }, iconEl('refresh'), el('span', { text: 'Check' })),
+        el('button', {
+          class: 'button button-small button-quiet', type: 'button',
           title: 'Export or import this machine\'s MCP servers',
           onclick: () => openConnectorBackupModal()
         }, iconEl('download'), el('span', { text: 'Backup' })),
@@ -1143,6 +1148,89 @@
         }
       ]
     });
+  }
+
+  // v1.9.6: one click tells you which of your MCP servers still work. The list
+  // is walked in order with a short timeout each, so a dead server costs 15 s
+  // instead of a minute and the rest still get their turn.
+  const CHECK_TIMEOUT = 15;
+
+  async function checkAllConnectors() {
+    const servers = connectorServersList();
+    if (!servers.length) {
+      toast('No MCP servers to check yet. Add one first.', 'warning', 'Check servers');
+      return;
+    }
+    let stopped = false;
+    const statuses = new Map();
+    const table = el('div', { class: 'mcp-table', role: 'list' });
+    servers.forEach((server) => {
+      const name = String(server.name || server.id || '');
+      const status = el('span', { class: 'mcp-status is-off', text: 'Waiting' });
+      statuses.set(name, status);
+      table.appendChild(el('div', { class: 'mcp-row', role: 'listitem' },
+        connectorLogoNode(server) || el('span', { class: 'mcp-initial', text: (name[0] || '?').toUpperCase() }),
+        el('span', { class: 'mcp-name', text: server.title || name, title: name }),
+        status));
+    });
+    const summary = el('p', { class: 'field-help', text: `Checking ${servers.length} servers, up to ${CHECK_TIMEOUT} s each. Anything slow or broken shows up here.` });
+    const setStatus = (name, node) => {
+      const target = statuses.get(name);
+      if (target) target.replaceWith?.(node);
+      statuses.set(name, node);
+    };
+    mountModal({
+      title: 'Check all MCP servers',
+      subtitle: 'One handshake per server',
+      content: el('div', {}, summary, table),
+      onClose: () => { stopped = true; },
+      actions: [{ label: 'Stop', variant: 'quiet', onClick: () => { stopped = true; } }]
+    });
+
+    const failures = [];
+    let ok = 0;
+    let checked = 0;
+    for (const server of servers) {
+      if (stopped) break;
+      const name = String(server.name || server.id || '');
+      setStatus(name, el('span', { class: 'mcp-status' }, el('span', { class: 'mini-spinner' })));
+      const startedAt = Date.now();
+      checked += 1;
+      try {
+        const payload = await API.testConnector(name, { timeout: CHECK_TIMEOUT });
+        const fresh = payload?.server || (payload?.servers || []).find((item) => String(item.name) === name) || {};
+        const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
+        if (fresh.status === 'error' || fresh.error) {
+          const message = String(fresh.error || 'did not start');
+          failures.push({ name, message });
+          setStatus(name, el('span', { class: 'mcp-status is-error', title: message }, el('span', { text: 'Failed' })));
+        } else {
+          const count = Array.isArray(fresh.tools) ? fresh.tools.length : 0;
+          ok += 1;
+          setStatus(name, el('span', { class: 'mcp-status is-ok', title: `${count} tools` },
+            el('span', { text: `${seconds} s · ${count}` })));
+        }
+      } catch (error) {
+        failures.push({ name, message: errorMessage(error) });
+        setStatus(name, el('span', { class: 'mcp-status is-error', text: 'Failed' }));
+      }
+    }
+    await loadConnectors({ silent: true });
+    if (!checked) return;
+    const head = `${checked} checked · ${ok} ok · ${failures.length} failed${stopped ? ' (stopped)' : ''}`;
+    toast(head, failures.length ? 'warning' : 'success', 'Check servers');
+    if (failures.length) {
+      mountModal({
+        title: 'Servers that did not answer',
+        subtitle: head,
+        content: el('div', {},
+          el('p', { class: 'modal-copy', text: 'A server fails for one of three reasons: its command is not installed, the URL is wrong, or its sign-in expired. Open one to see and fix it.' }),
+          el('ul', { class: 'mcp-tool-list' }, ...failures.map((item) =>
+            el('li', {}, el('span', { class: 'mcp-tool-name mono', text: item.name }),
+              el('span', { class: 'mcp-tool-desc', text: String(item.message).split('\n')[0].slice(0, 200) }))))),
+        actions: [{ label: 'Done', variant: 'primary' }]
+      });
+    }
   }
 
   // v1.9.6: one file to carry a machine's MCP servers to another machine.

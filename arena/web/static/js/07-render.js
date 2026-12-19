@@ -344,6 +344,14 @@
   }
 
   // --- Find in chat (Ctrl+F): WebView2 has no built-in page find ---
+  // Turkish casing: "İSTANBUL".toLowerCase('en') leaves a combining dot, and
+  // "ISTANBUL" folds to a dotless ı, so a plain 'en' fold makes "i" miss both.
+  // Folding to 'tr' and then mapping ı to i keeps one character per character,
+  // so the hit offsets still line up with the text in the DOM.
+  function findFold(text) {
+    return String(text).toLocaleLowerCase('tr').replace(/\u0131/g, 'i');
+  }
+
   let findHits = [];
   let findIndex = -1;
 
@@ -359,11 +367,11 @@
   function runFind(query) {
     clearFindHighlights();
     const counter = document.querySelector('#findBar .find-counter');
-    const needle = String(query || '').trim().toLocaleLowerCase('en');
+    const needle = findFold(String(query || '').trim());
     if (!needle || !els.messageList) { if (counter) counter.textContent = ''; return; }
     const walker = document.createTreeWalker(els.messageList, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
-        if (!node.nodeValue || !node.nodeValue.toLocaleLowerCase('en').includes(needle)) return NodeFilter.FILTER_REJECT;
+        if (!node.nodeValue || !findFold(node.nodeValue).includes(needle)) return NodeFilter.FILTER_REJECT;
         const parent = node.parentElement;
         if (!parent || parent.closest('script,style,mark,button')) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
@@ -373,7 +381,7 @@
     while (walker.nextNode()) targets.push(walker.currentNode);
     for (const node of targets) {
       const text = node.nodeValue;
-      const lower = text.toLocaleLowerCase('en');
+      const lower = findFold(text);
       const frag = document.createDocumentFragment();
       let at = 0;
       let hit = lower.indexOf(needle, at);

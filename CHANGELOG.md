@@ -31,6 +31,21 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
 - Import reports replacements separately from additions (`replaced` in the reply),
   because "3 added" after an overwrite that changed one server is a false sentence.
 
+- **Ctrl+F now works.** The find bar for the transcript existed but no key was
+  bound to it, so in WebView2, which has no built-in page find, there was no way
+  to search a chat at all. Ctrl+F (and Cmd+F) opens it, Escape closes it, Enter
+  and Shift+Enter walk the matches, and highlights are dropped when the thread
+  re-renders instead of pointing at removed nodes.
+- **Find speaks Turkish.** The search folded text with an English lowercase, so
+  "İ" became "i" plus a combining dot and "I" became a dotless ı: typing "i"
+  found neither "İstanbul" nor "Istanbul". Both sides now fold through Turkish
+  casing with ı mapped to i, one character for one character, so offsets stay
+  aligned.
+- **Check every MCP server at once.** A *Check* button handshakes each server in
+  order with a 15 s timeout, showing "1.3 s · 14 tools" or "Failed" per row, can
+  be stopped, and ends with "6 checked · 5 ok · 1 failed" plus the reasons for
+  the ones that did not answer.
+
 ### Security
 
 - **Updates are only installed when they can be attributed.** The updater

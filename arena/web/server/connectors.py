@@ -421,7 +421,19 @@ def api_connector_connect(name):
 
 @app.route("/api/connectors/<name>/test", methods=["POST"])
 def api_connector_test(name):
-    return api_connector_connect(name)
+    """One handshake. A health sweep passes a short timeout so one dead server
+    cannot hold the whole list for a minute."""
+    data = request.get_json(silent=True) or {}
+    try:
+        timeout = int(data.get("timeout") or 60)
+    except (TypeError, ValueError):
+        timeout = 60
+    timeout = max(5, min(timeout, 120))
+    try:
+        server = CONNECTORS.connect(name, timeout=timeout)
+        return jsonify(dict(CONNECTORS.list(), server=server))
+    except Exception as e:
+        return _connector_error(e)
 
 
 @app.route("/api/connectors/<name>/disconnect", methods=["POST"])

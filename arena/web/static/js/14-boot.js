@@ -586,6 +586,10 @@
     }
     if (event.key === 'Escape') {
       if (state.activeModal) return;
+      if (document.getElementById('findBar')) {
+        closeFindBar();
+        return;
+      }
       if (activePopover) {
         closePopover();
         return;
@@ -625,6 +629,12 @@
       event.preventDefault();
       if (typeof openSidePanelTab === 'function') openSidePanelTab('context', { toggle: true });
       else setWorkspacePanelOpen(!state.workspacePanelOpen);
+    } else if (key === 'f' && !event.shiftKey) {
+      // The find bar was written for WebView2 (no built-in page find) but had
+      // no key bound to it, so the only way in was... nothing. Ctrl+F now does
+      // what every other browser does.
+      event.preventDefault();
+      toggleFindBar();
     } else if (key === 'f' && event.shiftKey) {
       event.preventDefault();
       if (typeof openSidePanelTab === 'function') openSidePanelTab('files');
