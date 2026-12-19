@@ -73,6 +73,7 @@ jobs:
       # secret still produce an artifact - they are just marked unsigned and can
       # never be picked up by one-click updating.
       - name: Paketi imzala
+        id: signing
         env:
           ARENA_SIGNING_KEY: ${{ secrets.RELEASE_SIGNING_KEY }}
         run: |
@@ -99,18 +100,61 @@ jobs:
           if ($code -eq 2) { Write-Host '::warning title=İmzasız paket::Bu paket imzasız üretildi.'; exit 0 }
           if ($code -ne 0) { throw 'İmza, uygulamanın pinlediği anahtarla doğrulanamadı.' }
       - name: Dosyaları ve özeti doğrula
+        env:
+          VERSION: ${{ steps.ver.outputs.version }}
+          COMMIT: ${{ github.sha }}
+          RUN_ID: ${{ github.run_id }}
+          SIGNED: ${{ steps.signing.outcome }}
         run: |
           $exe = Get-Item 'dist/release/Arena-Desktop.exe'
           $setup = Get-Item 'dist/release/Arena-Desktop-Setup.exe'
           $sum = 'dist/release/Arena-Desktop.exe.sha256'
-          if (-not $sum) { throw 'Özet dosyası yok.' }
           foreach ($f in @($exe, $setup)) {
             if ($f.Length -lt 5MB) { throw "$($f.Name) beklenenden küçük: $($f.Length) bayt" }
           }
-          $expected = ((Get-Content $sum) -split '\s+')[0].ToLower()
+          if (-not (Test-Path $sum)) { throw 'Özet dosyası yok.' }
+          $text = (Get-Content $sum -Raw)
+          if ([string]::IsNullOrWhiteSpace($text)) { throw 'Özet dosyası boş.' }
+          $expected = ($text -split '\s+')[0].ToLower()
           $actual = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLower()
           if ($expected -ne $actual) { throw 'Özet dosyası exe ile uyuşmuyor.' }
+          $setupSha = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
+          $sizeMb = [math]::Round($exe.Length / 1MB, 1)
           Write-Host "exe=$($exe.Length) bayt setup=$($setup.Length) bayt sha256=$actual"
+
+          # Two builds of the same commit are not byte-identical (PyInstaller
+          # embeds timestamps), so a copy can only be traced if the run records
+          # what it produced. BUILD.txt travels inside the artifact; the same
+          # facts go into the run summary where anyone can read them without
+          # downloading 85 MB first.
+          $built = (Get-Date).ToUniversalTime().ToString('yyyy-MM-dd HH:mm:ss') + ' UTC'
+          $lines = @(
+            "Arena Desktop $($env:VERSION)",
+            "commit:   $($env:COMMIT)",
+            "run:      $($env:RUN_ID)",
+            "built:    $built",
+            "signed:   no (no release key pinned in this build)",
+            "exe:      Arena-Desktop.exe  $($exe.Length) bytes",
+            "          sha256 $actual",
+            "setup:    Arena-Desktop-Setup.exe  $($setup.Length) bytes",
+            "          sha256 $setupSha"
+          )
+          $lines -join "`n" | Set-Content -Path 'dist/release/BUILD.txt' -Encoding utf8
+
+          $mb = { param($n) [math]::Round($n / 1MB, 1) }
+          $summary = @(
+            "### Arena Desktop $($env:VERSION) - Windows x64",
+            "",
+            "| file | size | sha256 |",
+            "|---|---|---|",
+            "| Arena-Desktop.exe | $(& $mb $exe.Length) MB | ``$actual`` |",
+            "| Arena-Desktop-Setup.exe | $(& $mb $setup.Length) MB | ``$setupSha`` |",
+            "",
+            "Commit ``$($env:COMMIT)`` - run $($env:RUN_ID) - built $built - unsigned (SmartScreen will warn; this build does not self-install updates).",
+            "",
+            "Verify a download: ``(Get-FileHash .\Arena-Desktop.exe -Algorithm SHA256).Hash.ToLower()`` must equal the line above."
+          )
+          Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $summary
       - name: Paketi yükle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -120,6 +164,7 @@ jobs:
             dist/release/Arena-Desktop-Setup.exe
             dist/release/Arena-Desktop.exe.sha256
             dist/release/Arena-Desktop.exe.sig
+            dist/release/BUILD.txt
           if-no-files-found: warn
           retention-days: 14
 
