@@ -46,11 +46,13 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
 
 ### Fixed
 
-- **Arena Agent 409.** arena.ai answers `409` while the previous answer on that
-  session is still settling; the app used to print the raw status code. It now
-  retries once after a short pause and, if the chat really is busy elsewhere,
-  says so in words ("still busy on arena.ai - wait a few seconds and send again,
-  or start a new chat").
+- **Arena Agent 409, including the stuck case.** arena.ai answers `409` while the
+  previous answer on that session is still settling; the app used to print the raw
+  status code. It now retries once after a short pause. If that is not enough the
+  session is almost certainly stuck - a turn ended without its finish record, so the
+  cloud still believes it is running - and the app sends the same stop message the
+  Stop button sends, waits, and retries again. Only then does it say, in words, that
+  the chat has to be replaced.
 
 ### Changed
 
