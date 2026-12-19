@@ -1306,7 +1306,7 @@ class ConnectorManager:
             raise ValueError("That file has too many servers (limit 200).")
         data = read_config(self._config_path)
         servers = data.setdefault("mcpServers", {})
-        added, skipped, invalid = [], [], {}
+        added, skipped, invalid, replaced = [], [], {}, []
         pending = {}
         for raw_name, raw in incoming.items():
             try:
@@ -1323,18 +1323,23 @@ class ConnectorManager:
             if name in servers and not overwrite:
                 skipped.append(name)
                 continue
+            if name in servers:
+                replaced.append(name)
             pending[name] = raw
         if not pending:
-            return {"added": [], "skipped": skipped, "invalid": invalid}
+            return {"added": [], "skipped": skipped, "invalid": invalid, "replaced": []}
         for name, raw in pending.items():
             servers[name] = raw
-            added.append(name)
+            if name not in replaced:
+                added.append(name)
         save_config(data, self._config_path)
         with self._lock:
-            for name in added:
+            for name in added + replaced:
                 self.disconnect(name)
                 self._errors.pop(name, None)
-        return {"added": added, "skipped": skipped, "invalid": invalid}
+        # added and replaced are kept apart: "3 added" after an overwrite that
+        # changed one server and added one more is a misleading sentence.
+        return {"added": added, "skipped": skipped, "invalid": invalid, "replaced": replaced}
 
     def add_entry(self, name: str, entry: Dict[str, Any], overwrite: bool = False) -> Dict[str, Any]:
         name = validate_server_name(name)

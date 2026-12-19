@@ -113,6 +113,13 @@
     whatsNew() { return this.request('/api/update/whatsnew'); },
     clearWhatsNew() { return this.request('/api/update/whatsnew', { method: 'DELETE' }); },
     exportSettings() { return this.request('/api/settings/export'); },
+    exportConnectors({ includeSecrets = false } = {}) {
+      // Redacted by default: the server drops keys and tokens unless asked.
+      return this.request(`/api/connectors/export${includeSecrets ? '?secrets=include' : ''}`);
+    },
+    importConnectors(bundle = {}, { overwrite = false } = {}) {
+      return this.request('/api/connectors/import', { method: 'POST', body: { ...bundle, overwrite } });
+    },
     importSettings(bundle) { return this.request('/api/settings/import', { method: 'POST', body: bundle }); },
     diagnostics() { return this.request('/api/diagnostics'); },
     diagnosticsRun() { return this.request('/api/diagnostics/run'); },

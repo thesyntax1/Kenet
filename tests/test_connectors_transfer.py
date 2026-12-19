@@ -97,7 +97,7 @@ def test_overwrite_is_opt_in(tmp_path):
     result = _manager(tmp_path).import_servers(
         {"servers": {"filesystem": {"command": "npx", "args": ["new"]}}}, overwrite=True)
 
-    assert result["added"] == ["filesystem"]
+    assert result["added"] == [] and result["replaced"] == ["filesystem"]
     assert _read(config)["filesystem"]["args"] == ["new"]
 
 
@@ -131,3 +131,18 @@ def test_the_routes_answer_under_the_api_guard():
     bad = client.post("/api/connectors/import", json={"nope": True})
     assert bad.status_code == 400
     assert bad.get_json()["ok"] is False
+
+
+def test_overwrite_reports_replacements_separately(tmp_path):
+    config = tmp_path / "mcp.json"
+    _write(config, {"old": {"command": "npx", "args": ["-y", "one"]}})
+    manager = _manager(tmp_path)
+
+    result = manager.import_servers({"servers": {
+        "old": {"command": "npx", "args": ["-y", "two"]},
+        "fresh": {"url": "https://example.invalid/mcp"},
+    }}, overwrite=True)
+
+    assert result["replaced"] == ["old"]
+    assert result["added"] == ["fresh"]
+    assert _read(config)["old"]["args"] == ["-y", "two"]

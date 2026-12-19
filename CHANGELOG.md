@@ -19,6 +19,17 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   local templates the wizard offers 147.
 - Snyk was checked and left out: its own docs say it ships no hosted MCP server, so a
   template would be a dead button. A test pins that decision.
+- **MCP backup in the app.** A *Backup* button next to *Add* exports this machine's
+  MCP servers to one JSON file and imports it on another machine. Export redacts
+  API keys and tokens by default; keeping them needs a second, explicit confirmation
+  that says the file becomes a password. Import asks before replacing a server that
+  already exists, names what was added, replaced, kept and refused, and never starts
+  a server on its own.
+- **Connecting now reports what happened.** The success message carries the handshake
+  time and the tool count ("connected in 1.3 s, 14 tools"), so a slow or half-loaded
+  server is visible instead of silent.
+- Import reports replacements separately from additions (`replaced` in the reply),
+  because "3 added" after an overwrite that changed one server is a false sentence.
 
 ### Security
 

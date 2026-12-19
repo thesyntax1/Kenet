@@ -232,6 +232,11 @@
     async whatsNew() { return {}; },
     async clearWhatsNew() { return { ok: true }; },
     async updateCheck() { await sleep(60); return { enabled: true, current: 'demo', latest: null, update: false, url: null, demo: true }; },
+    async exportConnectors({ includeSecrets = false } = {}) {
+      await sleep(40);
+      return { version: 1, generated_by: 'Arena Desktop', secrets_included: Boolean(includeSecrets), secrets: '***', servers: {} };
+    },
+    async importConnectors() { await sleep(40); return { ok: true, added: [], skipped: [], invalid: {}, demo: true }; },
     async exportSettings() { await sleep(60); return { app: 'Arena Desktop', version: 1, config: {}, memory_global: demoStore.memoryGlobal || '', memory_workspace: demoStore.memoryWorkspace || '', mcp: null, demo: true }; },
     async importSettings(bundle = {}) { await sleep(60); if (typeof bundle.memory_global === 'string') demoStore.memoryGlobal = bundle.memory_global; return { ok: true, backup: 'demo', demo: true }; },
     async diagnostics() { await sleep(60); return { text: 'Arena Desktop (demo)\nDiagnostics are illustrative in demo mode.', demo: true }; },

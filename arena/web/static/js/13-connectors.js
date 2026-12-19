@@ -972,6 +972,11 @@
           onclick: () => els.openMcpJsonButton?.click()
         }, iconEl('braces'), el('span', { text: 'mcp.json' })),
         el('button', {
+          class: 'button button-small button-quiet', type: 'button',
+          title: 'Export or import this machine\'s MCP servers',
+          onclick: () => openConnectorBackupModal()
+        }, iconEl('download'), el('span', { text: 'Backup' })),
+        el('button', {
           class: 'button button-small', type: 'button',
           onclick: () => openConnectorsPage()
         }, iconEl('plus'), el('span', { text: 'Add' })))
@@ -1029,7 +1034,7 @@
         class: `mcp-status-action${failed ? ' is-error' : ''}`, type: 'button',
         onclick: (event) => {
           event.stopPropagation();
-          void runConnectorAction(name, () => API.connectConnector(name), `Connector ${name} connected.`);
+          void runConnectorAction(name, () => API.connectConnector(name), `Connector ${name} connected in`, { timed: true });
         }
       }, el('span', { text: failed ? 'Retry' : 'Connect' }));
     }
@@ -1072,7 +1077,13 @@
       onClick: async () => { await runConnectorAction(name, fn, message); }
     });
     const actions = [
-      act(isConnected ? 'Check again' : 'Connect', () => API.connectConnector(name), `Connector ${name} connected.`, 'primary'),
+      {
+        label: isConnected ? 'Check again' : 'Connect', variant: 'primary',
+        onClick: async () => {
+          await runConnectorAction(name, () => API.connectConnector(name),
+            `Connector ${name} connected in`, { timed: true });
+        }
+      },
       ...(isConnected ? [act('Disconnect', () => API.disconnectConnector(name), `Connector ${name} stopped.`)] : []),
       act(server.enabled ? 'Turn off' : 'Turn on', () => API.setConnectorEnabled(name, !server.enabled),
         server.enabled ? `Connector ${name} off.` : `Connector ${name} on.`),
@@ -1081,8 +1092,9 @@
     mountModal({ title: server.title || name, subtitle: `MCP server · ${name}`, content, actions });
   }
 
-  async function runConnectorAction(name, action, successMessage = '') {
+  async function runConnectorAction(name, action, successMessage = '', { timed = false } = {}) {
     if (!name || state.connectorBusy.has(name)) return null;
+    const startedAt = Date.now();
     state.connectorBusy.add(name);
     renderConnectorsPanel();
     try {
@@ -1098,7 +1110,11 @@
       } else if (server?.status === 'unsupported') {
         toast("Remote HTTP/SSE MCP is not supported yet; a local STDIO server is needed.", 'warning', `Connector ${name}`);
       } else if (successMessage) {
-        toast(successMessage, 'success');
+        // A handshake that took 40 s and found 2 tools is worth saying out loud.
+        const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
+        const tools = Array.isArray(server?.tools) ? server.tools.length : null;
+        const detail = timed && tools !== null ? `${successMessage} ${seconds} s, ${tools} tools.` : successMessage;
+        toast(detail, 'success');
       }
       return payload;
     } catch (error) {
@@ -1125,6 +1141,151 @@
           label: "Delete", variant: 'danger', icon: 'trash',
           onClick: async () => { await runConnectorAction(name, () => API.deleteConnector(name), `Connector ${name} deleted.`); }
         }
+      ]
+    });
+  }
+
+  // v1.9.6: one file to carry a machine's MCP servers to another machine.
+  // The server redacts keys and tokens unless the user asks for them on purpose,
+  // because an exported file with secrets is a password in plain text.
+  function connectorBackupName() {
+    const now = new Date();
+    const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return `mcp-connectors-${stamp}.json`;
+  }
+
+  function pickJsonFile() {
+    return new Promise((resolve) => {
+      const input = el('input', { type: 'file', accept: 'application/json,.json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
+      input.addEventListener('change', () => {
+        const file = input.files?.[0] || null;
+        input.value = '';
+        input.remove();
+        resolve(file);
+      });
+      document.body.appendChild(input);
+      input.click();
+    });
+  }
+
+  async function exportConnectorsFile({ includeSecrets = false } = {}) {
+    let bundle;
+    try {
+      bundle = await API.exportConnectors({ includeSecrets });
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'MCP backup');
+      return;
+    }
+    const count = Object.keys(bundle?.servers || {}).length;
+    if (!count) {
+      toast('No MCP servers to export yet.', 'warning', 'MCP backup');
+      return;
+    }
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+    downloadBlob(blob, connectorBackupName());
+    toast(includeSecrets
+      ? `${count} servers exported WITH secrets. That file is a password: keep it off shared drives.`
+      : `${count} servers exported; keys and tokens were replaced with ${bundle?.secrets || '***'}.`,
+      includeSecrets ? 'warning' : 'success', 'MCP backup');
+  }
+
+  async function applyConnectorImport(bundle, overwrite) {
+    try {
+      const result = await API.importConnectors(bundle, { overwrite });
+      const added = result?.added?.length || 0;
+      const replaced = result?.replaced?.length || 0;
+      const skipped = result?.skipped?.length || 0;
+      const invalidNames = Object.keys(result?.invalid || {});
+      const parts = [`${added} added`];
+      if (replaced) parts.push(`${replaced} replaced`);
+      if (skipped) parts.push(`${skipped} already here`);
+      if (invalidNames.length) parts.push(`${invalidNames.length} refused`);
+      toast(parts.join(' · '), invalidNames.length ? 'warning' : 'success', 'MCP backup');
+      if (invalidNames.length) {
+        mountModal({
+          title: 'Some servers were refused',
+          subtitle: 'Nothing was written for these entries.',
+          size: 'small',
+          content: el('ul', { class: 'mcp-tool-list' }, ...invalidNames.map((name) =>
+            el('li', {}, el('span', { class: 'mcp-tool-name mono', text: name }),
+              el('span', { class: 'mcp-tool-desc', text: String(result.invalid[name] || '') })))),
+          actions: [{ label: 'Done', variant: 'primary' }]
+        });
+      }
+      await loadConnectors({ silent: true });
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'MCP backup');
+    }
+  }
+
+  async function importConnectorsFile(file) {
+    if (!file) return;
+    let bundle;
+    try {
+      bundle = JSON.parse(await file.text());
+    } catch {
+      toast('That file is not valid JSON.', 'error', 'MCP backup');
+      return;
+    }
+    const count = Object.keys(bundle?.servers || {}).length;
+    if (!count) {
+      toast('That file has no servers object; pick a file exported from this app.', 'error', 'MCP backup');
+      return;
+    }
+    mountModal({
+      title: 'Import MCP servers?',
+      subtitle: `${count} servers in ${file.name}`,
+      size: 'small',
+      content: el('p', {
+        class: 'modal-copy',
+        text: 'Servers whose name is already on this machine are left alone unless you choose Replace. A server added here is not started until you connect it.'
+      }),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Keep existing', onClick: async () => { await applyConnectorImport(bundle, false); } },
+        { label: 'Replace', variant: 'danger', onClick: async () => { await applyConnectorImport(bundle, true); } }
+      ]
+    });
+  }
+
+  function openConnectorBackupModal() {
+    const servers = connectorServersList();
+
+    const content = el('div', {},
+      el('p', { class: 'modal-copy', text: `This machine has ${servers.length} MCP server${servers.length === 1 ? '' : 's'}. A backup is one JSON file you can import on another PC.` }),
+      el('h3', { class: 'modal-section-title', text: 'Export' }),
+      el('div', { class: 'setting-actions' },
+        el('button', { class: 'button button-small', type: 'button',
+          onclick: () => { void exportConnectorsFile({ includeSecrets: false }); } },
+          iconEl('download'), el('span', { text: 'Export (secrets redacted)' })),
+        el('button', { class: 'button button-small button-quiet', type: 'button',
+          onclick: () => confirmSecretExport() },
+          iconEl('shield-alert'), el('span', { text: 'Export with secrets\u2026' }))),
+      el('p', { class: 'setting-desc', text: 'The redacted file keeps names, commands, URLs and settings; API keys and tokens become ***, so you paste them again on the other machine. The second option writes them in plain text.' }),
+      el('h3', { class: 'modal-section-title', text: 'Import' }),
+      el('div', { class: 'setting-actions' },
+        el('button', { class: 'button button-small button-quiet', type: 'button',
+          onclick: async () => { await importConnectorsFile(await pickJsonFile()); } },
+          iconEl('folder'), el('span', { text: 'Import from a file\u2026' }))),
+      el('p', { class: 'setting-desc', text: 'Importing never starts a server; connect it when you are ready. Your Arena.ai account connectors are separate and are not part of this file.' })
+    );
+    mountModal({
+      title: 'MCP backup',
+      subtitle: 'Move your MCP servers between machines',
+      content,
+      actions: [{ label: 'Done', variant: 'primary' }]
+    });
+  }
+
+  function confirmSecretExport() {
+    mountModal({
+      title: 'Export the secrets too?',
+      subtitle: 'Keys and tokens in plain text',
+      size: 'small',
+      content: el('p', { class: 'modal-copy', text: 'The file will contain every API key and token this machine uses. Anyone who opens it can use them. Only do this on a machine you trust, and delete the file afterwards.' }),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Export with secrets', variant: 'danger', onClick: async () => { await exportConnectorsFile({ includeSecrets: true }); } }
       ]
     });
   }
