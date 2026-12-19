@@ -57,6 +57,15 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
 
 ### Windows packaging
 
+- **The installer no longer breaks on a non-ASCII account name.** It used to ask
+  PowerShell for the Desktop folder and decode the answer through the console
+  code page, so `C:\Users\ALİ.MUSTAFA` came back mangled and the install tried
+  to create a new profile folder under `C:\Users` — `[WinError 5] Access denied`
+  after the files were already copied. The shell folders now come from
+  `SHGetFolderPathW` (Unicode) with the profile path as a fallback.
+- A step the install can live without — shortcut, uninstaller, registry entry —
+  is reported and skipped instead of aborting the whole install.
+
 - PyInstaller build with `check_exe` marker verification, plus an install-smoke
   job that silently installs, launches, probes `127.0.0.1`, uninstalls and
   checks the leftovers on a real Windows runner.
