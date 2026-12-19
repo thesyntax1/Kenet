@@ -762,6 +762,11 @@ def _build_digest(chat: dict) -> str:
     """
     messages = [m for m in (chat.get("messages") or []) if isinstance(m, dict)]
     lines = [f"Summary of the earlier conversation \u201c{chat.get('title') or 'Conversation'}\u201d:"]
+    # Where the work was happening.  Without this the fresh session read the
+    # summary as a chat about a repository rather than a session inside one.
+    folder = chat.get("workspace")
+    if isinstance(folder, str) and folder.strip():
+        lines += ["", f"Working folder: {folder.strip()}"]
     users = [m for m in messages if m.get("role") == "user" and (m.get("text") or "").strip()]
     if users:
         lines += ["", "Original task:", _clip(users[0].get("text"), 700)]

@@ -328,7 +328,11 @@ def api_chat_fork(chat_id):
     """Copy the chat up to a message into a new chat with a fresh Arena session.
 
     The copied conversation rides into the new session as a pending digest
-    (the Compact mechanism), so the model keeps the context that matters."""
+    (the Compact mechanism), so the model keeps the context that matters.
+    Everything that makes the chat *work* travels too: the project folder it
+    was working in, the Agent backend and whether it had tools.  A fork used
+    to arrive as a bare Agent chat with no folder, so "continue from here"
+    silently lost the repository it had been working in."""
     data = _load_chat(chat_id)
     if not data:
         return jsonify({"error": "Chat not found"}), 404
@@ -346,11 +350,20 @@ def api_chat_fork(chat_id):
     except Exception:
         LOG.exception("fork digest failed")
         digest = ""
+    folder = data.get("workspace")
     _save_chat(new_id, title=(str(data.get("title") or "Chat") + " (fork)")[:80],
                messages=copied, mode=data.get("mode") or "direct",
                modality=data.get("modality") or "text",
                model_a=data.get("model_a"), model_b=data.get("model_b"),
+               # A fresh Arena session (no native/eval_id), so the summary is
+               # what carries the conversation -- but the working environment
+               # is not part of the session and must be copied explicitly.
                eval_id=None, native=None, memory_hash="", pending_digest=digest,
+               source=data.get("source"),
+               agent_backend=data.get("agent_backend"),
+               tools_guide=bool(data.get("tools_guide")),
+               delegate_guide=bool(data.get("delegate_guide")),
+               workspace=folder if isinstance(folder, str) and folder else None,
                parent_id=data.get("parent_id"))
     return jsonify({"ok": True, "chat_id": new_id})
 

@@ -47,6 +47,13 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   the ones that did not answer.
 
 ### Fixed
+- **"Fork from here" forks the working environment too.** It copied the messages
+  and the mode but nothing else, so a fork of a chat that had been working in a
+  repository arrived as a bare Agent chat with no folder — the project panel was
+  empty and the model no longer knew where it was. The fork now keeps the
+  working folder, the Agent backend (Arena or on this PC), the tools/delegate
+  flags and the API-key mode, while the Arena session is still fresh: a summary
+  seeds it, and that summary now names the working folder as well.
 - **Search works in Turkish everywhere.** Every search box folded text with an
   English lowercase, so "İ" became "i" plus a combining dot and "I" stayed a
   plain i: typing `istanbul` matched neither `İstanbul` nor `ISTANBUL`, and

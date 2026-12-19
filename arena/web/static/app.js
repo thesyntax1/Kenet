@@ -5750,7 +5750,7 @@ You can start with a more structured option: one script, short captions, and a c
       if (res?.chat_id) {
         await loadChats({ silent: true }).catch(() => undefined);
         await openChat(res.chat_id);
-        toast('Forked into a new chat (fresh Arena session; context carried over as a summary).', 'info', 'Fork created');
+        toast('Forked into a new chat: same folder, tools and context (a summary seeds the fresh Arena session).', 'info', 'Fork created');
       } else {
         toast('Fork is not available in the demo.', 'info');
       }

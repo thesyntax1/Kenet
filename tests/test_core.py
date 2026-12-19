@@ -2820,6 +2820,48 @@ def test_search_export_fork(web):
     assert fdata.get("pending_digest")
 
 
+def test_fork_keeps_the_working_environment(web, tmp_path):
+    """A fork of a chat that worked in a repository forks the repository too.
+
+    It used to copy only messages and the mode, so "continue from here"
+    opened a bare Agent chat with no folder -- the environment was gone.
+    """
+    appmod, c = web[0], web[1]
+    cid = "44444444-4444-7444-8444-444444444444"
+    folder = tmp_path / "my-repo"
+    folder.mkdir()
+    appmod._save_chat(cid, title="Repo chat", mode="agent", modality="text",
+                      model_a=None, model_b=None, agent_backend="local",
+                      tools_guide=True, delegate_guide=True, workspace=str(folder),
+                      messages=[{"role": "user", "text": "fix the build"},
+                                {"role": "assistant", "text": "build fixed"}])
+    fork = c.post(f"/api/chats/{cid}/fork", json={"message_index": 1}).get_json()
+    fdata = appmod._load_chat(fork["chat_id"])
+    assert fdata["workspace"] == str(folder)
+    assert fdata["agent_backend"] == "local"
+    assert fdata["tools_guide"] is True
+    assert fdata["delegate_guide"] is True
+    assert fdata["mode"] == "agent" and fdata["modality"] == "text"
+    # The session is still fresh: only the summary crosses over.
+    assert fdata["eval_id"] is None
+    assert not (fdata.get("native") or {}).get("session_id")
+    assert str(folder) in fdata["pending_digest"]
+
+
+def test_fork_keeps_the_api_key_mode_and_an_empty_folder_stays_empty(web):
+    appmod, c = web[0], web[1]
+    cid = "55555555-5555-7555-8555-555555555555"
+    appmod._save_chat(cid, title="Key chat", mode="direct", modality="text",
+                      model_a="m1", model_b=None, source="byok",
+                      messages=[{"role": "user", "text": "hello"},
+                                {"role": "assistant", "text": "hi"}])
+    fdata = appmod._load_chat(
+        c.post(f"/api/chats/{cid}/fork", json={"message_index": 1}).get_json()["chat_id"])
+    assert fdata["source"] == "byok"      # forks stay in the mode they were made in
+    assert fdata["workspace"] is None     # never invents a folder
+    assert fdata["model_a"] == "m1"
+
+
 def test_workspace_snapshot(web, monkeypatch, tmp_path):
     appmod, c, cfg, use, sent, cid, ws = _delegate_parent(web, tmp_path, monkeypatch)
     (ws / "one.py").write_text("print('one')", encoding="utf-8")
