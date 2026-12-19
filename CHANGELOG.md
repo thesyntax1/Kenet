@@ -12,6 +12,15 @@ Nothing here is a release yet: this is the state of the `main` line since
 the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
 
 ### Added
+- **MCP is tested against a real server, not a mock.** `tests/fake_mcp_server.py`
+  speaks the protocol over stdio, and `tests/test_mcp_live.py` drives the app's
+  own client against it and against an HTTP MCP server on a real socket:
+  handshake, tool list, call, error result, image block, dead and silent
+  servers, and the 401 refresh. The full app path — model emits a tool call, the
+  output goes back to the model — now runs with a real server process instead of
+  a fake connector manager. The fixes above were found the same way, by running
+  the published reference servers (everything, filesystem) over stdio,
+  streamable HTTP and legacy SSE.
 - **18 more hosted MCP servers**, each URL taken from the service's own documentation on
   2026-12-12: Netlify, Render, Railway, Heroku, Postman, AWS Knowledge, MongoDB Atlas,
   ClickHouse Cloud, PostHog, Mixpanel, LaunchDarkly, PagerDuty, Box, Granola, Calendly,
@@ -47,6 +56,34 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   the ones that did not answer.
 
 ### Fixed
+- **MCP answers are no longer printed twice.** Servers send the same answer as
+  text and as `structuredContent`; both were shown, so a file listing came back
+  as the list and then the list again as JSON. The copy is dropped when it says
+  the same thing (whitespace and escaping ignored) and kept when it carries more
+  (`{"sum": 5.0}` next to "The sum is 5").
+- **Images from MCP tools no longer land in the prompt.** An image block was
+  decoded into base64 and pasted into the conversation, where the model saw
+  fourteen thousand characters of noise. It is now written to
+  `<config>/mcp-media/<tool>-<time>-<n>.png` with 0600 permissions and the model
+  gets one line: `[image/png, 4 KB saved to …]`. Audio and other binary blocks
+  take the same route.
+- **A server that dies on start says so at once.** "Check" sat on the full 15 s
+  timeout when the child process had already exited; it now notices the exit and
+  fails in about 0.06 s, with the server's stderr in the message.
+- **Closing the app closes its MCP servers.** Nothing stopped the child
+  processes, so npx/node/uvx servers kept running after the window was gone.
+  The desktop exit path and a normal interpreter exit now shut the connector
+  manager down.
+- **Signing in to a hosted MCP server no longer freezes the panel.** The OAuth
+  browser flow ran while holding the connector lock, so the connectors page
+  stopped answering until it finished or hit its five-minute timeout. The token
+  is fetched outside the lock, and connecting an HTTP server no longer holds it
+  either.
+- **An expired access token refreshes itself.** A hosted server whose token ran
+  out mid-session answered 401 until someone pressed Connect. The client now
+  asks for a new token once, silently, and repeats the call — over streamable
+  HTTP and legacy SSE alike; if the refresh is refused, the message says to
+  sign in again instead of showing a bare 401.
 - **The app reopens the conversation you were in.** Leaving for the home page
   is remembered as leaving; otherwise the next launch goes back to that chat —
   draft included — instead of an empty welcome screen, which is what a reload
@@ -99,6 +136,9 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   file tree, the find bar and the devtools search.
 - The new module is listed in `arena-cli.spec`; the spec test caught it before a
   Windows build could ship an exe that fails to import it.
+- The connector panel's masking and export redaction moved to
+  `arena/connector_text.py`, which keeps `arena/connectors.py` under the
+  1,500-line rule; the old names are re-exported.
 
 ### Added
 - **Chat history backup.** Local conversations now have their own Export and
@@ -120,6 +160,12 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   silently meaning "a week".
 
 ### Changed
+- **MCP stdio negotiates the current protocol revision.** The stdio client
+  offered `2024-11-05` to every server while the HTTP client offered
+  `2025-06-18`, so a current server fell back to the older revision and its
+  newer result shapes were never negotiated. It now offers the newest revision
+  it speaks and keeps whatever the server answers; old servers still get a
+  working session.
 - **A build can publish a release.** A run artifact needs a GitHub login to
   download and disappears after 14 days, which is not what someone testing on
   their own PC wants. `desktop-build.yml` now takes a `publish_release` toggle

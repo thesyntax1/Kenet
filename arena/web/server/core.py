@@ -6,6 +6,7 @@
 # Not a standalone module: arena/web/app.py runs the parts in order
 # inside its own namespace, so names from earlier parts are in scope.
 
+import atexit
 import copy
 import difflib
 import hashlib
@@ -185,6 +186,9 @@ VALID_API_MODES = contracts.API_MODES
 VALID_API_MODALITIES = ("chat", "webdev", "search", "image", "video")
 BROKER = permissions.PermissionBroker()
 CONNECTORS = connectors.ConnectorManager(lambda: _panel_workspace_root())
+# MCP servers are child processes: without this they outlive the app (a closed
+# window used to leave npx/node running).  os._exit paths call shutdown too.
+atexit.register(CONNECTORS.shutdown)
 _stop = threading.Event()
 _generation_lock = threading.Lock()
 _active_generations = 0

@@ -26,11 +26,12 @@ from arena.tools.mcp import McpStdioClient
 from arena import mcp_oauth
 from arena.connector_diagnosis import (  # noqa: F401 - re-exported for callers
     diagnose_connectors, explain_status, missing_text)
+from arena.connector_text import (  # noqa: F401 - re-exported for callers
+    ENV_REF_RE, REDACTED, mask_command_display, mask_env, redact_entry)
 
 MCP_CONFIG_FILE = CONFIG_DIR / "mcp.json"
 _SERVER_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-_SECRET_KEY_RE = re.compile(r"(token|secret|password|passwd|api[-_]?key|auth|credential)", re.I)
-_ENV_REF_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}|\$([A-Za-z_][A-Za-z0-9_]*)")
+_ENV_REF_RE = ENV_REF_RE
 
 
 def _config_path(path: Optional[Path] = None) -> Path:
@@ -107,41 +108,6 @@ def expand_env_value(value: Any, environ: Optional[Dict[str, str]] = None) -> st
 
 def expand_env(env: Optional[Dict[str, Any]]) -> Dict[str, str]:
     return {str(k): expand_env_value(v) for k, v in (env or {}).items()}
-
-
-def mask_env(env: Optional[Dict[str, Any]]) -> Dict[str, str]:
-    masked = {}
-    for key, value in (env or {}).items():
-        text = str(value)
-        if _SECRET_KEY_RE.search(str(key)) or _ENV_REF_RE.search(text):
-            masked[str(key)] = "••••••" if text else ""
-        else:
-            masked[str(key)] = text
-    return masked
-
-
-def _mask_command_display(parts: Iterable[str]) -> str:
-    display = []
-    previous_secret = False
-    for part in parts:
-        text = str(part)
-        if previous_secret:
-            display.append("••••••")
-            previous_secret = False
-            continue
-        if re.search(r"(token|secret|password|api[-_]?key|auth)", text, re.I) and "=" in text:
-            key, _value = text.split("=", 1)
-            display.append(f"{key}=••••••")
-            continue
-        if re.fullmatch(r"--[A-Za-z0-9_-]*(token|secret|password|api[-_]?key|auth)[A-Za-z0-9_-]*", text, re.I):
-            display.append(text)
-            previous_secret = True
-            continue
-        display.append(text)
-    try:
-        return subprocess.list2cmdline(display) if os.name == "nt" else shlex.join(display)
-    except Exception:
-        return " ".join(display)
 
 
 def parse_cli_command(command_line: str) -> Tuple[str, List[str]]:
@@ -1030,49 +996,8 @@ def build_preset_entry(preset_id: str, workspace: Path, values: Optional[Dict[st
 
 
 # ---------- Moving a setup between machines ----------
-# mcp.json holds commands, URLs and, often, credentials (env values, an
-# Authorization header, a key in the query string). An export is meant to be
-# pasted into a file or a chat, so by default every secret is replaced by
-# REDACTED and the reply says so; the values have to be entered again on the
-# other machine. `include_secrets=True` keeps them and is the caller's explicit
-# choice.
-REDACTED = "REDACTED"
-_SECRET_HEADERS = ("authorization", "x-api-key", "api-key", "x-consumer-api-key", "private-token", "x-goog-api-key")
-_SECRET_QUERY = ("tavilyapikey", "apikey", "api_key", "key", "token", "access_token")
-
-
-def _redact_url(url: str) -> Tuple[str, bool]:
-    """Blank the value of any credential-looking query parameter."""
-    import urllib.parse
-    parts = urllib.parse.urlsplit(str(url))
-    if not parts.query:
-        return str(url), False
-    hit = False
-    pairs = []
-    for chunk in parts.query.split("&"):
-        name, sep, value = chunk.partition("=")
-        if sep and value and name.lower() in _SECRET_QUERY:
-            hit = True
-            chunk = f"{name}={REDACTED}"
-        pairs.append(chunk)
-    return urllib.parse.urlunsplit(parts._replace(query="&".join(pairs))), hit
-
-
-def redact_entry(raw: Dict[str, Any]) -> Dict[str, Any]:
-    """A copy of one mcp.json entry with every credential removed."""
-    entry = json.loads(json.dumps(raw, default=str))
-    if isinstance(entry.get("env"), dict):
-        entry["env"] = {key: REDACTED for key in entry["env"]}
-    headers = entry.get("headers")
-    if isinstance(headers, dict):
-        entry["headers"] = {
-            key: (REDACTED if str(key).lower() in _SECRET_HEADERS else value)
-            for key, value in headers.items()
-        }
-    for field in ("url", "uri"):
-        if isinstance(entry.get(field), str):
-            entry[field], _ = _redact_url(entry[field])
-    return entry
+# mcp.json holds credentials, so an export replaces each secret with REDACTED
+# unless the caller explicitly asks for them (see arena/connector_text.py).
 
 
 class ConnectorManager:
@@ -1162,7 +1087,7 @@ class ConnectorManager:
             "title": preset_display(server.get("preset_id"))[0] or name,
             "logo_url": preset_display(server.get("preset_id"))[1],
             "hosted": any("mcp-remote" in str(a) for a in server.get("args", [])) or server["transport"] in ("http", "sse"),
-            "command_display": _mask_command_display(command_parts), "cwd": server.get("cwd"),
+            "command_display": mask_command_display(command_parts), "cwd": server.get("cwd"),
             "env_keys": list((server.get("env") or {}).keys()), "env": mask_env(server.get("env")),
             "tools": tools, "tools_count": len(tools),
             "error": self._errors.get(name) or (client.last_error if client else None),
@@ -1185,40 +1110,62 @@ class ConnectorManager:
         if server["transport"] in ("http", "sse"):
             if not server.get("url"):
                 raise ValueError("HTTP connector has no url")
+            from arena.tools.mcp import McpHttpClient, McpSseClient
+            cls = McpSseClient if server["transport"] == "sse" else McpHttpClient
+            url = expand_env_value(server["url"])
             with self._lock:
                 existing = self._clients.get(name)
                 if existing and existing.process and existing.process.poll() is None \
                         and self._signatures.get(name) == self._signature(server):
                     return self._summary(server)
                 self.disconnect(name)
-                from arena.tools.mcp import McpHttpClient, McpSseClient
-                cls = McpSseClient if server["transport"] == "sse" else McpHttpClient
                 headers = {k: expand_env_value(v) for k, v in (server.get("headers") or {}).items()}
-                if mcp_oauth.wants_sign_in(server.get('raw') or {}) and "Authorization" not in headers:
-                    # No Node, no mcp-remote: the browser flow is this app's own.
-                    try:
-                        token = mcp_oauth.access_token(
-                            CONFIG_DIR, name, interactive=interactive,
-                            server_url=expand_env_value(server["url"]))
-                    except mcp_oauth.OAuthError as exc:
+            signing_in = mcp_oauth.wants_sign_in(server.get('raw') or {}) and "Authorization" not in headers
+            if signing_in:
+                # No Node, no mcp-remote: the browser flow is this app's own.
+                # Outside the lock: this can open a browser and wait minutes for
+                # a person, and holding the connector lock froze the panel.
+                try:
+                    token = mcp_oauth.access_token(CONFIG_DIR, name, interactive=interactive,
+                                                   server_url=url)
+                except mcp_oauth.OAuthError as exc:
+                    with self._lock:
                         self._errors[name] = str(exc)
-                        return self._summary(server)
-                    if not token:
+                    return self._summary(server)
+                if not token:
+                    with self._lock:
                         self._errors[name] = ("Sign-in needed: press Connect to open the "
                                               "browser and approve access.")
-                        return self._summary(server)
-                    headers["Authorization"] = f"Bearer {token}"
-                client = cls(expand_env_value(server["url"]), headers)
-                if client.start(timeout=timeout):
+                    return self._summary(server)
+                headers["Authorization"] = f"Bearer {token}"
+            client = cls(url, headers)
+            if signing_in:
+                # A long session outlives an access token: refresh it once,
+                # silently, instead of failing until someone presses Connect.
+                def _refresh(_name=name, _url=url, _client=client) -> bool:
+                    try:
+                        fresh = mcp_oauth.access_token(CONFIG_DIR, _name, interactive=False,
+                                                       server_url=_url)
+                    except Exception:
+                        return False
+                    if not fresh:
+                        return False
+                    _client.headers["Authorization"] = f"Bearer {fresh}"
+                    return True
+
+                client.on_token_expired = _refresh
+            if client.start(timeout=timeout):
+                with self._lock:
                     self._clients[name] = client
                     self._signatures[name] = self._signature(server)
                     self._errors.pop(name, None)
-                else:
-                    err = client.last_error or "MCP server did not answer"
-                    if server["transport"] == "http" and re.search(r"\bHTTP (?:404|405)\b", err):
-                        err += " — check that the app's MCP plugin/extension is enabled and listening on this URL/port (e.g. VS Code juehang.vscode-mcp-server)."
+            else:
+                err = client.last_error or "MCP server did not answer"
+                if server["transport"] == "http" and re.search(r"\bHTTP (?:404|405)\b", err):
+                    err += " — check that the app's MCP plugin/extension is enabled and listening on this URL/port (e.g. VS Code juehang.vscode-mcp-server)."
+                with self._lock:
                     self._errors[name] = err
-                return self._summary(server)
+            return self._summary(server)
         if not server.get("command"):
             raise ValueError("STDIO connector has no command")
         with self._lock:

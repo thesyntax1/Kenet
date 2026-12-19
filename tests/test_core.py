@@ -1300,6 +1300,55 @@ def test_agent_calls_mcp_tool_with_schema_coerced_json(web, monkeypatch):
     assert "echo hello x2" in sent[1][1]["userMessage"]["content"]
 
 
+def test_an_agent_turn_runs_a_real_mcp_server_tool(web, tmp_path):
+    """The whole path, with a real server process and no fake connector manager.
+
+    Model emits <tool> -> app runs it over stdio JSON-RPC -> output goes back
+    to the model.  Strings are coerced to the server's schema on the way.
+    """
+    appmod, c, cfg, use, sent = web
+    cfg["permission_mode"] = "auto"
+    server = Path(__file__).resolve().parent / "fake_mcp_server.py"
+    (tmp_path / "mcp.json").write_text(json.dumps(
+        {"mcpServers": {"fake": {"command": sys.executable, "args": [str(server), "ok"]}}}),
+        encoding="utf-8")
+    appmod._ui_mode, appmod._ui_modality = "agent", "text"
+    try:
+        summary = appmod.CONNECTORS.connect("fake", timeout=20)
+        assert summary["status"] == "connected", summary.get("error")
+        tool = _tool_line('<tool name="mcp__fake__sum"><arguments>{"a":"2","b":"3"}</arguments></tool>')
+        use(FakeResp([tool]), FakeResp(['a0:"The sum is 5."']))
+        ev = events(c.post("/api/chat", json={"message": "add them"}))
+    finally:
+        appmod.CONNECTORS.shutdown()
+    results = [e for e in ev if e.get("type") == "tool_result" and e.get("tool") == "mcp__fake__sum"]
+    assert results and results[0]["ok"] is True, results
+    assert "The sum is 5" in results[0]["output"]
+    # The answer reached the model as the second turn's tool output.
+    assert "The sum is 5" in sent[1][1]["userMessage"]["content"]
+
+
+def test_a_real_mcp_server_failure_is_reported_not_hidden(web, tmp_path):
+    appmod, c, cfg, use, _ = web
+    cfg["permission_mode"] = "auto"
+    server = Path(__file__).resolve().parent / "fake_mcp_server.py"
+    (tmp_path / "mcp.json").write_text(json.dumps(
+        {"mcpServers": {"fake": {"command": sys.executable, "args": [str(server), "ok"]}}}),
+        encoding="utf-8")
+    appmod._ui_mode, appmod._ui_modality = "agent", "text"
+    try:
+        appmod.CONNECTORS.connect("fake", timeout=20)
+        tool = _tool_line('<tool name="mcp__fake__boom"><arguments>{}</arguments></tool>')
+        # An error result may make the agent loop take another round.
+        use(FakeResp([tool]), FakeResp(['a0:"It failed."']), FakeResp(['a0:"It failed."']))
+        ev = events(c.post("/api/chat", json={"message": "break it"}))
+    finally:
+        appmod.CONNECTORS.shutdown()
+    result = [e for e in ev if e.get("type") == "tool_result" and e.get("tool") == "mcp__fake__boom"][0]
+    assert result["ok"] is False
+    assert "always fails" in result["output"]
+
+
 def test_agent_plan_mode_blocks_non_readonly_mcp_tool(web, monkeypatch):
     appmod, c, cfg, use, _ = web
     cfg["permission_mode"] = "plan"

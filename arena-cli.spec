@@ -61,6 +61,7 @@ a = Analysis(
         'arena.contracts',
         'arena.connectors',
         'arena.connector_setup',
+        'arena.connector_text',  # masking/redaction shown in the connector panel
         'arena.history_sync',
         'arena.permissions',
         'arena.crypto',

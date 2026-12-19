@@ -497,6 +497,13 @@ def _exit_app(code: int = 0) -> None:
         agent.BACKGROUND.stop_all()
     except Exception:
         pass
+    try:
+        # MCP servers are child processes (npx/uvx/docker).  Leaving them
+        # behind kept node.exe alive after the window closed.
+        from arena.web import app as web_app
+        web_app.CONNECTORS.shutdown()
+    except Exception:
+        pass
     os._exit(code)
 
 
