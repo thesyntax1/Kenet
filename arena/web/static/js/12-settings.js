@@ -1096,6 +1096,15 @@
       wrap.appendChild(usageLine);
       wrap.appendChild(el('p', { class: 'setting-desc', text: 'Chats live only on this machine. The zip holds every conversation as JSON; importing merges, and a conversation with the same id is kept unless you choose to replace it. Nothing from arena.ai is downloaded or uploaded by this.' }));
       void describeChatUsage(usageLine);
+
+      const backupLine = el('p', { class: 'setting-desc', text: 'Checking backups\u2026' });
+      const backupActions = el('div', { class: 'setting-actions' });
+      backupActions.appendChild(settingsActionButton('Back up now', 'download', async () => { await createChatBackupNow(backupLine); }));
+      backupActions.appendChild(settingsActionButton('Restore a backup\u2026', 'refresh', async () => { await openChatBackupsList(backupLine); }));
+      wrap.appendChild(backupActions);
+      wrap.appendChild(backupLine);
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'The app writes its own copy of the chat history once a week and keeps the newest three, inside the settings folder. Nothing leaves this machine.' }));
+      void describeChatBackups(backupLine);
       return wrap;
     }
 

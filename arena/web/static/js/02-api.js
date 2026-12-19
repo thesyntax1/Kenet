@@ -114,6 +114,12 @@
     clearWhatsNew() { return this.request('/api/update/whatsnew', { method: 'DELETE' }); },
     exportSettings() { return this.request('/api/settings/export'); },
     getChatUsage() { return this.request('/api/chats/usage'); },
+    getChatBackups() { return this.request('/api/chats/backups'); },
+    createChatBackup() { return this.request('/api/chats/backups/create', { method: 'POST', body: {} }); },
+    restoreChatBackup(name, { overwrite = false } = {}) {
+      return this.request(`/api/chats/backups/${encodeURIComponent(name)}/restore`, { method: 'POST', body: { overwrite } });
+    },
+    setChatBackupConfig(body) { return this.request('/api/chats/backups/config', { method: 'POST', body }); },
     async downloadChatsZip() {
       let response;
       try {

@@ -25,6 +25,7 @@ from typing import Optional
 from urllib.parse import urlparse
 
 from arena.searchfold import fold  # Turkish-aware case folding for every search box
+from arena import chat_backup  # weekly zip of the local chat store
 
 import requests
 

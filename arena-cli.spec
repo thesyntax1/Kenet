@@ -24,6 +24,7 @@ a = Analysis(
         'arena.console',
         'arena.mcp_endpoints',
         'arena.searchfold',  # Turkish-aware case folding, imported by the web parts
+        'arena.chat_backup',  # weekly zip of the local chat store
         'arena.menu',
         'arena.models',
         'arena.desktop',

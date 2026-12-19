@@ -68,6 +68,15 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   chats folder, a name that is not a chat id, or a file that is not JSON is
   listed as ignored instead of being written. 400 MB cap on both directions.
 
+- **The app backs up its own chat history.** Once a week, quietly, it writes
+  `backups/arena-chats-<date>.zip` beside the chats folder and keeps the newest
+  three. Settings shows the state ("Automatic backup: last backup 2 days ago ·
+  3 kept"), offers *Back up now*, and lists the copies with a Restore button
+  that asks Keep existing or Replace first.
+- A deliberate `every_days: 0` used to fall through to the default 7 because the
+  code used `value or default`; zero is now clamped to one day instead of
+  silently meaning "a week".
+
 ### Security
 
 - **Updates are only installed when they can be attributed.** The updater

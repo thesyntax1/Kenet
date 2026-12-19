@@ -79,6 +79,129 @@ def api_chats_usage():
     return jsonify(_chat_usage())
 
 
+# ---------------- automatic chat backups ----------------
+# A week's worth of "leave it alone and it is still safe". The files land next
+# to the chats folder, are pruned to a handful, and can be restored from
+# Settings without touching arena.ai.
+
+def _backup_dir() -> Path:
+    # Kept beside CHATS_DIR rather than a fixed path so a test (or a moved
+    # profile) carries its backups with it.
+    return CHATS_DIR.parent / "backups"
+
+
+def _backup_settings() -> dict:
+    raw = (load_config() or {}).get("chat_backup") or {}
+    # `or` would turn a deliberate 0 into the default; only a missing value is
+    # missing, and anything out of range is clamped below.
+    every = raw.get("every_days")
+    keep = raw.get("keep")
+    try:
+        every = chat_backup.DEFAULT_EVERY_DAYS if every is None else int(every)
+    except (TypeError, ValueError):
+        every = chat_backup.DEFAULT_EVERY_DAYS
+    try:
+        keep = chat_backup.DEFAULT_KEEP if keep is None else int(keep)
+    except (TypeError, ValueError):
+        keep = chat_backup.DEFAULT_KEEP
+    return {"enabled": bool(raw.get("enabled", True)),
+            "every_days": max(1, min(every, 90)),
+            "keep": max(1, min(keep, 20))}
+
+
+@app.route("/api/chats/backups")
+def api_chats_backups():
+    folder = _backup_dir()
+    settings = _backup_settings()
+    age = chat_backup.newest_age_seconds(folder)
+    return jsonify({
+        "items": chat_backup.list_backups(folder),
+        "folder": str(folder),
+        "enabled": settings["enabled"],
+        "every_days": settings["every_days"],
+        "keep": settings["keep"],
+        "due": chat_backup.is_due(folder, settings["every_days"]),
+        "age_seconds": None if age is None else int(age),
+    })
+
+
+@app.route("/api/chats/backups/config", methods=["POST"])
+def api_chats_backups_config():
+    data = request.get_json(silent=True) or {}
+    cfg = load_config()
+    current = dict(cfg.get("chat_backup") or {})
+    if "enabled" in data:
+        current["enabled"] = bool(data.get("enabled"))
+    for key in ("every_days", "keep"):
+        if key in data:
+            try:
+                current[key] = int(data.get(key))
+            except (TypeError, ValueError):
+                return jsonify({"error": f"{key} must be a whole number."}), 400
+    cfg["chat_backup"] = current
+    save_config(cfg)
+    return jsonify({"ok": True, "settings": _backup_settings()})
+
+
+@app.route("/api/chats/backups/create", methods=["POST"])
+def api_chats_backups_create():
+    settings = _backup_settings()
+    try:
+        path = chat_backup.create_backup(CHATS_DIR, _backup_dir(),
+                                         keep=settings["keep"])
+    except OSError as exc:
+        return jsonify({"error": f"The backup could not be written: {exc}"}), 500
+    if path is None:
+        return jsonify({"error": "There are no local chats to back up yet."}), 404
+    return jsonify({"ok": True, "name": path.name,
+                    "items": chat_backup.list_backups(_backup_dir())})
+
+
+@app.route("/api/chats/backups/<name>/restore", methods=["POST"])
+def api_chats_backups_restore(name):
+    """Put a backup back. Existing chats are kept unless overwrite is asked for."""
+    import zipfile
+
+    safe = Path(str(name)).name
+    if safe != str(name) or not safe.startswith(chat_backup.BACKUP_PREFIX) or not safe.endswith(chat_backup.BACKUP_SUFFIX):
+        return jsonify({"error": "That is not a backup name."}), 400
+    path = _backup_dir() / safe
+    if not path.exists():
+        return jsonify({"error": "That backup is no longer on disk."}), 404
+    data = request.get_json(silent=True) or {}
+    try:
+        bundle = zipfile.ZipFile(path)
+    except zipfile.BadZipFile:
+        return jsonify({"error": "That backup file is damaged."}), 400
+    return jsonify(_merge_chat_backup(bundle, overwrite=bool(data.get("overwrite"))))
+
+
+def _chat_backup_tick() -> None:
+    settings = _backup_settings()
+    if not settings["enabled"]:
+        return
+    chat_backup.ensure_backup(CHATS_DIR, _backup_dir(),
+                              every_days=settings["every_days"], keep=settings["keep"])
+
+
+def _start_chat_backup() -> None:
+    """One quiet thread. It waits two minutes before the first pass so a test
+    run and a quick app start never write a file nobody asked for."""
+    def loop():
+        time.sleep(120)
+        while True:
+            try:
+                _chat_backup_tick()
+            except Exception:
+                LOG.exception("chat backup tick failed")
+            time.sleep(3600)
+
+    threading.Thread(target=loop, daemon=True).start()
+
+
+_start_chat_backup()
+
+
 @app.route("/api/chats/export.zip")
 def api_chats_export_zip():
     """Every local chat in one zip. Nothing on arena.ai is touched or read."""
@@ -125,11 +248,18 @@ def api_chats_import():
         bundle = zipfile.ZipFile(io.BytesIO(raw))
     except zipfile.BadZipFile:
         return jsonify({"error": "That file is not a zip archive."}), 400
+    return jsonify(_merge_chat_backup(bundle, overwrite=overwrite))
+
+
+def _merge_chat_backup(bundle, overwrite: bool = False) -> dict:
+    """Validate a zip's entries, then write the chats it carries."""
     added, skipped, invalid = [], [], {}
     members = []
     for info in bundle.infolist():
         if info.is_dir():
             continue
+        if info.filename == "backup.json":
+            continue  # our own manifest; it carries no conversation
         match = _CHAT_FILE_ENTRY.match(info.filename)
         if not match:
             # A backup holds nothing but chat.json per chat; anything else
@@ -157,10 +287,8 @@ def api_chats_import():
         folder.mkdir(parents=True, exist_ok=True)
         write_private(folder / "chat.json", json.dumps(payload, ensure_ascii=False, indent=2))
         added.append(chat_id)
-    resp = jsonify({"ok": True, "added": added, "skipped": skipped, "invalid": invalid,
-                    "usage": _chat_usage()})
-    resp.headers["Cache-Control"] = "no-store"
-    return resp
+    return {"ok": True, "added": added, "skipped": skipped, "invalid": invalid,
+            "usage": _chat_usage()}
 
 
 @app.route("/api/chats/<chat_id>/export.md")

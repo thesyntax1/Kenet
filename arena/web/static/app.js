@@ -729,6 +729,12 @@
     clearWhatsNew() { return this.request('/api/update/whatsnew', { method: 'DELETE' }); },
     exportSettings() { return this.request('/api/settings/export'); },
     getChatUsage() { return this.request('/api/chats/usage'); },
+    getChatBackups() { return this.request('/api/chats/backups'); },
+    createChatBackup() { return this.request('/api/chats/backups/create', { method: 'POST', body: {} }); },
+    restoreChatBackup(name, { overwrite = false } = {}) {
+      return this.request(`/api/chats/backups/${encodeURIComponent(name)}/restore`, { method: 'POST', body: { overwrite } });
+    },
+    setChatBackupConfig(body) { return this.request('/api/chats/backups/config', { method: 'POST', body }); },
     async downloadChatsZip() {
       let response;
       try {
@@ -1605,6 +1611,10 @@
     async clearWhatsNew() { return { ok: true }; },
     async updateCheck() { await sleep(60); return { enabled: true, current: 'demo', latest: null, update: false, url: null, demo: true }; },
     async testConnector() { await sleep(60); return { servers: [], server: { name: 'demo', status: 'connected', tools: [] }, demo: true }; },
+    async getChatBackups() { await sleep(20); return { items: [], enabled: true, every_days: 7, keep: 3, due: false, age_seconds: null, demo: true }; },
+    async createChatBackup() { await sleep(30); return { ok: true, name: 'demo.zip', items: [], demo: true }; },
+    async restoreChatBackup() { await sleep(40); return { ok: true, added: [], skipped: [], invalid: {}, demo: true }; },
+    async setChatBackupConfig() { await sleep(20); return { ok: true, settings: {}, demo: true }; },
     async getChatUsage() { await sleep(30); return { chats: 0, bytes: 0, path: 'demo', demo: true }; },
     async downloadChatsZip() { await sleep(30); return new Blob([''], { type: 'application/zip' }); },
     async importChatsZip() { await sleep(40); return { ok: true, added: [], skipped: [], invalid: {}, demo: true }; },
@@ -3165,6 +3175,101 @@ You can start with a more structured option: one script, short captions, and a c
     await API.importSettings(bundle);
     state.memoryData = null;
     toast('Settings imported. Restart the app if the folder or tray setting changed.', 'success', 'Settings');
+  }
+
+  // Automatic backups: the app writes one a week on its own, so this panel is
+  // mostly a reassurance plus a way to restore.
+  function describeBackupAge(seconds) {
+    if (seconds === null || seconds === undefined) return 'no backup yet';
+    const days = Math.floor(Number(seconds) / 86400);
+    if (Number.isNaN(days)) return 'no backup yet';
+    if (days <= 0) {
+      const hours = Math.max(1, Math.floor(Number(seconds) / 3600));
+      return `last backup ${hours} hour${hours === 1 ? '' : 's'} ago`;
+    }
+    return `last backup ${days} day${days === 1 ? '' : 's'} ago`;
+  }
+
+  async function describeChatBackups(node) {
+    try {
+      const status = await API.getChatBackups();
+      const items = Array.isArray(status?.items) ? status.items : [];
+      const parts = [describeBackupAge(status?.age_seconds)];
+      if (items.length) parts.push(`${items.length} kept`);
+      if (!status?.enabled) parts.push('automatic backups are off');
+      else if (status?.due) parts.push('a new one is due');
+      node.textContent = `Automatic backup: ${parts.join(' \u00b7 ')}.`;
+      return status;
+    } catch {
+      node.textContent = 'Could not read the backup state.';
+      return null;
+    }
+  }
+
+  async function createChatBackupNow(node) {
+    try {
+      const result = await API.createChatBackup();
+      toast(`Backup written: ${result?.name || 'arena-chats.zip'}`, 'success', 'Chat history');
+      if (node) await describeChatBackups(node);
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Chat history');
+    }
+  }
+
+  async function openChatBackupsList(node) {
+    let status = null;
+    try {
+      status = await API.getChatBackups();
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Chat history');
+      return;
+    }
+    const items = Array.isArray(status?.items) ? status.items : [];
+    const rows = items.length
+      ? items.map((item) => el('div', { class: 'mcp-row', role: 'listitem' },
+        el('span', { class: 'mcp-name', text: String(item.name || '') }),
+        el('span', { class: 'mcp-type', text: formatBytes(Number(item.bytes || 0)) }),
+        el('button', {
+          class: 'button button-small', type: 'button',
+          onclick: async () => { await restoreBackup(String(item.name || ''), node); }
+        }, iconEl('refresh'), el('span', { text: 'Restore' }))))
+      : [el('p', { class: 'modal-copy', text: 'No automatic backup has been written yet. One appears here after the first weekly pass, or press Back up now.' })];
+    mountModal({
+      title: 'Chat backups',
+      subtitle: `Kept in ${status?.folder || 'the config folder'}`,
+      content: el('div', {},
+        el('p', { class: 'modal-copy', text: `A backup is written every ${status?.every_days || 7} days and the newest ${status?.keep || 3} are kept. Restoring merges: a chat that still exists is kept unless you choose Replace.` }),
+        el('div', { class: 'mcp-table', role: 'list' }, ...rows)),
+      actions: [{ label: 'Done', variant: 'primary' }]
+    });
+  }
+
+  async function restoreBackup(name, node) {
+    const run = async (overwrite) => {
+      try {
+        const result = await API.restoreChatBackup(name, { overwrite });
+        const added = result?.added?.length || 0;
+        const skipped = result?.skipped?.length || 0;
+        const parts = [`${added} restored`];
+        if (skipped) parts.push(`${skipped} already here`);
+        toast(parts.join(' \u00b7 '), 'success', 'Chat history');
+        await loadChats({ silent: true }).catch(() => {});
+        if (node) await describeChatBackups(node);
+      } catch (error) {
+        toast(errorMessage(error), 'error', 'Chat history');
+      }
+    };
+    mountModal({
+      title: 'Restore this backup?',
+      subtitle: name,
+      size: 'small',
+      content: el('p', { class: 'modal-copy', text: 'Conversations already on this machine keep their place unless you choose Replace.' }),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Keep existing', onClick: async () => { await run(false); } },
+        { label: 'Replace', variant: 'danger', onClick: async () => { await run(true); } }
+      ]
+    });
   }
 
   async function describeChatUsage(node) {
@@ -11242,6 +11347,15 @@ You can start with a more structured option: one script, short captions, and a c
       wrap.appendChild(usageLine);
       wrap.appendChild(el('p', { class: 'setting-desc', text: 'Chats live only on this machine. The zip holds every conversation as JSON; importing merges, and a conversation with the same id is kept unless you choose to replace it. Nothing from arena.ai is downloaded or uploaded by this.' }));
       void describeChatUsage(usageLine);
+
+      const backupLine = el('p', { class: 'setting-desc', text: 'Checking backups\u2026' });
+      const backupActions = el('div', { class: 'setting-actions' });
+      backupActions.appendChild(settingsActionButton('Back up now', 'download', async () => { await createChatBackupNow(backupLine); }));
+      backupActions.appendChild(settingsActionButton('Restore a backup\u2026', 'refresh', async () => { await openChatBackupsList(backupLine); }));
+      wrap.appendChild(backupActions);
+      wrap.appendChild(backupLine);
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'The app writes its own copy of the chat history once a week and keeps the newest three, inside the settings folder. Nothing leaves this machine.' }));
+      void describeChatBackups(backupLine);
       return wrap;
     }
 
