@@ -40,9 +40,11 @@ def test_the_find_bar_still_counts_and_walks_matches():
 
 
 def test_turkish_casing_does_not_hide_matches():
-    """'İ' and 'I' both have to match a typed 'i' in Turkish text."""
+    """'İ' and 'I' both have to match a typed 'i' in Turkish text.
+
+    The folding itself lives in one helper (see tests/test_search_folding.py);
+    what matters here is that the find bar uses it instead of rolling its own.
+    """
     render = RENDER.read_text(encoding="utf-8")
-    assert "function findFold(" in render
-    assert "toLocaleLowerCase('tr')" in render
-    assert "\\u0131" in render or "ı" in render, "dotless ı folds to i as well"
+    assert "foldText(" in render
     assert "toLocaleLowerCase('en')" not in render, "an English fold breaks İ/I for Turkish chats"

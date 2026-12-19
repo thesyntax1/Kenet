@@ -13,7 +13,7 @@ def api_search():
     q = (request.args.get("q") or "").strip()
     if len(q) < 2:
         return jsonify([])
-    ql = q.lower()
+    ql = fold(q)
     results = []
     for summary in _list_chats():
         if not isinstance(summary, dict):
@@ -28,7 +28,8 @@ def api_search():
             matched = False
             for Field_name in ("text", "text_b"):
                 text = str(m.get(Field_name) or "")
-                pos = text.lower().find(ql)
+                # fold() keeps the length, so this offset still slices the original.
+                pos = fold(text).find(ql)
                 if pos >= 0:
                     start = max(0, pos - 60)
                     results.append({

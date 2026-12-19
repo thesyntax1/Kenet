@@ -46,6 +46,18 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   be stopped, and ends with "6 checked · 5 ok · 1 failed" plus the reasons for
   the ones that did not answer.
 
+### Fixed
+- **Search works in Turkish everywhere.** Every search box folded text with an
+  English lowercase, so "İ" became "i" plus a combining dot and "I" stayed a
+  plain i: typing `istanbul` matched neither `İstanbul` nor `ISTANBUL`, and
+  `fistik` never found `Fıstık`. One helper (`arena/searchfold.py` for the
+  server, `foldText()` for the UI) now folds İ and ı onto i, character for
+  character, so snippet offsets still slice the original text. Applied to chat
+  titles, message search, the connector catalog, the model picker, the workspace
+  file tree, the find bar and the devtools search.
+- The new module is listed in `arena-cli.spec`; the spec test caught it before a
+  Windows build could ship an exe that fails to import it.
+
 ### Security
 
 - **Updates are only installed when they can be attributed.** The updater

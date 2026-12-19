@@ -503,8 +503,8 @@
   /* Chat list                                                             */
   /* ---------------------------------------------------------------------- */
   function chatMatchesFilter(chat) {
-    const query = state.chatFilter.trim().toLocaleLowerCase('en');
-    return !query || String(chat.title || '').toLocaleLowerCase('en').includes(query);
+    const query = foldText(state.chatFilter.trim());
+    return !query || foldText(chat.title).includes(query);
   }
 
   function filteredChats() {

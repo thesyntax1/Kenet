@@ -24,6 +24,8 @@ from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
 
+from arena.searchfold import fold  # Turkish-aware case folding for every search box
+
 import requests
 
 from flask import Flask, Response, jsonify, request, send_file, send_from_directory, stream_with_context

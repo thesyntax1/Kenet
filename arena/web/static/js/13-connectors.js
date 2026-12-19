@@ -23,7 +23,7 @@
 
   function workspaceFileIcon(entry) {
     if (entry.is_dir) return 'folder';
-    const name = String(entry.name || '').toLocaleLowerCase('en');
+    const name = foldText(entry.name);
     if (/\.(png|jpe?g|gif|webp|svg|bmp|ico)$/.test(name)) return 'image';
     if (/\.(mp4|webm|mov|mkv)$/.test(name)) return 'video';
     if (/\.(zip|7z|rar|tar|gz)$/.test(name)) return 'archive';
@@ -1670,11 +1670,11 @@
         onclick: () => { category = c; render(); }
       }, el('span', { text: c }))));
       wrap.append(el('div', { class: 'mcp-filter-row' }, search, kinds), chips);
-      const q = query.trim().toLowerCase();
+      const q = foldText(query.trim());
       const presets = allPresets
         .filter((p) => (category === 'All' || (p.category || 'Developer') === category)
           && (kind === 'all' || (kind === 'remote' ? p.kind === 'remote' : p.kind !== 'remote'))
-          && (!q || `${p.name} ${p.vendor} ${p.description} ${p.category}`.toLowerCase().includes(q)))
+          && (!q || foldText(`${p.name} ${p.vendor} ${p.description} ${p.category}`).includes(q)))
         // Found on this PC, then ready to run, then the rest.
         .sort((a, b) => (Number(Boolean(b.found)) - Number(Boolean(a.found)))
           || (presetMissing(a).length - presetMissing(b).length));

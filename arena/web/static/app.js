@@ -95,6 +95,17 @@
     return `<svg${className ? ` class="${className}"` : ''} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
   }
 
+  // Search folding: Turkish "İ" lowercases to i + a combining dot and "I" to a
+  // dotless ı, so an English lowercase makes a typed "i" miss both spellings.
+  // Folding replaces İ and ı with i first, one character for one character, so
+  // any offset computed on the folded text still points at the same character.
+  function foldText(value) {
+    return String(value ?? '')
+      .replace(/\u0130/g, 'i')
+      .toLocaleLowerCase('tr')
+      .replace(/\u0131/g, 'i');
+  }
+
   function iconEl(name, className = '') {
     const span = document.createElement('span');
     span.className = `icon${className ? ` ${className}` : ''}`;
@@ -3462,8 +3473,8 @@ You can start with a more structured option: one script, short captions, and a c
   /* Chat list                                                             */
   /* ---------------------------------------------------------------------- */
   function chatMatchesFilter(chat) {
-    const query = state.chatFilter.trim().toLocaleLowerCase('en');
-    return !query || String(chat.title || '').toLocaleLowerCase('en').includes(query);
+    const query = foldText(state.chatFilter.trim());
+    return !query || foldText(chat.title).includes(query);
   }
 
   function filteredChats() {
@@ -4107,14 +4118,6 @@ You can start with a more structured option: one script, short captions, and a c
   }
 
   // --- Find in chat (Ctrl+F): WebView2 has no built-in page find ---
-  // Turkish casing: "İSTANBUL".toLowerCase('en') leaves a combining dot, and
-  // "ISTANBUL" folds to a dotless ı, so a plain 'en' fold makes "i" miss both.
-  // Folding to 'tr' and then mapping ı to i keeps one character per character,
-  // so the hit offsets still line up with the text in the DOM.
-  function findFold(text) {
-    return String(text).toLocaleLowerCase('tr').replace(/\u0131/g, 'i');
-  }
-
   let findHits = [];
   let findIndex = -1;
 
@@ -4130,11 +4133,11 @@ You can start with a more structured option: one script, short captions, and a c
   function runFind(query) {
     clearFindHighlights();
     const counter = document.querySelector('#findBar .find-counter');
-    const needle = findFold(String(query || '').trim());
+    const needle = foldText(String(query || '').trim());
     if (!needle || !els.messageList) { if (counter) counter.textContent = ''; return; }
     const walker = document.createTreeWalker(els.messageList, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
-        if (!node.nodeValue || !findFold(node.nodeValue).includes(needle)) return NodeFilter.FILTER_REJECT;
+        if (!node.nodeValue || !foldText(node.nodeValue).includes(needle)) return NodeFilter.FILTER_REJECT;
         const parent = node.parentElement;
         if (!parent || parent.closest('script,style,mark,button')) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
@@ -4144,7 +4147,7 @@ You can start with a more structured option: one script, short captions, and a c
     while (walker.nextNode()) targets.push(walker.currentNode);
     for (const node of targets) {
       const text = node.nodeValue;
-      const lower = findFold(text);
+      const lower = foldText(text);
       const frag = document.createDocumentFragment();
       let at = 0;
       let hit = lower.indexOf(needle, at);
@@ -9127,14 +9130,14 @@ You can start with a more structured option: one script, short captions, and a c
         }, iconEl('refresh'), el('span', { text: "Retry" }))));
         return;
       }
-      const query = searchInput.value.trim().toLocaleLowerCase('en');
+      const query = foldText(searchInput.value.trim());
       ensureElo(renderModelOptions);
       const favs = modelPinSet(FAV_KEY);
       const hidden = modelPinSet(HIDDEN_KEY);
       const filtered = state.models.filter((model) => {
         if (hidden.has(String(model.id)) && !query) return false;
         if (!query) return true;
-        return `${model.name} ${model.org} ${model.capabilities.join(' ')}`.toLocaleLowerCase('en').includes(query);
+        return foldText(`${model.name} ${model.org} ${model.capabilities.join(' ')}`).includes(query);
       }).sort((x, y) => (favs.has(String(y.id)) ? 1 : 0) - (favs.has(String(x.id)) ? 1 : 0));
       if (!filtered.length) {
         list.appendChild(el('div', { class: 'popover-empty', text: state.models.length ? "Models not found." : "The server did not return models for this type." }));
@@ -9233,8 +9236,8 @@ You can start with a more structured option: one script, short captions, and a c
     content.appendChild(el('div', { class: 'popover-foot' }, clearBtn, useBtn));
     const renderFanout = () => {
       clear(list);
-      const q = searchInput.value.trim().toLocaleLowerCase('en');
-      state.models.filter((m) => !q || `${m.name} ${m.org}`.toLocaleLowerCase('en').includes(q)).forEach((model) => {
+      const q = foldText(searchInput.value.trim());
+      state.models.filter((m) => !q || foldText(`${m.name} ${m.org}`).includes(q)).forEach((model) => {
         const on = chosen.has(String(model.id));
         list.appendChild(popoverOption({
           title: model.name, desc: model.org || '', icon: '', selected: on,
@@ -11231,7 +11234,7 @@ You can start with a more structured option: one script, short captions, and a c
 
   function workspaceFileIcon(entry) {
     if (entry.is_dir) return 'folder';
-    const name = String(entry.name || '').toLocaleLowerCase('en');
+    const name = foldText(entry.name);
     if (/\.(png|jpe?g|gif|webp|svg|bmp|ico)$/.test(name)) return 'image';
     if (/\.(mp4|webm|mov|mkv)$/.test(name)) return 'video';
     if (/\.(zip|7z|rar|tar|gz)$/.test(name)) return 'archive';
@@ -12878,11 +12881,11 @@ You can start with a more structured option: one script, short captions, and a c
         onclick: () => { category = c; render(); }
       }, el('span', { text: c }))));
       wrap.append(el('div', { class: 'mcp-filter-row' }, search, kinds), chips);
-      const q = query.trim().toLowerCase();
+      const q = foldText(query.trim());
       const presets = allPresets
         .filter((p) => (category === 'All' || (p.category || 'Developer') === category)
           && (kind === 'all' || (kind === 'remote' ? p.kind === 'remote' : p.kind !== 'remote'))
-          && (!q || `${p.name} ${p.vendor} ${p.description} ${p.category}`.toLowerCase().includes(q)))
+          && (!q || foldText(`${p.name} ${p.vendor} ${p.description} ${p.category}`).includes(q)))
         // Found on this PC, then ready to run, then the rest.
         .sort((a, b) => (Number(Boolean(b.found)) - Number(Boolean(a.found)))
           || (presetMissing(a).length - presetMissing(b).length));
@@ -16356,9 +16359,9 @@ You can start with a more structured option: one script, short captions, and a c
     overlay.addEventListener('pointerdown', function (e) { if (e.target === overlay) closeGlobalSearchPalette(); });
 
     var collect = function (query) {
-      var q = String(query || '').trim().toLocaleLowerCase('en');
+      var q = foldText(query || '').trim();
       var out = [];
-      var match = function (s) { return !q || String(s || '').toLocaleLowerCase('en').includes(q); };
+      var match = function (s) { return !q || foldText(s).includes(q); };
 
       if (activeTab === 'all' || activeTab === 'chats' || activeTab === 'code') {
         (state.chats || []).forEach(function (c) {

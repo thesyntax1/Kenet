@@ -23,6 +23,7 @@ a = Analysis(
         'arena.config',
         'arena.console',
         'arena.mcp_endpoints',
+        'arena.searchfold',  # Turkish-aware case folding, imported by the web parts
         'arena.menu',
         'arena.models',
         'arena.desktop',

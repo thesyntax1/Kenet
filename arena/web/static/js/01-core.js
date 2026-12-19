@@ -81,6 +81,17 @@
     return `<svg${className ? ` class="${className}"` : ''} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
   }
 
+  // Search folding: Turkish "İ" lowercases to i + a combining dot and "I" to a
+  // dotless ı, so an English lowercase makes a typed "i" miss both spellings.
+  // Folding replaces İ and ı with i first, one character for one character, so
+  // any offset computed on the folded text still points at the same character.
+  function foldText(value) {
+    return String(value ?? '')
+      .replace(/\u0130/g, 'i')
+      .toLocaleLowerCase('tr')
+      .replace(/\u0131/g, 'i');
+  }
+
   function iconEl(name, className = '') {
     const span = document.createElement('span');
     span.className = `icon${className ? ` ${className}` : ''}`;
