@@ -176,3 +176,21 @@ def test_a_long_error_is_shortened_in_the_chat_sentence():
 def test_the_error_prefix_is_dropped():
     text = connectors.explain_status("error", "RuntimeError: MCP initialize failed", 0, True)
     assert text == "MCP initialize failed"
+
+
+# ---------------- the two connector worlds, side by side ----------------
+
+def test_the_agent_cards_count_both_worlds():
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[1] / "arena/web/static/js/12-settings.js").read_text(encoding="utf-8")
+    conn = (Path(__file__).resolve().parents[1] / "arena/web/static/js/13-connectors.js").read_text(encoding="utf-8")
+    assert "connectorWorldSummary" in js and "cloudWorldNote" in js and "localWorldNote" in js
+    assert "Arena account connectors are not available here" in conn
+    assert "Local MCP servers are not available in this agent" in conn
+
+
+def test_the_panel_says_which_lanes_use_local_servers():
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[1] / "arena/web/static/js/13-connectors.js").read_text(encoding="utf-8")
+    assert "Agent \\u2192 Local use them" in js
+    assert "Arena Agent (cloud) cannot" in js

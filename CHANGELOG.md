@@ -110,6 +110,13 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   words the chat uses, with the tool count that actually reached the model.
   Backed by `GET /api/connectors/diagnose`.
 
+- **The two connector worlds are counted where the agent is chosen.** Settings →
+  *Agent for new chats* now says, under each card, *"3 of 8 local MCP servers on,
+  41 tools ready. Arena account connectors are not available here."* versus
+  *"4 Arena connectors connected to your account. Local MCP servers are not
+  available in this agent."* The Connectors panel repeats the same rule in one
+  line. This is the misunderstanding that made connected MCPs look invisible.
+
 ### Security
 
 - **Updates are only installed when they can be attributed.** The updater

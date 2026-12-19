@@ -198,6 +198,7 @@
       wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Agent for new chats' }));
       wrap.appendChild(el('p', { class: 'modal-copy', text: 'Which agent new Agent Mode chats use. A started chat keeps its own agent.' }));
       const agentCards = el('div', { class: 'radio-cards' });
+      const worldNotes = new Map();
       [
         { id: 'native', label: 'Arena Agent', desc: "Arena's own agent: cloud workspace, search, files and Arena connectors. Recommended." },
         { id: 'local', label: 'Local Models & Agent', desc: 'Works directly in your chosen folder on this computer (with Arena or offline Ollama models) under the permissions above.' }
@@ -214,14 +215,23 @@
             refreshPanel();
           }
         });
+        const worldNote = el('span', { class: 'radio-desc radio-world', text: 'Checking connectors\u2026' });
         label.append(input,
           el('span', { class: 'radio-indicator', 'aria-hidden': 'true' }),
           el('span', { class: 'radio-copy' },
             el('span', { class: 'radio-title' }, el('span', { text: kind.label })),
-            el('span', { class: 'radio-desc', text: kind.desc })));
+            el('span', { class: 'radio-desc', text: kind.desc }),
+            worldNote));
+        worldNotes.set(kind.id, worldNote);
         agentCards.appendChild(label);
       });
       wrap.appendChild(agentCards);
+      void connectorWorldSummary().then((summary) => {
+        const native = worldNotes.get('native');
+        const local = worldNotes.get('local');
+        if (native) native.textContent = cloudWorldNote(summary);
+        if (local) local.textContent = localWorldNote(summary);
+      }).catch(() => { /* leave the "Checking…" line rather than lie */ });
 
       if (state.pendingPermissions.length) {
         wrap.appendChild(el('h3', { class: 'modal-section-title', text: `Waiting for your answer (${state.pendingPermissions.length})` }));

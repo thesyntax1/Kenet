@@ -10454,6 +10454,7 @@ You can start with a more structured option: one script, short captions, and a c
       wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Agent for new chats' }));
       wrap.appendChild(el('p', { class: 'modal-copy', text: 'Which agent new Agent Mode chats use. A started chat keeps its own agent.' }));
       const agentCards = el('div', { class: 'radio-cards' });
+      const worldNotes = new Map();
       [
         { id: 'native', label: 'Arena Agent', desc: "Arena's own agent: cloud workspace, search, files and Arena connectors. Recommended." },
         { id: 'local', label: 'Local Models & Agent', desc: 'Works directly in your chosen folder on this computer (with Arena or offline Ollama models) under the permissions above.' }
@@ -10470,14 +10471,23 @@ You can start with a more structured option: one script, short captions, and a c
             refreshPanel();
           }
         });
+        const worldNote = el('span', { class: 'radio-desc radio-world', text: 'Checking connectors\u2026' });
         label.append(input,
           el('span', { class: 'radio-indicator', 'aria-hidden': 'true' }),
           el('span', { class: 'radio-copy' },
             el('span', { class: 'radio-title' }, el('span', { text: kind.label })),
-            el('span', { class: 'radio-desc', text: kind.desc })));
+            el('span', { class: 'radio-desc', text: kind.desc }),
+            worldNote));
+        worldNotes.set(kind.id, worldNote);
         agentCards.appendChild(label);
       });
       wrap.appendChild(agentCards);
+      void connectorWorldSummary().then((summary) => {
+        const native = worldNotes.get('native');
+        const local = worldNotes.get('local');
+        if (native) native.textContent = cloudWorldNote(summary);
+        if (local) local.textContent = localWorldNote(summary);
+      }).catch(() => { /* leave the "Checking…" line rather than lie */ });
 
       if (state.pendingPermissions.length) {
         wrap.appendChild(el('h3', { class: 'modal-section-title', text: `Waiting for your answer (${state.pendingPermissions.length})` }));
@@ -12456,7 +12466,56 @@ You can start with a more structured option: one script, short captions, and a c
         class: 'button button-small button-quiet', type: 'button',
         onclick: () => void openConnectorDiagnosis()
       }, iconEl('info'), el('span', { text: 'Can the AI use these?' }))));
+    // One sentence that prevents the usual confusion: these do not travel to
+    // arena.ai's cloud, and the cloud agent cannot reach them.
+    node.appendChild(el('p', { class: 'field-help',
+      text: 'These are local servers: Direct, Battle, Side by Side, Merge and Agent \u2192 Local use them. '
+        + 'Arena Agent (cloud) cannot — it only sees the connectors connected to your arena.ai account.' }));
     node.scrollTop = scrollTop;
+  }
+
+  /* The two connector worlds, counted. A local MCP server is a process on this
+     computer; an Arena connector lives in arena.ai's account. Neither agent can
+     see the other's, which is the single most confusing thing about this panel —
+     so the counts are shown where the agent is chosen. */
+  async function connectorWorldSummary() {
+    let local = null;
+    try {
+      local = await API.diagnoseConnectors();
+    } catch { /* offline: the note says it does not know */ }
+    let cloud = Array.isArray(state.arenaConnectors) ? state.arenaConnectors : null;
+    if (!cloud) {
+      try {
+        const payload = await API.getArenaConnectors();
+        if (Array.isArray(payload?.connectors)) cloud = payload.connectors;
+      } catch { /* not signed in, or arena.ai did not answer */ }
+    }
+    const connected = cloud
+      ? cloud.filter((item) => item?.connected === true || item?.auth_status === 'connected').length
+      : null;
+    return {
+      local: local ? {
+        configured: Number(local.configured || 0),
+        enabled: Number(local.enabled || 0),
+        tools: Number(local.tools || 0),
+      } : null,
+      cloud: connected,
+    };
+  }
+
+  function localWorldNote(summary) {
+    const local = summary?.local;
+    if (!local) return 'Could not read the local MCP servers.';
+    if (!local.configured) return 'No local MCP server yet. Arena account connectors are not available in this agent.';
+    return `${local.enabled} of ${local.configured} local MCP server${local.configured === 1 ? '' : 's'} on, `
+      + `${local.tools} tool${local.tools === 1 ? '' : 's'} ready. Arena account connectors are not available here.`;
+  }
+
+  function cloudWorldNote(summary) {
+    const cloud = summary?.cloud;
+    if (cloud === null || cloud === undefined) return 'Arena connector count is unavailable right now. Local MCP servers are not available in this agent.';
+    return `${cloud} Arena connector${cloud === 1 ? '' : 's'} connected to your account. `
+      + 'Local MCP servers are not available in this agent.';
   }
 
   /* "Why can't the AI use my MCPs?" — the same words the chat notice uses,

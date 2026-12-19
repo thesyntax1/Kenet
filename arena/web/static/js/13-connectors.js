@@ -1017,7 +1017,56 @@
         class: 'button button-small button-quiet', type: 'button',
         onclick: () => void openConnectorDiagnosis()
       }, iconEl('info'), el('span', { text: 'Can the AI use these?' }))));
+    // One sentence that prevents the usual confusion: these do not travel to
+    // arena.ai's cloud, and the cloud agent cannot reach them.
+    node.appendChild(el('p', { class: 'field-help',
+      text: 'These are local servers: Direct, Battle, Side by Side, Merge and Agent \u2192 Local use them. '
+        + 'Arena Agent (cloud) cannot — it only sees the connectors connected to your arena.ai account.' }));
     node.scrollTop = scrollTop;
+  }
+
+  /* The two connector worlds, counted. A local MCP server is a process on this
+     computer; an Arena connector lives in arena.ai's account. Neither agent can
+     see the other's, which is the single most confusing thing about this panel —
+     so the counts are shown where the agent is chosen. */
+  async function connectorWorldSummary() {
+    let local = null;
+    try {
+      local = await API.diagnoseConnectors();
+    } catch { /* offline: the note says it does not know */ }
+    let cloud = Array.isArray(state.arenaConnectors) ? state.arenaConnectors : null;
+    if (!cloud) {
+      try {
+        const payload = await API.getArenaConnectors();
+        if (Array.isArray(payload?.connectors)) cloud = payload.connectors;
+      } catch { /* not signed in, or arena.ai did not answer */ }
+    }
+    const connected = cloud
+      ? cloud.filter((item) => item?.connected === true || item?.auth_status === 'connected').length
+      : null;
+    return {
+      local: local ? {
+        configured: Number(local.configured || 0),
+        enabled: Number(local.enabled || 0),
+        tools: Number(local.tools || 0),
+      } : null,
+      cloud: connected,
+    };
+  }
+
+  function localWorldNote(summary) {
+    const local = summary?.local;
+    if (!local) return 'Could not read the local MCP servers.';
+    if (!local.configured) return 'No local MCP server yet. Arena account connectors are not available in this agent.';
+    return `${local.enabled} of ${local.configured} local MCP server${local.configured === 1 ? '' : 's'} on, `
+      + `${local.tools} tool${local.tools === 1 ? '' : 's'} ready. Arena account connectors are not available here.`;
+  }
+
+  function cloudWorldNote(summary) {
+    const cloud = summary?.cloud;
+    if (cloud === null || cloud === undefined) return 'Arena connector count is unavailable right now. Local MCP servers are not available in this agent.';
+    return `${cloud} Arena connector${cloud === 1 ? '' : 's'} connected to your account. `
+      + 'Local MCP servers are not available in this agent.';
   }
 
   /* "Why can't the AI use my MCPs?" — the same words the chat notice uses,
