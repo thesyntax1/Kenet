@@ -15571,6 +15571,18 @@ You can start with a more structured option: one script, short captions, and a c
     page.appendChild(grid);
   }
 
+  /* Not every hosted server needs an account: some are open, some take an API
+     key, some want your own OAuth app. Saying "sign in" on all of them made the
+     catalogue look unusable. */
+  function remoteAuthLabel(preset) {
+    switch (String(preset?.auth || 'oauth')) {
+      case 'open': return 'Hosted · no account';
+      case 'key': return 'Hosted · API key';
+      case 'client': return 'Hosted · your OAuth app';
+      default: return 'Hosted · sign in';
+    }
+  }
+
   function connCard(logo, name, control, desc, { onOpen = null, title = '' } = {}) {
     const card = el('div', { class: 'a-conn', title },
       el('span', { class: 'a-conn__icon' }, logo),
@@ -15675,14 +15687,20 @@ You can start with a more structured option: one script, short captions, and a c
       const q = _connPage.query.trim().toLowerCase();
       const shown = all
         .filter((p) => (_connPage.category === 'All' || (p.category || 'Developer') === _connPage.category)
-          && (_connPage.kind === 'all' || (_connPage.kind === 'remote' ? p.kind === 'remote' : p.kind !== 'remote'))
+          && (_connPage.kind === 'all'
+            || (_connPage.kind === 'remote' ? p.kind === 'remote' : false)
+            || (_connPage.kind === 'open' ? (p.kind === 'remote' && p.auth === 'open') : false)
+            || (_connPage.kind === 'local' ? p.kind !== 'remote' : false))
           && (!q || `${p.name} ${p.vendor} ${p.description} ${p.category}`.toLowerCase().includes(q)))
         .sort((a, b) => Number(Boolean(a.installed)) - Number(Boolean(b.installed))
           || Number(Boolean(b.found)) - Number(Boolean(a.found)) || presetMissing(a).length - presetMissing(b).length);
       page.appendChild(el('div', { class: 'conn-catalogue-head' },
-        el('p', { class: 'a-group__label' }, el('span', { text: 'MCP Catalogue ' }), el('span', { class: 'conn-count', text: `· ${all.length}` })),
+        el('p', { class: 'a-group__label' },
+          el('span', { text: 'MCP Catalogue ' }),
+          el('span', { class: 'conn-count', text: `· ${all.length}` }),
+          el('span', { class: 'conn-count', text: `· ${all.filter((p) => p.kind === 'remote' && p.auth === 'open').length} hosted with no account` })),
         el('div', { class: 'a-row conn-filters' },
-          dsSeg('Where it runs', [['all', 'All'], ['local', 'On this PC'], ['remote', 'Hosted']], _connPage.kind, (id) => { _connPage.kind = id; renderConnectorsPage(); }))));
+          dsSeg('Where it runs', [['all', 'All'], ['local', 'On this PC'], ['remote', 'Hosted'], ['open', 'No sign-in']], _connPage.kind, (id) => { _connPage.kind = id; renderConnectorsPage(); }))));
       page.appendChild(el('div', { class: 'conn-cats' },
         dsSeg('Category', cats.map((c) => [c, c]), _connPage.category, (id) => { _connPage.category = id; renderConnectorsPage(); })));
       const catalogue = el('div', { class: 'a-conns' });
@@ -15690,7 +15708,7 @@ You can start with a more structured option: one script, short captions, and a c
       shown.forEach((preset) => {
         const missing = presetMissing(preset);
         const control = preset.installed ? el('span', { class: 'conn-added', text: 'Added' }) : connButton('Add', () => openPresetConnectorModal(preset));
-        const where = preset.kind === 'remote' ? 'Hosted · sign in' : preset.found ? 'Found on this PC'
+        const where = preset.kind === 'remote' ? remoteAuthLabel(preset) : preset.found ? 'Found on this PC'
           : missing.length ? `Needs ${missing.map((k) => connectorRuntimes()[k]?.label || k).join(', ')}` : '';
         const card = connCard(connectorLogoNode(preset), preset.name, control, preset.description || '', { title: preset.vendor || '' });
         if (where) card.appendChild(el('span', { class: `conn-tag${preset.found ? ' is-found' : missing.length && preset.kind !== 'remote' ? ' is-warn' : ''}`, text: where }));

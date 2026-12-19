@@ -117,6 +117,21 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   available in this agent."* The Connectors panel repeats the same rule in one
   line. This is the misunderstanding that made connected MCPs look invisible.
 
+### Fixed
+- **The Plugins catalogue called every hosted server "sign in".** It stamped
+  `Hosted · sign in` on all 90 of them, so a catalogue with eleven servers you
+  can add with no account at all looked unusable. Each now says what it really
+  needs — *no account*, *API key*, *your OAuth app*, *sign in* — and a new
+  **No sign-in** filter shows only what works immediately.
+- **Five hosted presets were marked open and could never connect.** Gmail,
+  Google Calendar, Google Drive, Squarespace and Shopify all need an account;
+  the open path sends no credentials, so they failed with 401. They now go
+  through the browser sign-in route.
+- **Two more hosted servers, both with no account**: Microsoft Learn
+  (`https://learn.microsoft.com/api/mcp`) and GitMCP
+  (`https://gitmcp.io/docs`, or `https://gitmcp.io/owner/repo` for one project).
+  URLs taken from the vendors' own documentation.
+
 ### Security
 
 - **Updates are only installed when they can be attributed.** The updater

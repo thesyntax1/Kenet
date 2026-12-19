@@ -128,3 +128,51 @@ def test_placeholders_are_only_used_where_the_user_must_fill_them_in(tmp_path):
         if "<" in url or "ORG-ACCOUNT" in url or "DATABASE/schemas" in url:
             templated.add(preset["id"])
     assert templated == {"snowflake"}, "only Snowflake ships a placeholder host"
+
+
+# ---------------- the badge the Plugins page shows ----------------
+
+def test_every_hosted_preset_declares_a_known_sign_in_method(tmp_path):
+    presets = _presets(tmp_path)
+    allowed = {"open", "key", "client", "oauth"}
+    for pid, preset in presets.items():
+        if preset.get("kind") != "remote":
+            continue
+        assert preset.get("auth") in allowed, pid
+
+
+def test_a_service_that_needs_an_account_is_not_marked_open(tmp_path):
+    """`open` connects with no credentials at all: anything behind a login that
+    claims to be open fails with a 401 and looks like the app is broken."""
+    presets = _presets(tmp_path)
+    for pid in ("gmail_remote", "gcal_remote", "gdrive_remote", "squarespace", "shopify"):
+        assert presets[pid]["auth"] == "oauth", pid
+
+
+def test_the_open_presets_are_really_open(tmp_path):
+    presets = _presets(tmp_path)
+    open_ids = {pid for pid, p in presets.items() if p.get("kind") == "remote" and p.get("auth") == "open"}
+    # Verified against the vendors' docs; each URL answers without credentials.
+    assert {"context7_remote", "deepwiki", "huggingface", "semgrep", "exa",
+            "aws_knowledge", "cloudflare_docs", "twilio_docs", "parallel",
+            "microsoft_learn", "gitmcp"} <= open_ids
+    assert len(open_ids) >= 10, "the catalogue needs addable-without-account servers"
+
+
+def test_new_docs_servers_point_at_the_documented_endpoints(tmp_path):
+    presets = _presets(tmp_path)
+    assert presets["microsoft_learn"]["Fields"][0]["default"] == "https://learn.microsoft.com/api/mcp"
+    assert presets["gitmcp"]["Fields"][0]["default"] == "https://gitmcp.io/docs"
+    assert "owner/repo" in presets["gitmcp"]["description"]
+
+
+def test_the_page_labels_each_kind_differently():
+    from pathlib import Path
+    js = (Path(__file__).resolve().parents[1] / "arena/web/static/js/18-pages.js").read_text(encoding="utf-8")
+    assert "remoteAuthLabel" in js
+    assert "Hosted · no account" in js
+    assert "Hosted · API key" in js
+    assert "Hosted · your OAuth app" in js
+    # The old code stamped one label on every hosted server.
+    assert "'Hosted · sign in'" not in js.split("function remoteAuthLabel")[0]
+    assert "['open', 'No sign-in']" in js
