@@ -208,6 +208,9 @@ def _generation_finished(chat_id: str = None) -> None:
         _active_generations = max(0, _active_generations - 1)
         if chat_id:
             _active_chat_ids.discard(str(chat_id))
+            # The reply that had to be kept from resurrecting a deleted chat
+            # is over; the id is free again.
+            _DELETED_CHATS.discard(str(chat_id))
     # The window tells the person once the whole reply is done (POST /api/notify);
     # notifying here fired on every round of a multi-round reply.
 
@@ -571,9 +574,12 @@ def _delete_chat(chat_id: str) -> bool:
         return False
     # A reply that is still streaming holds this chat in memory and saves it
     # when it finishes.  Deleting the chat used to be undone by that save a
-    # minute later (the chat reappeared in the sidebar); remember the id so a
-    # late save cannot resurrect it.
-    _DELETED_CHATS.add(str(chat_id))
+    # minute later (the chat reappeared in the sidebar).  Remember the id for
+    # exactly as long as that reply keeps running (`_generation_finished`
+    # forgets it), so a later chat can reuse the id -- an import of a backup,
+    # or a test reusing a fixture id -- without being silently dropped.
+    if _chat_generating(chat_id):
+        _DELETED_CHATS.add(str(chat_id))
     chat_dir = CHATS_DIR / chat_id
     if chat_dir.exists() and chat_dir.is_dir():
         shutil.rmtree(chat_dir)

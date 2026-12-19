@@ -90,14 +90,20 @@ def test_deleting_a_chat_that_is_replying_stops_it_for_good(app_ctx, monkeypatch
         assert result["ok"] is True
         assert result["stopped"] is True
         assert app_mod._chat_stop_event(CHAT_A).is_set()
+
+        # The reply's last save arrives after the delete: it must not
+        # resurrect the chat in the sidebar.
+        _save(app_mod, CHAT_A, "alpha")
+        assert app_mod._load_chat(CHAT_A) is None
+        assert not (app_mod.CHATS_DIR / CHAT_A).exists()
     finally:
         app_mod._generation_finished(CHAT_A)
 
-    # The reply's last save arrives after the delete: it must not resurrect
-    # the chat in the sidebar.
-    _save(app_mod, CHAT_A, "alpha")
-    assert app_mod._load_chat(CHAT_A) is None
-    assert not (app_mod.CHATS_DIR / CHAT_A).exists()
+    # Once that reply is over the id is free again: a restored backup (or a
+    # later chat) that reuses it is not silently dropped.
+    _save(app_mod, CHAT_A, "restored")
+    assert app_mod._load_chat(CHAT_A) is not None
+    app_mod._delete_chat(CHAT_A)
 
 
 def test_deleting_an_idle_chat_does_not_touch_stop(app_ctx, monkeypatch):
