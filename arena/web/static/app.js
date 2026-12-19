@@ -728,6 +728,40 @@
     whatsNew() { return this.request('/api/update/whatsnew'); },
     clearWhatsNew() { return this.request('/api/update/whatsnew', { method: 'DELETE' }); },
     exportSettings() { return this.request('/api/settings/export'); },
+    getChatUsage() { return this.request('/api/chats/usage'); },
+    async downloadChatsZip() {
+      let response;
+      try {
+        response = await fetch('/api/chats/export.zip', {
+          credentials: 'same-origin', cache: 'no-store',
+          headers: { 'X-Arena-Token': _apiToken }
+        });
+      } catch (error) {
+        throw new ApiError('The local application server is unavailable.', 0, error);
+      }
+      if (!response.ok) {
+        const payload = await parseResponsePayload(response);
+        throw new ApiError(extractError(payload, response.status), response.status, payload);
+      }
+      return response.blob();
+    },
+    async importChatsZip(file, { overwrite = false } = {}) {
+      const form = new FormData();
+      form.append('file', file, file.name || 'chats.zip');
+      if (overwrite) form.append('overwrite', '1');
+      let response;
+      try {
+        response = await fetch('/api/chats/import', {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store',
+          headers: { Accept: 'application/json', 'X-Arena-Token': _apiToken }, body: form
+        });
+      } catch (error) {
+        throw new ApiError('The local application server is unavailable. The backup was not imported.', 0, error);
+      }
+      const payload = await parseResponsePayload(response);
+      if (!response.ok) throw new ApiError(extractError(payload, response.status), response.status, payload);
+      return payload ?? {};
+    },
     exportConnectors({ includeSecrets = false } = {}) {
       // Redacted by default: the server drops keys and tokens unless asked.
       return this.request(`/api/connectors/export${includeSecrets ? '?secrets=include' : ''}`);
@@ -1571,6 +1605,9 @@
     async clearWhatsNew() { return { ok: true }; },
     async updateCheck() { await sleep(60); return { enabled: true, current: 'demo', latest: null, update: false, url: null, demo: true }; },
     async testConnector() { await sleep(60); return { servers: [], server: { name: 'demo', status: 'connected', tools: [] }, demo: true }; },
+    async getChatUsage() { await sleep(30); return { chats: 0, bytes: 0, path: 'demo', demo: true }; },
+    async downloadChatsZip() { await sleep(30); return new Blob([''], { type: 'application/zip' }); },
+    async importChatsZip() { await sleep(40); return { ok: true, added: [], skipped: [], invalid: {}, demo: true }; },
     async exportConnectors({ includeSecrets = false } = {}) {
       await sleep(40);
       return { version: 1, generated_by: 'Arena Desktop', secrets_included: Boolean(includeSecrets), secrets: '***', servers: {} };
@@ -3128,6 +3165,61 @@ You can start with a more structured option: one script, short captions, and a c
     await API.importSettings(bundle);
     state.memoryData = null;
     toast('Settings imported. Restart the app if the folder or tray setting changed.', 'success', 'Settings');
+  }
+
+  async function describeChatUsage(node) {
+    try {
+      const usage = await API.getChatUsage();
+      const count = Number(usage?.chats || 0);
+      const size = formatBytes(Number(usage?.bytes || 0));
+      node.textContent = count
+        ? `${count} conversation${count === 1 ? '' : 's'} on this machine, ${size}.`
+        : 'No saved conversations on this machine yet.';
+    } catch {
+      node.textContent = 'Could not read the local history size.';
+    }
+  }
+
+  async function exportChatsZip() {
+    try {
+      const blob = await API.downloadChatsZip();
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadBlob(blob, `arena-chats-${stamp}.zip`);
+      toast('Chat history exported as a zip.', 'success', 'Chat history');
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Chat history');
+    }
+  }
+
+  async function importChatsZip(file, usageNode) {
+    if (!file) return;
+    const finish = async (overwrite) => {
+      try {
+        const result = await API.importChatsZip(file, { overwrite });
+        const added = result?.added?.length || 0;
+        const skipped = result?.skipped?.length || 0;
+        const unknown = Object.keys(result?.invalid || {});
+        const parts = [`${added} added`];
+        if (skipped) parts.push(`${skipped} already here`);
+        if (unknown.length) parts.push(`${unknown.length} ignored`);
+        toast(parts.join(' \u00b7 '), unknown.length ? 'warning' : 'success', 'Chat history');
+        await loadChats({ silent: true }).catch(() => {});
+        if (usageNode) await describeChatUsage(usageNode);
+      } catch (error) {
+        toast(errorMessage(error), 'error', 'Chat history');
+      }
+    };
+    mountModal({
+      title: 'Import chat history?',
+      subtitle: file.name,
+      size: 'small',
+      content: el('p', { class: 'modal-copy', text: 'Conversations already on this machine keep their place unless you choose Replace. Importing never touches arena.ai.' }),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Keep existing', onClick: async () => { await finish(false); } },
+        { label: 'Replace', variant: 'danger', onClick: async () => { await finish(true); } }
+      ]
+    });
   }
 
   async function copyDiagnosticsText(text) {
@@ -11133,6 +11225,23 @@ You can start with a more structured option: one script, short captions, and a c
       wrap.appendChild(ioActions);
       wrap.appendChild(importInput);
       wrap.appendChild(el('p', { class: 'setting-desc', text: 'Export includes settings, memory and connectors. Never cookies.' }));
+
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Chat history' }));
+      const usageLine = el('p', { class: 'setting-desc', text: 'Calculating\u2026' });
+      const chatActions = el('div', { class: 'setting-actions' });
+      chatActions.appendChild(settingsActionButton('Export chats', 'download', async () => { await exportChatsZip(); }));
+      const chatImport = el('input', { type: 'file', accept: 'application/zip,.zip', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
+      chatImport.addEventListener('change', async () => {
+        const file = chatImport.files?.[0];
+        chatImport.value = '';
+        if (file) await importChatsZip(file, usageLine);
+      });
+      chatActions.appendChild(settingsActionButton('Import chats\u2026', 'folder', async () => { chatImport.click(); }));
+      wrap.appendChild(chatActions);
+      wrap.appendChild(chatImport);
+      wrap.appendChild(usageLine);
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'Chats live only on this machine. The zip holds every conversation as JSON; importing merges, and a conversation with the same id is kept unless you choose to replace it. Nothing from arena.ai is downloaded or uploaded by this.' }));
+      void describeChatUsage(usageLine);
       return wrap;
     }
 

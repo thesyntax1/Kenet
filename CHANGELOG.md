@@ -58,6 +58,16 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
 - The new module is listed in `arena-cli.spec`; the spec test caught it before a
   Windows build could ship an exe that fails to import it.
 
+### Added
+- **Chat history backup.** Local conversations now have their own Export and
+  Import buttons under Settings, with the size on screen ("52 conversations on
+  this machine, 14.2 MB"). The zip holds one `chat.json` per conversation and
+  nothing else; importing merges, keeps a conversation that already exists
+  unless you choose Replace, and reports "2 added · 1 already here".
+- The import validates every entry before writing: a path that escapes the
+  chats folder, a name that is not a chat id, or a file that is not JSON is
+  listed as ignored instead of being written. 400 MB cap on both directions.
+
 ### Security
 
 - **Updates are only installed when they can be attributed.** The updater

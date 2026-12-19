@@ -248,8 +248,10 @@ def _local_same_origin_only():
     origin = request.headers.get("Origin")
     if origin and origin != request.host_url.rstrip("/"):
         return jsonify({"error": "Cross-origin request blocked"}), 403
+    # Multipart endpoints carry a file instead of a JSON body. The token header
+    # and the Origin check above still apply to them.
     if (request.path.startswith("/api/") and request.get_data() and not request.is_json
-            and request.path not in ("/api/uploads", "/api/workspace/upload")):
+            and request.path not in ("/api/uploads", "/api/workspace/upload", "/api/chats/import")):
         return jsonify({"error": "JSON body required"}), 415
     return None
 

@@ -233,6 +233,9 @@
     async clearWhatsNew() { return { ok: true }; },
     async updateCheck() { await sleep(60); return { enabled: true, current: 'demo', latest: null, update: false, url: null, demo: true }; },
     async testConnector() { await sleep(60); return { servers: [], server: { name: 'demo', status: 'connected', tools: [] }, demo: true }; },
+    async getChatUsage() { await sleep(30); return { chats: 0, bytes: 0, path: 'demo', demo: true }; },
+    async downloadChatsZip() { await sleep(30); return new Blob([''], { type: 'application/zip' }); },
+    async importChatsZip() { await sleep(40); return { ok: true, added: [], skipped: [], invalid: {}, demo: true }; },
     async exportConnectors({ includeSecrets = false } = {}) {
       await sleep(40);
       return { version: 1, generated_by: 'Arena Desktop', secrets_included: Boolean(includeSecrets), secrets: '***', servers: {} };

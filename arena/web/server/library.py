@@ -48,6 +48,121 @@ def api_search():
     return jsonify(results[:40])
 
 
+# ---------------- chat history backup ----------------
+# Chats live only on this machine, so a reinstall or a broken profile loses
+# them. One zip holds every conversation; importing merges instead of
+# replacing, and a name that already exists is kept unless asked otherwise.
+
+CHAT_BACKUP_LIMIT = 400 * 1024 * 1024  # a whole history, not a video library
+_CHAT_FILE_ENTRY = re.compile(r"^([0-9a-fA-F-]{36})/(chat\.json)$")
+
+
+def _chat_usage() -> dict:
+    chats = 0
+    total = 0
+    if CHATS_DIR.exists():
+        for folder in CHATS_DIR.iterdir():
+            if not folder.is_dir() or not (folder / "chat.json").exists():
+                continue
+            chats += 1
+            for item in folder.rglob("*"):
+                if item.is_file():
+                    try:
+                        total += item.stat().st_size
+                    except OSError:
+                        pass
+    return {"chats": chats, "bytes": total, "path": str(CHATS_DIR)}
+
+
+@app.route("/api/chats/usage")
+def api_chats_usage():
+    return jsonify(_chat_usage())
+
+
+@app.route("/api/chats/export.zip")
+def api_chats_export_zip():
+    """Every local chat in one zip. Nothing on arena.ai is touched or read."""
+    import io
+    import zipfile
+
+    usage = _chat_usage()
+    if usage["bytes"] > CHAT_BACKUP_LIMIT:
+        return jsonify({"error": "This history is larger than 400 MB. Delete some chats, then export again."}), 413
+    buffer = io.BytesIO()
+    written = 0
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as bundle:
+        for folder in sorted(CHATS_DIR.iterdir()) if CHATS_DIR.exists() else []:
+            chat_file = folder / "chat.json"
+            if not folder.is_dir() or not chat_file.exists():
+                continue
+            bundle.write(chat_file, f"{folder.name}/chat.json")
+            written += 1
+    if not written:
+        return jsonify({"error": "There are no local chats to export yet."}), 404
+    stamp = datetime.now().strftime("%Y-%m-%d")
+    return Response(buffer.getvalue(), mimetype="application/zip", headers={
+        "Content-Disposition": f'attachment; filename="arena-chats-{stamp}.zip"',
+        "X-Chat-Count": str(written),
+    })
+
+
+@app.route("/api/chats/import", methods=["POST"])
+def api_chats_import():
+    """Merge a backup into this machine. Existing chats are kept by default."""
+    import io
+    import zipfile
+
+    if request.mimetype != "multipart/form-data":
+        return jsonify({"error": "Send the backup as a multipart upload."}), 415
+    upload = request.files.get("file")
+    if upload is None:
+        return jsonify({"error": "Attach the .zip file from Export chats."}), 400
+    raw = upload.read(CHAT_BACKUP_LIMIT + 1)
+    if len(raw) > CHAT_BACKUP_LIMIT:
+        return jsonify({"error": "That file is larger than 400 MB; it is not a chat backup from this app."}), 413
+    overwrite = str(request.form.get("overwrite") or "").lower() in ("1", "true", "yes")
+    try:
+        bundle = zipfile.ZipFile(io.BytesIO(raw))
+    except zipfile.BadZipFile:
+        return jsonify({"error": "That file is not a zip archive."}), 400
+    added, skipped, invalid = [], [], {}
+    members = []
+    for info in bundle.infolist():
+        if info.is_dir():
+            continue
+        match = _CHAT_FILE_ENTRY.match(info.filename)
+        if not match:
+            # A backup holds nothing but chat.json per chat; anything else
+            # (an absolute path, a ../ hop, a nested folder) is not ours.
+            invalid[info.filename[:120]] = "unexpected entry"
+            continue
+        try:
+            payload = json.loads(bundle.read(info).decode("utf-8"))
+        except Exception:
+            invalid[info.filename[:120]] = "not valid JSON"
+            continue
+        if not isinstance(payload, dict) or not isinstance(payload.get("messages"), list):
+            invalid[info.filename[:120]] = "not a chat file"
+            continue
+        members.append((match.group(1).lower(), payload))
+    for chat_id, payload in members:
+        if not _validate_chat_id(chat_id):
+            invalid[chat_id[:120]] = "not a chat id"
+            continue
+        if (CHATS_DIR / chat_id / "chat.json").exists() and not overwrite:
+            skipped.append(chat_id)
+            continue
+        payload.setdefault("id", chat_id)
+        folder = CHATS_DIR / chat_id
+        folder.mkdir(parents=True, exist_ok=True)
+        write_private(folder / "chat.json", json.dumps(payload, ensure_ascii=False, indent=2))
+        added.append(chat_id)
+    resp = jsonify({"ok": True, "added": added, "skipped": skipped, "invalid": invalid,
+                    "usage": _chat_usage()})
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @app.route("/api/chats/<chat_id>/export.md")
 def api_chat_export(chat_id):
     """The whole chat as one Markdown file (tool steps as a compact list)."""

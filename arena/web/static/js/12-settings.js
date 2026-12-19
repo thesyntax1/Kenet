@@ -1079,6 +1079,23 @@
       wrap.appendChild(ioActions);
       wrap.appendChild(importInput);
       wrap.appendChild(el('p', { class: 'setting-desc', text: 'Export includes settings, memory and connectors. Never cookies.' }));
+
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Chat history' }));
+      const usageLine = el('p', { class: 'setting-desc', text: 'Calculating\u2026' });
+      const chatActions = el('div', { class: 'setting-actions' });
+      chatActions.appendChild(settingsActionButton('Export chats', 'download', async () => { await exportChatsZip(); }));
+      const chatImport = el('input', { type: 'file', accept: 'application/zip,.zip', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
+      chatImport.addEventListener('change', async () => {
+        const file = chatImport.files?.[0];
+        chatImport.value = '';
+        if (file) await importChatsZip(file, usageLine);
+      });
+      chatActions.appendChild(settingsActionButton('Import chats\u2026', 'folder', async () => { chatImport.click(); }));
+      wrap.appendChild(chatActions);
+      wrap.appendChild(chatImport);
+      wrap.appendChild(usageLine);
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'Chats live only on this machine. The zip holds every conversation as JSON; importing merges, and a conversation with the same id is kept unless you choose to replace it. Nothing from arena.ai is downloaded or uploaded by this.' }));
+      void describeChatUsage(usageLine);
       return wrap;
     }
 

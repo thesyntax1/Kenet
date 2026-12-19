@@ -160,6 +160,61 @@
     toast('Settings imported. Restart the app if the folder or tray setting changed.', 'success', 'Settings');
   }
 
+  async function describeChatUsage(node) {
+    try {
+      const usage = await API.getChatUsage();
+      const count = Number(usage?.chats || 0);
+      const size = formatBytes(Number(usage?.bytes || 0));
+      node.textContent = count
+        ? `${count} conversation${count === 1 ? '' : 's'} on this machine, ${size}.`
+        : 'No saved conversations on this machine yet.';
+    } catch {
+      node.textContent = 'Could not read the local history size.';
+    }
+  }
+
+  async function exportChatsZip() {
+    try {
+      const blob = await API.downloadChatsZip();
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadBlob(blob, `arena-chats-${stamp}.zip`);
+      toast('Chat history exported as a zip.', 'success', 'Chat history');
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Chat history');
+    }
+  }
+
+  async function importChatsZip(file, usageNode) {
+    if (!file) return;
+    const finish = async (overwrite) => {
+      try {
+        const result = await API.importChatsZip(file, { overwrite });
+        const added = result?.added?.length || 0;
+        const skipped = result?.skipped?.length || 0;
+        const unknown = Object.keys(result?.invalid || {});
+        const parts = [`${added} added`];
+        if (skipped) parts.push(`${skipped} already here`);
+        if (unknown.length) parts.push(`${unknown.length} ignored`);
+        toast(parts.join(' \u00b7 '), unknown.length ? 'warning' : 'success', 'Chat history');
+        await loadChats({ silent: true }).catch(() => {});
+        if (usageNode) await describeChatUsage(usageNode);
+      } catch (error) {
+        toast(errorMessage(error), 'error', 'Chat history');
+      }
+    };
+    mountModal({
+      title: 'Import chat history?',
+      subtitle: file.name,
+      size: 'small',
+      content: el('p', { class: 'modal-copy', text: 'Conversations already on this machine keep their place unless you choose Replace. Importing never touches arena.ai.' }),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Keep existing', onClick: async () => { await finish(false); } },
+        { label: 'Replace', variant: 'danger', onClick: async () => { await finish(true); } }
+      ]
+    });
+  }
+
   async function copyDiagnosticsText(text) {
     try {
       await navigator.clipboard.writeText(text);

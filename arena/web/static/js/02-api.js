@@ -113,6 +113,40 @@
     whatsNew() { return this.request('/api/update/whatsnew'); },
     clearWhatsNew() { return this.request('/api/update/whatsnew', { method: 'DELETE' }); },
     exportSettings() { return this.request('/api/settings/export'); },
+    getChatUsage() { return this.request('/api/chats/usage'); },
+    async downloadChatsZip() {
+      let response;
+      try {
+        response = await fetch('/api/chats/export.zip', {
+          credentials: 'same-origin', cache: 'no-store',
+          headers: { 'X-Arena-Token': _apiToken }
+        });
+      } catch (error) {
+        throw new ApiError('The local application server is unavailable.', 0, error);
+      }
+      if (!response.ok) {
+        const payload = await parseResponsePayload(response);
+        throw new ApiError(extractError(payload, response.status), response.status, payload);
+      }
+      return response.blob();
+    },
+    async importChatsZip(file, { overwrite = false } = {}) {
+      const form = new FormData();
+      form.append('file', file, file.name || 'chats.zip');
+      if (overwrite) form.append('overwrite', '1');
+      let response;
+      try {
+        response = await fetch('/api/chats/import', {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store',
+          headers: { Accept: 'application/json', 'X-Arena-Token': _apiToken }, body: form
+        });
+      } catch (error) {
+        throw new ApiError('The local application server is unavailable. The backup was not imported.', 0, error);
+      }
+      const payload = await parseResponsePayload(response);
+      if (!response.ok) throw new ApiError(extractError(payload, response.status), response.status, payload);
+      return payload ?? {};
+    },
     exportConnectors({ includeSecrets = false } = {}) {
       // Redacted by default: the server drops keys and tokens unless asked.
       return this.request(`/api/connectors/export${includeSecrets ? '?secrets=include' : ''}`);
