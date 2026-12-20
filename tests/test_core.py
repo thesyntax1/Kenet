@@ -3655,6 +3655,64 @@ def test_media_choice_broker_and_native_cas_proxy(web, monkeypatch):
     assert c.get("/api/native-cas/not-a-hash").status_code == 400
 
 
+def test_a_stuck_busy_session_is_replaced_without_making_the_user_fork(web, monkeypatch):
+    """arena.ai's stale "running" flag outlives retries and the stop message.
+
+    The turn used to end with "Press Fork from here or New chat". It now moves
+    to a fresh session on its own: same chat, context carried as a digest.
+    """
+    appmod, c, cfg, use, _ = web
+    cfg["permission_mode"] = "auto"
+    appmod._ui_mode, appmod._ui_modality = "agent", "text"
+    monkeypatch.setattr(appmod, "ENGINE", _FakeNativeChatEngine())
+    monkeypatch.setattr(appmod.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(appmod, "_native_append", lambda *a, **k: (None, 409))  # always busy
+    monkeypatch.setattr(appmod, "_native_open_session", lambda *a, **k: None)
+    created = []
+
+    def fake_create(message, timezone, connectors, files=None):
+        created.append(message)
+        # _native_create_session returns (bootstrap, error), not the dict alone.
+        return {"session_id": "renewed-1", "trigger_address": "trig-renewed"}, None
+        yield  # pragma: no cover - makes this a generator, as the caller expects
+
+    monkeypatch.setattr(appmod, "_native_create_session", fake_create)
+    result = {"text": "", "reasoning": "", "tools": [], "files": [],
+              "native": None, "error": None}
+    chat = {"title": "Refactor", "messages": [
+        {"role": "user", "text": "dosyaları düzenle"},
+        {"role": "assistant", "text": "Tamam, düzenledim."}],
+        "native": {"session_id": "old-1", "trigger_address": "old-trig",
+                   "last_event_id": 7, "needs_drain": False}}
+    gen = appmod._native_agent_run(appmod.get_client(), "devam et", chat,
+                                   "Europe/Istanbul", result=result)
+    seen = []
+    for event in gen:
+        seen.append(event)
+        if (result.get("native") or {}).get("session_id") == "renewed-1":
+            break
+    gen.close()
+
+    assert created, "a fresh session is started instead of an error"
+    seed = created[0]
+    assert "[Arena Desktop" in seed and "devam et" in seed, "the message rides along"
+    assert "dosyaları düzenle" in seed, "the conversation so far is carried over"
+    assert result["native"]["session_id"] == "renewed-1"
+    assert result["native"]["trigger_address"] == "trig-renewed"
+    assert result["native"]["last_event_id"] is None, "the new session has no cursor yet"
+    assert result["error"] is None, "no error the user has to act on"
+    assert any("notice" in e for e in seen), "the switch is announced, not silent"
+
+
+def test_renewal_does_not_repeat_a_message_it_already_carries(web, monkeypatch):
+    appmod, *_ = web
+    chat = {"messages": [{"role": "user", "text": "eski"}, {"role": "user", "text": "yeni"}]}
+    seed = appmod._renewal_seed(chat, "yeni")
+    assert seed.count("yeni") == 1
+    already = "[Arena Desktop \u2014 continued conversation]\n\nözet\n\nUser message:\nyeni"
+    assert appmod._renewal_seed(chat, already) == already, "an existing digest is not re-wrapped"
+
+
 def _native_hitl_setup(web, monkeypatch, streams):
     appmod, c, *_ = web
     engine = _FakeNativeChatEngine()

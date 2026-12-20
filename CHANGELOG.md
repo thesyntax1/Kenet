@@ -56,6 +56,15 @@ the exe + `.sig` to the release (docs/RELEASE_SIGNING.md).
   the ones that did not answer.
 
 ### Fixed
+- **A chat that arena.ai has marked as "busy" recovers on its own.** When a turn
+  ended without its finish record, arena.ai kept the session flagged as running
+  and every send answered 409 — after one retry, a re-open and the stop message
+  too. The only cure was a new session, so the app told you to press *Fork from
+  here* or start a new chat, which worked but made the bug your job. The turn now
+  moves itself: the same chat (same id, same folder, same history) continues in a
+  fresh arena.ai session seeded with a digest of the conversation, a short notice
+  in the chat says so, and nothing is asked of you. If even that fails, the fork
+  advice is still there as the last resort.
 - **MCP answers are no longer printed twice.** Servers send the same answer as
   text and as `structuredContent`; both were shown, so a file listing came back
   as the list and then the list again as JSON. The copy is dropped when it says

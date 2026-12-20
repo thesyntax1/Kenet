@@ -89,10 +89,20 @@ def test_a_dead_session_gives_up_after_the_stop(monkeypatch):
     assert len(calls) == 3 and len(stops) == 1, "three attempts, one stop, then the user decides"
 
 
-def test_the_advice_points_at_forking(monkeypatch):
+def test_a_stuck_session_is_renewed_rather_than_left_to_the_user():
+    """The turn forks itself: the same chat continues in a fresh session.
+
+    Telling the user to press Fork worked, but it put the work on them; the
+    app already knows how to start a session and seed it with a digest.
+    """
     from pathlib import Path
     part = (Path(__file__).resolve().parents[1] / "arena/web/server/arena_agent.py").read_text(encoding="utf-8")
-    assert "Fork from here" in part, "a dead session is only cured by a new session, so say so"
+    block = part.split("if status == 409:", 1)[1].split("elif status != 200:", 1)[0]
+    assert "_native_create_session" in block and "_renewal_seed" in block
+    assert block.index("_renewal_seed") < block.index("Fork from here"), (
+        "the app renews first; fork advice is only the fallback")
+    assert "notice" in block, "the switch is announced in the chat, not done silently"
+    assert "Fork from here" in part, "the advice stays as the last resort if renewal fails"
 
 
 def test_a_clean_send_is_not_delayed(monkeypatch):
@@ -122,7 +132,8 @@ def test_the_busy_message_tells_the_user_what_to_do():
 
     part = (Path(__file__).resolve().parents[1] / "arena/web/server/arena_agent.py").read_text(encoding="utf-8")
     assert "409" in (web._append_retrying_busy.__doc__ or "")
-    assert "keeps this conversation" in part
+    assert "still marks this chat's session as busy" in part, "the notice explains why"
+    assert "nothing to do" in part, "and says the user has nothing to fix"
     assert "Could not send the message to the agent (HTTP 409)" not in part, (
         "a bare 409 must be explained to the user, not printed raw"
     )

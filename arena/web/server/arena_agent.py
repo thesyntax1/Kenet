@@ -30,6 +30,33 @@ def _native_open_session(session_id, timezone):
     return error
 
 
+def _renewal_seed(existing, message: str) -> str:
+    """What the fresh session gets instead of the stuck one: this chat, in brief.
+
+    A stale "running" flag in the cloud outlives retries and the stop message,
+    so the only cure is a new session.  Rather than asking the user to fork,
+    the turn moves itself over: the chat so far as a digest, then the message
+    the user just sent (the same seeding Compact and Fork use).
+    """
+    text = message or ""
+    if "[Arena Desktop \u2014 continued conversation]" in text:
+        return text  # it already carries a digest: a fork, or a renewal
+    chat = dict(existing or {})
+    messages = [m for m in (chat.get("messages") or []) if isinstance(m, dict)]
+    last = messages[-1] if messages else None
+    if last and last.get("role") == "user" and (last.get("text") or "").strip() \
+            and (last.get("text") or "").strip() in text:
+        # The chat was saved with this very message; do not repeat it.
+        chat["messages"] = messages[:-1]
+    if not chat.get("messages"):
+        return text
+    try:
+        return _digest_block(_build_digest(chat)) + text
+    except Exception:  # noqa: BLE001 - a seed is an improvement, never a blocker
+        LOG.exception("native renew: digest failed")
+        return text
+
+
 def _append_retrying_busy(client, trigger_address, payload, pause: float = 3.0,
                          stop_pause: float = 1.5, recover=None):
     """Send one agent turn, waiting out a session that is still settling.
@@ -619,11 +646,28 @@ def _native_agent_run(client, message: str, existing: dict, timezone, result=Non
             status = _append_retrying_busy(client, trigger_address, payload)
         LOG.info("native append: HTTP %s (cx=%s)", status, "genuine" if pre.get("cx") else "none")
         if status == 409:
-            yield fail("Arena.ai keeps this conversation's session marked as busy, and only a new "
-                       "session clears that. Press Fork from here (the branch icon above this message) "
-                       "or New chat: the conversation moves over with its context intact.")
-            return result
-        if status != 200:
+            # The cloud still believes this session is running. Retries, a
+            # re-open and the stop message all failed to clear it, so a new
+            # session is the only way through. Do it here: same chat, same
+            # folder, the conversation carried over as a digest. Forking was
+            # the user's job before; it is not any more.
+            yield _sse({"type": "notice", "level": "warn",
+                        "text": "arena.ai still marks this chat's session as busy, and only a fresh "
+                                "session clears that. Continuing in a new session with a summary of "
+                                "this chat \u2014 nothing to do."})
+            boot, renew_error = yield from _native_create_session(
+                _renewal_seed(existing, message), timezone, connectors, files=files)
+            if renew_error or not boot:
+                yield fail(renew_error or "Could not start a fresh Arena session for this chat. "
+                                          "Press Retry, or Fork from here if it keeps happening.")
+                return result
+            session_id = boot["session_id"]
+            trigger_address = boot.get("trigger_address") or session_id
+            last_event_id = None
+            needs_drain = False
+            publish_native()
+            LOG.info("native renew: stale busy session replaced by %s", session_id)
+        elif status != 200:
             yield fail(f"Could not send the message to the agent (HTTP {status}).")
             return result
 
