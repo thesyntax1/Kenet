@@ -232,6 +232,19 @@
     async whatsNew() { return {}; },
     async clearWhatsNew() { return { ok: true }; },
     async updateCheck() { await sleep(60); return { enabled: true, current: 'demo', latest: null, update: false, url: null, demo: true }; },
+    async testConnector() { await sleep(60); return { servers: [], server: { name: 'demo', status: 'connected', tools: [] }, demo: true }; },
+    async getChatBackups() { await sleep(20); return { items: [], enabled: true, every_days: 7, keep: 3, due: false, age_seconds: null, demo: true }; },
+    async createChatBackup() { await sleep(30); return { ok: true, name: 'demo.zip', items: [], demo: true }; },
+    async restoreChatBackup() { await sleep(40); return { ok: true, added: [], skipped: [], invalid: {}, demo: true }; },
+    async setChatBackupConfig() { await sleep(20); return { ok: true, settings: {}, demo: true }; },
+    async getChatUsage() { await sleep(30); return { chats: 0, bytes: 0, path: 'demo', demo: true }; },
+    async downloadChatsZip() { await sleep(30); return new Blob([''], { type: 'application/zip' }); },
+    async importChatsZip() { await sleep(40); return { ok: true, added: [], skipped: [], invalid: {}, demo: true }; },
+    async exportConnectors({ includeSecrets = false } = {}) {
+      await sleep(40);
+      return { version: 1, generated_by: 'Arena Desktop', secrets_included: Boolean(includeSecrets), secrets: '***', servers: {} };
+    },
+    async importConnectors() { await sleep(40); return { ok: true, added: [], skipped: [], invalid: {}, demo: true }; },
     async exportSettings() { await sleep(60); return { app: 'Arena Desktop', version: 1, config: {}, memory_global: demoStore.memoryGlobal || '', memory_workspace: demoStore.memoryWorkspace || '', mcp: null, demo: true }; },
     async importSettings(bundle = {}) { await sleep(60); if (typeof bundle.memory_global === 'string') demoStore.memoryGlobal = bundle.memory_global; return { ok: true, backup: 'demo', demo: true }; },
     async diagnostics() { await sleep(60); return { text: 'Arena Desktop (demo)\nDiagnostics are illustrative in demo mode.', demo: true }; },
@@ -315,9 +328,10 @@
       await sleep(120);
       return { ok: true, arena: 'archived', demo: true };
     },
-    async getHistory() {
+    async getHistory(chatId) {
       await sleep(130);
-      return (demoStore.messages[demoStore.activeChatId] || []).map((message) => ({ ...message }));
+      const key = chatId || demoStore.activeChatId;
+      return (demoStore.messages[key] || []).map((message) => ({ ...message }));
     },
     async getPermissions() { await sleep(80); return demoStore.pendingPermissions.map((item) => ({ ...item })); },
     async decidePermission(id, decision) {
@@ -374,6 +388,16 @@
       return { root: demoStore.workspace, rel: '.', name: 'Demo', lane: 'a', mode: 'direct', modality: 'webdev', demo: true };
     },
     async getConnectors() { await sleep(110); return demoConnectorsPayload(); },
+    async searchMcpRegistry() {
+      await sleep(120);
+      return { ok: true, servers: [], next_cursor: '', count: 0, demo: true };
+    },
+    async planMcpRegistryServer() { await sleep(60); return { ok: true, requirements: [], options: { packages: [], remotes: [] }, preview: 'npx -y demo', demo: true }; },
+    async addMcpRegistryServer() { await sleep(120); return { ok: true, name: 'demo-server', started: false, demo: true }; },
+    async diagnoseConnectors() {
+      await sleep(20);
+      return { configured: 0, enabled: 0, tools: 0, servers: [], demo: true };
+    },
     async reloadConnectors() { await sleep(110); return demoConnectorsPayload(); },
     async getRuntimes() { await sleep(80); return { ok: true, runtimes: DEMO_RUNTIMES }; },
     async detectConnectorApp(presetId) { await sleep(80); return { ok: true, preset_id: presetId, detectable: true, found: '', runtimes: DEMO_RUNTIMES }; },
@@ -899,6 +923,8 @@ You can start with a more structured option: one script, short captions, and a c
     // syncGenerationState), while these hold every running chat.
     generations: new Map(),
     chatTurns: {},
+    chatScroll: {},   // chatId -> where the transcript was scrolled when you left
+    workspaceSeq: 0,  // bumped when the folder is changed here, so a stale status cannot undo it
     unreadDone: new Set(),
     accounts: [],
     currentAccountId: null,
@@ -948,6 +974,24 @@ You can start with a more structured option: one script, short captions, and a c
     if (state.activeChatId && Array.isArray(state.messages) && state.messages.length) {
       state.chatTurns[String(state.activeChatId)] = state.messages;
     }
+    if (state.activeChatId && els.content) {
+      state.chatScroll[String(state.activeChatId)] = els.content.scrollTop;
+    }
+  }
+
+  // Coming back to a chat should land where you left it (the web does this
+  // too): rereading a long answer no longer means scrolling down again.  If
+  // you had reached the bottom, stay at the bottom instead of freezing the
+  // old position above newer turns.
+  function restoreChatScroll(chatId) {
+    const key = chatId ? String(chatId) : null;
+    if (!key || !els.content) return;
+    if (chatIsGenerating(key)) return;   // live replies belong at the end
+    const saved = state.chatScroll[key];
+    if (typeof saved !== 'number') return;
+    const max = Math.max(0, els.content.scrollHeight - els.content.clientHeight);
+    if (saved >= max - 80) return;
+    els.content.scrollTop = Math.min(saved, max);
   }
   function markChatSeen(chatId) {
     if (chatId == null) return;

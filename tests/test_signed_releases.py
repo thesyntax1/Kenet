@@ -149,12 +149,13 @@ def test_missing_signature_is_rejected_when_a_key_is_pinned(monkeypatch, tmp_pat
     assert updater.status()["state"] == "error" and not dest2.exists(), "unsigned must fail closed"
 
 
-def test_unsigned_release_still_installs_when_no_key_is_pinned(monkeypatch, tmp_path):
-    # Backwards compatibility: until the maintainer pins a key, releases
-    # without signatures keep working exactly as before.
+def test_unsigned_release_is_refused_when_no_key_is_pinned(monkeypatch, tmp_path):
+    # Without a pinned key nothing can tell an official build from a tampered
+    # one, so the app stops replacing itself instead of trusting the checksum.
     status, dest, _ = _signed_download(monkeypatch, tmp_path, body=EXE, pubkey="",
                                       sig_body=b"")
-    assert status["state"] == "ready" and dest.read_bytes() == EXE
+    assert status["state"] == "error" and "signature" in status["error"].lower()
+    assert not dest.exists()
 
 
 def test_release_info_exposes_the_signature_asset():

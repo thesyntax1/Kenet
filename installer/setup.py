@@ -18,6 +18,7 @@ import sys
 import threading
 import winreg
 from pathlib import Path
+from typing import Optional
 
 APP_NAME = "Arena Desktop"
 EXE_NAME = "Arena-Desktop.exe"
@@ -26,7 +27,6 @@ UNINSTALL_NAME = "Uninstall Arena Desktop.exe"
 UNINSTALLER_BUNDLE = "Uninstall-Arena-Desktop.exe"
 UNINSTALL_KEY = os.environ.get("ARENA_SETUP_REGKEY") or r"Software\Microsoft\Windows\CurrentVersion\Uninstall\ArenaDesktop"  # the override is for tests only
 INSTALL_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home() / "AppData" / "Local"))) / "Programs" / APP_NAME
-START_MENU = Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "Start Menu" / "Programs"
 NO_WINDOW = 0x08000000
 
 
@@ -41,13 +41,48 @@ def app_version() -> str:
         return "0"
 
 
+# Windows shell folders (CSIDL values). Read through SHGetFolderPathW, which
+# returns a wide-character path, instead of asking PowerShell and parsing its
+# stdout: that text goes through the console code page, and a single character
+# outside it - a Turkish "İ" in C:\Users\ALİ, for instance - turns the path
+# into a folder that does not exist, so the installer tries to create a new
+# profile directory under C:\Users and dies with WinError 5.
+CSIDL_DESKTOPDIRECTORY = 0x0010
+CSIDL_PROGRAMS = 0x0002
+
+
+def _known_folder(csidl: int) -> Optional[Path]:
+    """A Windows shell folder as Unicode, or None when it cannot be read."""
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+        buf = ctypes.create_unicode_buffer(32768)  # MAX_PATH is not enough in long-path setups
+        if ctypes.windll.shell32.SHGetFolderPathW(None, csidl, None, 0, buf) == 0 and buf.value:
+            return Path(buf.value)
+    except Exception:  # noqa: BLE001 - a missing folder must never break the install
+        pass
+    return None
+
+
+def _home() -> Path:
+    raw = os.environ.get("USERPROFILE") or ""
+    return Path(raw) if raw.strip() else Path.home()
+
+
 def desktop_dir() -> Path:
     if os.environ.get("ARENA_SETUP_NO_KILL"):  # test mode: never touch the real Desktop
-        return Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
-    r = subprocess.run(["powershell", "-NoProfile", "-Command", "[Environment]::GetFolderPath('Desktop')"],
-                       capture_output=True, text=True, creationflags=NO_WINDOW)
-    out = r.stdout.strip()
-    return Path(out) if out else Path.home() / "Desktop"
+        return _home() / "Desktop"
+    return _known_folder(CSIDL_DESKTOPDIRECTORY) or (_home() / "Desktop")
+
+
+def start_menu_dir() -> Path:
+    """The Start Menu Programs folder, where the app's shortcut belongs."""
+    return _known_folder(CSIDL_PROGRAMS) or (
+        Path(os.environ.get("APPDATA", str(_home()))) / "Microsoft" / "Windows" / "Start Menu" / "Programs")
+
+
+START_MENU = start_menu_dir()
 
 
 def make_shortcut(link: Path, target: Path) -> None:
@@ -405,6 +440,7 @@ class _Api:
         self._mode = mode
         self._window = None
         self._target = INSTALL_DIR / EXE_NAME
+        self._warnings: list = []
 
     def _js(self, code: str) -> None:
         try:
@@ -469,6 +505,24 @@ class _Api:
         time.sleep(0.25)
         self._emit(i, "ok", label_ok)
 
+    def _optional_step(self, i: int, label_ok: str, fn) -> None:
+        """A step the install can live without (shortcut, uninstaller, registry entry).
+
+        One of these failing used to abort the whole install after the files were
+        already copied, leaving an app with no uninstaller and no entry in
+        Settings > Apps. Now it is reported and the rest still happens.
+        """
+        self._emit(i, "run")
+        try:
+            fn()
+        except Exception as e:  # noqa: BLE001 - shown to the user, install continues
+            reason = f"{type(e).__name__}: {e}"
+            self._warnings.append(f"{label_ok}: {reason}")
+            self._emit(i, "skip", f"Skipped - {reason}")
+            return
+        time.sleep(0.25)
+        self._emit(i, "ok", label_ok)
+
     def _run(self, opts: dict) -> None:
         current = 0
         try:
@@ -497,12 +551,15 @@ class _Api:
                 current = 1
                 self._step(1, "Installed", copy)
                 current = 2
-                self._step(2, "Shortcuts ready", shortcuts)
+                self._optional_step(2, "Shortcuts ready", shortcuts)
                 current = 3
-                self._step(3, "Uninstaller added", place_uninstaller)
+                self._optional_step(3, "Uninstaller added", place_uninstaller)
                 current = 4
-                self._step(4, f"Registered as {version}", lambda: register_uninstall(version))
-                self._js(f"onDone(true,{json.dumps('Installed. Arena Desktop ' + version + ' is ready.')})")
+                self._optional_step(4, f"Registered as {version}", lambda: register_uninstall(version))
+                done = f"Installed. Arena Desktop {version} is ready."
+                if self._warnings:
+                    done += " Some steps were skipped: " + "; ".join(self._warnings)
+                self._js(f"onDone(true,{json.dumps(done)})")
             else:
                 purge = bool(opts.get("purge"))
 

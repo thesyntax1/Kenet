@@ -23,11 +23,15 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from arena.config import CONFIG_DIR, ensure_config_dir
 from arena.tools.mcp import McpStdioClient
+from arena import mcp_oauth
+from arena.connector_diagnosis import (  # noqa: F401 - re-exported for callers
+    diagnose_connectors, explain_status, missing_text)
+from arena.connector_text import (  # noqa: F401 - re-exported for callers
+    ENV_REF_RE, REDACTED, mask_command_display, mask_env, redact_entry)
 
 MCP_CONFIG_FILE = CONFIG_DIR / "mcp.json"
 _SERVER_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-_SECRET_KEY_RE = re.compile(r"(token|secret|password|passwd|api[-_]?key|auth|credential)", re.I)
-_ENV_REF_RE = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)(?::-([^}]*))?\}|\$([A-Za-z_][A-Za-z0-9_]*)")
+_ENV_REF_RE = ENV_REF_RE
 
 
 def _config_path(path: Optional[Path] = None) -> Path:
@@ -104,41 +108,6 @@ def expand_env_value(value: Any, environ: Optional[Dict[str, str]] = None) -> st
 
 def expand_env(env: Optional[Dict[str, Any]]) -> Dict[str, str]:
     return {str(k): expand_env_value(v) for k, v in (env or {}).items()}
-
-
-def mask_env(env: Optional[Dict[str, Any]]) -> Dict[str, str]:
-    masked = {}
-    for key, value in (env or {}).items():
-        text = str(value)
-        if _SECRET_KEY_RE.search(str(key)) or _ENV_REF_RE.search(text):
-            masked[str(key)] = "••••••" if text else ""
-        else:
-            masked[str(key)] = text
-    return masked
-
-
-def _mask_command_display(parts: Iterable[str]) -> str:
-    display = []
-    previous_secret = False
-    for part in parts:
-        text = str(part)
-        if previous_secret:
-            display.append("••••••")
-            previous_secret = False
-            continue
-        if re.search(r"(token|secret|password|api[-_]?key|auth)", text, re.I) and "=" in text:
-            key, _value = text.split("=", 1)
-            display.append(f"{key}=••••••")
-            continue
-        if re.fullmatch(r"--[A-Za-z0-9_-]*(token|secret|password|api[-_]?key|auth)[A-Za-z0-9_-]*", text, re.I):
-            display.append(text)
-            previous_secret = True
-            continue
-        display.append(text)
-    try:
-        return subprocess.list2cmdline(display) if os.name == "nt" else shlex.join(display)
-    except Exception:
-        return " ".join(display)
 
 
 def parse_cli_command(command_line: str) -> Tuple[str, List[str]]:
@@ -796,121 +765,18 @@ def software_presets(ws: str) -> List[Dict[str, Any]]:
 OAUTH_CALLBACK = "http://localhost:3334/oauth/callback"
 _SAFE_URL_RE = re.compile(r"^https?://[A-Za-z0-9.-]+(:\d+)?(/[A-Za-z0-9._~/:@!$&'()*+,;=?#-]*)?$")
 
-_R = [
-    # id, name, category, url, auth, logo domain, description
-    ("higgsfield", "Higgsfield", "Design & 3D", "https://mcp.higgsfield.ai/mcp", "oauth", "higgsfield.ai",
-     "Generate images and cinematic video clips with Higgsfield's models."),
-    ("canva", "Canva", "Design & 3D", "https://mcp.canva.com/mcp", "oauth", "canva.com",
-     "Search, create, autofill and export Canva designs."),
-    ("figma_remote", "Figma", "Design & 3D", "https://mcp.figma.com/mcp", "oauth", "figma.com",
-     "Design context, variables and screenshots from Figma files, without the desktop app."),
-    ("webflow", "Webflow", "Design & 3D", "https://mcp.webflow.com/mcp", "oauth", "webflow.com",
-     "Sites, pages and CMS collections in Webflow."),
-    ("wix", "Wix", "Business", "https://mcp.wix.com/mcp", "oauth", "wix.com",
-     "Build and manage Wix sites, stores and bookings."),
-    ("squarespace", "Squarespace", "Business", "https://mcp.squarespace.com/mcp", "open", "squarespace.com",
-     "Find domains and run your Squarespace store's orders, products and customers."),
-    ("shopify", "Shopify", "Business", "https://setup.shopify.com/mcp", "open", "shopify.com",
-     "Start a store, check domains and build store previews; sign in to manage your store."),
-    ("gmail_remote", "Gmail", "Communication", "https://gmailmcp.googleapis.com/mcp/v1", "open", "mail.google.com",
-     "Google's hosted Gmail server. Google limits which apps may sign in; if it refuses, use the local Gmail template."),
-    ("gcal_remote", "Google Calendar", "Productivity", "https://calendarmcp.googleapis.com/mcp/v1", "open", "calendar.google.com",
-     "Google's hosted Calendar server. If Google refuses the sign-in, use the local Google Calendar template."),
-    ("gdrive_remote", "Google Drive", "Productivity", "https://drivemcp.googleapis.com/mcp/v1", "open", "drive.google.com",
-     "Google's hosted Drive server. If Google refuses the sign-in, use the local Google Drive template."),
-    ("slack_remote", "Slack", "Communication", "https://mcp.slack.com/mcp", "client", "slack.com",
-     "Search, read and send Slack messages and canvases. Needs your own Slack app's client ID."),
-    ("intercom", "Intercom", "Communication", "https://mcp.intercom.com/mcp", "oauth", "intercom.com",
-     "Search conversations, contacts and help-center articles."),
-    ("fireflies", "Fireflies", "Communication", "https://api.fireflies.ai/mcp", "oauth", "fireflies.ai",
-     "Meeting transcripts, summaries and action items."),
-    ("zoom", "Zoom Canvas", "Communication", "https://mcp.zoom.us/mcp/canvas/streamable", "client", "zoom.us",
-     "Create and share Zoom Docs canvases. Needs your own Zoom app's client ID."),
-    ("notion_remote", "Notion", "Productivity", "https://mcp.notion.com/mcp", "oauth", "notion.so",
-     "Search, read and edit Notion pages and databases. Sign in, no token to paste."),
-    ("linear", "Linear", "Productivity", "https://mcp.linear.app/mcp", "oauth", "linear.app",
-     "Find, create and update issues, projects and cycles."),
-    ("asana", "Asana", "Productivity", "https://mcp.asana.com/v2/mcp", "client", "asana.com",
-     "Tasks, projects and goals in Asana. Needs your own Asana app's client ID."),
-    ("atlassian_remote", "Atlassian", "Productivity", "https://mcp.atlassian.com/v2/mcp", "oauth", "atlassian.com",
-     "Jira, Confluence, Bitbucket and Loom through Atlassian's hosted Rovo server."),
-    ("trello", "Trello", "Productivity", "https://mcp.trello.com/v1", "oauth", "trello.com",
-     "Boards, lists, cards and checklists in Trello."),
-    ("monday", "monday.com", "Productivity", "https://mcp.monday.com/mcp", "oauth", "monday.com",
-     "Boards, items, workflows and dashboards in monday.com."),
-    ("clickup", "ClickUp", "Productivity", "https://mcp.clickup.com/mcp", "oauth", "clickup.com",
-     "Tasks, lists, docs and comments in ClickUp."),
-    ("guru", "Guru", "Productivity", "https://mcp.api.getguru.com/mcp", "oauth", "getguru.com",
-     "Search and update your company knowledge cards."),
-    ("zapier", "Zapier", "Productivity", "https://mcp.zapier.com/api/v1/connect", "oauth", "zapier.com",
-     "Run actions in 9,000+ apps and build automations."),
-    ("hubspot", "HubSpot", "Sales & CRM", "https://mcp.hubspot.com/anthropic", "client", "hubspot.com",
-     "Search and update CRM contacts, companies and deals. Needs your own HubSpot app's client ID."),
-    ("apollo", "Apollo.io", "Sales & CRM", "https://mcp.apollo.io/mcp", "oauth", "apollo.io",
-     "Find and enrich leads, manage contacts and sequences."),
-    ("clay", "Clay", "Sales & CRM", "https://api.clay.com/v3/mcp", "oauth", "clay.com",
-     "Research accounts and prospects and personalize outreach."),
-    ("similarweb", "Similarweb", "Sales & CRM", "https://mcp.similarweb.com/", "oauth", "similarweb.com",
-     "Web traffic, rankings and audience data for any site or app."),
-    ("tiktok_ads", "TikTok for Business", "Marketing", "https://business-api.tiktok.com/open_mcp/tt-ads-mcp-layer-anthropic", "oauth", "tiktok.com",
-     "Create, manage and analyze TikTok ad campaigns."),
-    ("mailchimp", "Mailchimp", "Marketing", "https://ai-inc.mailchimp.com/claude/mcp/v2", "oauth", "mailchimp.com",
-     "Plan, write and save email campaigns."),
-    ("metricool", "Metricool", "Marketing", "https://ai.metricool.com/mcp", "oauth", "metricool.com",
-     "Schedule social posts and read your social analytics."),
-    ("amplitude", "Amplitude", "Data", "https://mcp.amplitude.com/mcp", "oauth", "amplitude.com",
-     "Charts, dashboards, experiments and user metrics."),
-    ("airwallex", "Airwallex", "Finance", "https://mcp.airwallex.com/mcp", "oauth", "airwallex.com",
-     "Balances, transfers, cards and billing in Airwallex."),
-    ("paypal", "PayPal", "Finance", "https://mcp.paypal.com/mcp", "oauth", "paypal.com",
-     "Invoices, orders, products and disputes."),
-    ("square", "Square", "Finance", "https://mcp.squareup.com/mcp", "oauth", "squareup.com",
-     "Payments, catalog, customers and orders in Square."),
-    ("stripe_remote", "Stripe", "Finance", "https://mcp.stripe.com/", "key", "stripe.com",
-     "Customers, payments, invoices and Stripe docs. Use a restricted API key (rk_…)."),
-    ("expensify", "Expensify", "Finance", "https://www.expensify.com/mcp", "oauth", "expensify.com",
-     "Search and analyze expenses and reports."),
-    ("ramp", "Ramp", "Finance", "https://ramp-mcp-remote.ramp.com/mcp", "oauth", "ramp.com",
-     "Spend, expenses, bills and approvals in Ramp."),
-    ("gusto", "Gusto", "Finance", "https://mcp.api.gusto.com/anthropic", "oauth", "gusto.com",
-     "Payroll, people and benefits data in Gusto."),
-    ("xero", "Xero", "Finance", "https://mcp.xero.com/mcp", "client", "xero.com",
-     "Profit and loss, cash, invoices and contacts. Needs your own Xero app's client ID."),
-    ("myob", "MYOB", "Finance", "https://mcp.myob.com/mcp", "client", "myob.com",
-     "Business finances in MYOB. Needs your own MYOB app's client ID."),
-    ("docusign", "Docusign", "Business", "https://mcp.docusign.com/mcp", "client", "docusign.com",
-     "Agreements, envelopes and templates. Needs your own Docusign app's client ID."),
-    ("vercel", "Vercel", "Developer", "https://mcp.vercel.com/", "oauth", "vercel.com",
-     "Projects, deployments and build logs on Vercel."),
-    ("cloudflare", "Cloudflare", "Developer", "https://bindings.mcp.cloudflare.com/mcp", "oauth", "cloudflare.com",
-     "Workers, KV, R2, D1 and other Cloudflare developer-platform resources."),
-    ("cloudflare_docs", "Cloudflare Docs", "Developer", "https://docs.mcp.cloudflare.com/mcp", "open", "cloudflare.com",
-     "Search Cloudflare's documentation."),
-    ("sentry_remote", "Sentry", "Developer", "https://mcp.sentry.dev/mcp", "oauth", "sentry.io",
-     "Issues, stack traces and releases from Sentry."),
-    ("githits", "GitHits", "Developer", "https://mcp.githits.com/", "oauth", "githits.com",
-     "Version-aware code examples, changelogs and dependency info for open-source packages."),
-    ("huggingface", "Hugging Face", "Developer", "https://huggingface.co/mcp", "open", "huggingface.co",
-     "Search models, datasets, papers and Spaces."),
-    ("deepwiki", "DeepWiki", "Developer", "https://mcp.deepwiki.com/mcp", "open", "deepwiki.com",
-     "Ask questions about any public GitHub repository."),
-    ("context7_remote", "Context7", "Developer", "https://mcp.context7.com/mcp", "open", "context7.com",
-     "Up-to-date library docs and code examples for your prompts."),
-    ("supabase_remote", "Supabase", "Data", "https://mcp.supabase.com/mcp", "oauth", "supabase.com",
-     "Tables, SQL, migrations and logs of your Supabase projects."),
-    ("neon", "Neon", "Data", "https://mcp.neon.tech/mcp", "oauth", "neon.tech",
-     "Serverless Postgres: projects, branches and SQL."),
-    ("exa", "Exa Search", "Browser & web", "https://mcp.exa.ai/mcp", "open", "exa.ai",
-     "Web and code search built for AI agents."),
-]
+from arena.mcp_endpoints import REMOTE as _R  # the table lives in its own module
+
 
 AUTH_LABELS = {"open": "No sign-in", "oauth": "Sign in", "client": "Sign in (own app)", "key": "API key"}
 
 
 def _remote_config(url: str, client_file: str = "") -> Dict[str, Any]:
-    args = ["-y", "mcp-remote", url]
-    if client_file:
-        args += ["--static-oauth-client-info", f"@{client_file}"]
+    """A hosted server signs in natively (arena/mcp_oauth.py, nothing to install);
+    a server that wants a pre-registered client keeps the mcp-remote route."""
+    if not client_file:
+        return {"url": url, "auth": "oauth"}
+    args = ["-y", "mcp-remote", url, "--static-oauth-client-info", f"@{client_file}"]
     return {"command": "npx", "args": args}
 
 
@@ -947,7 +813,8 @@ def _remote_preset(pid: str, name: str, category: str, url: str, auth: str, doma
                        {"key": "client_secret", "label": "Client secret (if the app has one)", "type": "password"}]
         config = lambda v, u=url, a=auth, p=pid: _remote_config(
             v.get("url") or u, _client_info_file(p, v) if a == "client" else "")
-        requirements = "Node.js (npx); your account on the service"
+        requirements = ("Your browser; nothing to install" if auth == "oauth"
+                        else "Node.js (npx); your account on the service")
     return {"id": pid, "name": name, "vendor": domain, "category": category, "kind": "remote", "auth": auth,
             "logo": domain, "description": desc, "docs": f"https://{domain}", "requirements": requirements,
             "Fields": fields, "config": config}
@@ -1017,8 +884,10 @@ def runtime_status() -> Dict[str, Dict[str, Any]]:
 
 def preset_needs(preset: Dict[str, Any]) -> List[str]:
     """Runtimes the preset's command needs ([] for a plain HTTP/SSE server)."""
-    if preset.get("auth") in ("oauth", "client"):
-        return ["node"]
+    if preset.get("auth") == "oauth":
+        return []  # arena/mcp_oauth.py runs the sign-in; nothing to install
+    if preset.get("auth") == "client":
+        return ["node"]  # a pre-registered client still goes through mcp-remote
     defaults = {f.get("key"): f.get("default", "") for f in preset.get("Fields", []) if isinstance(f, dict)}
     try:
         entry = preset["config"](defaults)
@@ -1126,6 +995,11 @@ def build_preset_entry(preset_id: str, workspace: Path, values: Optional[Dict[st
     raise ValueError(f"Unknown official connector: {preset_id}")
 
 
+# ---------- Moving a setup between machines ----------
+# mcp.json holds credentials, so an export replaces each secret with REDACTED
+# unless the caller explicitly asks for them (see arena/connector_text.py).
+
+
 class ConnectorManager:
     def __init__(self, workspace_provider: Callable[[], Path], config_path: Optional[Path] = None):
         self._workspace_provider = workspace_provider
@@ -1213,14 +1087,20 @@ class ConnectorManager:
             "title": preset_display(server.get("preset_id"))[0] or name,
             "logo_url": preset_display(server.get("preset_id"))[1],
             "hosted": any("mcp-remote" in str(a) for a in server.get("args", [])) or server["transport"] in ("http", "sse"),
-            "command_display": _mask_command_display(command_parts), "cwd": server.get("cwd"),
+            "command_display": mask_command_display(command_parts), "cwd": server.get("cwd"),
             "env_keys": list((server.get("env") or {}).keys()), "env": mask_env(server.get("env")),
             "tools": tools, "tools_count": len(tools),
             "error": self._errors.get(name) or (client.last_error if client else None),
             "server_info": client.server_info if client else {},
         }
 
-    def connect(self, name: str, timeout: float = 45.0) -> Dict[str, Any]:
+    def diagnose(self) -> Dict[str, Any]:
+        """Per-server truth for "why can't the AI use my connectors?" — see
+        arena/connector_diagnosis.py for the words and the ordering."""
+        return diagnose_connectors(self)
+
+    def connect(self, name: str, timeout: float = 45.0,
+                interactive: bool = False) -> Dict[str, Any]:
         servers = self._servers()
         server = servers.get(name)
         if server is None:
@@ -1230,26 +1110,62 @@ class ConnectorManager:
         if server["transport"] in ("http", "sse"):
             if not server.get("url"):
                 raise ValueError("HTTP connector has no url")
+            from arena.tools.mcp import McpHttpClient, McpSseClient
+            cls = McpSseClient if server["transport"] == "sse" else McpHttpClient
+            url = expand_env_value(server["url"])
             with self._lock:
                 existing = self._clients.get(name)
                 if existing and existing.process and existing.process.poll() is None \
                         and self._signatures.get(name) == self._signature(server):
                     return self._summary(server)
                 self.disconnect(name)
-                from arena.tools.mcp import McpHttpClient, McpSseClient
-                cls = McpSseClient if server["transport"] == "sse" else McpHttpClient
-                client = cls(expand_env_value(server["url"]),
-                             {k: expand_env_value(v) for k, v in (server.get("headers") or {}).items()})
-                if client.start(timeout=timeout):
+                headers = {k: expand_env_value(v) for k, v in (server.get("headers") or {}).items()}
+            signing_in = mcp_oauth.wants_sign_in(server.get('raw') or {}) and "Authorization" not in headers
+            if signing_in:
+                # No Node, no mcp-remote: the browser flow is this app's own.
+                # Outside the lock: this can open a browser and wait minutes for
+                # a person, and holding the connector lock froze the panel.
+                try:
+                    token = mcp_oauth.access_token(CONFIG_DIR, name, interactive=interactive,
+                                                   server_url=url)
+                except mcp_oauth.OAuthError as exc:
+                    with self._lock:
+                        self._errors[name] = str(exc)
+                    return self._summary(server)
+                if not token:
+                    with self._lock:
+                        self._errors[name] = ("Sign-in needed: press Connect to open the "
+                                              "browser and approve access.")
+                    return self._summary(server)
+                headers["Authorization"] = f"Bearer {token}"
+            client = cls(url, headers)
+            if signing_in:
+                # A long session outlives an access token: refresh it once,
+                # silently, instead of failing until someone presses Connect.
+                def _refresh(_name=name, _url=url, _client=client) -> bool:
+                    try:
+                        fresh = mcp_oauth.access_token(CONFIG_DIR, _name, interactive=False,
+                                                       server_url=_url)
+                    except Exception:
+                        return False
+                    if not fresh:
+                        return False
+                    _client.headers["Authorization"] = f"Bearer {fresh}"
+                    return True
+
+                client.on_token_expired = _refresh
+            if client.start(timeout=timeout):
+                with self._lock:
                     self._clients[name] = client
                     self._signatures[name] = self._signature(server)
                     self._errors.pop(name, None)
-                else:
-                    err = client.last_error or "MCP server did not answer"
-                    if server["transport"] == "http" and re.search(r"\bHTTP (?:404|405)\b", err):
-                        err += " — check that the app's MCP plugin/extension is enabled and listening on this URL/port (e.g. VS Code juehang.vscode-mcp-server)."
+            else:
+                err = client.last_error or "MCP server did not answer"
+                if server["transport"] == "http" and re.search(r"\bHTTP (?:404|405)\b", err):
+                    err += " — check that the app's MCP plugin/extension is enabled and listening on this URL/port (e.g. VS Code juehang.vscode-mcp-server)."
+                with self._lock:
                     self._errors[name] = err
-                return self._summary(server)
+            return self._summary(server)
         if not server.get("command"):
             raise ValueError("STDIO connector has no command")
         with self._lock:
@@ -1333,6 +1249,72 @@ class ConnectorManager:
         save_config(data, self._config_path)
         self._errors.pop(name, None)
         return self.list()
+
+    def export_servers(self, include_secrets: bool = False) -> Dict[str, Any]:
+        """Every configured server as plain JSON, ready for a file or a paste."""
+        data = read_config(self._config_path)
+        servers = data.get("mcpServers") or {}
+        exported = {}
+        for name, raw in servers.items():
+            if not isinstance(raw, dict):
+                continue
+            exported[name] = json.loads(json.dumps(raw, default=str)) if include_secrets else redact_entry(raw)
+        return {
+            "version": 1,
+            "generated_by": "Arena Desktop",
+            "secrets_included": bool(include_secrets),
+            "secrets": REDACTED,
+            "servers": exported,
+        }
+
+    def import_servers(self, payload: Any, overwrite: bool = False) -> Dict[str, Any]:
+        """Merge an export into this machine's mcp.json.
+
+        Nothing existing is touched unless `overwrite` is set, every entry is
+        validated before a single write happens, and the reply names what was
+        added, what was skipped and what was rejected (with the reason).
+        """
+        if not isinstance(payload, dict) or not isinstance(payload.get("servers"), dict):
+            raise ValueError("Expected an export file: a JSON object with a servers object.")
+        incoming = payload["servers"]
+        if len(incoming) > 200:
+            raise ValueError("That file has too many servers (limit 200).")
+        data = read_config(self._config_path)
+        servers = data.setdefault("mcpServers", {})
+        added, skipped, invalid, replaced = [], [], {}, []
+        pending = {}
+        for raw_name, raw in incoming.items():
+            try:
+                name = validate_server_name(str(raw_name))
+                normalize_server_entry(name, raw)
+            except ValueError as e:
+                invalid[str(raw_name)] = str(e)
+                continue
+            # A server needs something to run or somewhere to connect; an entry
+            # with neither would sit in mcp.json doing nothing.
+            if not (str(raw.get("command") or "").strip() or str(raw.get("url") or raw.get("uri") or "").strip()):
+                invalid[str(raw_name)] = "no command and no url"
+                continue
+            if name in servers and not overwrite:
+                skipped.append(name)
+                continue
+            if name in servers:
+                replaced.append(name)
+            pending[name] = raw
+        if not pending:
+            return {"added": [], "skipped": skipped, "invalid": invalid, "replaced": []}
+        for name, raw in pending.items():
+            servers[name] = raw
+            if name not in replaced:
+                added.append(name)
+        save_config(data, self._config_path)
+        with self._lock:
+            for name in added + replaced:
+                self.disconnect(name)
+                self._errors.pop(name, None)
+        # added and replaced are kept apart: "3 added" after an overwrite that
+        # changed one server and added one more is a misleading sentence.
+        return {"added": added, "skipped": skipped, "invalid": invalid, "replaced": replaced}
 
     def add_entry(self, name: str, entry: Dict[str, Any], overwrite: bool = False) -> Dict[str, Any]:
         name = validate_server_name(name)

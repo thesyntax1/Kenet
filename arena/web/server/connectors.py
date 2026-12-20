@@ -299,6 +299,42 @@ def api_connectors_reload():
     return jsonify(CONNECTORS.list())
 
 
+@app.route("/api/connectors/diagnose")
+def api_connectors_diagnose():
+    """Why each connector is, or is not, giving the AI something to call."""
+    try:
+        return jsonify(CONNECTORS.diagnose())
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({"configured": 0, "enabled": 0, "tools": 0, "servers": [],
+                        "problem": f"{type(exc).__name__}: {exc}"}), 500
+
+
+@app.route("/api/connectors/export")
+def api_connectors_export():
+    """Every configured server as JSON, for a backup or another machine.
+    Secrets are REDACTED unless ?secrets=include is passed on purpose."""
+    include = str(request.args.get("secrets") or "").lower() == "include"
+    payload = CONNECTORS.export_servers(include_secrets=include)
+    resp = jsonify(payload)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/api/connectors/import", methods=["POST"])
+def api_connectors_import():
+    data = request.get_json(silent=True) or {}
+    overwrite = bool(data.get("overwrite"))
+    try:
+        result = CONNECTORS.import_servers(data, overwrite=overwrite)
+    except ValueError as exc:
+        return jsonify({"ok": False, "error": str(exc)}), 400
+    except Exception as exc:  # noqa: BLE001 - reported to the caller as-is
+        return jsonify({"ok": False, "error": f"Import failed: {exc}"}), 500
+    resp = jsonify(dict(ok=True, **result))
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @app.route("/api/connectors/config/open", methods=["POST"])
 def api_connectors_config_open():
     try:
@@ -387,7 +423,9 @@ def api_connectors_cli():
 @app.route("/api/connectors/<name>/connect", methods=["POST"])
 def api_connector_connect(name):
     try:
-        server = CONNECTORS.connect(name, timeout=60)
+        # A person pressed Connect, so a browser sign-in is allowed here; the
+        # background passes never open one.
+        server = CONNECTORS.connect(name, timeout=60, interactive=True)
         return jsonify(dict(CONNECTORS.list(), server=server))
     except Exception as e:
         return _connector_error(e)
@@ -395,7 +433,19 @@ def api_connector_connect(name):
 
 @app.route("/api/connectors/<name>/test", methods=["POST"])
 def api_connector_test(name):
-    return api_connector_connect(name)
+    """One handshake. A health sweep passes a short timeout so one dead server
+    cannot hold the whole list for a minute."""
+    data = request.get_json(silent=True) or {}
+    try:
+        timeout = int(data.get("timeout") or 60)
+    except (TypeError, ValueError):
+        timeout = 60
+    timeout = max(5, min(timeout, 120))
+    try:
+        server = CONNECTORS.connect(name, timeout=timeout)
+        return jsonify(dict(CONNECTORS.list(), server=server))
+    except Exception as e:
+        return _connector_error(e)
 
 
 @app.route("/api/connectors/<name>/disconnect", methods=["POST"])

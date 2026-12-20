@@ -145,6 +145,30 @@
 
   function draftKey() { return state.activeChatId ? String(state.activeChatId) : '__home__'; }
 
+  // Which chat the window is in, so the next launch comes back to it (the way
+  // arena.ai comes back to the conversation you had open) instead of a blank
+  // home page.  Nothing but an id is stored.
+  const LAST_CHAT_KEY = 'ap-last-chat';
+
+  function rememberLastChat(chatId) {
+    try {
+      if (chatId) localStorage.setItem(LAST_CHAT_KEY, String(chatId));
+      else localStorage.removeItem(LAST_CHAT_KEY);
+    } catch { /* storage unavailable */ }
+  }
+
+  function forgetLastChat(chatId) {
+    try {
+      if (!chatId || localStorage.getItem(LAST_CHAT_KEY) === String(chatId)) {
+        localStorage.removeItem(LAST_CHAT_KEY);
+      }
+    } catch { /* storage unavailable */ }
+  }
+
+  function lastChatId() {
+    try { return localStorage.getItem(LAST_CHAT_KEY) || ''; } catch { return ''; }
+  }
+
   function persistDrafts() {
     try {
       const entries = [...composerDrafts.entries()].filter(([, value]) => value).slice(-60);
@@ -359,11 +383,11 @@
   function runFind(query) {
     clearFindHighlights();
     const counter = document.querySelector('#findBar .find-counter');
-    const needle = String(query || '').trim().toLocaleLowerCase('en');
+    const needle = foldText(String(query || '').trim());
     if (!needle || !els.messageList) { if (counter) counter.textContent = ''; return; }
     const walker = document.createTreeWalker(els.messageList, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
-        if (!node.nodeValue || !node.nodeValue.toLocaleLowerCase('en').includes(needle)) return NodeFilter.FILTER_REJECT;
+        if (!node.nodeValue || !foldText(node.nodeValue).includes(needle)) return NodeFilter.FILTER_REJECT;
         const parent = node.parentElement;
         if (!parent || parent.closest('script,style,mark,button')) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
@@ -373,7 +397,7 @@
     while (walker.nextNode()) targets.push(walker.currentNode);
     for (const node of targets) {
       const text = node.nodeValue;
-      const lower = text.toLocaleLowerCase('en');
+      const lower = foldText(text);
       const frag = document.createDocumentFragment();
       let at = 0;
       let hit = lower.indexOf(needle, at);

@@ -17,10 +17,11 @@ def test_issue_19_tripo_and_higgsfield_are_hosted_templates(tmp_path):
     assert presets["tripo"]["needs"] == ["uv"] and presets["tripo"]["category"] == "Design & 3D"
     assert connectors.build_preset_entry("tripo", tmp_path, {})[1] == {
         "command": "uvx", "args": ["tripo-mcp"], "description": presets["tripo"]["description"], "x-arena-preset": "tripo"}
-    # Higgsfield signs in through the browser via mcp-remote.
-    assert presets["higgsfield"]["auth"] == "oauth" and presets["higgsfield"]["needs"] == ["node"]
+    # Higgsfield signs in through the browser, natively: no Node, no mcp-remote.
+    assert presets["higgsfield"]["auth"] == "oauth" and presets["higgsfield"]["needs"] == []
     entry = connectors.build_preset_entry("higgsfield", tmp_path, {})[1]
-    assert entry["args"] == ["-y", "mcp-remote", "https://mcp.higgsfield.ai/mcp"]
+    assert entry["url"] == "https://mcp.higgsfield.ai/mcp"
+    assert entry["auth"] == "oauth" and "command" not in entry
 
 
 def test_claude_style_connectors_are_all_there_with_logos(tmp_path):

@@ -907,7 +907,6 @@ def _finish_sandbox(conv: dict):
     if not entries and not conv.get("_needs_npm"):
         return
     done_ids = {r.get("id") for r in conv.get("sandbox", []) if r.get("ok") is True}
-    ids = conv.get("last_arena_ids") or {}
     for lane in sorted({e["lane"] for e in entries}) or ["a"]:
         ops = [e["op"] for e in entries if e["lane"] == lane and e["op"].get("id") in done_ids]
         root = _code_root(conv["chat_id"], conv["title"], lane, conv["mode"])

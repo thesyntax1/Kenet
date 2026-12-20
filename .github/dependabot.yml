@@ -1,0 +1,16 @@
+# Keeps the pinned GitHub Actions current. Python dependencies are deliberately
+# left out: they are hash-locked by `uv pip compile --generate-hashes` and a
+# bot rewriting hashes without a test run is how supply chains break.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "ci"
+    groups:
+      actions:
+        patterns: ["*"]

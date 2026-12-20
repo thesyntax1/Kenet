@@ -24,8 +24,12 @@ def _client_and_headers():
     return client, headers
 
 
-def test_app_version_stays_1_9_5():
-    assert web_app.APP_VERSION == "1.9.5"
+def test_the_app_reports_the_released_version():
+    # Pinning "1.9.5" here meant every release broke the suite; the invariant
+    # that matters is that the UI and the package tell the same number.
+    import arena
+
+    assert web_app.APP_VERSION == arena.__version__
 
 
 def test_sync_current_account_cookie_updates_non_first_account(tmp_path, monkeypatch):

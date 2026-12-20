@@ -738,7 +738,7 @@ class LocalTools:
         if inside and target != self.root:
             parts_lower = {part.lower() for part in target.relative_to(self.root).parts}
             if parts_lower & self._SENSITIVE:
-                raise PermissionError(f"Access denied: sensitive directory")
+                raise PermissionError("Access denied: sensitive directory")
         own = self._own(target) if inside else None
         if own is not None and (write or own.is_file()):
             return own, True

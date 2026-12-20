@@ -387,6 +387,21 @@
     });
   }
 
+  async function resumeLastChat() {
+    if (state.demo || state.activeChatId) return;
+    const wanted = lastChatId();
+    if (!wanted) return;
+    if (!state.chats.some((chat) => String(chat.id) === String(wanted))) {
+      forgetLastChat(wanted);
+      return;
+    }
+    try {
+      await openChat(wanted, { quiet: true });
+    } catch {
+      forgetLastChat(wanted);
+    }
+  }
+
   function handleDelegatedClick(event) {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
@@ -397,26 +412,31 @@
       if (action) event.preventDefault();
       switch (action) {
         case 'home':
-          if (state.generating) {
-            toast("Stop generation before going to the main page.", 'warning');
-          } else {
-            state.historyRequest = (state.historyRequest || 0) + 1;
-            state.activeChatId = null;
-            state.activeChatEvalId = null;
-            state.activeChatSource = null;
-            state.activeChatTitle = '';
-            state.historyChars = 0;
-            state.messages = [];
-            state.artifacts = [];
-            state.historyError = null;
-            state.historyLoading = false;
-            state.challenge = null;
-            updateArtifactCount();
-            updateComposerState();
-            renderChats();
-            renderWelcomeState();
-            closeMobileSidebar();
-          }
+          // Going home never stops a reply: it keeps running in the
+          // background like any other chat you switch away from (the sidebar
+          // shows it).  The draft and the live turns stay with the chat --
+          // they used to be thrown away, so going back to the main page while
+          // typing lost the text.
+          stashActiveTurns();
+          saveComposerDraft();
+          state.historyRequest = (state.historyRequest || 0) + 1;
+          state.activeChatId = null;
+          state.activeChatEvalId = null;
+          state.activeChatSource = null;
+          state.activeChatTitle = '';
+          state.historyChars = 0;
+          state.messages = [];
+          state.artifacts = [];
+          state.historyError = null;
+          state.historyLoading = false;
+          state.challenge = null;
+          rememberLastChat(null);
+          restoreComposerDraft();
+          updateArtifactCount();
+          syncGenerationState();
+          renderChats();
+          renderWelcomeState();
+          closeMobileSidebar();
           break;
         case 'new-chat':
           void createNewChat();
@@ -586,6 +606,10 @@
     }
     if (event.key === 'Escape') {
       if (state.activeModal) return;
+      if (document.getElementById('findBar')) {
+        closeFindBar();
+        return;
+      }
       if (activePopover) {
         closePopover();
         return;
@@ -625,6 +649,12 @@
       event.preventDefault();
       if (typeof openSidePanelTab === 'function') openSidePanelTab('context', { toggle: true });
       else setWorkspacePanelOpen(!state.workspacePanelOpen);
+    } else if (key === 'f' && !event.shiftKey) {
+      // The find bar was written for WebView2 (no built-in page find) but had
+      // no key bound to it, so the only way in was... nothing. Ctrl+F now does
+      // what every other browser does.
+      event.preventDefault();
+      toggleFindBar();
     } else if (key === 'f' && event.shiftKey) {
       event.preventDefault();
       if (typeof openSidePanelTab === 'function') openSidePanelTab('files');
@@ -650,12 +680,26 @@
     const overlay = el('div', { class: 'setup-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'setupTitle' });
     const list = el('ol', { class: 'setup-steps' });
     const finish = el('button', { class: 'button setup-finish', type: 'button', disabled: true }, el('span', { text: 'Checking…' }));
+    // A one-time overlay with no way out is a trap: on a 768 px screen the
+    // panel is taller than the window, and an install that opens its own
+    // console window would hold the first start hostage. There is always a way
+    // to leave, and the panel scrolls instead of clipping its own buttons.
+    const close = el('button', { class: 'button setup-close', type: 'button', title: 'Skip for now (Esc)', 'aria-label': 'Skip for now' }, iconEl('x'));
     overlay.appendChild(el('div', { class: 'setup-panel' },
-      el('h2', { class: 'setup-title', id: 'setupTitle', text: 'Setting up Arena Desktop' }),
+      el('div', { class: 'setup-head' },
+        el('h2', { class: 'setup-title', id: 'setupTitle', text: 'Setting up Arena Desktop' }),
+        close),
       el('p', { class: 'setup-sub', text: 'A one-time check of what this computer has. Optional tools can be installed now or later in Settings → Components.' }),
       list,
       el('div', { class: 'setup-actions' }, finish)));
     document.body.appendChild(overlay);
+
+    let settle = null;
+    const dismissed = new Promise((resolve) => { settle = resolve; });
+    const leave = () => { if (settle) settle(); };
+    close.addEventListener('click', leave);
+    const escape = (event) => { if (event.key === 'Escape') { event.preventDefault(); leave(); } };
+    document.addEventListener('keydown', escape);
 
     const addStep = (label) => {
       const status = el('span', { class: 'setup-status is-run' }, el('span', { class: 'tool-spinner', 'aria-hidden': 'true' }));
@@ -692,14 +736,49 @@
       if (comp.installed) { step.done(comp.version ? `Installed · ${comp.version}` : 'Installed'); return; }
       step.done(`Not installed — ${why}`, 'warn');
       const install = el('button', { class: 'button button-quiet setup-install', type: 'button' }, el('span', { text: 'Install' }));
+      let started = false;
+
+      // The detectors are re-read instead of trusting the button: winget and
+      // the PowerShell installer open their own window and finish minutes
+      // later, so "Installer started" with no follow-up left people staring at
+      // a dead button. This watches, then offers a plain re-check.
+      const watch = async () => {
+        install.disabled = true;
+        for (let i = 0; i < 45; i += 1) {
+          await pause(2000);
+          let now = null;
+          try { now = (await API.getComponents())?.components?.find((c) => c.id === id); } catch { now = null; }
+          if (now?.installed) {
+            step.done(now.version ? `Installed · ${now.version}` : 'Installed');
+            install.remove();
+            return;
+          }
+        }
+        install.disabled = false;
+        install.firstChild.textContent = 'Check again';
+        step.done('Not detected yet — finish the installer window, then press Check again.', 'warn');
+      };
+
       install.addEventListener('click', async () => {
+        if (started) { void watch(); return; }
+        started = true;
         install.disabled = true;
         install.firstChild.textContent = 'Starting…';
         try {
           const res = await installWithChoice(label, (method) => API.installComponent(id, method));
-          if (!res) { install.disabled = false; install.firstChild.textContent = 'Install'; return; }
-          install.firstChild.textContent = res?.open_url ? 'Opened download page' : 'Installer started';
+          if (!res) { started = false; install.disabled = false; install.firstChild.textContent = 'Install'; return; }
+          if (res?.open_url) {
+            started = false;
+            install.disabled = false;
+            install.firstChild.textContent = 'Check again';
+            step.done('Finish the download in your browser, then press Check again.', 'warn');
+            return;
+          }
+          install.firstChild.textContent = 'Waiting…';
+          step.done('Installer window opened — finish it there; this line updates itself.', 'warn');
+          void watch();
         } catch (err) {
+          started = false;
           install.disabled = false;
           install.firstChild.textContent = 'Retry';
           toast(errorMessage(err), 'error', label);
@@ -744,7 +823,9 @@
     finish.firstChild.textContent = 'Get started';
     if (soundStyle() !== 'off') playDoneSound(doneAudio || (primeDoneAudio(), doneAudio) || { state: 'closed' }, 'chime');
     finish.focus();
-    await new Promise((resolve) => finish.addEventListener('click', resolve, { once: true }));
+    finish.addEventListener('click', leave, { once: true });
+    await dismissed;
+    document.removeEventListener('keydown', escape);
     try { await API.saveSettings({ setup_done: true }); } catch { /* shown again next launch */ }
     overlay.classList.add('is-leaving');
     setTimeout(() => overlay.remove(), 180);
@@ -826,6 +907,9 @@
           loadLayoutSettings()
         ]);
         await loadPermissions({ quiet: true });
+        // Reopen where you were (draft included).  An explicit deep link and
+        // demo mode win; a chat that no longer exists is forgotten quietly.
+        void resumeLastChat();
         if (status.engine && normalizeEngine(status.engine).open) syncDock(false);
         updateComposerState();
         if (!state.demo && (engineStarting(status) || state.cloudChatsError)) watchEngineUntilReady();

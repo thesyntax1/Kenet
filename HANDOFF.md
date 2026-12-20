@@ -1,5 +1,9 @@
 # Arena Desktop — Session Handoff
 
+> **Historical.** This is the handoff note from the 1.5.0 session on 2026-11-06, kept for the
+> record. The current state is in [README.md](README.md), [CHANGELOG.md](CHANGELOG.md) and
+> [KNOWN_ISSUES.md](KNOWN_ISSUES.md); the test counts below are that day's, not today's.
+
 **Date:** 2026-11-06
 **Version:** 1.5.0
 **Status:** Desktop app working — Flask + pywebview/WebView2, full web UI, 306/307 tests pass

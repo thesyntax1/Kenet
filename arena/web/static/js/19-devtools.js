@@ -972,9 +972,9 @@
     overlay.addEventListener('pointerdown', function (e) { if (e.target === overlay) closeGlobalSearchPalette(); });
 
     var collect = function (query) {
-      var q = String(query || '').trim().toLocaleLowerCase('en');
+      var q = foldText(query || '').trim();
       var out = [];
-      var match = function (s) { return !q || String(s || '').toLocaleLowerCase('en').includes(q); };
+      var match = function (s) { return !q || foldText(s).includes(q); };
 
       if (activeTab === 'all' || activeTab === 'chats' || activeTab === 'code') {
         (state.chats || []).forEach(function (c) {

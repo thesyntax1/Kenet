@@ -95,6 +95,17 @@
     return `<svg${className ? ` class="${className}"` : ''} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
   }
 
+  // Search folding: Turkish "İ" lowercases to i + a combining dot and "I" to a
+  // dotless ı, so an English lowercase makes a typed "i" miss both spellings.
+  // Folding replaces İ and ı with i first, one character for one character, so
+  // any offset computed on the folded text still points at the same character.
+  function foldText(value) {
+    return String(value ?? '')
+      .replace(/\u0130/g, 'i')
+      .toLocaleLowerCase('tr')
+      .replace(/\u0131/g, 'i');
+  }
+
   function iconEl(name, className = '') {
     const span = document.createElement('span');
     span.className = `icon${className ? ` ${className}` : ''}`;
@@ -717,6 +728,56 @@
     whatsNew() { return this.request('/api/update/whatsnew'); },
     clearWhatsNew() { return this.request('/api/update/whatsnew', { method: 'DELETE' }); },
     exportSettings() { return this.request('/api/settings/export'); },
+    getChatUsage() { return this.request('/api/chats/usage'); },
+    getChatBackups() { return this.request('/api/chats/backups'); },
+    createChatBackup() { return this.request('/api/chats/backups/create', { method: 'POST', body: {} }); },
+    restoreChatBackup(name, { overwrite = false } = {}) {
+      return this.request(`/api/chats/backups/${encodeURIComponent(name)}/restore`, { method: 'POST', body: { overwrite } });
+    },
+    setChatBackupConfig(body) { return this.request('/api/chats/backups/config', { method: 'POST', body }); },
+    async downloadChatsZip() {
+      let response;
+      try {
+        response = await fetch('/api/chats/export.zip', {
+          credentials: 'same-origin', cache: 'no-store',
+          headers: { 'X-Arena-Token': _apiToken }
+        });
+      } catch (error) {
+        throw new ApiError('The local application server is unavailable.', 0, error);
+      }
+      if (!response.ok) {
+        const payload = await parseResponsePayload(response);
+        throw new ApiError(extractError(payload, response.status), response.status, payload);
+      }
+      return response.blob();
+    },
+    async importChatsZip(file, { overwrite = false } = {}) {
+      const form = new FormData();
+      form.append('file', file, file.name || 'chats.zip');
+      if (overwrite) form.append('overwrite', '1');
+      let response;
+      try {
+        response = await fetch('/api/chats/import', {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store',
+          headers: { Accept: 'application/json', 'X-Arena-Token': _apiToken }, body: form
+        });
+      } catch (error) {
+        throw new ApiError('The local application server is unavailable. The backup was not imported.', 0, error);
+      }
+      const payload = await parseResponsePayload(response);
+      if (!response.ok) throw new ApiError(extractError(payload, response.status), response.status, payload);
+      return payload ?? {};
+    },
+    exportConnectors({ includeSecrets = false } = {}) {
+      // Redacted by default: the server drops keys and tokens unless asked.
+      return this.request(`/api/connectors/export${includeSecrets ? '?secrets=include' : ''}`);
+    },
+    testConnector(name, { timeout = 20 } = {}) {
+      return this.request(`/api/connectors/${encodeURIComponent(name)}/test`, { method: 'POST', body: { timeout } });
+    },
+    importConnectors(bundle = {}, { overwrite = false } = {}) {
+      return this.request('/api/connectors/import', { method: 'POST', body: { ...bundle, overwrite } });
+    },
     importSettings(bundle) { return this.request('/api/settings/import', { method: 'POST', body: bundle }); },
     diagnostics() { return this.request('/api/diagnostics'); },
     diagnosticsRun() { return this.request('/api/diagnostics/run'); },
@@ -741,7 +802,10 @@
     saveAutomation(body) { return this.request('/api/automations', { method: 'POST', body }); },
     deleteAutomation(id) { return this.request(`/api/automations/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
     runAutomation(id) { return this.request(`/api/automations/${encodeURIComponent(id)}/run`, { method: 'POST', body: {} }); },
-    getHistory() { return this.request('/api/history'); },
+    getHistory(chatId) {
+      const query = chatId ? `?chat_id=${encodeURIComponent(chatId)}` : '';
+      return this.request(`/api/history${query}`);
+    },
     getPermissions() { return this.request('/api/permissions'); },
     decidePermission(id, decision) {
       return this.request(`/api/permissions/${encodeURIComponent(id)}`, { method: 'POST', body: { decision } });
@@ -801,11 +865,19 @@
     },
     getConnectors() { return this.request('/api/connectors'); },
     reloadConnectors() { return this.request('/api/connectors/reload', { method: 'POST', body: {} }); },
+    diagnoseConnectors() { return this.request('/api/connectors/diagnose'); },
     getRuntimes() { return this.request('/api/connectors/runtimes'); },
     detectConnectorApp(presetId) { return this.request(`/api/connectors/detect/${encodeURIComponent(presetId)}`); },
     setupConnectorApp(presetId, values = {}) { return this.request(`/api/connectors/setup/${encodeURIComponent(presetId)}`, { method: 'POST', body: values }); },
     installRuntime(key, method) { return this.request(`/api/connectors/runtimes/${encodeURIComponent(key)}/install`, { method: 'POST', body: { method } }); },
     openConnectorConfig() { return this.request('/api/connectors/config/open', { method: 'POST', body: {} }); },
+    searchMcpRegistry(q, { cursor = '', limit = 20 } = {}) {
+      const params = new URLSearchParams({ q: q || '', limit: String(limit) });
+      if (cursor) params.set('cursor', cursor);
+      return this.request(`/api/registry/search?${params.toString()}`);
+    },
+    addMcpRegistryServer(body) { return this.request('/api/registry/add', { method: 'POST', body }); },
+    planMcpRegistryServer(body) { return this.request('/api/registry/plan', { method: 'POST', body }); },
     installConnectorPreset(presetId, values, connect = true) { return this.request('/api/connectors/preset', { method: 'POST', body: { preset_id: presetId, values, connect } }); },
     addConnectorCli(body) { return this.request('/api/connectors/cli', { method: 'POST', body }); },
     connectConnector(name) { return this.request(`/api/connectors/${encodeURIComponent(name)}/connect`, { method: 'POST', body: {} }); },
@@ -1549,6 +1621,19 @@
     async whatsNew() { return {}; },
     async clearWhatsNew() { return { ok: true }; },
     async updateCheck() { await sleep(60); return { enabled: true, current: 'demo', latest: null, update: false, url: null, demo: true }; },
+    async testConnector() { await sleep(60); return { servers: [], server: { name: 'demo', status: 'connected', tools: [] }, demo: true }; },
+    async getChatBackups() { await sleep(20); return { items: [], enabled: true, every_days: 7, keep: 3, due: false, age_seconds: null, demo: true }; },
+    async createChatBackup() { await sleep(30); return { ok: true, name: 'demo.zip', items: [], demo: true }; },
+    async restoreChatBackup() { await sleep(40); return { ok: true, added: [], skipped: [], invalid: {}, demo: true }; },
+    async setChatBackupConfig() { await sleep(20); return { ok: true, settings: {}, demo: true }; },
+    async getChatUsage() { await sleep(30); return { chats: 0, bytes: 0, path: 'demo', demo: true }; },
+    async downloadChatsZip() { await sleep(30); return new Blob([''], { type: 'application/zip' }); },
+    async importChatsZip() { await sleep(40); return { ok: true, added: [], skipped: [], invalid: {}, demo: true }; },
+    async exportConnectors({ includeSecrets = false } = {}) {
+      await sleep(40);
+      return { version: 1, generated_by: 'Arena Desktop', secrets_included: Boolean(includeSecrets), secrets: '***', servers: {} };
+    },
+    async importConnectors() { await sleep(40); return { ok: true, added: [], skipped: [], invalid: {}, demo: true }; },
     async exportSettings() { await sleep(60); return { app: 'Arena Desktop', version: 1, config: {}, memory_global: demoStore.memoryGlobal || '', memory_workspace: demoStore.memoryWorkspace || '', mcp: null, demo: true }; },
     async importSettings(bundle = {}) { await sleep(60); if (typeof bundle.memory_global === 'string') demoStore.memoryGlobal = bundle.memory_global; return { ok: true, backup: 'demo', demo: true }; },
     async diagnostics() { await sleep(60); return { text: 'Arena Desktop (demo)\nDiagnostics are illustrative in demo mode.', demo: true }; },
@@ -1632,9 +1717,10 @@
       await sleep(120);
       return { ok: true, arena: 'archived', demo: true };
     },
-    async getHistory() {
+    async getHistory(chatId) {
       await sleep(130);
-      return (demoStore.messages[demoStore.activeChatId] || []).map((message) => ({ ...message }));
+      const key = chatId || demoStore.activeChatId;
+      return (demoStore.messages[key] || []).map((message) => ({ ...message }));
     },
     async getPermissions() { await sleep(80); return demoStore.pendingPermissions.map((item) => ({ ...item })); },
     async decidePermission(id, decision) {
@@ -1691,6 +1777,16 @@
       return { root: demoStore.workspace, rel: '.', name: 'Demo', lane: 'a', mode: 'direct', modality: 'webdev', demo: true };
     },
     async getConnectors() { await sleep(110); return demoConnectorsPayload(); },
+    async searchMcpRegistry() {
+      await sleep(120);
+      return { ok: true, servers: [], next_cursor: '', count: 0, demo: true };
+    },
+    async planMcpRegistryServer() { await sleep(60); return { ok: true, requirements: [], options: { packages: [], remotes: [] }, preview: 'npx -y demo', demo: true }; },
+    async addMcpRegistryServer() { await sleep(120); return { ok: true, name: 'demo-server', started: false, demo: true }; },
+    async diagnoseConnectors() {
+      await sleep(20);
+      return { configured: 0, enabled: 0, tools: 0, servers: [], demo: true };
+    },
     async reloadConnectors() { await sleep(110); return demoConnectorsPayload(); },
     async getRuntimes() { await sleep(80); return { ok: true, runtimes: DEMO_RUNTIMES }; },
     async detectConnectorApp(presetId) { await sleep(80); return { ok: true, preset_id: presetId, detectable: true, found: '', runtimes: DEMO_RUNTIMES }; },
@@ -2216,6 +2312,8 @@ You can start with a more structured option: one script, short captions, and a c
     // syncGenerationState), while these hold every running chat.
     generations: new Map(),
     chatTurns: {},
+    chatScroll: {},   // chatId -> where the transcript was scrolled when you left
+    workspaceSeq: 0,  // bumped when the folder is changed here, so a stale status cannot undo it
     unreadDone: new Set(),
     accounts: [],
     currentAccountId: null,
@@ -2265,6 +2363,24 @@ You can start with a more structured option: one script, short captions, and a c
     if (state.activeChatId && Array.isArray(state.messages) && state.messages.length) {
       state.chatTurns[String(state.activeChatId)] = state.messages;
     }
+    if (state.activeChatId && els.content) {
+      state.chatScroll[String(state.activeChatId)] = els.content.scrollTop;
+    }
+  }
+
+  // Coming back to a chat should land where you left it (the web does this
+  // too): rereading a long answer no longer means scrolling down again.  If
+  // you had reached the bottom, stay at the bottom instead of freezing the
+  // old position above newer turns.
+  function restoreChatScroll(chatId) {
+    const key = chatId ? String(chatId) : null;
+    if (!key || !els.content) return;
+    if (chatIsGenerating(key)) return;   // live replies belong at the end
+    const saved = state.chatScroll[key];
+    if (typeof saved !== 'number') return;
+    const max = Math.max(0, els.content.scrollHeight - els.content.clientHeight);
+    if (saved >= max - 80) return;
+    els.content.scrollTop = Math.min(saved, max);
   }
   function markChatSeen(chatId) {
     if (chatId == null) return;
@@ -3103,6 +3219,156 @@ You can start with a more structured option: one script, short captions, and a c
     toast('Settings imported. Restart the app if the folder or tray setting changed.', 'success', 'Settings');
   }
 
+  // Automatic backups: the app writes one a week on its own, so this panel is
+  // mostly a reassurance plus a way to restore.
+  function describeBackupAge(seconds) {
+    if (seconds === null || seconds === undefined) return 'no backup yet';
+    const days = Math.floor(Number(seconds) / 86400);
+    if (Number.isNaN(days)) return 'no backup yet';
+    if (days <= 0) {
+      const hours = Math.max(1, Math.floor(Number(seconds) / 3600));
+      return `last backup ${hours} hour${hours === 1 ? '' : 's'} ago`;
+    }
+    return `last backup ${days} day${days === 1 ? '' : 's'} ago`;
+  }
+
+  async function describeChatBackups(node) {
+    try {
+      const status = await API.getChatBackups();
+      const items = Array.isArray(status?.items) ? status.items : [];
+      const parts = [describeBackupAge(status?.age_seconds)];
+      if (items.length) parts.push(`${items.length} kept`);
+      if (!status?.enabled) parts.push('automatic backups are off');
+      else if (status?.due) parts.push('a new one is due');
+      node.textContent = `Automatic backup: ${parts.join(' \u00b7 ')}.`;
+      return status;
+    } catch {
+      node.textContent = 'Could not read the backup state.';
+      return null;
+    }
+  }
+
+  async function createChatBackupNow(node) {
+    try {
+      const result = await API.createChatBackup();
+      toast(`Backup written: ${result?.name || 'arena-chats.zip'}`, 'success', 'Chat history');
+      if (node) await describeChatBackups(node);
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Chat history');
+    }
+  }
+
+  async function openChatBackupsList(node) {
+    let status = null;
+    try {
+      status = await API.getChatBackups();
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Chat history');
+      return;
+    }
+    const items = Array.isArray(status?.items) ? status.items : [];
+    const rows = items.length
+      ? items.map((item) => el('div', { class: 'mcp-row', role: 'listitem' },
+        el('span', { class: 'mcp-name', text: String(item.name || '') }),
+        el('span', { class: 'mcp-type', text: formatBytes(Number(item.bytes || 0)) }),
+        el('button', {
+          class: 'button button-small', type: 'button',
+          onclick: async () => { await restoreBackup(String(item.name || ''), node); }
+        }, iconEl('refresh'), el('span', { text: 'Restore' }))))
+      : [el('p', { class: 'modal-copy', text: 'No automatic backup has been written yet. One appears here after the first weekly pass, or press Back up now.' })];
+    mountModal({
+      title: 'Chat backups',
+      subtitle: `Kept in ${status?.folder || 'the config folder'}`,
+      content: el('div', {},
+        el('p', { class: 'modal-copy', text: `A backup is written every ${status?.every_days || 7} days and the newest ${status?.keep || 3} are kept. Restoring merges: a chat that still exists is kept unless you choose Replace.` }),
+        el('div', { class: 'mcp-table', role: 'list' }, ...rows)),
+      actions: [{ label: 'Done', variant: 'primary' }]
+    });
+  }
+
+  async function restoreBackup(name, node) {
+    const run = async (overwrite) => {
+      try {
+        const result = await API.restoreChatBackup(name, { overwrite });
+        const added = result?.added?.length || 0;
+        const skipped = result?.skipped?.length || 0;
+        const parts = [`${added} restored`];
+        if (skipped) parts.push(`${skipped} already here`);
+        toast(parts.join(' \u00b7 '), 'success', 'Chat history');
+        await loadChats({ silent: true }).catch(() => {});
+        if (node) await describeChatBackups(node);
+      } catch (error) {
+        toast(errorMessage(error), 'error', 'Chat history');
+      }
+    };
+    mountModal({
+      title: 'Restore this backup?',
+      subtitle: name,
+      size: 'small',
+      content: el('p', { class: 'modal-copy', text: 'Conversations already on this machine keep their place unless you choose Replace.' }),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Keep existing', onClick: async () => { await run(false); } },
+        { label: 'Replace', variant: 'danger', onClick: async () => { await run(true); } }
+      ]
+    });
+  }
+
+  async function describeChatUsage(node) {
+    try {
+      const usage = await API.getChatUsage();
+      const count = Number(usage?.chats || 0);
+      const size = formatBytes(Number(usage?.bytes || 0));
+      node.textContent = count
+        ? `${count} conversation${count === 1 ? '' : 's'} on this machine, ${size}.`
+        : 'No saved conversations on this machine yet.';
+    } catch {
+      node.textContent = 'Could not read the local history size.';
+    }
+  }
+
+  async function exportChatsZip() {
+    try {
+      const blob = await API.downloadChatsZip();
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadBlob(blob, `arena-chats-${stamp}.zip`);
+      toast('Chat history exported as a zip.', 'success', 'Chat history');
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Chat history');
+    }
+  }
+
+  async function importChatsZip(file, usageNode) {
+    if (!file) return;
+    const finish = async (overwrite) => {
+      try {
+        const result = await API.importChatsZip(file, { overwrite });
+        const added = result?.added?.length || 0;
+        const skipped = result?.skipped?.length || 0;
+        const unknown = Object.keys(result?.invalid || {});
+        const parts = [`${added} added`];
+        if (skipped) parts.push(`${skipped} already here`);
+        if (unknown.length) parts.push(`${unknown.length} ignored`);
+        toast(parts.join(' \u00b7 '), unknown.length ? 'warning' : 'success', 'Chat history');
+        await loadChats({ silent: true }).catch(() => {});
+        if (usageNode) await describeChatUsage(usageNode);
+      } catch (error) {
+        toast(errorMessage(error), 'error', 'Chat history');
+      }
+    };
+    mountModal({
+      title: 'Import chat history?',
+      subtitle: file.name,
+      size: 'small',
+      content: el('p', { class: 'modal-copy', text: 'Conversations already on this machine keep their place unless you choose Replace. Importing never touches arena.ai.' }),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Keep existing', onClick: async () => { await finish(false); } },
+        { label: 'Replace', variant: 'danger', onClick: async () => { await finish(true); } }
+      ]
+    });
+  }
+
   async function copyDiagnosticsText(text) {
     try {
       await navigator.clipboard.writeText(text);
@@ -3120,6 +3386,7 @@ You can start with a more structured option: one script, short captions, and a c
       updateConnectionUI();
     }
     try {
+      const wsSeq = state.workspaceSeq;
       const raw = await API.getStatus();
       const status = normalizeStatus(raw);
       const oldMode = state.mode;
@@ -3149,8 +3416,13 @@ You can start with a more structured option: one script, short captions, and a c
           || (status.accounts.find((a) => a.current) || {}).id || null;
       }
       state.permissionCount = status.pending_permissions;
-      if (status.workspace) state.workspace = status.workspace;
-      state.workspaceChosen = Boolean(status.workspace_chosen);
+      // A folder picked while this answer was in flight is newer than the
+      // answer, so a slow status poll must not put the previous folder (and
+      // "chosen") back on the composer.
+      if (state.workspaceSeq === wsSeq) {
+        state.workspace = status.workspace;
+        state.workspaceChosen = Boolean(status.workspace_chosen);
+      }
       if (status.workspace_missing && !state.missingFolderShown) {
         state.missingFolderShown = true;
         toast('The folder you chose no longer exists. Pick another one with the folder button above the message box.', 'warning', 'Folder not found');
@@ -3446,8 +3718,8 @@ You can start with a more structured option: one script, short captions, and a c
   /* Chat list                                                             */
   /* ---------------------------------------------------------------------- */
   function chatMatchesFilter(chat) {
-    const query = state.chatFilter.trim().toLocaleLowerCase('en');
-    return !query || String(chat.title || '').toLocaleLowerCase('en').includes(query);
+    const query = foldText(state.chatFilter.trim());
+    return !query || foldText(chat.title).includes(query);
   }
 
   function filteredChats() {
@@ -3892,6 +4164,30 @@ You can start with a more structured option: one script, short captions, and a c
 
   function draftKey() { return state.activeChatId ? String(state.activeChatId) : '__home__'; }
 
+  // Which chat the window is in, so the next launch comes back to it (the way
+  // arena.ai comes back to the conversation you had open) instead of a blank
+  // home page.  Nothing but an id is stored.
+  const LAST_CHAT_KEY = 'ap-last-chat';
+
+  function rememberLastChat(chatId) {
+    try {
+      if (chatId) localStorage.setItem(LAST_CHAT_KEY, String(chatId));
+      else localStorage.removeItem(LAST_CHAT_KEY);
+    } catch { /* storage unavailable */ }
+  }
+
+  function forgetLastChat(chatId) {
+    try {
+      if (!chatId || localStorage.getItem(LAST_CHAT_KEY) === String(chatId)) {
+        localStorage.removeItem(LAST_CHAT_KEY);
+      }
+    } catch { /* storage unavailable */ }
+  }
+
+  function lastChatId() {
+    try { return localStorage.getItem(LAST_CHAT_KEY) || ''; } catch { return ''; }
+  }
+
   function persistDrafts() {
     try {
       const entries = [...composerDrafts.entries()].filter(([, value]) => value).slice(-60);
@@ -4106,11 +4402,11 @@ You can start with a more structured option: one script, short captions, and a c
   function runFind(query) {
     clearFindHighlights();
     const counter = document.querySelector('#findBar .find-counter');
-    const needle = String(query || '').trim().toLocaleLowerCase('en');
+    const needle = foldText(String(query || '').trim());
     if (!needle || !els.messageList) { if (counter) counter.textContent = ''; return; }
     const walker = document.createTreeWalker(els.messageList, NodeFilter.SHOW_TEXT, {
       acceptNode(node) {
-        if (!node.nodeValue || !node.nodeValue.toLocaleLowerCase('en').includes(needle)) return NodeFilter.FILTER_REJECT;
+        if (!node.nodeValue || !foldText(node.nodeValue).includes(needle)) return NodeFilter.FILTER_REJECT;
         const parent = node.parentElement;
         if (!parent || parent.closest('script,style,mark,button')) return NodeFilter.FILTER_REJECT;
         return NodeFilter.FILTER_ACCEPT;
@@ -4120,7 +4416,7 @@ You can start with a more structured option: one script, short captions, and a c
     while (walker.nextNode()) targets.push(walker.currentNode);
     for (const node of targets) {
       const text = node.nodeValue;
-      const lower = text.toLocaleLowerCase('en');
+      const lower = foldText(text);
       const frag = document.createDocumentFragment();
       let at = 0;
       let hit = lower.indexOf(needle, at);
@@ -5508,7 +5804,7 @@ You can start with a more structured option: one script, short captions, and a c
       if (res?.chat_id) {
         await loadChats({ silent: true }).catch(() => undefined);
         await openChat(res.chat_id);
-        toast('Forked into a new chat (fresh Arena session; context carried over as a summary).', 'info', 'Fork created');
+        toast('Forked into a new chat: same folder, tools and context (a summary seeds the fresh Arena session).', 'info', 'Fork created');
       } else {
         toast('Fork is not available in the demo.', 'info');
       }
@@ -5824,6 +6120,9 @@ You can start with a more structured option: one script, short captions, and a c
     const content = els.content;
     const previousScroll = content?.scrollTop || 0;
     const wasNearBottom = content ? content.scrollHeight - content.scrollTop - content.clientHeight < 140 : true;
+    // The find highlight list points at nodes that are about to be thrown away;
+    // clearing it here stops a stale mark from being scrolled to later.
+    if (document.getElementById('findBar')) clearFindHighlights();
     clear(els.messageList);
 
     if (state.historyLoading) {
@@ -6098,6 +6397,26 @@ You can start with a more structured option: one script, short captions, and a c
   /* Composer and model presentation                                       */
   // ═══ 09-composer.js ═══
   /* ---------------------------------------------------------------------- */
+  // A started chat keeps its own agent (Settings -> Agent: "A started chat
+  // keeps its own agent").  Opening one must not inherit the previous chat's
+  // choice, and a chat that predates the setting falls back to the preference
+  // for new chats rather than to whatever chat happened to be open before.
+  function savedAgentKind() {
+    try { return window.localStorage.getItem('ap-agent-kind') === 'local' ? 'local' : 'native'; }
+    catch { return 'native'; }
+  }
+
+  function applyChatAgentKind(backend) {
+    let kind = savedAgentKind();
+    if (backend === 'arena') kind = 'native';
+    else if (backend === 'local') kind = 'local';
+    if (state.agentKind === kind) return;
+    state.agentKind = kind;
+    pruneAttachmentsForSelection();
+    renderModelStrip();
+    renderComposerContext();
+  }
+
   function setAgentKind(kind) {
     if (kind !== 'native' && kind !== 'local') return;
     state.agentKind = kind;
@@ -6992,7 +7311,7 @@ You can start with a more structured option: one script, short captions, and a c
   /* ---------------------------------------------------------------------- */
   /* Chat navigation and empty/error states                                */
   /* ---------------------------------------------------------------------- */
-  async function openChat(chatId, { retry = false, skipRefresh = false } = {}) {
+  async function openChat(chatId, { retry = false, skipRefresh = false, quiet = false } = {}) {
     if (!chatId) return;
     if (state.creatingChat) return;
     closePopover(false);
@@ -7000,6 +7319,7 @@ You can start with a more structured option: one script, short captions, and a c
     if (String(state.activeChatId) !== String(chatId)) stashActiveTurns();
     saveComposerDraft();
     markChatSeen(chatId);
+    rememberLastChat(chatId);
     const known = state.chats.find((chat) => chat.id === String(chatId));
     state.activeChatId = String(chatId);
     state.activeChatEvalId = known?.eval_id || null;
@@ -7036,14 +7356,14 @@ You can start with a more structured option: one script, short captions, and a c
         state.modality = selection.modality;
         state.selectionTouched = true;
         void setupChatProject(String(chatId), String(selection.modality || ''));
-        if (chat.agent_backend) state.agentKind = chat.agent_backend === 'arena' ? 'native' : 'local';
+        applyChatAgentKind(chat.agent_backend);
         // Each chat keeps the folder it worked in. Opening it switches back to
         // that folder, so "continue" never runs in the folder of whichever
         // chat was opened last.
         const chatFolder = typeof chat.raw?.workspace === 'string' ? chat.raw.workspace : '';
         if (chatFolder && chatFolder !== state.workspace && !chatIsGenerating(chatId)) {
           applyWorkspacePath(chatFolder)
-            .then(() => toast(`Folder: ${chatFolder}`, 'info', "Switched to this chat's folder"))
+            .then(() => { if (!quiet) toast(`Folder: ${chatFolder}`, 'info', "Switched to this chat's folder"); })
             .catch(() => toast(`This chat worked in ${chatFolder}, which is not available now.`, 'warning', 'Folder missing'));
         }
         state.historyChars = Number(chat.raw?.history_chars || 0);
@@ -7072,7 +7392,20 @@ You can start with a more structured option: one script, short captions, and a c
         // instead of the server's last saved snapshot.
         state.messages = liveTurns;
       } else {
-        const historyRaw = await API.getHistory();
+        // The chat load above already carried the saved transcript, so an idle
+        // chat opens with what was just read: asking again was a second round
+        // trip (a visible pause before you could type) and a second chance to
+        // describe a different conversation.  Only a reply that is streaming
+        // needs the live copy from the server.
+        const saved = chat?.raw?.messages;
+        let historyRaw = Array.isArray(saved) ? saved : null;
+        if (!historyRaw) {
+          historyRaw = await API.getHistory(chatId).catch((error) => {
+            // Deleted while it was opening: an empty transcript, not a broken one.
+            if (error && (error.status === 404 || error.code === 'not_found')) return [];
+            throw error;
+          });
+        }
         if (historyToken !== state.historyRequest || String(state.activeChatId) !== String(chatId)) return;
         state.messages = normalizeHistory(historyRaw);
         state.chatTurns[String(chatId)] = state.messages;
@@ -7086,6 +7419,7 @@ You can start with a more structured option: one script, short captions, and a c
       renderChatHead();
       updateComposerState();
       renderMessages({ preserveScroll: false });
+      restoreChatScroll(chatId);
       syncGenerationState();
       void loadQuestions();
       void loadMediaChoices();
@@ -7122,6 +7456,7 @@ You can start with a more structured option: one script, short captions, and a c
       state.activeChatId = String(chatId);
       state.activeChatEvalId = null;
       state.activeChatSource = 'local';
+      rememberLastChat(chatId);
       restoreComposerDraft();
       state.activeChatTitle = String(raw?.title ?? raw?.chat?.title ?? "New chat");
       state.messages = [];
@@ -7176,6 +7511,7 @@ You can start with a more structured option: one script, short captions, and a c
                 && (!chat.eval_id || String(item.eval_id || item.id || '') !== String(chat.eval_id)));
               if (String(state.activeChatId) === String(chatId)) {
                 state.historyRequest = (state.historyRequest || 0) + 1;
+                forgetLastChat(chatId);
                 state.activeChatId = null;
                 state.activeChatEvalId = null;
                 state.activeChatSource = null;
@@ -9009,6 +9345,7 @@ You can start with a more structured option: one script, short captions, and a c
           closePopover(false);
           try {
             const result = await API.clearWorkspace();
+            state.workspaceSeq = (state.workspaceSeq || 0) + 1;
             state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || state.workspace;
             state.workspaceChosen = false;
             state.workspacePanelRoot = '';
@@ -9100,14 +9437,14 @@ You can start with a more structured option: one script, short captions, and a c
         }, iconEl('refresh'), el('span', { text: "Retry" }))));
         return;
       }
-      const query = searchInput.value.trim().toLocaleLowerCase('en');
+      const query = foldText(searchInput.value.trim());
       ensureElo(renderModelOptions);
       const favs = modelPinSet(FAV_KEY);
       const hidden = modelPinSet(HIDDEN_KEY);
       const filtered = state.models.filter((model) => {
         if (hidden.has(String(model.id)) && !query) return false;
         if (!query) return true;
-        return `${model.name} ${model.org} ${model.capabilities.join(' ')}`.toLocaleLowerCase('en').includes(query);
+        return foldText(`${model.name} ${model.org} ${model.capabilities.join(' ')}`).includes(query);
       }).sort((x, y) => (favs.has(String(y.id)) ? 1 : 0) - (favs.has(String(x.id)) ? 1 : 0));
       if (!filtered.length) {
         list.appendChild(el('div', { class: 'popover-empty', text: state.models.length ? "Models not found." : "The server did not return models for this type." }));
@@ -9206,8 +9543,8 @@ You can start with a more structured option: one script, short captions, and a c
     content.appendChild(el('div', { class: 'popover-foot' }, clearBtn, useBtn));
     const renderFanout = () => {
       clear(list);
-      const q = searchInput.value.trim().toLocaleLowerCase('en');
-      state.models.filter((m) => !q || `${m.name} ${m.org}`.toLocaleLowerCase('en').includes(q)).forEach((model) => {
+      const q = foldText(searchInput.value.trim());
+      state.models.filter((m) => !q || foldText(`${m.name} ${m.org}`).includes(q)).forEach((model) => {
         const on = chosen.has(String(model.id));
         list.appendChild(popoverOption({
           title: model.name, desc: model.org || '', icon: '', selected: on,
@@ -9432,6 +9769,7 @@ You can start with a more structured option: one script, short captions, and a c
     if (!isAbsolutePath(clean)) throw new ApiError("Full path is required, for example C:\\Projects\\Arena.");
     if (state.serverError) throw new ApiError("Local server is unavailable.");
     const result = await API.setWorkspace(clean);
+    state.workspaceSeq = (state.workspaceSeq || 0) + 1;
     state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || clean;
     state.workspaceChosen = true;
     state.workspacePanelRoot = '';
@@ -9746,6 +10084,7 @@ You can start with a more structured option: one script, short captions, and a c
     state.cloudChatsError = null;
     state.messages = [];
     state.chatTurns = {};
+    state.chatScroll = {};
     state.activeChatId = null;
     state.activeChatTitle = '';
     state.artifacts = [];
@@ -10222,6 +10561,7 @@ You can start with a more structured option: one script, short captions, and a c
       wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Agent for new chats' }));
       wrap.appendChild(el('p', { class: 'modal-copy', text: 'Which agent new Agent Mode chats use. A started chat keeps its own agent.' }));
       const agentCards = el('div', { class: 'radio-cards' });
+      const worldNotes = new Map();
       [
         { id: 'native', label: 'Arena Agent', desc: "Arena's own agent: cloud workspace, search, files and Arena connectors. Recommended." },
         { id: 'local', label: 'Local Models & Agent', desc: 'Works directly in your chosen folder on this computer (with Arena or offline Ollama models) under the permissions above.' }
@@ -10238,14 +10578,23 @@ You can start with a more structured option: one script, short captions, and a c
             refreshPanel();
           }
         });
+        const worldNote = el('span', { class: 'radio-desc radio-world', text: 'Checking connectors\u2026' });
         label.append(input,
           el('span', { class: 'radio-indicator', 'aria-hidden': 'true' }),
           el('span', { class: 'radio-copy' },
             el('span', { class: 'radio-title' }, el('span', { text: kind.label })),
-            el('span', { class: 'radio-desc', text: kind.desc })));
+            el('span', { class: 'radio-desc', text: kind.desc }),
+            worldNote));
+        worldNotes.set(kind.id, worldNote);
         agentCards.appendChild(label);
       });
       wrap.appendChild(agentCards);
+      void connectorWorldSummary().then((summary) => {
+        const native = worldNotes.get('native');
+        const local = worldNotes.get('local');
+        if (native) native.textContent = cloudWorldNote(summary);
+        if (local) local.textContent = localWorldNote(summary);
+      }).catch(() => { /* leave the "Checking…" line rather than lie */ });
 
       if (state.pendingPermissions.length) {
         wrap.appendChild(el('h3', { class: 'modal-section-title', text: `Waiting for your answer (${state.pendingPermissions.length})` }));
@@ -10281,6 +10630,7 @@ You can start with a more structured option: one script, short captions, and a c
       if (state.workspaceChosen) {
         actions.appendChild(settingsActionButton('Use default folder', 'x', async () => {
           const result = await API.clearWorkspace();
+          state.workspaceSeq = (state.workspaceSeq || 0) + 1;
           state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || state.workspace;
           state.workspaceChosen = false;
           state.workspacePanelRoot = '';
@@ -11103,6 +11453,32 @@ You can start with a more structured option: one script, short captions, and a c
       wrap.appendChild(ioActions);
       wrap.appendChild(importInput);
       wrap.appendChild(el('p', { class: 'setting-desc', text: 'Export includes settings, memory and connectors. Never cookies.' }));
+
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Chat history' }));
+      const usageLine = el('p', { class: 'setting-desc', text: 'Calculating\u2026' });
+      const chatActions = el('div', { class: 'setting-actions' });
+      chatActions.appendChild(settingsActionButton('Export chats', 'download', async () => { await exportChatsZip(); }));
+      const chatImport = el('input', { type: 'file', accept: 'application/zip,.zip', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
+      chatImport.addEventListener('change', async () => {
+        const file = chatImport.files?.[0];
+        chatImport.value = '';
+        if (file) await importChatsZip(file, usageLine);
+      });
+      chatActions.appendChild(settingsActionButton('Import chats\u2026', 'folder', async () => { chatImport.click(); }));
+      wrap.appendChild(chatActions);
+      wrap.appendChild(chatImport);
+      wrap.appendChild(usageLine);
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'Chats live only on this machine. The zip holds every conversation as JSON; importing merges, and a conversation with the same id is kept unless you choose to replace it. Nothing from arena.ai is downloaded or uploaded by this.' }));
+      void describeChatUsage(usageLine);
+
+      const backupLine = el('p', { class: 'setting-desc', text: 'Checking backups\u2026' });
+      const backupActions = el('div', { class: 'setting-actions' });
+      backupActions.appendChild(settingsActionButton('Back up now', 'download', async () => { await createChatBackupNow(backupLine); }));
+      backupActions.appendChild(settingsActionButton('Restore a backup\u2026', 'refresh', async () => { await openChatBackupsList(backupLine); }));
+      wrap.appendChild(backupActions);
+      wrap.appendChild(backupLine);
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'The app writes its own copy of the chat history once a week and keeps the newest three, inside the settings folder. Nothing leaves this machine.' }));
+      void describeChatBackups(backupLine);
       return wrap;
     }
 
@@ -11204,7 +11580,7 @@ You can start with a more structured option: one script, short captions, and a c
 
   function workspaceFileIcon(entry) {
     if (entry.is_dir) return 'folder';
-    const name = String(entry.name || '').toLocaleLowerCase('en');
+    const name = foldText(entry.name);
     if (/\.(png|jpe?g|gif|webp|svg|bmp|ico)$/.test(name)) return 'image';
     if (/\.(mp4|webm|mov|mkv)$/.test(name)) return 'video';
     if (/\.(zip|7z|rar|tar|gz)$/.test(name)) return 'archive';
@@ -12153,6 +12529,16 @@ You can start with a more structured option: one script, short captions, and a c
           onclick: () => els.openMcpJsonButton?.click()
         }, iconEl('braces'), el('span', { text: 'mcp.json' })),
         el('button', {
+          class: 'button button-small button-quiet', type: 'button',
+          title: 'Handshake every MCP server and report which ones fail',
+          onclick: () => void checkAllConnectors()
+        }, iconEl('refresh'), el('span', { text: 'Check' })),
+        el('button', {
+          class: 'button button-small button-quiet', type: 'button',
+          title: 'Export or import this machine\'s MCP servers',
+          onclick: () => openConnectorBackupModal()
+        }, iconEl('download'), el('span', { text: 'Backup' })),
+        el('button', {
           class: 'button button-small', type: 'button',
           onclick: () => openConnectorsPage()
         }, iconEl('plus'), el('span', { text: 'Add' })))
@@ -12183,7 +12569,97 @@ You can start with a more structured option: one script, short captions, and a c
     const table = el('div', { class: 'mcp-table', role: 'list' });
     servers.forEach((server) => table.appendChild(connectorRow(server)));
     node.appendChild(table);
+    node.appendChild(el('div', { class: 'connector-actions' },
+      el('button', {
+        class: 'button button-small button-quiet', type: 'button',
+        onclick: () => void openConnectorDiagnosis()
+      }, iconEl('info'), el('span', { text: 'Can the AI use these?' }))));
+    // One sentence that prevents the usual confusion: these do not travel to
+    // arena.ai's cloud, and the cloud agent cannot reach them.
+    node.appendChild(el('p', { class: 'field-help',
+      text: 'These are local servers: Direct, Battle, Side by Side, Merge and Agent \u2192 Local use them. '
+        + 'Arena Agent (cloud) cannot — it only sees the connectors connected to your arena.ai account.' }));
     node.scrollTop = scrollTop;
+  }
+
+  /* The two connector worlds, counted. A local MCP server is a process on this
+     computer; an Arena connector lives in arena.ai's account. Neither agent can
+     see the other's, which is the single most confusing thing about this panel —
+     so the counts are shown where the agent is chosen. */
+  async function connectorWorldSummary() {
+    let local = null;
+    try {
+      local = await API.diagnoseConnectors();
+    } catch { /* offline: the note says it does not know */ }
+    let cloud = Array.isArray(state.arenaConnectors) ? state.arenaConnectors : null;
+    if (!cloud) {
+      try {
+        const payload = await API.getArenaConnectors();
+        if (Array.isArray(payload?.connectors)) cloud = payload.connectors;
+      } catch { /* not signed in, or arena.ai did not answer */ }
+    }
+    const connected = cloud
+      ? cloud.filter((item) => item?.connected === true || item?.auth_status === 'connected').length
+      : null;
+    return {
+      local: local ? {
+        configured: Number(local.configured || 0),
+        enabled: Number(local.enabled || 0),
+        tools: Number(local.tools || 0),
+      } : null,
+      cloud: connected,
+    };
+  }
+
+  function localWorldNote(summary) {
+    const local = summary?.local;
+    if (!local) return 'Could not read the local MCP servers.';
+    if (!local.configured) return 'No local MCP server yet. Arena account connectors are not available in this agent.';
+    return `${local.enabled} of ${local.configured} local MCP server${local.configured === 1 ? '' : 's'} on, `
+      + `${local.tools} tool${local.tools === 1 ? '' : 's'} ready. Arena account connectors are not available here.`;
+  }
+
+  function cloudWorldNote(summary) {
+    const cloud = summary?.cloud;
+    if (cloud === null || cloud === undefined) return 'Arena connector count is unavailable right now. Local MCP servers are not available in this agent.';
+    return `${cloud} Arena connector${cloud === 1 ? '' : 's'} connected to your account. `
+      + 'Local MCP servers are not available in this agent.';
+  }
+
+  /* "Why can't the AI use my MCPs?" — the same words the chat notice uses,
+     server by server, so nobody has to guess which one is broken. */
+  async function openConnectorDiagnosis() {
+    let report = null;
+    try {
+      report = await API.diagnoseConnectors();
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Connectors');
+      return;
+    }
+    const rows = Array.isArray(report?.servers) ? report.servers : [];
+    const tone = (row) => (row.tools > 0 ? 'is-on' : row.enabled ? 'is-warn' : 'is-off');
+    const table = el('div', { class: 'mcp-table', role: 'list' },
+      ...rows.map((row) => el('div', { class: 'mcp-row', role: 'listitem' },
+        el('span', { class: 'mcp-initial', text: (String(row.title || row.name || '?')[0]).toUpperCase() }),
+        el('span', { class: 'mcp-name', text: String(row.title || row.name || '') }),
+        el('span', { class: 'mcp-desc', text: String(row.reason || '') }),
+        el('span', { class: `mcp-status ${tone(row)}`, text: row.tools > 0 ? `${row.tools} tools` : (row.enabled ? 'no tools' : 'off') }))));
+    const summaryText = rows.length
+      ? `${report.tools} tool${report.tools === 1 ? '' : 's'} from ${report.enabled} of ${report.configured} server${report.configured === 1 ? '' : 's'} reach the AI. A server only counts when it is on and its handshake worked.`
+      : 'No local MCP server is configured yet.';
+    mountModal({
+      title: 'Can the AI use my MCPs?',
+      subtitle: 'One line per server, in the same words the chat uses',
+      content: el('div', {},
+        el('p', { class: 'modal-copy', text: summaryText }),
+        report?.problem ? el('p', { class: 'connector-error', text: String(report.problem) }) : null,
+        rows.length ? table : null,
+        el('p', { class: 'modal-note', text: 'A hosted server that asks for a sign-in has to be connected once in this panel: press Connect and approve in your browser. A local server needs its command installed (node, uv, docker).' })),
+      actions: [
+        { label: 'Close', variant: 'quiet' },
+        { label: 'Re-check', onClick: async () => { await loadConnectors({ reload: true, silent: true }); await openConnectorDiagnosis(); } }
+      ]
+    });
   }
 
   // v1.7.0: Claude-style rows. One line per server: logo, name, type, status.
@@ -12210,7 +12686,7 @@ You can start with a more structured option: one script, short captions, and a c
         class: `mcp-status-action${failed ? ' is-error' : ''}`, type: 'button',
         onclick: (event) => {
           event.stopPropagation();
-          void runConnectorAction(name, () => API.connectConnector(name), `Connector ${name} connected.`);
+          void runConnectorAction(name, () => API.connectConnector(name), `Connector ${name} connected in`, { timed: true });
         }
       }, el('span', { text: failed ? 'Retry' : 'Connect' }));
     }
@@ -12253,7 +12729,13 @@ You can start with a more structured option: one script, short captions, and a c
       onClick: async () => { await runConnectorAction(name, fn, message); }
     });
     const actions = [
-      act(isConnected ? 'Check again' : 'Connect', () => API.connectConnector(name), `Connector ${name} connected.`, 'primary'),
+      {
+        label: isConnected ? 'Check again' : 'Connect', variant: 'primary',
+        onClick: async () => {
+          await runConnectorAction(name, () => API.connectConnector(name),
+            `Connector ${name} connected in`, { timed: true });
+        }
+      },
       ...(isConnected ? [act('Disconnect', () => API.disconnectConnector(name), `Connector ${name} stopped.`)] : []),
       act(server.enabled ? 'Turn off' : 'Turn on', () => API.setConnectorEnabled(name, !server.enabled),
         server.enabled ? `Connector ${name} off.` : `Connector ${name} on.`),
@@ -12262,8 +12744,9 @@ You can start with a more structured option: one script, short captions, and a c
     mountModal({ title: server.title || name, subtitle: `MCP server · ${name}`, content, actions });
   }
 
-  async function runConnectorAction(name, action, successMessage = '') {
+  async function runConnectorAction(name, action, successMessage = '', { timed = false } = {}) {
     if (!name || state.connectorBusy.has(name)) return null;
+    const startedAt = Date.now();
     state.connectorBusy.add(name);
     renderConnectorsPanel();
     try {
@@ -12279,7 +12762,11 @@ You can start with a more structured option: one script, short captions, and a c
       } else if (server?.status === 'unsupported') {
         toast("Remote HTTP/SSE MCP is not supported yet; a local STDIO server is needed.", 'warning', `Connector ${name}`);
       } else if (successMessage) {
-        toast(successMessage, 'success');
+        // A handshake that took 40 s and found 2 tools is worth saying out loud.
+        const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
+        const tools = Array.isArray(server?.tools) ? server.tools.length : null;
+        const detail = timed && tools !== null ? `${successMessage} ${seconds} s, ${tools} tools.` : successMessage;
+        toast(detail, 'success');
       }
       return payload;
     } catch (error) {
@@ -12306,6 +12793,234 @@ You can start with a more structured option: one script, short captions, and a c
           label: "Delete", variant: 'danger', icon: 'trash',
           onClick: async () => { await runConnectorAction(name, () => API.deleteConnector(name), `Connector ${name} deleted.`); }
         }
+      ]
+    });
+  }
+
+  // v1.9.6: one click tells you which of your MCP servers still work. The list
+  // is walked in order with a short timeout each, so a dead server costs 15 s
+  // instead of a minute and the rest still get their turn.
+  const CHECK_TIMEOUT = 15;
+
+  async function checkAllConnectors() {
+    const servers = connectorServersList();
+    if (!servers.length) {
+      toast('No MCP servers to check yet. Add one first.', 'warning', 'Check servers');
+      return;
+    }
+    let stopped = false;
+    const statuses = new Map();
+    const table = el('div', { class: 'mcp-table', role: 'list' });
+    servers.forEach((server) => {
+      const name = String(server.name || server.id || '');
+      const status = el('span', { class: 'mcp-status is-off', text: 'Waiting' });
+      statuses.set(name, status);
+      table.appendChild(el('div', { class: 'mcp-row', role: 'listitem' },
+        connectorLogoNode(server) || el('span', { class: 'mcp-initial', text: (name[0] || '?').toUpperCase() }),
+        el('span', { class: 'mcp-name', text: server.title || name, title: name }),
+        status));
+    });
+    const summary = el('p', { class: 'field-help', text: `Checking ${servers.length} servers, up to ${CHECK_TIMEOUT} s each. Anything slow or broken shows up here.` });
+    const setStatus = (name, node) => {
+      const target = statuses.get(name);
+      if (target) target.replaceWith?.(node);
+      statuses.set(name, node);
+    };
+    mountModal({
+      title: 'Check all MCP servers',
+      subtitle: 'One handshake per server',
+      content: el('div', {}, summary, table),
+      onClose: () => { stopped = true; },
+      actions: [{ label: 'Stop', variant: 'quiet', onClick: () => { stopped = true; } }]
+    });
+
+    const failures = [];
+    let ok = 0;
+    let checked = 0;
+    for (const server of servers) {
+      if (stopped) break;
+      const name = String(server.name || server.id || '');
+      setStatus(name, el('span', { class: 'mcp-status' }, el('span', { class: 'mini-spinner' })));
+      const startedAt = Date.now();
+      checked += 1;
+      try {
+        const payload = await API.testConnector(name, { timeout: CHECK_TIMEOUT });
+        const fresh = payload?.server || (payload?.servers || []).find((item) => String(item.name) === name) || {};
+        const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
+        if (fresh.status === 'error' || fresh.error) {
+          const message = String(fresh.error || 'did not start');
+          failures.push({ name, message });
+          setStatus(name, el('span', { class: 'mcp-status is-error', title: message }, el('span', { text: 'Failed' })));
+        } else {
+          const count = Array.isArray(fresh.tools) ? fresh.tools.length : 0;
+          ok += 1;
+          setStatus(name, el('span', { class: 'mcp-status is-ok', title: `${count} tools` },
+            el('span', { text: `${seconds} s · ${count}` })));
+        }
+      } catch (error) {
+        failures.push({ name, message: errorMessage(error) });
+        setStatus(name, el('span', { class: 'mcp-status is-error', text: 'Failed' }));
+      }
+    }
+    await loadConnectors({ silent: true });
+    if (!checked) return;
+    const head = `${checked} checked · ${ok} ok · ${failures.length} failed${stopped ? ' (stopped)' : ''}`;
+    toast(head, failures.length ? 'warning' : 'success', 'Check servers');
+    if (failures.length) {
+      mountModal({
+        title: 'Servers that did not answer',
+        subtitle: head,
+        content: el('div', {},
+          el('p', { class: 'modal-copy', text: 'A server fails for one of three reasons: its command is not installed, the URL is wrong, or its sign-in expired. Open one to see and fix it.' }),
+          el('ul', { class: 'mcp-tool-list' }, ...failures.map((item) =>
+            el('li', {}, el('span', { class: 'mcp-tool-name mono', text: item.name }),
+              el('span', { class: 'mcp-tool-desc', text: String(item.message).split('\n')[0].slice(0, 200) }))))),
+        actions: [{ label: 'Done', variant: 'primary' }]
+      });
+    }
+  }
+
+  // v1.9.6: one file to carry a machine's MCP servers to another machine.
+  // The server redacts keys and tokens unless the user asks for them on purpose,
+  // because an exported file with secrets is a password in plain text.
+  function connectorBackupName() {
+    const now = new Date();
+    const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return `mcp-connectors-${stamp}.json`;
+  }
+
+  function pickJsonFile() {
+    return new Promise((resolve) => {
+      const input = el('input', { type: 'file', accept: 'application/json,.json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
+      input.addEventListener('change', () => {
+        const file = input.files?.[0] || null;
+        input.value = '';
+        input.remove();
+        resolve(file);
+      });
+      document.body.appendChild(input);
+      input.click();
+    });
+  }
+
+  async function exportConnectorsFile({ includeSecrets = false } = {}) {
+    let bundle;
+    try {
+      bundle = await API.exportConnectors({ includeSecrets });
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'MCP backup');
+      return;
+    }
+    const count = Object.keys(bundle?.servers || {}).length;
+    if (!count) {
+      toast('No MCP servers to export yet.', 'warning', 'MCP backup');
+      return;
+    }
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+    downloadBlob(blob, connectorBackupName());
+    toast(includeSecrets
+      ? `${count} servers exported WITH secrets. That file is a password: keep it off shared drives.`
+      : `${count} servers exported; keys and tokens were replaced with ${bundle?.secrets || '***'}.`,
+      includeSecrets ? 'warning' : 'success', 'MCP backup');
+  }
+
+  async function applyConnectorImport(bundle, overwrite) {
+    try {
+      const result = await API.importConnectors(bundle, { overwrite });
+      const added = result?.added?.length || 0;
+      const replaced = result?.replaced?.length || 0;
+      const skipped = result?.skipped?.length || 0;
+      const invalidNames = Object.keys(result?.invalid || {});
+      const parts = [`${added} added`];
+      if (replaced) parts.push(`${replaced} replaced`);
+      if (skipped) parts.push(`${skipped} already here`);
+      if (invalidNames.length) parts.push(`${invalidNames.length} refused`);
+      toast(parts.join(' · '), invalidNames.length ? 'warning' : 'success', 'MCP backup');
+      if (invalidNames.length) {
+        mountModal({
+          title: 'Some servers were refused',
+          subtitle: 'Nothing was written for these entries.',
+          size: 'small',
+          content: el('ul', { class: 'mcp-tool-list' }, ...invalidNames.map((name) =>
+            el('li', {}, el('span', { class: 'mcp-tool-name mono', text: name }),
+              el('span', { class: 'mcp-tool-desc', text: String(result.invalid[name] || '') })))),
+          actions: [{ label: 'Done', variant: 'primary' }]
+        });
+      }
+      await loadConnectors({ silent: true });
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'MCP backup');
+    }
+  }
+
+  async function importConnectorsFile(file) {
+    if (!file) return;
+    let bundle;
+    try {
+      bundle = JSON.parse(await file.text());
+    } catch {
+      toast('That file is not valid JSON.', 'error', 'MCP backup');
+      return;
+    }
+    const count = Object.keys(bundle?.servers || {}).length;
+    if (!count) {
+      toast('That file has no servers object; pick a file exported from this app.', 'error', 'MCP backup');
+      return;
+    }
+    mountModal({
+      title: 'Import MCP servers?',
+      subtitle: `${count} servers in ${file.name}`,
+      size: 'small',
+      content: el('p', {
+        class: 'modal-copy',
+        text: 'Servers whose name is already on this machine are left alone unless you choose Replace. A server added here is not started until you connect it.'
+      }),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Keep existing', onClick: async () => { await applyConnectorImport(bundle, false); } },
+        { label: 'Replace', variant: 'danger', onClick: async () => { await applyConnectorImport(bundle, true); } }
+      ]
+    });
+  }
+
+  function openConnectorBackupModal() {
+    const servers = connectorServersList();
+
+    const content = el('div', {},
+      el('p', { class: 'modal-copy', text: `This machine has ${servers.length} MCP server${servers.length === 1 ? '' : 's'}. A backup is one JSON file you can import on another PC.` }),
+      el('h3', { class: 'modal-section-title', text: 'Export' }),
+      el('div', { class: 'setting-actions' },
+        el('button', { class: 'button button-small', type: 'button',
+          onclick: () => { void exportConnectorsFile({ includeSecrets: false }); } },
+          iconEl('download'), el('span', { text: 'Export (secrets redacted)' })),
+        el('button', { class: 'button button-small button-quiet', type: 'button',
+          onclick: () => confirmSecretExport() },
+          iconEl('shield-alert'), el('span', { text: 'Export with secrets\u2026' }))),
+      el('p', { class: 'setting-desc', text: 'The redacted file keeps names, commands, URLs and settings; API keys and tokens become ***, so you paste them again on the other machine. The second option writes them in plain text.' }),
+      el('h3', { class: 'modal-section-title', text: 'Import' }),
+      el('div', { class: 'setting-actions' },
+        el('button', { class: 'button button-small button-quiet', type: 'button',
+          onclick: async () => { await importConnectorsFile(await pickJsonFile()); } },
+          iconEl('folder'), el('span', { text: 'Import from a file\u2026' }))),
+      el('p', { class: 'setting-desc', text: 'Importing never starts a server; connect it when you are ready. Your Arena.ai account connectors are separate and are not part of this file.' })
+    );
+    mountModal({
+      title: 'MCP backup',
+      subtitle: 'Move your MCP servers between machines',
+      content,
+      actions: [{ label: 'Done', variant: 'primary' }]
+    });
+  }
+
+  function confirmSecretExport() {
+    mountModal({
+      title: 'Export the secrets too?',
+      subtitle: 'Keys and tokens in plain text',
+      size: 'small',
+      content: el('p', { class: 'modal-copy', text: 'The file will contain every API key and token this machine uses. Anyone who opens it can use them. Only do this on a machine you trust, and delete the file afterwards.' }),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Export with secrets', variant: 'danger', onClick: async () => { await exportConnectorsFile({ includeSecrets: true }); } }
       ]
     });
   }
@@ -12602,11 +13317,11 @@ You can start with a more structured option: one script, short captions, and a c
         onclick: () => { category = c; render(); }
       }, el('span', { text: c }))));
       wrap.append(el('div', { class: 'mcp-filter-row' }, search, kinds), chips);
-      const q = query.trim().toLowerCase();
+      const q = foldText(query.trim());
       const presets = allPresets
         .filter((p) => (category === 'All' || (p.category || 'Developer') === category)
           && (kind === 'all' || (kind === 'remote' ? p.kind === 'remote' : p.kind !== 'remote'))
-          && (!q || `${p.name} ${p.vendor} ${p.description} ${p.category}`.toLowerCase().includes(q)))
+          && (!q || foldText(`${p.name} ${p.vendor} ${p.description} ${p.category}`).includes(q)))
         // Found on this PC, then ready to run, then the rest.
         .sort((a, b) => (Number(Boolean(b.found)) - Number(Boolean(a.found)))
           || (presetMissing(a).length - presetMissing(b).length));
@@ -13357,6 +14072,21 @@ You can start with a more structured option: one script, short captions, and a c
     });
   }
 
+  async function resumeLastChat() {
+    if (state.demo || state.activeChatId) return;
+    const wanted = lastChatId();
+    if (!wanted) return;
+    if (!state.chats.some((chat) => String(chat.id) === String(wanted))) {
+      forgetLastChat(wanted);
+      return;
+    }
+    try {
+      await openChat(wanted, { quiet: true });
+    } catch {
+      forgetLastChat(wanted);
+    }
+  }
+
   function handleDelegatedClick(event) {
     const target = event.target instanceof Element ? event.target : null;
     if (!target) return;
@@ -13367,26 +14097,31 @@ You can start with a more structured option: one script, short captions, and a c
       if (action) event.preventDefault();
       switch (action) {
         case 'home':
-          if (state.generating) {
-            toast("Stop generation before going to the main page.", 'warning');
-          } else {
-            state.historyRequest = (state.historyRequest || 0) + 1;
-            state.activeChatId = null;
-            state.activeChatEvalId = null;
-            state.activeChatSource = null;
-            state.activeChatTitle = '';
-            state.historyChars = 0;
-            state.messages = [];
-            state.artifacts = [];
-            state.historyError = null;
-            state.historyLoading = false;
-            state.challenge = null;
-            updateArtifactCount();
-            updateComposerState();
-            renderChats();
-            renderWelcomeState();
-            closeMobileSidebar();
-          }
+          // Going home never stops a reply: it keeps running in the
+          // background like any other chat you switch away from (the sidebar
+          // shows it).  The draft and the live turns stay with the chat --
+          // they used to be thrown away, so going back to the main page while
+          // typing lost the text.
+          stashActiveTurns();
+          saveComposerDraft();
+          state.historyRequest = (state.historyRequest || 0) + 1;
+          state.activeChatId = null;
+          state.activeChatEvalId = null;
+          state.activeChatSource = null;
+          state.activeChatTitle = '';
+          state.historyChars = 0;
+          state.messages = [];
+          state.artifacts = [];
+          state.historyError = null;
+          state.historyLoading = false;
+          state.challenge = null;
+          rememberLastChat(null);
+          restoreComposerDraft();
+          updateArtifactCount();
+          syncGenerationState();
+          renderChats();
+          renderWelcomeState();
+          closeMobileSidebar();
           break;
         case 'new-chat':
           void createNewChat();
@@ -13556,6 +14291,10 @@ You can start with a more structured option: one script, short captions, and a c
     }
     if (event.key === 'Escape') {
       if (state.activeModal) return;
+      if (document.getElementById('findBar')) {
+        closeFindBar();
+        return;
+      }
       if (activePopover) {
         closePopover();
         return;
@@ -13595,6 +14334,12 @@ You can start with a more structured option: one script, short captions, and a c
       event.preventDefault();
       if (typeof openSidePanelTab === 'function') openSidePanelTab('context', { toggle: true });
       else setWorkspacePanelOpen(!state.workspacePanelOpen);
+    } else if (key === 'f' && !event.shiftKey) {
+      // The find bar was written for WebView2 (no built-in page find) but had
+      // no key bound to it, so the only way in was... nothing. Ctrl+F now does
+      // what every other browser does.
+      event.preventDefault();
+      toggleFindBar();
     } else if (key === 'f' && event.shiftKey) {
       event.preventDefault();
       if (typeof openSidePanelTab === 'function') openSidePanelTab('files');
@@ -13620,12 +14365,26 @@ You can start with a more structured option: one script, short captions, and a c
     const overlay = el('div', { class: 'setup-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'setupTitle' });
     const list = el('ol', { class: 'setup-steps' });
     const finish = el('button', { class: 'button setup-finish', type: 'button', disabled: true }, el('span', { text: 'Checking…' }));
+    // A one-time overlay with no way out is a trap: on a 768 px screen the
+    // panel is taller than the window, and an install that opens its own
+    // console window would hold the first start hostage. There is always a way
+    // to leave, and the panel scrolls instead of clipping its own buttons.
+    const close = el('button', { class: 'button setup-close', type: 'button', title: 'Skip for now (Esc)', 'aria-label': 'Skip for now' }, iconEl('x'));
     overlay.appendChild(el('div', { class: 'setup-panel' },
-      el('h2', { class: 'setup-title', id: 'setupTitle', text: 'Setting up Arena Desktop' }),
+      el('div', { class: 'setup-head' },
+        el('h2', { class: 'setup-title', id: 'setupTitle', text: 'Setting up Arena Desktop' }),
+        close),
       el('p', { class: 'setup-sub', text: 'A one-time check of what this computer has. Optional tools can be installed now or later in Settings → Components.' }),
       list,
       el('div', { class: 'setup-actions' }, finish)));
     document.body.appendChild(overlay);
+
+    let settle = null;
+    const dismissed = new Promise((resolve) => { settle = resolve; });
+    const leave = () => { if (settle) settle(); };
+    close.addEventListener('click', leave);
+    const escape = (event) => { if (event.key === 'Escape') { event.preventDefault(); leave(); } };
+    document.addEventListener('keydown', escape);
 
     const addStep = (label) => {
       const status = el('span', { class: 'setup-status is-run' }, el('span', { class: 'tool-spinner', 'aria-hidden': 'true' }));
@@ -13662,14 +14421,49 @@ You can start with a more structured option: one script, short captions, and a c
       if (comp.installed) { step.done(comp.version ? `Installed · ${comp.version}` : 'Installed'); return; }
       step.done(`Not installed — ${why}`, 'warn');
       const install = el('button', { class: 'button button-quiet setup-install', type: 'button' }, el('span', { text: 'Install' }));
+      let started = false;
+
+      // The detectors are re-read instead of trusting the button: winget and
+      // the PowerShell installer open their own window and finish minutes
+      // later, so "Installer started" with no follow-up left people staring at
+      // a dead button. This watches, then offers a plain re-check.
+      const watch = async () => {
+        install.disabled = true;
+        for (let i = 0; i < 45; i += 1) {
+          await pause(2000);
+          let now = null;
+          try { now = (await API.getComponents())?.components?.find((c) => c.id === id); } catch { now = null; }
+          if (now?.installed) {
+            step.done(now.version ? `Installed · ${now.version}` : 'Installed');
+            install.remove();
+            return;
+          }
+        }
+        install.disabled = false;
+        install.firstChild.textContent = 'Check again';
+        step.done('Not detected yet — finish the installer window, then press Check again.', 'warn');
+      };
+
       install.addEventListener('click', async () => {
+        if (started) { void watch(); return; }
+        started = true;
         install.disabled = true;
         install.firstChild.textContent = 'Starting…';
         try {
           const res = await installWithChoice(label, (method) => API.installComponent(id, method));
-          if (!res) { install.disabled = false; install.firstChild.textContent = 'Install'; return; }
-          install.firstChild.textContent = res?.open_url ? 'Opened download page' : 'Installer started';
+          if (!res) { started = false; install.disabled = false; install.firstChild.textContent = 'Install'; return; }
+          if (res?.open_url) {
+            started = false;
+            install.disabled = false;
+            install.firstChild.textContent = 'Check again';
+            step.done('Finish the download in your browser, then press Check again.', 'warn');
+            return;
+          }
+          install.firstChild.textContent = 'Waiting…';
+          step.done('Installer window opened — finish it there; this line updates itself.', 'warn');
+          void watch();
         } catch (err) {
+          started = false;
           install.disabled = false;
           install.firstChild.textContent = 'Retry';
           toast(errorMessage(err), 'error', label);
@@ -13714,7 +14508,9 @@ You can start with a more structured option: one script, short captions, and a c
     finish.firstChild.textContent = 'Get started';
     if (soundStyle() !== 'off') playDoneSound(doneAudio || (primeDoneAudio(), doneAudio) || { state: 'closed' }, 'chime');
     finish.focus();
-    await new Promise((resolve) => finish.addEventListener('click', resolve, { once: true }));
+    finish.addEventListener('click', leave, { once: true });
+    await dismissed;
+    document.removeEventListener('keydown', escape);
     try { await API.saveSettings({ setup_done: true }); } catch { /* shown again next launch */ }
     overlay.classList.add('is-leaving');
     setTimeout(() => overlay.remove(), 180);
@@ -13796,6 +14592,9 @@ You can start with a more structured option: one script, short captions, and a c
           loadLayoutSettings()
         ]);
         await loadPermissions({ quiet: true });
+        // Reopen where you were (draft included).  An explicit deep link and
+        // demo mode win; a chat that no longer exists is forgotten quietly.
+        void resumeLastChat();
         if (status.engine && normalizeEngine(status.engine).open) syncDock(false);
         updateComposerState();
         if (!state.demo && (engineStarting(status) || state.cloudChatsError)) watchEngineUntilReady();
@@ -14903,6 +15702,244 @@ You can start with a more structured option: one script, short captions, and a c
     page.appendChild(grid);
   }
 
+  /* Not every hosted server needs an account: some are open, some take an API
+     key, some want your own OAuth app. Saying "sign in" on all of them made the
+     catalogue look unusable. */
+  function remoteAuthLabel(preset) {
+    // Nothing to install and no account: the easiest kind there is.
+    if (String(preset?.auth || '') === 'open' || (preset?.auth === 'oauth' && !(preset?.needs || []).length)) {
+      return preset.auth === 'oauth' ? 'Hosted · sign in, no install' : 'Hosted · no account';
+    }
+    switch (String(preset?.auth || 'oauth')) {
+      case 'open': return 'Hosted · no account';
+      case 'key': return 'Hosted · API key';
+      case 'client': return 'Hosted · your OAuth app';
+      default: return 'Hosted · sign in';
+    }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* MCP Registry search                                                    */
+  /* ---------------------------------------------------------------------- */
+  // registry.modelcontextprotocol.io is the public catalogue behind the app's
+  // hand-checked list: tens of thousands of entries, one record per version.
+  // The server does the parsing (arena/mcp_registry.py); this only draws it.
+  function registryRowBadges(server) {
+    const badges = [];
+    if (Array.isArray(server?.remotes) && server.remotes.length) badges.push('Hosted');
+    (server?.packages || []).forEach((pkg) => {
+      const label = pkg.registry === 'npm' ? 'npx' : pkg.registry === 'pypi' ? 'uvx' : pkg.registry === 'oci' ? 'Docker' : pkg.registry;
+      if (!badges.includes(label)) badges.push(label);
+    });
+    if (!badges.length && Array.isArray(server?.unsupported) && server.unsupported.includes('mcpb')) badges.push('.mcpb only');
+    return badges;
+  }
+
+  function registryResultCard(server, onAdd) {
+    const badges = registryRowBadges(server);
+    const card = el('div', { class: 'mcp-row registry-row', role: 'listitem' },
+      el('span', { class: 'mcp-initial', text: (String(server.title || server.name || '?')[0] || '?').toUpperCase() }),
+      el('span', { class: 'registry-copy' },
+        el('span', { class: 'mcp-name', text: server.title || server.name }),
+        el('span', { class: 'registry-id', text: server.name }),
+        server.description ? el('span', { class: 'mcp-desc registry-desc', text: server.description }) : null),
+      el('span', { class: 'registry-badges' },
+        ...badges.map((label) => el('span', { class: 'mcp-type', text: label })),
+        server.version ? el('span', { class: 'registry-version', text: `v${server.version}` }) : null),
+      server.addable
+        ? el('button', { class: 'button button-small', type: 'button', onclick: () => onAdd(server) }, el('span', { text: 'Add' }))
+        : el('span', { class: 'mcp-status is-off', text: 'cannot run here' }));
+    return card;
+  }
+
+  /* One dialog for every shape the registry can throw at us: an npm/PyPI/Docker
+     package (with arguments), a hosted URL (with headers and URL variables), or
+     both, in which case the person picks. The server does the deciding — this
+     asks /api/registry/plan and draws whatever it says is needed. */
+  function openRegistryAddDialog(server, onDone) {
+    const nameIn = el('input', { class: 'a-input', type: 'text', value: (server.name || '').split('/').pop() });
+    const inputsWrap = el('div', { class: 'registry-env' });
+    const previewLine = el('code', { class: 'registry-preview mono', text: '…' });
+    const status = el('p', { class: 'modal-note', text: '' });
+    const inputs = new Map();
+    let mode = server.remotes?.length ? 'proxy' : 'package';
+    let packageIndex = 0;
+    let remoteIndex = 0;
+    let plan = null;
+
+    const modeWrap = el('div', { class: 'a-seg', role: 'radiogroup', 'aria-label': 'How to connect' });
+    const choiceWrap = el('div', { class: 'a-seg', role: 'radiogroup', 'aria-label': 'Which build' });
+
+    function paintModes() {
+      const hosted = Array.isArray(server.remotes) && server.remotes.length > 0;
+      const localBuilds = Array.isArray(server.packages) && server.packages.length > 0;
+      const options = [];
+      if (hosted) options.push(['proxy', 'Sign in (mcp-remote)'], ['direct', 'Direct HTTP']);
+      if (localBuilds) options.push(['package', 'Run on this PC']);
+      if (!options.length) options.push(['package', 'Run on this PC']);
+      modeWrap.replaceChildren(...options.map(([id, text]) => el('button', {
+        class: 'a-seg__item', type: 'button', role: 'radio', 'aria-checked': String(id === mode), text,
+        onclick: () => { mode = id; void refreshPlan(); }
+      })));
+    }
+
+    function paintChoices() {
+      const opts = plan?.options || { packages: [], remotes: [] };
+      const rows = [];
+      if (mode === 'package') {
+        opts.packages.forEach((pkg) => rows.push([`p${pkg.index}`, `${pkg.registry} · ${pkg.identifier}`]));
+      } else {
+        opts.remotes.forEach((remote) => rows.push([`r${remote.index}`, `${remote.type} · ${remote.url}`]));
+      }
+      choiceWrap.replaceChildren(...rows.map(([id, text]) => el('button', {
+        class: 'a-seg__item', type: 'button', role: 'radio',
+        'aria-checked': String(id === (mode === 'package' ? `p${packageIndex}` : `r${remoteIndex}`)), text,
+        onclick: () => {
+          if (id.startsWith('p')) packageIndex = Number(id.slice(1));
+          else remoteIndex = Number(id.slice(1));
+          void refreshPlan();
+        }
+      })));
+      choiceWrap.hidden = rows.length <= 1;
+    }
+
+    function paintInputs(requirements) {
+      inputs.clear();
+      inputsWrap.replaceChildren();
+      requirements.forEach((item) => {
+        let field;
+        if (Array.isArray(item.choices) && item.choices.length) {
+          field = el('select', { class: 'a-input' }, ...item.choices.map((choice) => el('option', { value: choice, text: choice })));
+        } else {
+          field = el('input', { class: 'a-input', type: item.secret ? 'password' : 'text',
+            placeholder: item.default || item.help || item.label });
+        }
+        inputs.set(item.key, field);
+        inputsWrap.append(
+          el('label', { class: 'skill-field-label', text: `${item.label}${item.kind === 'variable' ? ' (URL value)' : ''}` }),
+          field);
+      });
+      inputsWrap.hidden = requirements.length === 0;
+    }
+
+    function collect() {
+      const values = {};
+      inputs.forEach((field, key) => { if (field.value.trim()) values[key] = field.value.trim(); });
+      return values;
+    }
+
+    async function refreshPlan() {
+      paintModes();
+      status.textContent = 'Checking what this server needs…';
+      try {
+        plan = await API.planMcpRegistryServer({ server, mode, package_index: packageIndex, remote_index: remoteIndex });
+      } catch (error) {
+        status.textContent = errorMessage(error);
+        return;
+      }
+      paintChoices();
+      paintInputs(plan?.requirements || []);
+      previewLine.textContent = plan?.preview || plan?.error || '';
+      status.textContent = plan?.ok
+        ? (plan.requirements?.length ? 'Fill the fields below, then add.' : 'Nothing else needed — press Add server.')
+        : String(plan?.error || '');
+    }
+
+    const body = el('div', {},
+      server.description ? el('p', { class: 'modal-copy', text: server.description }) : null,
+      el('label', { class: 'skill-field-label', text: 'Name in your connector list' }),
+      nameIn,
+      el('label', { class: 'skill-field-label', text: 'How should it connect?' }),
+      modeWrap,
+      choiceWrap,
+      el('div', { class: 'registry-plan' },
+        el('span', { class: 'skill-field-label', text: 'What will run' }),
+        previewLine),
+      inputsWrap,
+      status,
+      el('p', { class: 'modal-note', text: 'From the official MCP Registry. The app writes it to mcp.json exactly like a hand-added server; secrets stay on this machine.' }));
+
+    mountModal({
+      title: `Add ${server.title || server.name}`,
+      subtitle: server.name,
+      size: 'medium',
+      content: body,
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Add server', variant: 'primary', onClick: async () => {
+          const result = await API.addMcpRegistryServer({
+            server, mode, name: nameIn.value.trim(),
+            package_index: packageIndex, remote_index: remoteIndex, values: collect()
+          });
+          if (!result?.ok) throw new Error(result?.error || 'Could not add the server.');
+          toast(result.started ? `Added “${result.name}” and connected it.` : `Added “${result.name}”.`, 'success', 'MCP Registry');
+          closeModal();
+          await loadConnectors({ reload: true, silent: true });
+          if (typeof renderConnectorsPanel === 'function') renderConnectorsPanel();
+          if (onDone) onDone(result);
+        } }
+      ]
+    });
+    void refreshPlan();
+  }
+
+  function openRegistrySearchModal({ query = '' } = {}) {
+    const input = el('input', { class: 'a-input', type: 'search', value: query,
+      placeholder: 'Search the MCP Registry — e.g. postgres, notion, kubernetes', 'aria-label': 'Search the MCP Registry' });
+    const status = el('p', { class: 'modal-note', text: 'Searches server names in the official registry. First search can take a while.' });
+    const list = el('div', { class: 'mcp-table registry-list', role: 'list' });
+    let cursor = '';
+    let busy = false;
+    const more = el('button', { class: 'button button-small button-quiet', type: 'button', hidden: true,
+      onclick: () => void run(false) }, el('span', { text: 'Load more' }));
+
+    async function run(fresh) {
+      if (busy) return;
+      const text = input.value.trim();
+      busy = true;
+      status.textContent = text ? `Searching “${text}”…` : 'Loading the newest servers…';
+      more.hidden = true;
+      if (fresh) { list.replaceChildren(); cursor = ''; }
+      try {
+        const res = await API.searchMcpRegistry(text, { cursor });
+        const servers = Array.isArray(res?.servers) ? res.servers : [];
+        if (fresh && !servers.length) {
+          list.append(el('p', { class: 'modal-note', text: res?.error || 'Nothing matched. Try a broader word.' }));
+        }
+        servers.forEach((server) => list.append(registryResultCard(server, (picked) => {
+          openRegistryAddDialog(picked, () => { closeModal(); openConnectorsPage('connectors'); });
+        })));
+        cursor = String(res?.next_cursor || '');
+        more.hidden = !cursor;
+        status.textContent = res?.error
+          ? String(res.error)
+          : `${servers.length} server${servers.length === 1 ? '' : 's'}${text ? ` matching “${text}”` : ''}${cursor ? ' · more available' : ''}.`;
+      } catch (error) {
+        status.textContent = errorMessage(error);
+      } finally {
+        busy = false;
+      }
+    }
+
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); void run(true); }
+    });
+    mountModal({
+      title: 'MCP Registry',
+      subtitle: 'The official catalogue behind the app’s own list',
+      size: 'large',
+      content: el('div', {},
+        el('div', { class: 'a-row', style: { gap: '8px' } }, input,
+          el('button', { class: 'button button-small', type: 'button', onclick: () => void run(true) },
+            iconEl('search'), el('span', { text: 'Search' }))),
+        status,
+        list,
+        el('div', { class: 'a-row', style: { marginTop: '8px' } }, more)),
+      actions: [{ label: 'Close', variant: 'quiet' }]
+    });
+    void run(true);
+  }
+
   function connCard(logo, name, control, desc, { onOpen = null, title = '' } = {}) {
     const card = el('div', { class: 'a-conn', title },
       el('span', { class: 'a-conn__icon' }, logo),
@@ -14947,6 +15984,9 @@ You can start with a more structured option: one script, short captions, and a c
         el('h1', { class: 'a-settings__title', text: 'Plugins' }),
         el('p', { class: 'a-settings__lede', text: 'Connectors, local MCP servers, and installable SKILL.md workflows — all in one place for Arena.ai and local/BYOK models.' })),
       el('div', { class: 'a-row' },
+        el('button', { class: 'a-btn a-btn--sm', type: 'button', 'data-tip': 'Search the official MCP Registry and add what it finds',
+          onclick: () => openRegistrySearchModal() },
+          iconEl('search'), el('span', { text: 'Search registry' })),
         el('button', { class: 'a-btn a-btn--sm', type: 'button', onclick: () => openImportSkillModal() },
           iconEl('spark'), el('span', { text: 'Install skill' })),
         el('button', { class: 'a-btn a-btn--sm', type: 'button', 'data-tip': 'Open mcp.json in your editor', onclick: () => void openConnectorConfig() },
@@ -15007,14 +16047,20 @@ You can start with a more structured option: one script, short captions, and a c
       const q = _connPage.query.trim().toLowerCase();
       const shown = all
         .filter((p) => (_connPage.category === 'All' || (p.category || 'Developer') === _connPage.category)
-          && (_connPage.kind === 'all' || (_connPage.kind === 'remote' ? p.kind === 'remote' : p.kind !== 'remote'))
+          && (_connPage.kind === 'all'
+            || (_connPage.kind === 'remote' ? p.kind === 'remote' : false)
+            || (_connPage.kind === 'open' ? (p.kind === 'remote' && p.auth === 'open') : false)
+            || (_connPage.kind === 'local' ? p.kind !== 'remote' : false))
           && (!q || `${p.name} ${p.vendor} ${p.description} ${p.category}`.toLowerCase().includes(q)))
         .sort((a, b) => Number(Boolean(a.installed)) - Number(Boolean(b.installed))
           || Number(Boolean(b.found)) - Number(Boolean(a.found)) || presetMissing(a).length - presetMissing(b).length);
       page.appendChild(el('div', { class: 'conn-catalogue-head' },
-        el('p', { class: 'a-group__label' }, el('span', { text: 'MCP Catalogue ' }), el('span', { class: 'conn-count', text: `· ${all.length}` })),
+        el('p', { class: 'a-group__label' },
+          el('span', { text: 'MCP Catalogue ' }),
+          el('span', { class: 'conn-count', text: `· ${all.length}` }),
+          el('span', { class: 'conn-count', text: `· ${all.filter((p) => p.kind === 'remote' && p.auth === 'open').length} hosted with no account` })),
         el('div', { class: 'a-row conn-filters' },
-          dsSeg('Where it runs', [['all', 'All'], ['local', 'On this PC'], ['remote', 'Hosted']], _connPage.kind, (id) => { _connPage.kind = id; renderConnectorsPage(); }))));
+          dsSeg('Where it runs', [['all', 'All'], ['local', 'On this PC'], ['remote', 'Hosted'], ['open', 'No sign-in']], _connPage.kind, (id) => { _connPage.kind = id; renderConnectorsPage(); }))));
       page.appendChild(el('div', { class: 'conn-cats' },
         dsSeg('Category', cats.map((c) => [c, c]), _connPage.category, (id) => { _connPage.category = id; renderConnectorsPage(); })));
       const catalogue = el('div', { class: 'a-conns' });
@@ -15022,7 +16068,7 @@ You can start with a more structured option: one script, short captions, and a c
       shown.forEach((preset) => {
         const missing = presetMissing(preset);
         const control = preset.installed ? el('span', { class: 'conn-added', text: 'Added' }) : connButton('Add', () => openPresetConnectorModal(preset));
-        const where = preset.kind === 'remote' ? 'Hosted · sign in' : preset.found ? 'Found on this PC'
+        const where = preset.kind === 'remote' ? remoteAuthLabel(preset) : preset.found ? 'Found on this PC'
           : missing.length ? `Needs ${missing.map((k) => connectorRuntimes()[k]?.label || k).join(', ')}` : '';
         const card = connCard(connectorLogoNode(preset), preset.name, control, preset.description || '', { title: preset.vendor || '' });
         if (where) card.appendChild(el('span', { class: `conn-tag${preset.found ? ' is-found' : missing.length && preset.kind !== 'remote' ? ' is-warn' : ''}`, text: where }));
@@ -16019,9 +17065,9 @@ You can start with a more structured option: one script, short captions, and a c
     overlay.addEventListener('pointerdown', function (e) { if (e.target === overlay) closeGlobalSearchPalette(); });
 
     var collect = function (query) {
-      var q = String(query || '').trim().toLocaleLowerCase('en');
+      var q = foldText(query || '').trim();
       var out = [];
-      var match = function (s) { return !q || String(s || '').toLocaleLowerCase('en').includes(q); };
+      var match = function (s) { return !q || foldText(s).includes(q); };
 
       if (activeTab === 'all' || activeTab === 'chats' || activeTab === 'code') {
         (state.chats || []).forEach(function (c) {

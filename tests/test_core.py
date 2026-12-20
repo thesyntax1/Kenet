@@ -1300,6 +1300,55 @@ def test_agent_calls_mcp_tool_with_schema_coerced_json(web, monkeypatch):
     assert "echo hello x2" in sent[1][1]["userMessage"]["content"]
 
 
+def test_an_agent_turn_runs_a_real_mcp_server_tool(web, tmp_path):
+    """The whole path, with a real server process and no fake connector manager.
+
+    Model emits <tool> -> app runs it over stdio JSON-RPC -> output goes back
+    to the model.  Strings are coerced to the server's schema on the way.
+    """
+    appmod, c, cfg, use, sent = web
+    cfg["permission_mode"] = "auto"
+    server = Path(__file__).resolve().parent / "fake_mcp_server.py"
+    (tmp_path / "mcp.json").write_text(json.dumps(
+        {"mcpServers": {"fake": {"command": sys.executable, "args": [str(server), "ok"]}}}),
+        encoding="utf-8")
+    appmod._ui_mode, appmod._ui_modality = "agent", "text"
+    try:
+        summary = appmod.CONNECTORS.connect("fake", timeout=20)
+        assert summary["status"] == "connected", summary.get("error")
+        tool = _tool_line('<tool name="mcp__fake__sum"><arguments>{"a":"2","b":"3"}</arguments></tool>')
+        use(FakeResp([tool]), FakeResp(['a0:"The sum is 5."']))
+        ev = events(c.post("/api/chat", json={"message": "add them"}))
+    finally:
+        appmod.CONNECTORS.shutdown()
+    results = [e for e in ev if e.get("type") == "tool_result" and e.get("tool") == "mcp__fake__sum"]
+    assert results and results[0]["ok"] is True, results
+    assert "The sum is 5" in results[0]["output"]
+    # The answer reached the model as the second turn's tool output.
+    assert "The sum is 5" in sent[1][1]["userMessage"]["content"]
+
+
+def test_a_real_mcp_server_failure_is_reported_not_hidden(web, tmp_path):
+    appmod, c, cfg, use, _ = web
+    cfg["permission_mode"] = "auto"
+    server = Path(__file__).resolve().parent / "fake_mcp_server.py"
+    (tmp_path / "mcp.json").write_text(json.dumps(
+        {"mcpServers": {"fake": {"command": sys.executable, "args": [str(server), "ok"]}}}),
+        encoding="utf-8")
+    appmod._ui_mode, appmod._ui_modality = "agent", "text"
+    try:
+        appmod.CONNECTORS.connect("fake", timeout=20)
+        tool = _tool_line('<tool name="mcp__fake__boom"><arguments>{}</arguments></tool>')
+        # An error result may make the agent loop take another round.
+        use(FakeResp([tool]), FakeResp(['a0:"It failed."']), FakeResp(['a0:"It failed."']))
+        ev = events(c.post("/api/chat", json={"message": "break it"}))
+    finally:
+        appmod.CONNECTORS.shutdown()
+    result = [e for e in ev if e.get("type") == "tool_result" and e.get("tool") == "mcp__fake__boom"][0]
+    assert result["ok"] is False
+    assert "always fails" in result["output"]
+
+
 def test_agent_plan_mode_blocks_non_readonly_mcp_tool(web, monkeypatch):
     appmod, c, cfg, use, _ = web
     cfg["permission_mode"] = "plan"
@@ -2820,6 +2869,48 @@ def test_search_export_fork(web):
     assert fdata.get("pending_digest")
 
 
+def test_fork_keeps_the_working_environment(web, tmp_path):
+    """A fork of a chat that worked in a repository forks the repository too.
+
+    It used to copy only messages and the mode, so "continue from here"
+    opened a bare Agent chat with no folder -- the environment was gone.
+    """
+    appmod, c = web[0], web[1]
+    cid = "44444444-4444-7444-8444-444444444444"
+    folder = tmp_path / "my-repo"
+    folder.mkdir()
+    appmod._save_chat(cid, title="Repo chat", mode="agent", modality="text",
+                      model_a=None, model_b=None, agent_backend="local",
+                      tools_guide=True, delegate_guide=True, workspace=str(folder),
+                      messages=[{"role": "user", "text": "fix the build"},
+                                {"role": "assistant", "text": "build fixed"}])
+    fork = c.post(f"/api/chats/{cid}/fork", json={"message_index": 1}).get_json()
+    fdata = appmod._load_chat(fork["chat_id"])
+    assert fdata["workspace"] == str(folder)
+    assert fdata["agent_backend"] == "local"
+    assert fdata["tools_guide"] is True
+    assert fdata["delegate_guide"] is True
+    assert fdata["mode"] == "agent" and fdata["modality"] == "text"
+    # The session is still fresh: only the summary crosses over.
+    assert fdata["eval_id"] is None
+    assert not (fdata.get("native") or {}).get("session_id")
+    assert str(folder) in fdata["pending_digest"]
+
+
+def test_fork_keeps_the_api_key_mode_and_an_empty_folder_stays_empty(web):
+    appmod, c = web[0], web[1]
+    cid = "55555555-5555-7555-8555-555555555555"
+    appmod._save_chat(cid, title="Key chat", mode="direct", modality="text",
+                      model_a="m1", model_b=None, source="byok",
+                      messages=[{"role": "user", "text": "hello"},
+                                {"role": "assistant", "text": "hi"}])
+    fdata = appmod._load_chat(
+        c.post(f"/api/chats/{cid}/fork", json={"message_index": 1}).get_json()["chat_id"])
+    assert fdata["source"] == "byok"      # forks stay in the mode they were made in
+    assert fdata["workspace"] is None     # never invents a folder
+    assert fdata["model_a"] == "m1"
+
+
 def test_workspace_snapshot(web, monkeypatch, tmp_path):
     appmod, c, cfg, use, sent, cid, ws = _delegate_parent(web, tmp_path, monkeypatch)
     (ws / "one.py").write_text("print('one')", encoding="utf-8")
@@ -3562,6 +3653,64 @@ def test_media_choice_broker_and_native_cas_proxy(web, monkeypatch):
     assert proxied.headers["Content-Type"].startswith("image/png")
     assert seen == [f"{appmod.contracts.ORIGIN}/api/chat/workspace/cas/user/{hash_b}"]
     assert c.get("/api/native-cas/not-a-hash").status_code == 400
+
+
+def test_a_stuck_busy_session_is_replaced_without_making_the_user_fork(web, monkeypatch):
+    """arena.ai's stale "running" flag outlives retries and the stop message.
+
+    The turn used to end with "Press Fork from here or New chat". It now moves
+    to a fresh session on its own: same chat, context carried as a digest.
+    """
+    appmod, c, cfg, use, _ = web
+    cfg["permission_mode"] = "auto"
+    appmod._ui_mode, appmod._ui_modality = "agent", "text"
+    monkeypatch.setattr(appmod, "ENGINE", _FakeNativeChatEngine())
+    monkeypatch.setattr(appmod.time, "sleep", lambda _s: None)
+    monkeypatch.setattr(appmod, "_native_append", lambda *a, **k: (None, 409))  # always busy
+    monkeypatch.setattr(appmod, "_native_open_session", lambda *a, **k: None)
+    created = []
+
+    def fake_create(message, timezone, connectors, files=None):
+        created.append(message)
+        # _native_create_session returns (bootstrap, error), not the dict alone.
+        return {"session_id": "renewed-1", "trigger_address": "trig-renewed"}, None
+        yield  # pragma: no cover - makes this a generator, as the caller expects
+
+    monkeypatch.setattr(appmod, "_native_create_session", fake_create)
+    result = {"text": "", "reasoning": "", "tools": [], "files": [],
+              "native": None, "error": None}
+    chat = {"title": "Refactor", "messages": [
+        {"role": "user", "text": "dosyaları düzenle"},
+        {"role": "assistant", "text": "Tamam, düzenledim."}],
+        "native": {"session_id": "old-1", "trigger_address": "old-trig",
+                   "last_event_id": 7, "needs_drain": False}}
+    gen = appmod._native_agent_run(appmod.get_client(), "devam et", chat,
+                                   "Europe/Istanbul", result=result)
+    seen = []
+    for event in gen:
+        seen.append(event)
+        if (result.get("native") or {}).get("session_id") == "renewed-1":
+            break
+    gen.close()
+
+    assert created, "a fresh session is started instead of an error"
+    seed = created[0]
+    assert "[Arena Desktop" in seed and "devam et" in seed, "the message rides along"
+    assert "dosyaları düzenle" in seed, "the conversation so far is carried over"
+    assert result["native"]["session_id"] == "renewed-1"
+    assert result["native"]["trigger_address"] == "trig-renewed"
+    assert result["native"]["last_event_id"] is None, "the new session has no cursor yet"
+    assert result["error"] is None, "no error the user has to act on"
+    assert any("notice" in e for e in seen), "the switch is announced, not silent"
+
+
+def test_renewal_does_not_repeat_a_message_it_already_carries(web, monkeypatch):
+    appmod, *_ = web
+    chat = {"messages": [{"role": "user", "text": "eski"}, {"role": "user", "text": "yeni"}]}
+    seed = appmod._renewal_seed(chat, "yeni")
+    assert seed.count("yeni") == 1
+    already = "[Arena Desktop \u2014 continued conversation]\n\nözet\n\nUser message:\nyeni"
+    assert appmod._renewal_seed(chat, already) == already, "an existing digest is not re-wrapped"
 
 
 def _native_hitl_setup(web, monkeypatch, streams):

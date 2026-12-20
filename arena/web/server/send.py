@@ -220,6 +220,19 @@ _ARENA_MERGE_PROMPT = (
 )
 
 
+# Arena Agent runs in arena.ai's cloud: the MCP servers configured here are
+# local processes on this computer, so that lane can never reach them. Saying so
+# is better than letting the model answer "I cannot access your connectors".
+ARENA_AGENT_MCP_NOTE = ("Arena Agent runs in arena.ai's cloud, so the local MCP servers on this "
+                        "computer are not available in this chat. Use a normal chat (Direct, Battle, "
+                        "Side by Side) for those; Arena Agent can only use the connectors connected "
+                        "to your arena.ai account, under Connectors \u2192 Arena account.")
+
+TOOLS_OFF_MCP_NOTE = ("Workspace tools are off for this chat, so the MCP servers you connected are "
+                      "not being offered to the model this turn. Turn tools back on in the composer "
+                      "to use them.")
+
+
 def _has_enabled_mcp() -> bool:
     """True when at least one local MCP server is configured and enabled."""
     try:
@@ -442,6 +455,8 @@ def _api_chat_impl():
             yield _sse({"type": "meta", "dual": False, "mode": "agent", "modality": "text",
                         "chat_id": chat_id, "permission_mode": _perm_mode(),
                         "names": {"a": "Agent", "b": None}})
+            if _has_enabled_mcp():
+                yield _sse({"type": "notice", "level": "warn", "text": ARENA_AGENT_MCP_NOTE})
             # The chat is persisted from the finally-block below, on EVERY
             # exit path (normal end, Stop, client disconnect): the native
             # session coordinates are published into `out` as they become
@@ -633,6 +648,8 @@ def _api_chat_impl():
                     "chat_id": conv["chat_id"], "permission_mode": _perm_mode(), "names": names})
         if conv.get("skill_notice"):
             yield _sse({"type": "notice", "text": conv["skill_notice"]})
+        if not tools_on and tools_req is False and _has_enabled_mcp():
+            yield _sse({"type": "notice", "level": "warn", "text": TOOLS_OFF_MCP_NOTE})
         send = (conv.get("prefix") or "") + arena_send_message
         if modality == "webdev" and conv["new"]:
             send = ("[Arena Desktop] The user's computer only receives text files you write and images saved under public/. "

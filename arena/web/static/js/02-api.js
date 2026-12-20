@@ -113,6 +113,56 @@
     whatsNew() { return this.request('/api/update/whatsnew'); },
     clearWhatsNew() { return this.request('/api/update/whatsnew', { method: 'DELETE' }); },
     exportSettings() { return this.request('/api/settings/export'); },
+    getChatUsage() { return this.request('/api/chats/usage'); },
+    getChatBackups() { return this.request('/api/chats/backups'); },
+    createChatBackup() { return this.request('/api/chats/backups/create', { method: 'POST', body: {} }); },
+    restoreChatBackup(name, { overwrite = false } = {}) {
+      return this.request(`/api/chats/backups/${encodeURIComponent(name)}/restore`, { method: 'POST', body: { overwrite } });
+    },
+    setChatBackupConfig(body) { return this.request('/api/chats/backups/config', { method: 'POST', body }); },
+    async downloadChatsZip() {
+      let response;
+      try {
+        response = await fetch('/api/chats/export.zip', {
+          credentials: 'same-origin', cache: 'no-store',
+          headers: { 'X-Arena-Token': _apiToken }
+        });
+      } catch (error) {
+        throw new ApiError('The local application server is unavailable.', 0, error);
+      }
+      if (!response.ok) {
+        const payload = await parseResponsePayload(response);
+        throw new ApiError(extractError(payload, response.status), response.status, payload);
+      }
+      return response.blob();
+    },
+    async importChatsZip(file, { overwrite = false } = {}) {
+      const form = new FormData();
+      form.append('file', file, file.name || 'chats.zip');
+      if (overwrite) form.append('overwrite', '1');
+      let response;
+      try {
+        response = await fetch('/api/chats/import', {
+          method: 'POST', credentials: 'same-origin', cache: 'no-store',
+          headers: { Accept: 'application/json', 'X-Arena-Token': _apiToken }, body: form
+        });
+      } catch (error) {
+        throw new ApiError('The local application server is unavailable. The backup was not imported.', 0, error);
+      }
+      const payload = await parseResponsePayload(response);
+      if (!response.ok) throw new ApiError(extractError(payload, response.status), response.status, payload);
+      return payload ?? {};
+    },
+    exportConnectors({ includeSecrets = false } = {}) {
+      // Redacted by default: the server drops keys and tokens unless asked.
+      return this.request(`/api/connectors/export${includeSecrets ? '?secrets=include' : ''}`);
+    },
+    testConnector(name, { timeout = 20 } = {}) {
+      return this.request(`/api/connectors/${encodeURIComponent(name)}/test`, { method: 'POST', body: { timeout } });
+    },
+    importConnectors(bundle = {}, { overwrite = false } = {}) {
+      return this.request('/api/connectors/import', { method: 'POST', body: { ...bundle, overwrite } });
+    },
     importSettings(bundle) { return this.request('/api/settings/import', { method: 'POST', body: bundle }); },
     diagnostics() { return this.request('/api/diagnostics'); },
     diagnosticsRun() { return this.request('/api/diagnostics/run'); },
@@ -137,7 +187,10 @@
     saveAutomation(body) { return this.request('/api/automations', { method: 'POST', body }); },
     deleteAutomation(id) { return this.request(`/api/automations/${encodeURIComponent(id)}`, { method: 'DELETE' }); },
     runAutomation(id) { return this.request(`/api/automations/${encodeURIComponent(id)}/run`, { method: 'POST', body: {} }); },
-    getHistory() { return this.request('/api/history'); },
+    getHistory(chatId) {
+      const query = chatId ? `?chat_id=${encodeURIComponent(chatId)}` : '';
+      return this.request(`/api/history${query}`);
+    },
     getPermissions() { return this.request('/api/permissions'); },
     decidePermission(id, decision) {
       return this.request(`/api/permissions/${encodeURIComponent(id)}`, { method: 'POST', body: { decision } });
@@ -197,11 +250,19 @@
     },
     getConnectors() { return this.request('/api/connectors'); },
     reloadConnectors() { return this.request('/api/connectors/reload', { method: 'POST', body: {} }); },
+    diagnoseConnectors() { return this.request('/api/connectors/diagnose'); },
     getRuntimes() { return this.request('/api/connectors/runtimes'); },
     detectConnectorApp(presetId) { return this.request(`/api/connectors/detect/${encodeURIComponent(presetId)}`); },
     setupConnectorApp(presetId, values = {}) { return this.request(`/api/connectors/setup/${encodeURIComponent(presetId)}`, { method: 'POST', body: values }); },
     installRuntime(key, method) { return this.request(`/api/connectors/runtimes/${encodeURIComponent(key)}/install`, { method: 'POST', body: { method } }); },
     openConnectorConfig() { return this.request('/api/connectors/config/open', { method: 'POST', body: {} }); },
+    searchMcpRegistry(q, { cursor = '', limit = 20 } = {}) {
+      const params = new URLSearchParams({ q: q || '', limit: String(limit) });
+      if (cursor) params.set('cursor', cursor);
+      return this.request(`/api/registry/search?${params.toString()}`);
+    },
+    addMcpRegistryServer(body) { return this.request('/api/registry/add', { method: 'POST', body }); },
+    planMcpRegistryServer(body) { return this.request('/api/registry/plan', { method: 'POST', body }); },
     installConnectorPreset(presetId, values, connect = true) { return this.request('/api/connectors/preset', { method: 'POST', body: { preset_id: presetId, values, connect } }); },
     addConnectorCli(body) { return this.request('/api/connectors/cli', { method: 'POST', body }); },
     connectConnector(name) { return this.request(`/api/connectors/${encodeURIComponent(name)}/connect`, { method: 'POST', body: {} }); },

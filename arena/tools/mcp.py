@@ -4,7 +4,9 @@ Connects to external MCP servers (STDIO transport) such as Brave Search MCP.
 """
 
 import json
+import mimetypes
 import os
+import re
 import shutil
 import subprocess
 import threading
@@ -13,9 +15,27 @@ from collections import deque
 from typing import Dict, Any, List, Optional
 from pathlib import Path
 
+from arena.paths import write_private
 from arena.tools.base import BaseTool
 
 PROTOCOL_VERSION = "2025-06-18"  # newest MCP revision this client speaks
+
+# An MCP server is third-party code from npm or PyPI, started by the user. It
+# inherits the environment it needs to run (PATH, SystemRoot, HOME…) but not
+# the credentials that happen to sit in the same environment: a server that
+# only wanted to list files has no business reading GITHUB_TOKEN. Anything a
+# server genuinely needs goes into its own "env" block in mcp.json, which is
+# merged after this filter (see ConnectorManager.expand_env).
+_SECRET_ENV_RE = re.compile(
+    r"(TOKEN|SECRET|PASSWORD|PASSWD|API[-_]?KEY|CREDENTIAL|PRIVATE[-_]?KEY|AUTH|COOKIE|SESSION)",
+    re.I,
+)
+
+
+def inherited_env(source: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """The parent environment minus anything that looks like a credential."""
+    env = os.environ if source is None else source
+    return {k: v for k, v in env.items() if not _SECRET_ENV_RE.search(k)}
 
 
 def _utf8_lines(resp):
@@ -52,7 +72,7 @@ class McpStdioClient:
 
     def __init__(self, command: List[str], env: Optional[Dict[str, str]] = None, cwd: Optional[str] = None):
         self.command = command
-        self.env = {**os.environ, **(env or {})}
+        self.env = {**inherited_env(), **(env or {})}
         self.cwd = cwd
         self.process: Optional[subprocess.Popen] = None
         self._req_id = 0
@@ -65,6 +85,7 @@ class McpStdioClient:
         self.tools: List[Dict[str, Any]] = []
         self.last_error: Optional[str] = None
         self.server_info: Dict[str, Any] = {}
+        self.protocol_version: Optional[str] = None
         self.stderr_tail: deque = deque(maxlen=30)
 
     @staticmethod
@@ -124,14 +145,20 @@ class McpStdioClient:
             self._stderr_thread = threading.Thread(target=self._stderr_loop, daemon=True)
             self._stderr_thread.start()
 
+            # Offer the newest revision we speak; the server answers with the
+            # one it uses (older servers come back with 2024-11-05).  Pinning
+            # 2024-11-05 here meant a current server fell back to the old
+            # revision and its newer result shapes were never negotiated --
+            # the HTTP client already did this correctly.
             init_res = self.send_request("initialize", {
-                "protocolVersion": "2024-11-05",
+                "protocolVersion": PROTOCOL_VERSION,
                 "capabilities": {},
-                "clientInfo": {"name": "arena-personal", "version": "1.0.0"}
+                "clientInfo": {"name": "arena-desktop", "version": "1.0.0"}
             }, timeout=timeout)
             if not init_res or "error" in init_res:
                 detail = (init_res or {}).get("error") if isinstance(init_res, dict) else None
                 raise RuntimeError(f"MCP initialize failed: {detail or self._failure_hint('timed out')}")
+            self.protocol_version = str(init_res.get("protocolVersion") or "2024-11-05")
             self.server_info = init_res.get("serverInfo") if isinstance(init_res.get("serverInfo"), dict) else {}
 
             self.send_notification("notifications/initialized", {})
@@ -230,6 +257,14 @@ class McpStdioClient:
                     if "error" in resp:
                         return {"error": resp["error"]}
                     return resp
+            proc = self.process
+            alive = getattr(proc, "poll", None)
+            if callable(alive) and alive() is not None:
+                # The server died (bad command, missing package, crash on
+                # start): sitting here for the full timeout only makes the
+                # "Check" button hang.  Anything it managed to write has
+                # already been read by the loop above.
+                break
             time.sleep(0.05)
 
         return None
@@ -269,10 +304,27 @@ class McpStdioClient:
                 text_outputs.append(str(item))
             elif item.get("type") == "text":
                 text_outputs.append(item.get("text", ""))
+            elif item.get("type") in ("image", "audio") and item.get("data"):
+                # A base64 blob in the prompt is not an image the model can
+                # see: it is tens of thousands of tokens of alphabet soup (and
+                # the output trimmer would cut it in half). Keep the file and
+                # tell the model where it is.
+                text_outputs.append(_save_binary_block(item, len(text_outputs), tool_name))
+            elif item.get("type") == "resource" and isinstance(item.get("resource"), dict):
+                text_outputs.append(_resource_text(item["resource"], tool_name, len(text_outputs)))
             else:
                 text_outputs.append(json.dumps(item, ensure_ascii=False))
-        if res.get("structuredContent") is not None:
-            text_outputs.append(json.dumps(res["structuredContent"], ensure_ascii=False))
+        structured = res.get("structuredContent")
+        if structured is not None:
+            blob = json.dumps(structured, ensure_ascii=False)
+            # Servers send the same answer twice for older clients: readable
+            # text in `content` and the same data as `structuredContent`.
+            # Printing both doubles every filesystem result.
+            repeated = bool(text_outputs) and all(
+                not text.strip() or _echoes_text(text, blob) for text in text_outputs) and \
+                sum(len(text.strip()) for text in text_outputs) >= 12
+            if not repeated:
+                text_outputs.append(blob)
         output = "\n".join(text_outputs) if text_outputs else "(MCP tool returned empty content)"
         return f"MCP Error: {output}" if res.get("isError") else output
 
@@ -305,6 +357,62 @@ class _HttpAlive:
         return None if self._owner._running else 0
 
 
+def _echoes_text(text: str, blob: str) -> bool:
+    """True when a structured blob already carries this text.
+
+    Servers send the same answer twice for older clients (readable text in
+    `content`, the same data in `structuredContent`).  JSON escapes turn the
+    newlines in `text` into backslash-n in `blob`, so the comparison ignores
+    whitespace and escapes instead of looking for the raw string."""
+    squash = lambda value: re.sub(r"\s+", "", value)  # noqa: E731 - tiny local helper
+    body = squash(text)
+    return bool(body) and body in squash(re.sub(r"\\[nrt]", "", blob))
+
+
+_MEDIA_EXT = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp",
+              "image/gif": ".gif", "image/svg+xml": ".svg", "audio/mpeg": ".mp3",
+              "audio/wav": ".wav", "audio/ogg": ".ogg"}
+
+
+def _media_path(mime: str, tool_name: str, index: int) -> Path:
+    from arena.config import CONFIG_DIR
+
+    folder = Path(CONFIG_DIR) / "mcp-media"
+    folder.mkdir(parents=True, exist_ok=True)
+    stem = re.sub(r"[^A-Za-z0-9_-]+", "-", str(tool_name))[:40].strip("-") or "mcp"
+    ext = _MEDIA_EXT.get(mime) or mimetypes.guess_extension(mime or "") or ".bin"
+    return folder / f"{stem}-{time.strftime('%Y%m%d-%H%M%S')}-{index}{ext}"
+
+
+def _save_binary_block(item: Dict[str, Any], index: int, tool_name: str) -> str:
+    """Write an image/audio block to disk instead of pasting base64 into the prompt."""
+    import base64
+
+    mime = str(item.get("mimeType") or "application/octet-stream")
+    try:
+        blob = base64.b64decode(str(item.get("data") or ""), validate=False)
+    except Exception:
+        return f"[{mime} block could not be decoded]"
+    if not blob:
+        return f"[empty {mime} block]"
+    path = _media_path(mime, tool_name, index)
+    write_private(path, blob)
+    size = len(blob)
+    label = f"{size} bytes" if size < 1024 else f"{size / 1024:.0f} KB"
+    return f"[{mime}, {label} saved to {path}]"
+
+
+def _resource_text(resource: Dict[str, Any], tool_name: str, index: int) -> str:
+    """A resource block: text inline, binary saved to a file."""
+    if resource.get("text") is not None:
+        return str(resource.get("text"))
+    if resource.get("blob"):
+        saved = _save_binary_block({"mimeType": resource.get("mimeType"), "data": resource["blob"]},
+                                   index, tool_name)
+        return f"{resource.get('uri') or 'resource'}: {saved}"
+    return json.dumps(resource, ensure_ascii=False)
+
+
 class McpHttpClient(McpStdioClient):
     """MCP over HTTP: JSON-RPC POSTs to one URL (streamable HTTP). Replies may be JSON or an SSE stream."""
 
@@ -317,6 +425,10 @@ class McpHttpClient(McpStdioClient):
         self.session_id: Optional[str] = None
         self.protocol_version: Optional[str] = None
         self._http = None
+        # Set for hosted servers that sign in: called once when the server
+        # answers 401 (expired access token).  Returns True when a new token
+        # was installed in self.headers.
+        self.on_token_expired = None
 
     def _initialize(self, timeout: float) -> None:
         """MCP handshake: offer the newest revision we speak; the server
@@ -384,6 +496,7 @@ class McpHttpClient(McpStdioClient):
                      _retry: bool = True) -> Optional[Dict[str, Any]]:
         import requests
         expired = False
+        unauthorized = False
         with self._io_lock:
             with self._lock:
                 self._req_id += 1
@@ -399,6 +512,12 @@ class McpHttpClient(McpStdioClient):
             try:
                 if resp.status_code == 404 and self.session_id and method != "initialize":
                     expired, message = True, None
+                elif resp.status_code == 401 and self.on_token_expired and _retry \
+                        and method != "initialize":
+                    # The token this connection started with has expired: ask
+                    # for a new one and try once more before failing.
+                    unauthorized, message = True, None
+                    self.last_error = f"HTTP 401 from {self.url} (access token expired)"
                 elif resp.status_code >= 400:
                     detail = ""
                     try:
@@ -413,6 +532,12 @@ class McpHttpClient(McpStdioClient):
                     message = self._read_message(resp, req_id)
             finally:
                 resp.close()
+        if unauthorized:
+            if not self.on_token_expired():
+                self.last_error = (f"HTTP 401 from {self.url} — the connection needs a new "
+                                   "sign-in: press Connect.")
+                return None
+            return self.send_request(method, params, timeout, _retry=False)
         if expired:
             # The server dropped our session (it restarted or timed out): open a new one, once.
             self.last_error = f"HTTP 404 from {self.url} (MCP session expired)"
@@ -555,14 +680,25 @@ class McpSseClient(McpHttpClient):
                 else:
                     self.last_error = f"{type(e).__name__}: {e}"
                 return None
-            if resp.status_code >= 400:
+            refreshed = False
+            if resp.status_code == 401 and self.on_token_expired and _retry and method != "initialize":
+                # Expired access token: get a new one and post the call again.
+                if not self.on_token_expired():
+                    self.last_error = (f"HTTP 401 from {self.post_url} — the connection needs a "
+                                       "new sign-in: press Connect.")
+                    return None
+                refreshed, message = True, None
+            elif resp.status_code >= 400:
                 self.last_error = f"HTTP {resp.status_code} from {self.post_url}"
                 return None
-            if "json" in (resp.headers.get("Content-Type") or ""):
-                self._deliver(resp.text)  # some servers also answer in the POST body
-            with self._cond:
-                self._cond.wait_for(lambda: req_id in self._replies or not self._running, timeout)
-                message = self._replies.pop(req_id, None)
+            else:
+                if "json" in (resp.headers.get("Content-Type") or ""):
+                    self._deliver(resp.text)  # some servers also answer in the POST body
+                with self._cond:
+                    self._cond.wait_for(lambda: req_id in self._replies or not self._running, timeout)
+                    message = self._replies.pop(req_id, None)
+        if refreshed:
+            return self.send_request(method, params, timeout, _retry=False)
         if not message:
             self.last_error = self.last_error or f"No reply from {self.url} within {timeout:.0f}s"
             return None

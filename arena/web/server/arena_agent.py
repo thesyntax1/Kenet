@@ -30,6 +30,71 @@ def _native_open_session(session_id, timezone):
     return error
 
 
+def _renewal_seed(existing, message: str) -> str:
+    """What the fresh session gets instead of the stuck one: this chat, in brief.
+
+    A stale "running" flag in the cloud outlives retries and the stop message,
+    so the only cure is a new session.  Rather than asking the user to fork,
+    the turn moves itself over: the chat so far as a digest, then the message
+    the user just sent (the same seeding Compact and Fork use).
+    """
+    text = message or ""
+    if "[Arena Desktop \u2014 continued conversation]" in text:
+        return text  # it already carries a digest: a fork, or a renewal
+    chat = dict(existing or {})
+    messages = [m for m in (chat.get("messages") or []) if isinstance(m, dict)]
+    last = messages[-1] if messages else None
+    if last and last.get("role") == "user" and (last.get("text") or "").strip() \
+            and (last.get("text") or "").strip() in text:
+        # The chat was saved with this very message; do not repeat it.
+        chat["messages"] = messages[:-1]
+    if not chat.get("messages"):
+        return text
+    try:
+        return _digest_block(_build_digest(chat)) + text
+    except Exception:  # noqa: BLE001 - a seed is an improvement, never a blocker
+        LOG.exception("native renew: digest failed")
+        return text
+
+
+def _append_retrying_busy(client, trigger_address, payload, pause: float = 3.0,
+                         stop_pause: float = 1.5, recover=None):
+    """Send one agent turn, waiting out a session that is still settling.
+
+    arena.ai answers 409 while the previous answer on the same session is still
+    finishing - the common case is pressing Send again a second after the last
+    reply ended, or having the same chat open in a browser tab. One short retry
+    clears that. A second 409 usually means a turn ended without its finish
+    record, leaving a stale "running" flag in the cloud: the same stop message
+    the Stop button sends clears it, and the send is retried once more. Only
+    after that is the user told to start a new chat.
+    """
+    _, status = _native_append(client, trigger_address, payload)
+    if status != 409:
+        return status
+    time.sleep(pause)
+    _, status = _native_append(client, trigger_address, payload)
+    if status != 409:
+        return status
+    # Still busy: the session's running flag is stale - a turn ended without its
+    # finish record reaching us, so arena.ai believes it is still working.
+    # Re-arm the session first (cheap, and it re-registers the trigger), then
+    # send the same stop the Stop button sends, then try once more.
+    if recover is not None:
+        try:
+            recover()
+        except Exception:  # noqa: BLE001 - recovery is best effort, never fatal
+            pass
+        time.sleep(0.5)
+        _, status = _native_append(client, trigger_address, payload)
+        if status != 409:
+            return status
+    _native_append(client, trigger_address, native_agent.STOP_BODY)
+    time.sleep(stop_pause)
+    _, status = _native_append(client, trigger_address, payload)
+    return status
+
+
 def _native_headers(client, base):
     headers = dict(base)
     if client.cookie_str:
@@ -575,11 +640,34 @@ def _native_agent_run(client, message: str, existing: dict, timezone, result=Non
             LOG.info("native resume: drained imported session to cursor %s", last_event_id)
         payload = native_agent.build_append_body(message, trigger_address, timezone,
                                                  connectors, cx=pre.get("cx"), files=files)
-        _, status = _native_append(client, trigger_address, payload)
+        status = _append_retrying_busy(client, trigger_address, payload,
+                                        recover=lambda: _native_open_session(session_id, timezone))
         if status in (401, 403, 404) and not _native_open_session(session_id, timezone):
-            _, status = _native_append(client, trigger_address, payload)
+            status = _append_retrying_busy(client, trigger_address, payload)
         LOG.info("native append: HTTP %s (cx=%s)", status, "genuine" if pre.get("cx") else "none")
-        if status != 200:
+        if status == 409:
+            # The cloud still believes this session is running. Retries, a
+            # re-open and the stop message all failed to clear it, so a new
+            # session is the only way through. Do it here: same chat, same
+            # folder, the conversation carried over as a digest. Forking was
+            # the user's job before; it is not any more.
+            yield _sse({"type": "notice", "level": "warn",
+                        "text": "arena.ai still marks this chat's session as busy, and only a fresh "
+                                "session clears that. Continuing in a new session with a summary of "
+                                "this chat \u2014 nothing to do."})
+            boot, renew_error = yield from _native_create_session(
+                _renewal_seed(existing, message), timezone, connectors, files=files)
+            if renew_error or not boot:
+                yield fail(renew_error or "Could not start a fresh Arena session for this chat. "
+                                          "Press Retry, or Fork from here if it keeps happening.")
+                return result
+            session_id = boot["session_id"]
+            trigger_address = boot.get("trigger_address") or session_id
+            last_event_id = None
+            needs_drain = False
+            publish_native()
+            LOG.info("native renew: stale busy session replaced by %s", session_id)
+        elif status != 200:
             yield fail(f"Could not send the message to the agent (HTTP {status}).")
             return result
 

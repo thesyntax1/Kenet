@@ -1,5 +1,12 @@
 # Arena AI Desktop — Security Audit Report
 
+> **Status of this document.** It is a point-in-time audit of the 1.5.x line.
+> Findings are fixed in place where the fix is verifiable from the code, and the
+> running list of what is still open lives in [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+> Re-read it before quoting a status: several entries below moved to *fixed* after
+> the audit was written (hash-pinned dependencies, CI builds, the cookie file, the
+> release signature path).
+
 **Date:** 2026-11-03
 **Commit:** `23148d1` (main, tag `alpha_1_1`)
 **Method:** Static source review — no execution, no binary analysis, no network capture
@@ -134,11 +141,11 @@ Any local process, browser tab that discovers the port, or malware with localhos
 
 **Location:** `arena-cli.spec:84-91`
 
-**Problem:** No code signature, no SBOM, no CI build pipeline, no published checksum.
+**Problem:** No Authenticode code signature, no SBOM, and (at audit time) no CI build pipeline, no published checksum.
 
 **Severity:** Medium
 
-**Status:** ⚠️ Not yet addressed — planned for stable release.
+**Status:** ⚠️ Partly addressed. CI builds the exe on `windows-latest`, publishes a sha256 next to it, runs `scripts/check_exe.py` and an install smoke test, and the updater refuses updates that do not carry a detached Ed25519 signature verifying against the key pinned in the app (see [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md)). Still open: no release key is pinned yet, and there is no Authenticode certificate, so SmartScreen warns.
 
 ---
 
@@ -150,7 +157,7 @@ Any local process, browser tab that discovers the port, or malware with localhos
 
 **Severity:** Medium
 
-**Status:** ⚠️ Not yet addressed — `pip-compile --generate-hashes` planned.
+**Status:** ✅ Fixed — `requirements.lock` and `requirements-dev.lock` are hash-pinned, compiled with `uv pip compile --universal --generate-hashes`, and CI installs with `--require-hashes`.
 
 ---
 

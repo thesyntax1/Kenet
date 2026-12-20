@@ -160,6 +160,156 @@
     toast('Settings imported. Restart the app if the folder or tray setting changed.', 'success', 'Settings');
   }
 
+  // Automatic backups: the app writes one a week on its own, so this panel is
+  // mostly a reassurance plus a way to restore.
+  function describeBackupAge(seconds) {
+    if (seconds === null || seconds === undefined) return 'no backup yet';
+    const days = Math.floor(Number(seconds) / 86400);
+    if (Number.isNaN(days)) return 'no backup yet';
+    if (days <= 0) {
+      const hours = Math.max(1, Math.floor(Number(seconds) / 3600));
+      return `last backup ${hours} hour${hours === 1 ? '' : 's'} ago`;
+    }
+    return `last backup ${days} day${days === 1 ? '' : 's'} ago`;
+  }
+
+  async function describeChatBackups(node) {
+    try {
+      const status = await API.getChatBackups();
+      const items = Array.isArray(status?.items) ? status.items : [];
+      const parts = [describeBackupAge(status?.age_seconds)];
+      if (items.length) parts.push(`${items.length} kept`);
+      if (!status?.enabled) parts.push('automatic backups are off');
+      else if (status?.due) parts.push('a new one is due');
+      node.textContent = `Automatic backup: ${parts.join(' \u00b7 ')}.`;
+      return status;
+    } catch {
+      node.textContent = 'Could not read the backup state.';
+      return null;
+    }
+  }
+
+  async function createChatBackupNow(node) {
+    try {
+      const result = await API.createChatBackup();
+      toast(`Backup written: ${result?.name || 'arena-chats.zip'}`, 'success', 'Chat history');
+      if (node) await describeChatBackups(node);
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Chat history');
+    }
+  }
+
+  async function openChatBackupsList(node) {
+    let status = null;
+    try {
+      status = await API.getChatBackups();
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Chat history');
+      return;
+    }
+    const items = Array.isArray(status?.items) ? status.items : [];
+    const rows = items.length
+      ? items.map((item) => el('div', { class: 'mcp-row', role: 'listitem' },
+        el('span', { class: 'mcp-name', text: String(item.name || '') }),
+        el('span', { class: 'mcp-type', text: formatBytes(Number(item.bytes || 0)) }),
+        el('button', {
+          class: 'button button-small', type: 'button',
+          onclick: async () => { await restoreBackup(String(item.name || ''), node); }
+        }, iconEl('refresh'), el('span', { text: 'Restore' }))))
+      : [el('p', { class: 'modal-copy', text: 'No automatic backup has been written yet. One appears here after the first weekly pass, or press Back up now.' })];
+    mountModal({
+      title: 'Chat backups',
+      subtitle: `Kept in ${status?.folder || 'the config folder'}`,
+      content: el('div', {},
+        el('p', { class: 'modal-copy', text: `A backup is written every ${status?.every_days || 7} days and the newest ${status?.keep || 3} are kept. Restoring merges: a chat that still exists is kept unless you choose Replace.` }),
+        el('div', { class: 'mcp-table', role: 'list' }, ...rows)),
+      actions: [{ label: 'Done', variant: 'primary' }]
+    });
+  }
+
+  async function restoreBackup(name, node) {
+    const run = async (overwrite) => {
+      try {
+        const result = await API.restoreChatBackup(name, { overwrite });
+        const added = result?.added?.length || 0;
+        const skipped = result?.skipped?.length || 0;
+        const parts = [`${added} restored`];
+        if (skipped) parts.push(`${skipped} already here`);
+        toast(parts.join(' \u00b7 '), 'success', 'Chat history');
+        await loadChats({ silent: true }).catch(() => {});
+        if (node) await describeChatBackups(node);
+      } catch (error) {
+        toast(errorMessage(error), 'error', 'Chat history');
+      }
+    };
+    mountModal({
+      title: 'Restore this backup?',
+      subtitle: name,
+      size: 'small',
+      content: el('p', { class: 'modal-copy', text: 'Conversations already on this machine keep their place unless you choose Replace.' }),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Keep existing', onClick: async () => { await run(false); } },
+        { label: 'Replace', variant: 'danger', onClick: async () => { await run(true); } }
+      ]
+    });
+  }
+
+  async function describeChatUsage(node) {
+    try {
+      const usage = await API.getChatUsage();
+      const count = Number(usage?.chats || 0);
+      const size = formatBytes(Number(usage?.bytes || 0));
+      node.textContent = count
+        ? `${count} conversation${count === 1 ? '' : 's'} on this machine, ${size}.`
+        : 'No saved conversations on this machine yet.';
+    } catch {
+      node.textContent = 'Could not read the local history size.';
+    }
+  }
+
+  async function exportChatsZip() {
+    try {
+      const blob = await API.downloadChatsZip();
+      const stamp = new Date().toISOString().slice(0, 10);
+      downloadBlob(blob, `arena-chats-${stamp}.zip`);
+      toast('Chat history exported as a zip.', 'success', 'Chat history');
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Chat history');
+    }
+  }
+
+  async function importChatsZip(file, usageNode) {
+    if (!file) return;
+    const finish = async (overwrite) => {
+      try {
+        const result = await API.importChatsZip(file, { overwrite });
+        const added = result?.added?.length || 0;
+        const skipped = result?.skipped?.length || 0;
+        const unknown = Object.keys(result?.invalid || {});
+        const parts = [`${added} added`];
+        if (skipped) parts.push(`${skipped} already here`);
+        if (unknown.length) parts.push(`${unknown.length} ignored`);
+        toast(parts.join(' \u00b7 '), unknown.length ? 'warning' : 'success', 'Chat history');
+        await loadChats({ silent: true }).catch(() => {});
+        if (usageNode) await describeChatUsage(usageNode);
+      } catch (error) {
+        toast(errorMessage(error), 'error', 'Chat history');
+      }
+    };
+    mountModal({
+      title: 'Import chat history?',
+      subtitle: file.name,
+      size: 'small',
+      content: el('p', { class: 'modal-copy', text: 'Conversations already on this machine keep their place unless you choose Replace. Importing never touches arena.ai.' }),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Keep existing', onClick: async () => { await finish(false); } },
+        { label: 'Replace', variant: 'danger', onClick: async () => { await finish(true); } }
+      ]
+    });
+  }
+
   async function copyDiagnosticsText(text) {
     try {
       await navigator.clipboard.writeText(text);
@@ -177,6 +327,7 @@
       updateConnectionUI();
     }
     try {
+      const wsSeq = state.workspaceSeq;
       const raw = await API.getStatus();
       const status = normalizeStatus(raw);
       const oldMode = state.mode;
@@ -206,8 +357,13 @@
           || (status.accounts.find((a) => a.current) || {}).id || null;
       }
       state.permissionCount = status.pending_permissions;
-      if (status.workspace) state.workspace = status.workspace;
-      state.workspaceChosen = Boolean(status.workspace_chosen);
+      // A folder picked while this answer was in flight is newer than the
+      // answer, so a slow status poll must not put the previous folder (and
+      // "chosen") back on the composer.
+      if (state.workspaceSeq === wsSeq) {
+        state.workspace = status.workspace;
+        state.workspaceChosen = Boolean(status.workspace_chosen);
+      }
       if (status.workspace_missing && !state.missingFolderShown) {
         state.missingFolderShown = true;
         toast('The folder you chose no longer exists. Pick another one with the folder button above the message box.', 'warning', 'Folder not found');
@@ -503,8 +659,8 @@
   /* Chat list                                                             */
   /* ---------------------------------------------------------------------- */
   function chatMatchesFilter(chat) {
-    const query = state.chatFilter.trim().toLocaleLowerCase('en');
-    return !query || String(chat.title || '').toLocaleLowerCase('en').includes(query);
+    const query = foldText(state.chatFilter.trim());
+    return !query || foldText(chat.title).includes(query);
   }
 
   function filteredChats() {

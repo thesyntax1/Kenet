@@ -23,7 +23,7 @@
 
   function workspaceFileIcon(entry) {
     if (entry.is_dir) return 'folder';
-    const name = String(entry.name || '').toLocaleLowerCase('en');
+    const name = foldText(entry.name);
     if (/\.(png|jpe?g|gif|webp|svg|bmp|ico)$/.test(name)) return 'image';
     if (/\.(mp4|webm|mov|mkv)$/.test(name)) return 'video';
     if (/\.(zip|7z|rar|tar|gz)$/.test(name)) return 'archive';
@@ -972,6 +972,16 @@
           onclick: () => els.openMcpJsonButton?.click()
         }, iconEl('braces'), el('span', { text: 'mcp.json' })),
         el('button', {
+          class: 'button button-small button-quiet', type: 'button',
+          title: 'Handshake every MCP server and report which ones fail',
+          onclick: () => void checkAllConnectors()
+        }, iconEl('refresh'), el('span', { text: 'Check' })),
+        el('button', {
+          class: 'button button-small button-quiet', type: 'button',
+          title: 'Export or import this machine\'s MCP servers',
+          onclick: () => openConnectorBackupModal()
+        }, iconEl('download'), el('span', { text: 'Backup' })),
+        el('button', {
           class: 'button button-small', type: 'button',
           onclick: () => openConnectorsPage()
         }, iconEl('plus'), el('span', { text: 'Add' })))
@@ -1002,7 +1012,97 @@
     const table = el('div', { class: 'mcp-table', role: 'list' });
     servers.forEach((server) => table.appendChild(connectorRow(server)));
     node.appendChild(table);
+    node.appendChild(el('div', { class: 'connector-actions' },
+      el('button', {
+        class: 'button button-small button-quiet', type: 'button',
+        onclick: () => void openConnectorDiagnosis()
+      }, iconEl('info'), el('span', { text: 'Can the AI use these?' }))));
+    // One sentence that prevents the usual confusion: these do not travel to
+    // arena.ai's cloud, and the cloud agent cannot reach them.
+    node.appendChild(el('p', { class: 'field-help',
+      text: 'These are local servers: Direct, Battle, Side by Side, Merge and Agent \u2192 Local use them. '
+        + 'Arena Agent (cloud) cannot — it only sees the connectors connected to your arena.ai account.' }));
     node.scrollTop = scrollTop;
+  }
+
+  /* The two connector worlds, counted. A local MCP server is a process on this
+     computer; an Arena connector lives in arena.ai's account. Neither agent can
+     see the other's, which is the single most confusing thing about this panel —
+     so the counts are shown where the agent is chosen. */
+  async function connectorWorldSummary() {
+    let local = null;
+    try {
+      local = await API.diagnoseConnectors();
+    } catch { /* offline: the note says it does not know */ }
+    let cloud = Array.isArray(state.arenaConnectors) ? state.arenaConnectors : null;
+    if (!cloud) {
+      try {
+        const payload = await API.getArenaConnectors();
+        if (Array.isArray(payload?.connectors)) cloud = payload.connectors;
+      } catch { /* not signed in, or arena.ai did not answer */ }
+    }
+    const connected = cloud
+      ? cloud.filter((item) => item?.connected === true || item?.auth_status === 'connected').length
+      : null;
+    return {
+      local: local ? {
+        configured: Number(local.configured || 0),
+        enabled: Number(local.enabled || 0),
+        tools: Number(local.tools || 0),
+      } : null,
+      cloud: connected,
+    };
+  }
+
+  function localWorldNote(summary) {
+    const local = summary?.local;
+    if (!local) return 'Could not read the local MCP servers.';
+    if (!local.configured) return 'No local MCP server yet. Arena account connectors are not available in this agent.';
+    return `${local.enabled} of ${local.configured} local MCP server${local.configured === 1 ? '' : 's'} on, `
+      + `${local.tools} tool${local.tools === 1 ? '' : 's'} ready. Arena account connectors are not available here.`;
+  }
+
+  function cloudWorldNote(summary) {
+    const cloud = summary?.cloud;
+    if (cloud === null || cloud === undefined) return 'Arena connector count is unavailable right now. Local MCP servers are not available in this agent.';
+    return `${cloud} Arena connector${cloud === 1 ? '' : 's'} connected to your account. `
+      + 'Local MCP servers are not available in this agent.';
+  }
+
+  /* "Why can't the AI use my MCPs?" — the same words the chat notice uses,
+     server by server, so nobody has to guess which one is broken. */
+  async function openConnectorDiagnosis() {
+    let report = null;
+    try {
+      report = await API.diagnoseConnectors();
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'Connectors');
+      return;
+    }
+    const rows = Array.isArray(report?.servers) ? report.servers : [];
+    const tone = (row) => (row.tools > 0 ? 'is-on' : row.enabled ? 'is-warn' : 'is-off');
+    const table = el('div', { class: 'mcp-table', role: 'list' },
+      ...rows.map((row) => el('div', { class: 'mcp-row', role: 'listitem' },
+        el('span', { class: 'mcp-initial', text: (String(row.title || row.name || '?')[0]).toUpperCase() }),
+        el('span', { class: 'mcp-name', text: String(row.title || row.name || '') }),
+        el('span', { class: 'mcp-desc', text: String(row.reason || '') }),
+        el('span', { class: `mcp-status ${tone(row)}`, text: row.tools > 0 ? `${row.tools} tools` : (row.enabled ? 'no tools' : 'off') }))));
+    const summaryText = rows.length
+      ? `${report.tools} tool${report.tools === 1 ? '' : 's'} from ${report.enabled} of ${report.configured} server${report.configured === 1 ? '' : 's'} reach the AI. A server only counts when it is on and its handshake worked.`
+      : 'No local MCP server is configured yet.';
+    mountModal({
+      title: 'Can the AI use my MCPs?',
+      subtitle: 'One line per server, in the same words the chat uses',
+      content: el('div', {},
+        el('p', { class: 'modal-copy', text: summaryText }),
+        report?.problem ? el('p', { class: 'connector-error', text: String(report.problem) }) : null,
+        rows.length ? table : null,
+        el('p', { class: 'modal-note', text: 'A hosted server that asks for a sign-in has to be connected once in this panel: press Connect and approve in your browser. A local server needs its command installed (node, uv, docker).' })),
+      actions: [
+        { label: 'Close', variant: 'quiet' },
+        { label: 'Re-check', onClick: async () => { await loadConnectors({ reload: true, silent: true }); await openConnectorDiagnosis(); } }
+      ]
+    });
   }
 
   // v1.7.0: Claude-style rows. One line per server: logo, name, type, status.
@@ -1029,7 +1129,7 @@
         class: `mcp-status-action${failed ? ' is-error' : ''}`, type: 'button',
         onclick: (event) => {
           event.stopPropagation();
-          void runConnectorAction(name, () => API.connectConnector(name), `Connector ${name} connected.`);
+          void runConnectorAction(name, () => API.connectConnector(name), `Connector ${name} connected in`, { timed: true });
         }
       }, el('span', { text: failed ? 'Retry' : 'Connect' }));
     }
@@ -1072,7 +1172,13 @@
       onClick: async () => { await runConnectorAction(name, fn, message); }
     });
     const actions = [
-      act(isConnected ? 'Check again' : 'Connect', () => API.connectConnector(name), `Connector ${name} connected.`, 'primary'),
+      {
+        label: isConnected ? 'Check again' : 'Connect', variant: 'primary',
+        onClick: async () => {
+          await runConnectorAction(name, () => API.connectConnector(name),
+            `Connector ${name} connected in`, { timed: true });
+        }
+      },
       ...(isConnected ? [act('Disconnect', () => API.disconnectConnector(name), `Connector ${name} stopped.`)] : []),
       act(server.enabled ? 'Turn off' : 'Turn on', () => API.setConnectorEnabled(name, !server.enabled),
         server.enabled ? `Connector ${name} off.` : `Connector ${name} on.`),
@@ -1081,8 +1187,9 @@
     mountModal({ title: server.title || name, subtitle: `MCP server · ${name}`, content, actions });
   }
 
-  async function runConnectorAction(name, action, successMessage = '') {
+  async function runConnectorAction(name, action, successMessage = '', { timed = false } = {}) {
     if (!name || state.connectorBusy.has(name)) return null;
+    const startedAt = Date.now();
     state.connectorBusy.add(name);
     renderConnectorsPanel();
     try {
@@ -1098,7 +1205,11 @@
       } else if (server?.status === 'unsupported') {
         toast("Remote HTTP/SSE MCP is not supported yet; a local STDIO server is needed.", 'warning', `Connector ${name}`);
       } else if (successMessage) {
-        toast(successMessage, 'success');
+        // A handshake that took 40 s and found 2 tools is worth saying out loud.
+        const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
+        const tools = Array.isArray(server?.tools) ? server.tools.length : null;
+        const detail = timed && tools !== null ? `${successMessage} ${seconds} s, ${tools} tools.` : successMessage;
+        toast(detail, 'success');
       }
       return payload;
     } catch (error) {
@@ -1125,6 +1236,234 @@
           label: "Delete", variant: 'danger', icon: 'trash',
           onClick: async () => { await runConnectorAction(name, () => API.deleteConnector(name), `Connector ${name} deleted.`); }
         }
+      ]
+    });
+  }
+
+  // v1.9.6: one click tells you which of your MCP servers still work. The list
+  // is walked in order with a short timeout each, so a dead server costs 15 s
+  // instead of a minute and the rest still get their turn.
+  const CHECK_TIMEOUT = 15;
+
+  async function checkAllConnectors() {
+    const servers = connectorServersList();
+    if (!servers.length) {
+      toast('No MCP servers to check yet. Add one first.', 'warning', 'Check servers');
+      return;
+    }
+    let stopped = false;
+    const statuses = new Map();
+    const table = el('div', { class: 'mcp-table', role: 'list' });
+    servers.forEach((server) => {
+      const name = String(server.name || server.id || '');
+      const status = el('span', { class: 'mcp-status is-off', text: 'Waiting' });
+      statuses.set(name, status);
+      table.appendChild(el('div', { class: 'mcp-row', role: 'listitem' },
+        connectorLogoNode(server) || el('span', { class: 'mcp-initial', text: (name[0] || '?').toUpperCase() }),
+        el('span', { class: 'mcp-name', text: server.title || name, title: name }),
+        status));
+    });
+    const summary = el('p', { class: 'field-help', text: `Checking ${servers.length} servers, up to ${CHECK_TIMEOUT} s each. Anything slow or broken shows up here.` });
+    const setStatus = (name, node) => {
+      const target = statuses.get(name);
+      if (target) target.replaceWith?.(node);
+      statuses.set(name, node);
+    };
+    mountModal({
+      title: 'Check all MCP servers',
+      subtitle: 'One handshake per server',
+      content: el('div', {}, summary, table),
+      onClose: () => { stopped = true; },
+      actions: [{ label: 'Stop', variant: 'quiet', onClick: () => { stopped = true; } }]
+    });
+
+    const failures = [];
+    let ok = 0;
+    let checked = 0;
+    for (const server of servers) {
+      if (stopped) break;
+      const name = String(server.name || server.id || '');
+      setStatus(name, el('span', { class: 'mcp-status' }, el('span', { class: 'mini-spinner' })));
+      const startedAt = Date.now();
+      checked += 1;
+      try {
+        const payload = await API.testConnector(name, { timeout: CHECK_TIMEOUT });
+        const fresh = payload?.server || (payload?.servers || []).find((item) => String(item.name) === name) || {};
+        const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
+        if (fresh.status === 'error' || fresh.error) {
+          const message = String(fresh.error || 'did not start');
+          failures.push({ name, message });
+          setStatus(name, el('span', { class: 'mcp-status is-error', title: message }, el('span', { text: 'Failed' })));
+        } else {
+          const count = Array.isArray(fresh.tools) ? fresh.tools.length : 0;
+          ok += 1;
+          setStatus(name, el('span', { class: 'mcp-status is-ok', title: `${count} tools` },
+            el('span', { text: `${seconds} s · ${count}` })));
+        }
+      } catch (error) {
+        failures.push({ name, message: errorMessage(error) });
+        setStatus(name, el('span', { class: 'mcp-status is-error', text: 'Failed' }));
+      }
+    }
+    await loadConnectors({ silent: true });
+    if (!checked) return;
+    const head = `${checked} checked · ${ok} ok · ${failures.length} failed${stopped ? ' (stopped)' : ''}`;
+    toast(head, failures.length ? 'warning' : 'success', 'Check servers');
+    if (failures.length) {
+      mountModal({
+        title: 'Servers that did not answer',
+        subtitle: head,
+        content: el('div', {},
+          el('p', { class: 'modal-copy', text: 'A server fails for one of three reasons: its command is not installed, the URL is wrong, or its sign-in expired. Open one to see and fix it.' }),
+          el('ul', { class: 'mcp-tool-list' }, ...failures.map((item) =>
+            el('li', {}, el('span', { class: 'mcp-tool-name mono', text: item.name }),
+              el('span', { class: 'mcp-tool-desc', text: String(item.message).split('\n')[0].slice(0, 200) }))))),
+        actions: [{ label: 'Done', variant: 'primary' }]
+      });
+    }
+  }
+
+  // v1.9.6: one file to carry a machine's MCP servers to another machine.
+  // The server redacts keys and tokens unless the user asks for them on purpose,
+  // because an exported file with secrets is a password in plain text.
+  function connectorBackupName() {
+    const now = new Date();
+    const stamp = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    return `mcp-connectors-${stamp}.json`;
+  }
+
+  function pickJsonFile() {
+    return new Promise((resolve) => {
+      const input = el('input', { type: 'file', accept: 'application/json,.json', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
+      input.addEventListener('change', () => {
+        const file = input.files?.[0] || null;
+        input.value = '';
+        input.remove();
+        resolve(file);
+      });
+      document.body.appendChild(input);
+      input.click();
+    });
+  }
+
+  async function exportConnectorsFile({ includeSecrets = false } = {}) {
+    let bundle;
+    try {
+      bundle = await API.exportConnectors({ includeSecrets });
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'MCP backup');
+      return;
+    }
+    const count = Object.keys(bundle?.servers || {}).length;
+    if (!count) {
+      toast('No MCP servers to export yet.', 'warning', 'MCP backup');
+      return;
+    }
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: 'application/json' });
+    downloadBlob(blob, connectorBackupName());
+    toast(includeSecrets
+      ? `${count} servers exported WITH secrets. That file is a password: keep it off shared drives.`
+      : `${count} servers exported; keys and tokens were replaced with ${bundle?.secrets || '***'}.`,
+      includeSecrets ? 'warning' : 'success', 'MCP backup');
+  }
+
+  async function applyConnectorImport(bundle, overwrite) {
+    try {
+      const result = await API.importConnectors(bundle, { overwrite });
+      const added = result?.added?.length || 0;
+      const replaced = result?.replaced?.length || 0;
+      const skipped = result?.skipped?.length || 0;
+      const invalidNames = Object.keys(result?.invalid || {});
+      const parts = [`${added} added`];
+      if (replaced) parts.push(`${replaced} replaced`);
+      if (skipped) parts.push(`${skipped} already here`);
+      if (invalidNames.length) parts.push(`${invalidNames.length} refused`);
+      toast(parts.join(' · '), invalidNames.length ? 'warning' : 'success', 'MCP backup');
+      if (invalidNames.length) {
+        mountModal({
+          title: 'Some servers were refused',
+          subtitle: 'Nothing was written for these entries.',
+          size: 'small',
+          content: el('ul', { class: 'mcp-tool-list' }, ...invalidNames.map((name) =>
+            el('li', {}, el('span', { class: 'mcp-tool-name mono', text: name }),
+              el('span', { class: 'mcp-tool-desc', text: String(result.invalid[name] || '') })))),
+          actions: [{ label: 'Done', variant: 'primary' }]
+        });
+      }
+      await loadConnectors({ silent: true });
+    } catch (error) {
+      toast(errorMessage(error), 'error', 'MCP backup');
+    }
+  }
+
+  async function importConnectorsFile(file) {
+    if (!file) return;
+    let bundle;
+    try {
+      bundle = JSON.parse(await file.text());
+    } catch {
+      toast('That file is not valid JSON.', 'error', 'MCP backup');
+      return;
+    }
+    const count = Object.keys(bundle?.servers || {}).length;
+    if (!count) {
+      toast('That file has no servers object; pick a file exported from this app.', 'error', 'MCP backup');
+      return;
+    }
+    mountModal({
+      title: 'Import MCP servers?',
+      subtitle: `${count} servers in ${file.name}`,
+      size: 'small',
+      content: el('p', {
+        class: 'modal-copy',
+        text: 'Servers whose name is already on this machine are left alone unless you choose Replace. A server added here is not started until you connect it.'
+      }),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Keep existing', onClick: async () => { await applyConnectorImport(bundle, false); } },
+        { label: 'Replace', variant: 'danger', onClick: async () => { await applyConnectorImport(bundle, true); } }
+      ]
+    });
+  }
+
+  function openConnectorBackupModal() {
+    const servers = connectorServersList();
+
+    const content = el('div', {},
+      el('p', { class: 'modal-copy', text: `This machine has ${servers.length} MCP server${servers.length === 1 ? '' : 's'}. A backup is one JSON file you can import on another PC.` }),
+      el('h3', { class: 'modal-section-title', text: 'Export' }),
+      el('div', { class: 'setting-actions' },
+        el('button', { class: 'button button-small', type: 'button',
+          onclick: () => { void exportConnectorsFile({ includeSecrets: false }); } },
+          iconEl('download'), el('span', { text: 'Export (secrets redacted)' })),
+        el('button', { class: 'button button-small button-quiet', type: 'button',
+          onclick: () => confirmSecretExport() },
+          iconEl('shield-alert'), el('span', { text: 'Export with secrets\u2026' }))),
+      el('p', { class: 'setting-desc', text: 'The redacted file keeps names, commands, URLs and settings; API keys and tokens become ***, so you paste them again on the other machine. The second option writes them in plain text.' }),
+      el('h3', { class: 'modal-section-title', text: 'Import' }),
+      el('div', { class: 'setting-actions' },
+        el('button', { class: 'button button-small button-quiet', type: 'button',
+          onclick: async () => { await importConnectorsFile(await pickJsonFile()); } },
+          iconEl('folder'), el('span', { text: 'Import from a file\u2026' }))),
+      el('p', { class: 'setting-desc', text: 'Importing never starts a server; connect it when you are ready. Your Arena.ai account connectors are separate and are not part of this file.' })
+    );
+    mountModal({
+      title: 'MCP backup',
+      subtitle: 'Move your MCP servers between machines',
+      content,
+      actions: [{ label: 'Done', variant: 'primary' }]
+    });
+  }
+
+  function confirmSecretExport() {
+    mountModal({
+      title: 'Export the secrets too?',
+      subtitle: 'Keys and tokens in plain text',
+      size: 'small',
+      content: el('p', { class: 'modal-copy', text: 'The file will contain every API key and token this machine uses. Anyone who opens it can use them. Only do this on a machine you trust, and delete the file afterwards.' }),
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Export with secrets', variant: 'danger', onClick: async () => { await exportConnectorsFile({ includeSecrets: true }); } }
       ]
     });
   }
@@ -1421,11 +1760,11 @@
         onclick: () => { category = c; render(); }
       }, el('span', { text: c }))));
       wrap.append(el('div', { class: 'mcp-filter-row' }, search, kinds), chips);
-      const q = query.trim().toLowerCase();
+      const q = foldText(query.trim());
       const presets = allPresets
         .filter((p) => (category === 'All' || (p.category || 'Developer') === category)
           && (kind === 'all' || (kind === 'remote' ? p.kind === 'remote' : p.kind !== 'remote'))
-          && (!q || `${p.name} ${p.vendor} ${p.description} ${p.category}`.toLowerCase().includes(q)))
+          && (!q || foldText(`${p.name} ${p.vendor} ${p.description} ${p.category}`).includes(q)))
         // Found on this PC, then ready to run, then the rest.
         .sort((a, b) => (Number(Boolean(b.found)) - Number(Boolean(a.found)))
           || (presetMissing(a).length - presetMissing(b).length));

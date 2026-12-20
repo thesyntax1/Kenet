@@ -12,14 +12,14 @@
 <div align="center">
   <a href="https://github.com/PlayzAe/arena.ai-desktop/stargazers"><img src="https://img.shields.io/github/stars/PlayzAe/arena.ai-desktop?style=flat-square&color=crimson" alt="GitHub stars" /></a>
   <a href="https://github.com/PlayzAe/arena.ai-desktop/releases/latest"><img src="https://img.shields.io/github/v/release/PlayzAe/arena.ai-desktop?style=flat-square" alt="Latest release" /></a>
-  <img src="https://img.shields.io/badge/version-1.9.5-brightgreen?style=flat-square" alt="v1.9.5" />
+  <img src="https://img.shields.io/badge/version-1.9.11-brightgreen?style=flat-square" alt="v1.9.11" />
   <img src="https://img.shields.io/badge/models-400%2B-10B981?style=flat-square" alt="400+ models" />
   <img src="https://img.shields.io/badge/Platform-Windows%20%26%20Linux_(macOS%20planned)-blue?style=flat-square" alt="Platform" />
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat-square" alt="MIT license" /></a>
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/v195-01-home-dark.png" alt="Arena Desktop 1.9.5 home screen" width="900" />
+  <img src="docs/screenshots/v195-01-home-dark.png" alt="Arena Desktop 1.9.6 home screen" width="900" />
 </p>
 
 > [!IMPORTANT]
@@ -333,7 +333,7 @@ Taken from the running 1.9.0 app. Click a section to open it, and click a pictur
 
 ### Connectors and MCP servers, rebuilt
 - **Two tabs that never mix.** *Arena connectors* (Gmail, Drive, Supabase… run by arena.ai for the Arena Agent) and *MCP servers* (run by you, for the Local Agent and your own-key models). In own-key mode only MCP servers show.
-- **110 MCP templates with logos**, searchable and filtered by category and by where they run. New: the hosted servers Claude lists as connectors (Slack, Notion, Linear, Asana, Atlassian, Canva, Figma, HubSpot, Stripe, PayPal, Square, Zapier, Shopify, Gmail, Google Calendar and Drive, Cloudflare, Vercel, Supabase and more), plus Tripo 3D, Higgsfield, 21st.dev Magic, Desktop Commander, Visual Studio Code, Browser MCP (Chrome and Brave), Android devices, OBS Studio, Minecraft, Telegram, YouTube transcripts, Firecrawl, n8n, Airtable, ElevenLabs, Docker and Kubernetes.
+- **147 MCP templates with logos** (88 hosted, 59 local), searchable and filtered by category and by where they run. New: the hosted servers Claude lists as connectors (Slack, Notion, Linear, Asana, Atlassian, Canva, Figma, HubSpot, Stripe, PayPal, Square, Zapier, Shopify, Gmail, Google Calendar and Drive, Cloudflare, Vercel, Supabase and more), plus Tripo 3D, Higgsfield, 21st.dev Magic, Desktop Commander, Visual Studio Code, Browser MCP (Chrome and Brave), Android devices, OBS Studio, Minecraft, Telegram, YouTube transcripts, Firecrawl, n8n, Airtable, ElevenLabs, Docker and Kubernetes. Hosted additions: Netlify, Render, Railway, Heroku, Postman, AWS Knowledge, MongoDB Atlas, ClickHouse Cloud, PostHog, Mixpanel, LaunchDarkly, PagerDuty, Box, Granola, Calendly, Bright Data, Parallel and Firecrawl.
 - **Guided setup.** Each template opens a three-step sheet: what it needs (checked live), its settings, then connect or sign in. Hosted servers sign in through your browser (`mcp-remote`), need no sign-in at all, or take an API key; the sheet says which.
 - **Setup check and one-click installs.** Node.js, uv and Docker are detected. Install uses winget, then Chocolatey; with neither, you choose PowerShell (official script) or the download page. The first-run screen offers uv and Docker too.
 - **Found on this PC.** Programs with a template (Blender, Godot, VS Code, OBS, Chrome, Brave, Telegram…) are listed first with a Set up button.
@@ -388,6 +388,7 @@ Taken from the running 1.9.0 app. Click a section to open it, and click a pictur
 - Event streams are read as they arrive and as UTF-8 (they used to wait for 512 bytes and could garble non-English text).
 - **22 new presets** for the programs people connect most: Blender, Godot, Unity, FreeCAD, Ableton Live, Figma Dev Mode, x64dbg, Ghidra, IDA Pro, Windows desktop, Excel, Obsidian, Notion, Jira & Confluence, Chrome DevTools, Context7, Brave Search, PostgreSQL, SQLite, Supabase, Stripe and Home Assistant (31 presets in total).
 - `${VAR}` in a connector's arguments can name the connector's own env value, so keys stay out of the visible command line.
+- **An MCP server no longer inherits your credentials.** Servers run with the environment they need (PATH, SystemRoot, HOME) minus anything that looks like a secret - `GITHUB_TOKEN`, `OPENAI_API_KEY`, `AWS_SECRET_ACCESS_KEY`, `DB_PASSWORD`, `SSH_AUTH_SOCK` and friends stay out of a process you did not write. What a server genuinely needs goes into its own `env` block in `mcp.json`, which is merged after the filter and is the explicit opt-in.
 
 ### Fixes
 - Bypass permissions mode crashed the Local Agent (`KeyError: 'bypassPermissions'`).
@@ -410,7 +411,7 @@ Taken from the running 1.9.0 app. Click a section to open it, and click a pictur
 - **Usage meter shows Arena's real number.** It reads Arena's daily-credit meter (`/api/me/pulse`): "N% of today's credits left", when they refresh, and a "Daily limit reached" state. The old bar guessed a percentage and could show 82% on a fresh install.
 - **Project files panel and a file editor for Code dialogs.** Code chats now show a collapsible "Project files" tree of the chat's folder above the composer (it refreshes while the sandbox works), and any text file opens in the preview modal with an Edit/Save editor. Saves stay inside the chat's panel folder and are guarded against traversal, sensitive paths, binary content and oversized files.
 - **One-click updates come to Linux and macOS.** The updater now picks the right release asset per platform (a one-file build or AppImage - never an installer or .dmg it could not swap in), checks the right executable header (PE/ELF/Mach-O), and replaces the binary with a POSIX swap helper that waits for the app to exit, installs atomically, records the version and relaunches - with the same failure marker as the Windows helper. Checksums and signatures from the previous step work on every platform.
-- **Updates can be signature-verified.** When the maintainer pins a release public key (docs/RELEASE_SIGNING.md), the updater requires a detached Ed25519 signature and refuses to install anything that does not verify - a compromised release channel cannot substitute the binary anymore. All updater and media downloads also use a pinned HTTPS transport: one DNS resolve, vetted against private/internal ranges, with the socket pinned to that exact address, so rebinding and redirect tricks cannot reach your network.
+- **Updates are only installed when they can be attributed.** The updater requires a detached Ed25519 signature over the exe, checked against a public key pinned in the app (docs/RELEASE_SIGNING.md); a checksum only proves the bytes survived the trip, and it travels the same channel as the binary. **No key is pinned in this build yet**, so the app knowingly refuses one-click updates and points at the release page instead of replacing itself with bytes it cannot verify - pinning the key (three commands, same doc) turns verified one-click updating on. The Windows build signs with the repository secret `RELEASE_SIGNING_KEY`, verifies its own signature against the pinned key, and fails a tagged release that has no key. All updater and media downloads also use a pinned HTTPS transport: one DNS resolve, vetted against private/internal ranges, with the socket pinned to that exact address, so rebinding and redirect tricks cannot reach your network.
 - **The workspace tree keeps itself current.** Edits made outside the app (VS Code, builds, git) show up on their own: while the panel is open it polls a cheap folder-change stamp and reloads the tree - expanded folders included - only when something visible changed. Dependency and log folders never trigger refreshes.
 - **Missing folder:** if the chosen folder was deleted, you get a clear message to pick another one. New installs default to `Documents\Arena Desktop`.
 
@@ -623,14 +624,25 @@ Arena-Desktop/
 ├── docs/                   # screenshots
 ├── scripts/                # build verification
 ├── tests/                  # pytest suites (unit/API + browser UI)
+├── .github/                # CI, issue/PR templates, dependabot
 ├── arena-cli.spec          # PyInstaller spec → Arena-Desktop.exe
-├── requirements.txt
+├── requirements.txt        # + hash-pinned requirements.lock
+├── pyproject.toml          # ruff and pytest configuration
 ├── START_ARENA_DESKTOP.bat # one-click source launcher
-├── CONTRIBUTING.md        # how to claim an issue and open a PR
+├── CHANGELOG.md            # what changed, release by release
+├── CONTRIBUTING.md         # how to claim an issue and open a PR
+├── SECURITY.md             # how to report a vulnerability
 ├── KNOWN_ISSUES.md
-├── HANDOFF.md
-└── SECURITY_AUDIT.md
+├── HANDOFF.md              # historical: 1.5.0 session note
+└── SECURITY_AUDIT.md       # point-in-time audit, statuses kept current
 ```
+
+## Everything you can connect
+
+[docs/CONNECTIONS.md](docs/CONNECTIONS.md) lists every server the app can hand to a
+model — 90 hosted MCP endpoints (11 with no account at all), 149 local reference
+servers and 50 app bridges — with what each one needs and which chat lane can use it.
+The file is generated by `scripts/list_connectors.py`, so it cannot drift from the code.
 
 ## Run from source
 
@@ -721,7 +733,7 @@ The updater is already cross-platform (download, verify and a swap helper per OS
 - **Arena's limits apply** — daily caps, rate limits, new-account video gate. The app shows you which limit hit and when it resets, but I can't lift them.
 - **Human checks stay manual** by design.
 - **Code mode uses arena's sandbox**, not your machine. See [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
-- **Not code-signed** — SmartScreen will warn on first run.
+- **Not code-signed yet** — SmartScreen and some antivirus products will warn on first run. Compare the `Arena-Desktop-Setup.exe.sha256` in the release before you run it. See [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md).
 
 ## Why Arena probably won't ship an official desktop app
 
@@ -772,6 +784,20 @@ A claim with no update for 7 days is released so someone else can pick it up. Us
 
 ### Linux & cross-platform contributors
 - **[@HoseinLavaei](https://github.com/HoseinLavaei)** contributed the Linux source launcher (`START_ARENA_DESKTOP.sh` with CLI argument passthrough), POSIX path and private file permission fixes, settings persistence, and the OpenAI endpoint fix (#27, #28, #29, #31). Looking to help with the Linux port? Check open Linux issues or open one for packaging, Secret Service encryption, or Wayland/GTK testing.
+
+## Code signing policy
+
+Windows builds are produced only by
+[`desktop-build.yml`](.github/workflows/desktop-build.yml) — a public GitHub
+Actions run from this repository's source — and each one is approved by hand
+before it is signed. The maintainer holds the author, reviewer and approver
+roles; nothing is signed just because a tag was pushed. Full text:
+[docs/CODE_SIGNING_POLICY.md](docs/CODE_SIGNING_POLICY.md).
+
+Free code signing is provided by [SignPath.io](https://signpath.io), with the
+certificate issued by the [SignPath Foundation](https://signpath.org). This
+project has applied to that programme; until it is accepted, releases are
+unsigned and Windows will warn on first run.
 
 ## Credits & license
 

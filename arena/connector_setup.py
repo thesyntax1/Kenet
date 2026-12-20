@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from arena import __version__
+
 import io
 import json
 import os
@@ -19,7 +21,7 @@ _PKG_NAME_RE = re.compile(r"^[A-Za-z0-9@._/+:-]+$")
 _GITHUB_API = "https://api.github.com/repos/{repo}/releases/latest"
 _MAX_DOWNLOAD_BYTES = 64 * 1024 * 1024
 _MAX_UNZIP_BYTES = 100 * 1024 * 1024
-_UA = "Arena-Desktop/1.9.5"
+_UA = f"Arena-Desktop/{__version__}"
 
 _APP_INSTALL_LABELS = {
     "vscode": "Install VS Code extension & test",

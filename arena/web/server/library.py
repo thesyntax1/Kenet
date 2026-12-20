@@ -13,7 +13,7 @@ def api_search():
     q = (request.args.get("q") or "").strip()
     if len(q) < 2:
         return jsonify([])
-    ql = q.lower()
+    ql = fold(q)
     results = []
     for summary in _list_chats():
         if not isinstance(summary, dict):
@@ -28,7 +28,8 @@ def api_search():
             matched = False
             for Field_name in ("text", "text_b"):
                 text = str(m.get(Field_name) or "")
-                pos = text.lower().find(ql)
+                # fold() keeps the length, so this offset still slices the original.
+                pos = fold(text).find(ql)
                 if pos >= 0:
                     start = max(0, pos - 60)
                     results.append({
@@ -45,6 +46,249 @@ def api_search():
         if len(results) >= 40:
             break
     return jsonify(results[:40])
+
+
+# ---------------- chat history backup ----------------
+# Chats live only on this machine, so a reinstall or a broken profile loses
+# them. One zip holds every conversation; importing merges instead of
+# replacing, and a name that already exists is kept unless asked otherwise.
+
+CHAT_BACKUP_LIMIT = 400 * 1024 * 1024  # a whole history, not a video library
+_CHAT_FILE_ENTRY = re.compile(r"^([0-9a-fA-F-]{36})/(chat\.json)$")
+
+
+def _chat_usage() -> dict:
+    chats = 0
+    total = 0
+    if CHATS_DIR.exists():
+        for folder in CHATS_DIR.iterdir():
+            if not folder.is_dir() or not (folder / "chat.json").exists():
+                continue
+            chats += 1
+            for item in folder.rglob("*"):
+                if item.is_file():
+                    try:
+                        total += item.stat().st_size
+                    except OSError:
+                        pass
+    return {"chats": chats, "bytes": total, "path": str(CHATS_DIR)}
+
+
+@app.route("/api/chats/usage")
+def api_chats_usage():
+    return jsonify(_chat_usage())
+
+
+# ---------------- automatic chat backups ----------------
+# A week's worth of "leave it alone and it is still safe". The files land next
+# to the chats folder, are pruned to a handful, and can be restored from
+# Settings without touching arena.ai.
+
+def _backup_dir() -> Path:
+    # Kept beside CHATS_DIR rather than a fixed path so a test (or a moved
+    # profile) carries its backups with it.
+    return CHATS_DIR.parent / "backups"
+
+
+def _backup_settings() -> dict:
+    raw = (load_config() or {}).get("chat_backup") or {}
+    # `or` would turn a deliberate 0 into the default; only a missing value is
+    # missing, and anything out of range is clamped below.
+    every = raw.get("every_days")
+    keep = raw.get("keep")
+    try:
+        every = chat_backup.DEFAULT_EVERY_DAYS if every is None else int(every)
+    except (TypeError, ValueError):
+        every = chat_backup.DEFAULT_EVERY_DAYS
+    try:
+        keep = chat_backup.DEFAULT_KEEP if keep is None else int(keep)
+    except (TypeError, ValueError):
+        keep = chat_backup.DEFAULT_KEEP
+    return {"enabled": bool(raw.get("enabled", True)),
+            "every_days": max(1, min(every, 90)),
+            "keep": max(1, min(keep, 20))}
+
+
+@app.route("/api/chats/backups")
+def api_chats_backups():
+    folder = _backup_dir()
+    settings = _backup_settings()
+    age = chat_backup.newest_age_seconds(folder)
+    return jsonify({
+        "items": chat_backup.list_backups(folder),
+        "folder": str(folder),
+        "enabled": settings["enabled"],
+        "every_days": settings["every_days"],
+        "keep": settings["keep"],
+        "due": chat_backup.is_due(folder, settings["every_days"]),
+        "age_seconds": None if age is None else int(age),
+    })
+
+
+@app.route("/api/chats/backups/config", methods=["POST"])
+def api_chats_backups_config():
+    data = request.get_json(silent=True) or {}
+    cfg = load_config()
+    current = dict(cfg.get("chat_backup") or {})
+    if "enabled" in data:
+        current["enabled"] = bool(data.get("enabled"))
+    for key in ("every_days", "keep"):
+        if key in data:
+            try:
+                current[key] = int(data.get(key))
+            except (TypeError, ValueError):
+                return jsonify({"error": f"{key} must be a whole number."}), 400
+    cfg["chat_backup"] = current
+    save_config(cfg)
+    return jsonify({"ok": True, "settings": _backup_settings()})
+
+
+@app.route("/api/chats/backups/create", methods=["POST"])
+def api_chats_backups_create():
+    settings = _backup_settings()
+    try:
+        path = chat_backup.create_backup(CHATS_DIR, _backup_dir(),
+                                         keep=settings["keep"])
+    except OSError as exc:
+        return jsonify({"error": f"The backup could not be written: {exc}"}), 500
+    if path is None:
+        return jsonify({"error": "There are no local chats to back up yet."}), 404
+    return jsonify({"ok": True, "name": path.name,
+                    "items": chat_backup.list_backups(_backup_dir())})
+
+
+@app.route("/api/chats/backups/<name>/restore", methods=["POST"])
+def api_chats_backups_restore(name):
+    """Put a backup back. Existing chats are kept unless overwrite is asked for."""
+    import zipfile
+
+    safe = Path(str(name)).name
+    if safe != str(name) or not safe.startswith(chat_backup.BACKUP_PREFIX) or not safe.endswith(chat_backup.BACKUP_SUFFIX):
+        return jsonify({"error": "That is not a backup name."}), 400
+    path = _backup_dir() / safe
+    if not path.exists():
+        return jsonify({"error": "That backup is no longer on disk."}), 404
+    data = request.get_json(silent=True) or {}
+    try:
+        bundle = zipfile.ZipFile(path)
+    except zipfile.BadZipFile:
+        return jsonify({"error": "That backup file is damaged."}), 400
+    return jsonify(_merge_chat_backup(bundle, overwrite=bool(data.get("overwrite"))))
+
+
+def _chat_backup_tick() -> None:
+    settings = _backup_settings()
+    if not settings["enabled"]:
+        return
+    chat_backup.ensure_backup(CHATS_DIR, _backup_dir(),
+                              every_days=settings["every_days"], keep=settings["keep"])
+
+
+def _start_chat_backup() -> None:
+    """One quiet thread. It waits two minutes before the first pass so a test
+    run and a quick app start never write a file nobody asked for."""
+    def loop():
+        time.sleep(120)
+        while True:
+            try:
+                _chat_backup_tick()
+            except Exception:
+                LOG.exception("chat backup tick failed")
+            time.sleep(3600)
+
+    threading.Thread(target=loop, daemon=True).start()
+
+
+_start_chat_backup()
+
+
+@app.route("/api/chats/export.zip")
+def api_chats_export_zip():
+    """Every local chat in one zip. Nothing on arena.ai is touched or read."""
+    import io
+    import zipfile
+
+    usage = _chat_usage()
+    if usage["bytes"] > CHAT_BACKUP_LIMIT:
+        return jsonify({"error": "This history is larger than 400 MB. Delete some chats, then export again."}), 413
+    buffer = io.BytesIO()
+    written = 0
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as bundle:
+        for folder in sorted(CHATS_DIR.iterdir()) if CHATS_DIR.exists() else []:
+            chat_file = folder / "chat.json"
+            if not folder.is_dir() or not chat_file.exists():
+                continue
+            bundle.write(chat_file, f"{folder.name}/chat.json")
+            written += 1
+    if not written:
+        return jsonify({"error": "There are no local chats to export yet."}), 404
+    stamp = datetime.now().strftime("%Y-%m-%d")
+    return Response(buffer.getvalue(), mimetype="application/zip", headers={
+        "Content-Disposition": f'attachment; filename="arena-chats-{stamp}.zip"',
+        "X-Chat-Count": str(written),
+    })
+
+
+@app.route("/api/chats/import", methods=["POST"])
+def api_chats_import():
+    """Merge a backup into this machine. Existing chats are kept by default."""
+    import io
+    import zipfile
+
+    if request.mimetype != "multipart/form-data":
+        return jsonify({"error": "Send the backup as a multipart upload."}), 415
+    upload = request.files.get("file")
+    if upload is None:
+        return jsonify({"error": "Attach the .zip file from Export chats."}), 400
+    raw = upload.read(CHAT_BACKUP_LIMIT + 1)
+    if len(raw) > CHAT_BACKUP_LIMIT:
+        return jsonify({"error": "That file is larger than 400 MB; it is not a chat backup from this app."}), 413
+    overwrite = str(request.form.get("overwrite") or "").lower() in ("1", "true", "yes")
+    try:
+        bundle = zipfile.ZipFile(io.BytesIO(raw))
+    except zipfile.BadZipFile:
+        return jsonify({"error": "That file is not a zip archive."}), 400
+    return jsonify(_merge_chat_backup(bundle, overwrite=overwrite))
+
+
+def _merge_chat_backup(bundle, overwrite: bool = False) -> dict:
+    """Validate a zip's entries, then write the chats it carries."""
+    added, skipped, invalid = [], [], {}
+    members = []
+    for info in bundle.infolist():
+        if info.is_dir():
+            continue
+        if info.filename == "backup.json":
+            continue  # our own manifest; it carries no conversation
+        match = _CHAT_FILE_ENTRY.match(info.filename)
+        if not match:
+            # A backup holds nothing but chat.json per chat; anything else
+            # (an absolute path, a ../ hop, a nested folder) is not ours.
+            invalid[info.filename[:120]] = "unexpected entry"
+            continue
+        try:
+            payload = json.loads(bundle.read(info).decode("utf-8"))
+        except Exception:
+            invalid[info.filename[:120]] = "not valid JSON"
+            continue
+        if not isinstance(payload, dict) or not isinstance(payload.get("messages"), list):
+            invalid[info.filename[:120]] = "not a chat file"
+            continue
+        members.append((match.group(1).lower(), payload))
+    for chat_id, payload in members:
+        if not _validate_chat_id(chat_id):
+            invalid[chat_id[:120]] = "not a chat id"
+            continue
+        if (CHATS_DIR / chat_id / "chat.json").exists() and not overwrite:
+            skipped.append(chat_id)
+            continue
+        payload.setdefault("id", chat_id)
+        folder = CHATS_DIR / chat_id
+        folder.mkdir(parents=True, exist_ok=True)
+        write_private(folder / "chat.json", json.dumps(payload, ensure_ascii=False, indent=2))
+        added.append(chat_id)
+    return {"ok": True, "added": added, "skipped": skipped, "invalid": invalid,
+            "usage": _chat_usage()}
 
 
 @app.route("/api/chats/<chat_id>/export.md")
@@ -84,7 +328,11 @@ def api_chat_fork(chat_id):
     """Copy the chat up to a message into a new chat with a fresh Arena session.
 
     The copied conversation rides into the new session as a pending digest
-    (the Compact mechanism), so the model keeps the context that matters."""
+    (the Compact mechanism), so the model keeps the context that matters.
+    Everything that makes the chat *work* travels too: the project folder it
+    was working in, the Agent backend and whether it had tools.  A fork used
+    to arrive as a bare Agent chat with no folder, so "continue from here"
+    silently lost the repository it had been working in."""
     data = _load_chat(chat_id)
     if not data:
         return jsonify({"error": "Chat not found"}), 404
@@ -102,11 +350,20 @@ def api_chat_fork(chat_id):
     except Exception:
         LOG.exception("fork digest failed")
         digest = ""
+    folder = data.get("workspace")
     _save_chat(new_id, title=(str(data.get("title") or "Chat") + " (fork)")[:80],
                messages=copied, mode=data.get("mode") or "direct",
                modality=data.get("modality") or "text",
                model_a=data.get("model_a"), model_b=data.get("model_b"),
+               # A fresh Arena session (no native/eval_id), so the summary is
+               # what carries the conversation -- but the working environment
+               # is not part of the session and must be copied explicitly.
                eval_id=None, native=None, memory_hash="", pending_digest=digest,
+               source=data.get("source"),
+               agent_backend=data.get("agent_backend"),
+               tools_guide=bool(data.get("tools_guide")),
+               delegate_guide=bool(data.get("delegate_guide")),
+               workspace=folder if isinstance(folder, str) and folder else None,
                parent_id=data.get("parent_id"))
     return jsonify({"ok": True, "chat_id": new_id})
 
@@ -523,10 +780,16 @@ def api_chat_delete(chat_id):
         else:
             arena_state, arena_error = ("skipped",
                                         "Not signed in, so the chat could not be archived on Arena.")
+    was_generating = _chat_generating(chat_id)
     if not _delete_chat(chat_id):
         return jsonify({"error": "Chat not found"}), 404
+    if was_generating:
+        # Deleting a chat that is mid-reply stops the reply, like deleting a
+        # conversation on the website: nobody is reading it any more.
+        _chat_stop_event(chat_id).set()
     _orphan_children(chat_id)
-    return jsonify({"ok": True, "arena": arena_state, "arena_error": arena_error})
+    return jsonify({"ok": True, "arena": arena_state, "arena_error": arena_error,
+                    "stopped": was_generating})
 
 
 @app.route("/api/arena-chats/<session_id>/archive", methods=["POST"])

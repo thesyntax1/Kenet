@@ -22,6 +22,12 @@ a = Analysis(
         'arena.auth',
         'arena.config',
         'arena.console',
+        'arena.mcp_endpoints',
+        'arena.searchfold',  # Turkish-aware case folding, imported by the web parts
+        'arena.chat_backup',  # weekly zip of the local chat store
+        'arena.connector_diagnosis',  # "why can't the AI use my MCPs?" wording
+        'arena.mcp_registry',  # parts[registry]: searching the official MCP Registry
+        'arena.mcp_oauth',  # native browser sign-in for hosted MCP servers
         'arena.menu',
         'arena.models',
         'arena.desktop',
@@ -43,6 +49,7 @@ a = Analysis(
         'arena.web.server.connectors',
         'arena.web.server.byok',
         'arena.web.server.devtools',
+        'arena.web.server.registry',
         'arena.local_models',
         'arena.hardware',
         'arena.terminal',
@@ -54,6 +61,7 @@ a = Analysis(
         'arena.contracts',
         'arena.connectors',
         'arena.connector_setup',
+        'arena.connector_text',  # masking/redaction shown in the connector panel
         'arena.history_sync',
         'arena.permissions',
         'arena.crypto',

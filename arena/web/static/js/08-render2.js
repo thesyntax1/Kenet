@@ -328,7 +328,7 @@
       if (res?.chat_id) {
         await loadChats({ silent: true }).catch(() => undefined);
         await openChat(res.chat_id);
-        toast('Forked into a new chat (fresh Arena session; context carried over as a summary).', 'info', 'Fork created');
+        toast('Forked into a new chat: same folder, tools and context (a summary seeds the fresh Arena session).', 'info', 'Fork created');
       } else {
         toast('Fork is not available in the demo.', 'info');
       }
@@ -644,6 +644,9 @@
     const content = els.content;
     const previousScroll = content?.scrollTop || 0;
     const wasNearBottom = content ? content.scrollHeight - content.scrollTop - content.clientHeight < 140 : true;
+    // The find highlight list points at nodes that are about to be thrown away;
+    // clearing it here stops a stale mark from being scrolled to later.
+    if (document.getElementById('findBar')) clearFindHighlights();
     clear(els.messageList);
 
     if (state.historyLoading) {

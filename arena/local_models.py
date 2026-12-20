@@ -16,6 +16,8 @@ present.
 
 from __future__ import annotations
 
+from arena import __version__
+
 import json
 import os
 import platform
@@ -242,7 +244,7 @@ def _pick_llama_asset(assets: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
 def _stream_download(url: str, dest: Path, label: str, phase: str) -> None:
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": "ArenaDesktop/1.9.5"})
+    req = urllib.request.Request(url, headers={"User-Agent": f"ArenaDesktop/{__version__}"})
     with urllib.request.urlopen(req, timeout=30) as resp:
         total = int(resp.headers.get("Content-Length") or 0)
         done = 0
@@ -269,7 +271,7 @@ def ensure_llama_server() -> tuple[Optional[str], Optional[str]]:
     try:
         req = urllib.request.Request(
             "https://api.github.com/repos/ggml-org/llama.cpp/releases?per_page=5",
-            headers={"User-Agent": "ArenaDesktop/1.9.5", "Accept": "application/vnd.github+json"},
+            headers={"User-Agent": f"ArenaDesktop/{__version__}", "Accept": "application/vnd.github+json"},
         )
         releases = json.loads(urllib.request.urlopen(req, timeout=20).read().decode("utf-8"))
         asset = None
@@ -767,7 +769,7 @@ def search_hf_gguf_models(query: str, limit: int = 10, timeout: float = 10.0) ->
                 "full": "true",
             })
         )
-        req = urllib.request.Request(url, headers={"User-Agent": "ArenaDesktop/1.9.5", "Accept": "application/json"})
+        req = urllib.request.Request(url, headers={"User-Agent": f"ArenaDesktop/{__version__}", "Accept": "application/json"})
         with urllib.request.urlopen(req, timeout=timeout) as resp:
             raw = json.loads(resp.read().decode("utf-8", errors="replace"))
     except Exception as e:

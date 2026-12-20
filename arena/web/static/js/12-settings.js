@@ -198,6 +198,7 @@
       wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Agent for new chats' }));
       wrap.appendChild(el('p', { class: 'modal-copy', text: 'Which agent new Agent Mode chats use. A started chat keeps its own agent.' }));
       const agentCards = el('div', { class: 'radio-cards' });
+      const worldNotes = new Map();
       [
         { id: 'native', label: 'Arena Agent', desc: "Arena's own agent: cloud workspace, search, files and Arena connectors. Recommended." },
         { id: 'local', label: 'Local Models & Agent', desc: 'Works directly in your chosen folder on this computer (with Arena or offline Ollama models) under the permissions above.' }
@@ -214,14 +215,23 @@
             refreshPanel();
           }
         });
+        const worldNote = el('span', { class: 'radio-desc radio-world', text: 'Checking connectors\u2026' });
         label.append(input,
           el('span', { class: 'radio-indicator', 'aria-hidden': 'true' }),
           el('span', { class: 'radio-copy' },
             el('span', { class: 'radio-title' }, el('span', { text: kind.label })),
-            el('span', { class: 'radio-desc', text: kind.desc })));
+            el('span', { class: 'radio-desc', text: kind.desc }),
+            worldNote));
+        worldNotes.set(kind.id, worldNote);
         agentCards.appendChild(label);
       });
       wrap.appendChild(agentCards);
+      void connectorWorldSummary().then((summary) => {
+        const native = worldNotes.get('native');
+        const local = worldNotes.get('local');
+        if (native) native.textContent = cloudWorldNote(summary);
+        if (local) local.textContent = localWorldNote(summary);
+      }).catch(() => { /* leave the "Checking…" line rather than lie */ });
 
       if (state.pendingPermissions.length) {
         wrap.appendChild(el('h3', { class: 'modal-section-title', text: `Waiting for your answer (${state.pendingPermissions.length})` }));
@@ -257,6 +267,7 @@
       if (state.workspaceChosen) {
         actions.appendChild(settingsActionButton('Use default folder', 'x', async () => {
           const result = await API.clearWorkspace();
+          state.workspaceSeq = (state.workspaceSeq || 0) + 1;
           state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || state.workspace;
           state.workspaceChosen = false;
           state.workspacePanelRoot = '';
@@ -1079,6 +1090,32 @@
       wrap.appendChild(ioActions);
       wrap.appendChild(importInput);
       wrap.appendChild(el('p', { class: 'setting-desc', text: 'Export includes settings, memory and connectors. Never cookies.' }));
+
+      wrap.appendChild(el('h3', { class: 'modal-section-title', text: 'Chat history' }));
+      const usageLine = el('p', { class: 'setting-desc', text: 'Calculating\u2026' });
+      const chatActions = el('div', { class: 'setting-actions' });
+      chatActions.appendChild(settingsActionButton('Export chats', 'download', async () => { await exportChatsZip(); }));
+      const chatImport = el('input', { type: 'file', accept: 'application/zip,.zip', hidden: true, 'aria-hidden': 'true', tabindex: '-1' });
+      chatImport.addEventListener('change', async () => {
+        const file = chatImport.files?.[0];
+        chatImport.value = '';
+        if (file) await importChatsZip(file, usageLine);
+      });
+      chatActions.appendChild(settingsActionButton('Import chats\u2026', 'folder', async () => { chatImport.click(); }));
+      wrap.appendChild(chatActions);
+      wrap.appendChild(chatImport);
+      wrap.appendChild(usageLine);
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'Chats live only on this machine. The zip holds every conversation as JSON; importing merges, and a conversation with the same id is kept unless you choose to replace it. Nothing from arena.ai is downloaded or uploaded by this.' }));
+      void describeChatUsage(usageLine);
+
+      const backupLine = el('p', { class: 'setting-desc', text: 'Checking backups\u2026' });
+      const backupActions = el('div', { class: 'setting-actions' });
+      backupActions.appendChild(settingsActionButton('Back up now', 'download', async () => { await createChatBackupNow(backupLine); }));
+      backupActions.appendChild(settingsActionButton('Restore a backup\u2026', 'refresh', async () => { await openChatBackupsList(backupLine); }));
+      wrap.appendChild(backupActions);
+      wrap.appendChild(backupLine);
+      wrap.appendChild(el('p', { class: 'setting-desc', text: 'The app writes its own copy of the chat history once a week and keeps the newest three, inside the settings folder. Nothing leaves this machine.' }));
+      void describeChatBackups(backupLine);
       return wrap;
     }
 

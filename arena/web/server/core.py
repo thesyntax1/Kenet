@@ -6,6 +6,7 @@
 # Not a standalone module: arena/web/app.py runs the parts in order
 # inside its own namespace, so names from earlier parts are in scope.
 
+import atexit
 import copy
 import difflib
 import hashlib
@@ -23,6 +24,10 @@ import webbrowser
 from pathlib import Path
 from typing import Optional
 from urllib.parse import urlparse
+
+from arena.searchfold import fold  # Turkish-aware case folding for every search box
+from arena import chat_backup  # weekly zip of the local chat store
+from arena import mcp_registry  # searching the official MCP Registry
 
 import requests
 
@@ -57,10 +62,7 @@ import codecs
 import functools
 import http.server
 import io
-import mimetypes
 import urllib.parse
-
-import requests
 from datetime import datetime, timezone
 
 
@@ -184,6 +186,9 @@ VALID_API_MODES = contracts.API_MODES
 VALID_API_MODALITIES = ("chat", "webdev", "search", "image", "video")
 BROKER = permissions.PermissionBroker()
 CONNECTORS = connectors.ConnectorManager(lambda: _panel_workspace_root())
+# MCP servers are child processes: without this they outlive the app (a closed
+# window used to leave npx/node running).  os._exit paths call shutdown too.
+atexit.register(CONNECTORS.shutdown)
 _stop = threading.Event()
 _generation_lock = threading.Lock()
 _active_generations = 0
@@ -207,6 +212,9 @@ def _generation_finished(chat_id: str = None) -> None:
         _active_generations = max(0, _active_generations - 1)
         if chat_id:
             _active_chat_ids.discard(str(chat_id))
+            # The reply that had to be kept from resurrecting a deleted chat
+            # is over; the id is free again.
+            _DELETED_CHATS.discard(str(chat_id))
     # The window tells the person once the whole reply is done (POST /api/notify);
     # notifying here fired on every round of a multi-round reply.
 
@@ -290,6 +298,7 @@ def _no_store_ui(resp):
 # Global client instance
 _client: Optional[ArenaClient] = None
 _conversation_history: list = []
+_DELETED_CHATS: set = set()  # ids deleted this session: late saves must not recreate them
 _ui_mode = 'battle'
 _ui_modality = 'auto'
 _current_chat_id: Optional[str] = None
@@ -367,13 +376,17 @@ def _save_chat(chat_id: str, title: str, messages: list,
                mcp_guide_hash: str = None, memory_hash: str = None,
                pending_digest: str = None, parent_id: str = None,
                delegate_guide: bool = None, gateway_session: str = None,
-               workspace: str = None, touch: bool = True, stamp: str = None):
+               workspace: str = None,  # noqa: F811 - a chat's folder *name*, not arena.workspace
+               touch: bool = True, stamp: str = None):
     """Save a chat. touch=False: a sync from arena.ai, not new activity here,
     so it never moves the chat up the list. stamp: the conversation's own last
     activity on arena.ai (imports and refreshes keep arena's time)."""
     if not _validate_chat_id(chat_id):
         return
     chat_dir = CHATS_DIR / chat_id
+    if str(chat_id) in _DELETED_CHATS and not chat_dir.exists():
+        # The chat was deleted while this reply was running.
+        return
     chat_dir.mkdir(parents=True, exist_ok=True)
     chat_file = chat_dir / "chat.json"
     now = datetime.now(timezone.utc).isoformat()
@@ -563,6 +576,14 @@ def _find_chat_by_eval(eval_id: str) -> Optional[dict]:
 def _delete_chat(chat_id: str) -> bool:
     if not _validate_chat_id(chat_id):
         return False
+    # A reply that is still streaming holds this chat in memory and saves it
+    # when it finishes.  Deleting the chat used to be undone by that save a
+    # minute later (the chat reappeared in the sidebar).  Remember the id for
+    # exactly as long as that reply keeps running (`_generation_finished`
+    # forgets it), so a later chat can reuse the id -- an import of a backup,
+    # or a test reusing a fixture id -- without being silently dropped.
+    if _chat_generating(chat_id):
+        _DELETED_CHATS.add(str(chat_id))
     chat_dir = CHATS_DIR / chat_id
     if chat_dir.exists() and chat_dir.is_dir():
         shutil.rmtree(chat_dir)
@@ -760,6 +781,11 @@ def _build_digest(chat: dict) -> str:
     """
     messages = [m for m in (chat.get("messages") or []) if isinstance(m, dict)]
     lines = [f"Summary of the earlier conversation \u201c{chat.get('title') or 'Conversation'}\u201d:"]
+    # Where the work was happening.  Without this the fresh session read the
+    # summary as a chat about a repository rather than a session inside one.
+    folder = chat.get("workspace")
+    if isinstance(folder, str) and folder.strip():
+        lines += ["", f"Working folder: {folder.strip()}"]
     users = [m for m in messages if m.get("role") == "user" and (m.get("text") or "").strip()]
     if users:
         lines += ["", "Original task:", _clip(users[0].get("text"), 700)]

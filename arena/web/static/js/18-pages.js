@@ -213,6 +213,244 @@
     page.appendChild(grid);
   }
 
+  /* Not every hosted server needs an account: some are open, some take an API
+     key, some want your own OAuth app. Saying "sign in" on all of them made the
+     catalogue look unusable. */
+  function remoteAuthLabel(preset) {
+    // Nothing to install and no account: the easiest kind there is.
+    if (String(preset?.auth || '') === 'open' || (preset?.auth === 'oauth' && !(preset?.needs || []).length)) {
+      return preset.auth === 'oauth' ? 'Hosted · sign in, no install' : 'Hosted · no account';
+    }
+    switch (String(preset?.auth || 'oauth')) {
+      case 'open': return 'Hosted · no account';
+      case 'key': return 'Hosted · API key';
+      case 'client': return 'Hosted · your OAuth app';
+      default: return 'Hosted · sign in';
+    }
+  }
+
+  /* ---------------------------------------------------------------------- */
+  /* MCP Registry search                                                    */
+  /* ---------------------------------------------------------------------- */
+  // registry.modelcontextprotocol.io is the public catalogue behind the app's
+  // hand-checked list: tens of thousands of entries, one record per version.
+  // The server does the parsing (arena/mcp_registry.py); this only draws it.
+  function registryRowBadges(server) {
+    const badges = [];
+    if (Array.isArray(server?.remotes) && server.remotes.length) badges.push('Hosted');
+    (server?.packages || []).forEach((pkg) => {
+      const label = pkg.registry === 'npm' ? 'npx' : pkg.registry === 'pypi' ? 'uvx' : pkg.registry === 'oci' ? 'Docker' : pkg.registry;
+      if (!badges.includes(label)) badges.push(label);
+    });
+    if (!badges.length && Array.isArray(server?.unsupported) && server.unsupported.includes('mcpb')) badges.push('.mcpb only');
+    return badges;
+  }
+
+  function registryResultCard(server, onAdd) {
+    const badges = registryRowBadges(server);
+    const card = el('div', { class: 'mcp-row registry-row', role: 'listitem' },
+      el('span', { class: 'mcp-initial', text: (String(server.title || server.name || '?')[0] || '?').toUpperCase() }),
+      el('span', { class: 'registry-copy' },
+        el('span', { class: 'mcp-name', text: server.title || server.name }),
+        el('span', { class: 'registry-id', text: server.name }),
+        server.description ? el('span', { class: 'mcp-desc registry-desc', text: server.description }) : null),
+      el('span', { class: 'registry-badges' },
+        ...badges.map((label) => el('span', { class: 'mcp-type', text: label })),
+        server.version ? el('span', { class: 'registry-version', text: `v${server.version}` }) : null),
+      server.addable
+        ? el('button', { class: 'button button-small', type: 'button', onclick: () => onAdd(server) }, el('span', { text: 'Add' }))
+        : el('span', { class: 'mcp-status is-off', text: 'cannot run here' }));
+    return card;
+  }
+
+  /* One dialog for every shape the registry can throw at us: an npm/PyPI/Docker
+     package (with arguments), a hosted URL (with headers and URL variables), or
+     both, in which case the person picks. The server does the deciding — this
+     asks /api/registry/plan and draws whatever it says is needed. */
+  function openRegistryAddDialog(server, onDone) {
+    const nameIn = el('input', { class: 'a-input', type: 'text', value: (server.name || '').split('/').pop() });
+    const inputsWrap = el('div', { class: 'registry-env' });
+    const previewLine = el('code', { class: 'registry-preview mono', text: '…' });
+    const status = el('p', { class: 'modal-note', text: '' });
+    const inputs = new Map();
+    let mode = server.remotes?.length ? 'proxy' : 'package';
+    let packageIndex = 0;
+    let remoteIndex = 0;
+    let plan = null;
+
+    const modeWrap = el('div', { class: 'a-seg', role: 'radiogroup', 'aria-label': 'How to connect' });
+    const choiceWrap = el('div', { class: 'a-seg', role: 'radiogroup', 'aria-label': 'Which build' });
+
+    function paintModes() {
+      const hosted = Array.isArray(server.remotes) && server.remotes.length > 0;
+      const localBuilds = Array.isArray(server.packages) && server.packages.length > 0;
+      const options = [];
+      if (hosted) options.push(['proxy', 'Sign in (mcp-remote)'], ['direct', 'Direct HTTP']);
+      if (localBuilds) options.push(['package', 'Run on this PC']);
+      if (!options.length) options.push(['package', 'Run on this PC']);
+      modeWrap.replaceChildren(...options.map(([id, text]) => el('button', {
+        class: 'a-seg__item', type: 'button', role: 'radio', 'aria-checked': String(id === mode), text,
+        onclick: () => { mode = id; void refreshPlan(); }
+      })));
+    }
+
+    function paintChoices() {
+      const opts = plan?.options || { packages: [], remotes: [] };
+      const rows = [];
+      if (mode === 'package') {
+        opts.packages.forEach((pkg) => rows.push([`p${pkg.index}`, `${pkg.registry} · ${pkg.identifier}`]));
+      } else {
+        opts.remotes.forEach((remote) => rows.push([`r${remote.index}`, `${remote.type} · ${remote.url}`]));
+      }
+      choiceWrap.replaceChildren(...rows.map(([id, text]) => el('button', {
+        class: 'a-seg__item', type: 'button', role: 'radio',
+        'aria-checked': String(id === (mode === 'package' ? `p${packageIndex}` : `r${remoteIndex}`)), text,
+        onclick: () => {
+          if (id.startsWith('p')) packageIndex = Number(id.slice(1));
+          else remoteIndex = Number(id.slice(1));
+          void refreshPlan();
+        }
+      })));
+      choiceWrap.hidden = rows.length <= 1;
+    }
+
+    function paintInputs(requirements) {
+      inputs.clear();
+      inputsWrap.replaceChildren();
+      requirements.forEach((item) => {
+        let field;
+        if (Array.isArray(item.choices) && item.choices.length) {
+          field = el('select', { class: 'a-input' }, ...item.choices.map((choice) => el('option', { value: choice, text: choice })));
+        } else {
+          field = el('input', { class: 'a-input', type: item.secret ? 'password' : 'text',
+            placeholder: item.default || item.help || item.label });
+        }
+        inputs.set(item.key, field);
+        inputsWrap.append(
+          el('label', { class: 'skill-field-label', text: `${item.label}${item.kind === 'variable' ? ' (URL value)' : ''}` }),
+          field);
+      });
+      inputsWrap.hidden = requirements.length === 0;
+    }
+
+    function collect() {
+      const values = {};
+      inputs.forEach((field, key) => { if (field.value.trim()) values[key] = field.value.trim(); });
+      return values;
+    }
+
+    async function refreshPlan() {
+      paintModes();
+      status.textContent = 'Checking what this server needs…';
+      try {
+        plan = await API.planMcpRegistryServer({ server, mode, package_index: packageIndex, remote_index: remoteIndex });
+      } catch (error) {
+        status.textContent = errorMessage(error);
+        return;
+      }
+      paintChoices();
+      paintInputs(plan?.requirements || []);
+      previewLine.textContent = plan?.preview || plan?.error || '';
+      status.textContent = plan?.ok
+        ? (plan.requirements?.length ? 'Fill the fields below, then add.' : 'Nothing else needed — press Add server.')
+        : String(plan?.error || '');
+    }
+
+    const body = el('div', {},
+      server.description ? el('p', { class: 'modal-copy', text: server.description }) : null,
+      el('label', { class: 'skill-field-label', text: 'Name in your connector list' }),
+      nameIn,
+      el('label', { class: 'skill-field-label', text: 'How should it connect?' }),
+      modeWrap,
+      choiceWrap,
+      el('div', { class: 'registry-plan' },
+        el('span', { class: 'skill-field-label', text: 'What will run' }),
+        previewLine),
+      inputsWrap,
+      status,
+      el('p', { class: 'modal-note', text: 'From the official MCP Registry. The app writes it to mcp.json exactly like a hand-added server; secrets stay on this machine.' }));
+
+    mountModal({
+      title: `Add ${server.title || server.name}`,
+      subtitle: server.name,
+      size: 'medium',
+      content: body,
+      actions: [
+        { label: 'Cancel', variant: 'quiet' },
+        { label: 'Add server', variant: 'primary', onClick: async () => {
+          const result = await API.addMcpRegistryServer({
+            server, mode, name: nameIn.value.trim(),
+            package_index: packageIndex, remote_index: remoteIndex, values: collect()
+          });
+          if (!result?.ok) throw new Error(result?.error || 'Could not add the server.');
+          toast(result.started ? `Added “${result.name}” and connected it.` : `Added “${result.name}”.`, 'success', 'MCP Registry');
+          closeModal();
+          await loadConnectors({ reload: true, silent: true });
+          if (typeof renderConnectorsPanel === 'function') renderConnectorsPanel();
+          if (onDone) onDone(result);
+        } }
+      ]
+    });
+    void refreshPlan();
+  }
+
+  function openRegistrySearchModal({ query = '' } = {}) {
+    const input = el('input', { class: 'a-input', type: 'search', value: query,
+      placeholder: 'Search the MCP Registry — e.g. postgres, notion, kubernetes', 'aria-label': 'Search the MCP Registry' });
+    const status = el('p', { class: 'modal-note', text: 'Searches server names in the official registry. First search can take a while.' });
+    const list = el('div', { class: 'mcp-table registry-list', role: 'list' });
+    let cursor = '';
+    let busy = false;
+    const more = el('button', { class: 'button button-small button-quiet', type: 'button', hidden: true,
+      onclick: () => void run(false) }, el('span', { text: 'Load more' }));
+
+    async function run(fresh) {
+      if (busy) return;
+      const text = input.value.trim();
+      busy = true;
+      status.textContent = text ? `Searching “${text}”…` : 'Loading the newest servers…';
+      more.hidden = true;
+      if (fresh) { list.replaceChildren(); cursor = ''; }
+      try {
+        const res = await API.searchMcpRegistry(text, { cursor });
+        const servers = Array.isArray(res?.servers) ? res.servers : [];
+        if (fresh && !servers.length) {
+          list.append(el('p', { class: 'modal-note', text: res?.error || 'Nothing matched. Try a broader word.' }));
+        }
+        servers.forEach((server) => list.append(registryResultCard(server, (picked) => {
+          openRegistryAddDialog(picked, () => { closeModal(); openConnectorsPage('connectors'); });
+        })));
+        cursor = String(res?.next_cursor || '');
+        more.hidden = !cursor;
+        status.textContent = res?.error
+          ? String(res.error)
+          : `${servers.length} server${servers.length === 1 ? '' : 's'}${text ? ` matching “${text}”` : ''}${cursor ? ' · more available' : ''}.`;
+      } catch (error) {
+        status.textContent = errorMessage(error);
+      } finally {
+        busy = false;
+      }
+    }
+
+    input.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') { event.preventDefault(); void run(true); }
+    });
+    mountModal({
+      title: 'MCP Registry',
+      subtitle: 'The official catalogue behind the app’s own list',
+      size: 'large',
+      content: el('div', {},
+        el('div', { class: 'a-row', style: { gap: '8px' } }, input,
+          el('button', { class: 'button button-small', type: 'button', onclick: () => void run(true) },
+            iconEl('search'), el('span', { text: 'Search' }))),
+        status,
+        list,
+        el('div', { class: 'a-row', style: { marginTop: '8px' } }, more)),
+      actions: [{ label: 'Close', variant: 'quiet' }]
+    });
+    void run(true);
+  }
+
   function connCard(logo, name, control, desc, { onOpen = null, title = '' } = {}) {
     const card = el('div', { class: 'a-conn', title },
       el('span', { class: 'a-conn__icon' }, logo),
@@ -257,6 +495,9 @@
         el('h1', { class: 'a-settings__title', text: 'Plugins' }),
         el('p', { class: 'a-settings__lede', text: 'Connectors, local MCP servers, and installable SKILL.md workflows — all in one place for Arena.ai and local/BYOK models.' })),
       el('div', { class: 'a-row' },
+        el('button', { class: 'a-btn a-btn--sm', type: 'button', 'data-tip': 'Search the official MCP Registry and add what it finds',
+          onclick: () => openRegistrySearchModal() },
+          iconEl('search'), el('span', { text: 'Search registry' })),
         el('button', { class: 'a-btn a-btn--sm', type: 'button', onclick: () => openImportSkillModal() },
           iconEl('spark'), el('span', { text: 'Install skill' })),
         el('button', { class: 'a-btn a-btn--sm', type: 'button', 'data-tip': 'Open mcp.json in your editor', onclick: () => void openConnectorConfig() },
@@ -317,14 +558,20 @@
       const q = _connPage.query.trim().toLowerCase();
       const shown = all
         .filter((p) => (_connPage.category === 'All' || (p.category || 'Developer') === _connPage.category)
-          && (_connPage.kind === 'all' || (_connPage.kind === 'remote' ? p.kind === 'remote' : p.kind !== 'remote'))
+          && (_connPage.kind === 'all'
+            || (_connPage.kind === 'remote' ? p.kind === 'remote' : false)
+            || (_connPage.kind === 'open' ? (p.kind === 'remote' && p.auth === 'open') : false)
+            || (_connPage.kind === 'local' ? p.kind !== 'remote' : false))
           && (!q || `${p.name} ${p.vendor} ${p.description} ${p.category}`.toLowerCase().includes(q)))
         .sort((a, b) => Number(Boolean(a.installed)) - Number(Boolean(b.installed))
           || Number(Boolean(b.found)) - Number(Boolean(a.found)) || presetMissing(a).length - presetMissing(b).length);
       page.appendChild(el('div', { class: 'conn-catalogue-head' },
-        el('p', { class: 'a-group__label' }, el('span', { text: 'MCP Catalogue ' }), el('span', { class: 'conn-count', text: `· ${all.length}` })),
+        el('p', { class: 'a-group__label' },
+          el('span', { text: 'MCP Catalogue ' }),
+          el('span', { class: 'conn-count', text: `· ${all.length}` }),
+          el('span', { class: 'conn-count', text: `· ${all.filter((p) => p.kind === 'remote' && p.auth === 'open').length} hosted with no account` })),
         el('div', { class: 'a-row conn-filters' },
-          dsSeg('Where it runs', [['all', 'All'], ['local', 'On this PC'], ['remote', 'Hosted']], _connPage.kind, (id) => { _connPage.kind = id; renderConnectorsPage(); }))));
+          dsSeg('Where it runs', [['all', 'All'], ['local', 'On this PC'], ['remote', 'Hosted'], ['open', 'No sign-in']], _connPage.kind, (id) => { _connPage.kind = id; renderConnectorsPage(); }))));
       page.appendChild(el('div', { class: 'conn-cats' },
         dsSeg('Category', cats.map((c) => [c, c]), _connPage.category, (id) => { _connPage.category = id; renderConnectorsPage(); })));
       const catalogue = el('div', { class: 'a-conns' });
@@ -332,7 +579,7 @@
       shown.forEach((preset) => {
         const missing = presetMissing(preset);
         const control = preset.installed ? el('span', { class: 'conn-added', text: 'Added' }) : connButton('Add', () => openPresetConnectorModal(preset));
-        const where = preset.kind === 'remote' ? 'Hosted · sign in' : preset.found ? 'Found on this PC'
+        const where = preset.kind === 'remote' ? remoteAuthLabel(preset) : preset.found ? 'Found on this PC'
           : missing.length ? `Needs ${missing.map((k) => connectorRuntimes()[k]?.label || k).join(', ')}` : '';
         const card = connCard(connectorLogoNode(preset), preset.name, control, preset.description || '', { title: preset.vendor || '' });
         if (where) card.appendChild(el('span', { class: `conn-tag${preset.found ? ' is-found' : missing.length && preset.kind !== 'remote' ? ' is-warn' : ''}`, text: where }));

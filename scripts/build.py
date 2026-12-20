@@ -5,7 +5,7 @@
     python scripts/build.py --bump patch   # 1.5.0 -> 1.5.1 first (patch|minor|major)
 
 Outputs: Arena-Desktop.exe (what the in-app updater downloads),
-Arena-Desktop-Setup.exe (mini installer), Arena-Desktop.exe.sha256.
+Arena-Desktop-Setup.exe (mini installer), a .sha256 for each.
 The version lives only in arena/__init__.py; the exe's file properties, the
 installer, the Windows "Apps" entry and the README badge are all stamped from it.
 """
@@ -85,8 +85,11 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for name in ("Arena-Desktop.exe", "Arena-Desktop-Setup.exe"):
         shutil.copyfile(ROOT / "dist" / name, OUT / name)
-    digest = hashlib.sha256((OUT / "Arena-Desktop.exe").read_bytes()).hexdigest()
-    (OUT / "Arena-Desktop.exe.sha256").write_text(f"{digest}  Arena-Desktop.exe\n", encoding="utf-8")
+    # Both files get a published checksum: the setup is what people actually
+    # run, so it is the one an antivirus dialog makes them want to verify.
+    for name in ("Arena-Desktop.exe", "Arena-Desktop-Setup.exe"):
+        digest = hashlib.sha256((OUT / name).read_bytes()).hexdigest()
+        (OUT / f"{name}.sha256").write_text(f"{digest}  {name}\n", encoding="utf-8")
     print(f"\nDone: {OUT}\nUpload all three files to a GitHub release tagged v{v}.")
     print("Write the release description as plain bullet points: the in-app updater shows them as 'What is new'.")
 

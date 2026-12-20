@@ -258,6 +258,7 @@
           closePopover(false);
           try {
             const result = await API.clearWorkspace();
+            state.workspaceSeq = (state.workspaceSeq || 0) + 1;
             state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || state.workspace;
             state.workspaceChosen = false;
             state.workspacePanelRoot = '';
@@ -349,14 +350,14 @@
         }, iconEl('refresh'), el('span', { text: "Retry" }))));
         return;
       }
-      const query = searchInput.value.trim().toLocaleLowerCase('en');
+      const query = foldText(searchInput.value.trim());
       ensureElo(renderModelOptions);
       const favs = modelPinSet(FAV_KEY);
       const hidden = modelPinSet(HIDDEN_KEY);
       const filtered = state.models.filter((model) => {
         if (hidden.has(String(model.id)) && !query) return false;
         if (!query) return true;
-        return `${model.name} ${model.org} ${model.capabilities.join(' ')}`.toLocaleLowerCase('en').includes(query);
+        return foldText(`${model.name} ${model.org} ${model.capabilities.join(' ')}`).includes(query);
       }).sort((x, y) => (favs.has(String(y.id)) ? 1 : 0) - (favs.has(String(x.id)) ? 1 : 0));
       if (!filtered.length) {
         list.appendChild(el('div', { class: 'popover-empty', text: state.models.length ? "Models not found." : "The server did not return models for this type." }));
@@ -455,8 +456,8 @@
     content.appendChild(el('div', { class: 'popover-foot' }, clearBtn, useBtn));
     const renderFanout = () => {
       clear(list);
-      const q = searchInput.value.trim().toLocaleLowerCase('en');
-      state.models.filter((m) => !q || `${m.name} ${m.org}`.toLocaleLowerCase('en').includes(q)).forEach((model) => {
+      const q = foldText(searchInput.value.trim());
+      state.models.filter((m) => !q || foldText(`${m.name} ${m.org}`).includes(q)).forEach((model) => {
         const on = chosen.has(String(model.id));
         list.appendChild(popoverOption({
           title: model.name, desc: model.org || '', icon: '', selected: on,
@@ -681,6 +682,7 @@
     if (!isAbsolutePath(clean)) throw new ApiError("Full path is required, for example C:\\Projects\\Arena.");
     if (state.serverError) throw new ApiError("Local server is unavailable.");
     const result = await API.setWorkspace(clean);
+    state.workspaceSeq = (state.workspaceSeq || 0) + 1;
     state.workspace = normalizeWorkspace(result?.workspace ?? result?.path) || clean;
     state.workspaceChosen = true;
     state.workspacePanelRoot = '';
@@ -995,6 +997,7 @@
     state.cloudChatsError = null;
     state.messages = [];
     state.chatTurns = {};
+    state.chatScroll = {};
     state.activeChatId = null;
     state.activeChatTitle = '';
     state.artifacts = [];

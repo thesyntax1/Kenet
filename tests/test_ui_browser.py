@@ -1347,7 +1347,7 @@ def test_v56_refresh_native_question_and_image_choice(site):
         before = calls['refresh']
         refresh.click()
         page.wait_for_function(
-            f"() => document.body.innerText.includes('already up to date')", timeout=10000)
+            "() => document.body.innerText.includes('already up to date')", timeout=10000)
         assert calls['refresh'] > before
         assert not errors, errors
         browser.close()

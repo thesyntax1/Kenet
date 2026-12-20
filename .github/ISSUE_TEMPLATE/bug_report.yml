@@ -1,0 +1,54 @@
+name: Bug report
+description: Something in Arena Desktop does not work as documented.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the report. Arena Desktop is an unofficial, third-party client
+        for arena.ai; please do not paste cookies, tokens or account details here.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Settings → About, or the exe filename (for example 1.9.5).
+    validations:
+      required: true
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - macOS
+        - Running from source
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, what you got instead.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Relevant log
+      description: |
+        `%LOCALAPPDATA%\Arena Desktop\desktop.log` on Windows. Remove anything
+        personal (paths, cookies, chat text) before pasting.
+      render: text
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I read KNOWN_ISSUES.md and this is not listed there.
+          required: true
+        - label: I removed cookies, tokens and personal paths from everything I pasted.
+          required: true

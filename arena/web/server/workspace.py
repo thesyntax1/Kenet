@@ -190,6 +190,42 @@ def api_terminal():
 
 # ---------- Guard, permissions, engine, diagnostics, workspace ----------
 
+# Rate limiting for the local API. The token already keeps other programs out,
+# but a page stuck in a loop, a runaway script holding the token, or a bug in
+# this project must not be able to hammer the API without limit. Two buckets:
+# routes that spawn processes or write files get a tighter budget than reads.
+import threading as _threading
+import time as _wallclock
+
+_RATE_LOCK = _threading.Lock()
+_RATE_STATE = {}  # bucket -> (window_start, count)
+_RATE_WINDOW = 10.0  # seconds
+_RATE_LIMITS = {"expensive": 120, "default": 900}
+_RATE_EXPENSIVE = ("/api/terminal", "/api/uploads", "/api/media/save", "/api/workspace/upload",
+                   "/api/agent/", "/api/send", "/api/chat/", "/api/connectors/", "/api/workspace/preview/")
+
+
+def _rate_bucket(path: str) -> str:
+    return "expensive" if path.startswith(_RATE_EXPENSIVE) else "default"
+
+
+def _rate_wait(path: str) -> int:
+    """Seconds to wait when this caller is over budget, else 0. One window per
+    bucket: the app is single-user, so there is no per-client key to split on."""
+    bucket = _rate_bucket(path)
+    limit = _RATE_LIMITS[bucket]
+    now = _wallclock.monotonic()
+    with _RATE_LOCK:
+        start, count = _RATE_STATE.get(bucket, (now, 0))
+        if now - start >= _RATE_WINDOW:
+            start, count = now, 0
+        count += 1
+        _RATE_STATE[bucket] = (start, count)
+        if count > limit:
+            return max(1, int(round(_RATE_WINDOW - (now - start))))
+    return 0
+
+
 @app.before_request
 def _local_same_origin_only():
     """Only this app's own page may drive the API: blocks other sites, DNS rebinding, and local attackers."""
@@ -201,13 +237,21 @@ def _local_same_origin_only():
             token = request.args.get("token")
         if not _secrets.compare_digest(token or "", _API_TOKEN):
             return jsonify({"error": "Missing or invalid API token"}), 403
+    wait = _rate_wait(request.path)
+    if wait:
+        resp = jsonify({"error": f"Too many requests. Try again in {wait} seconds."})
+        resp.status_code = 429
+        resp.headers["Retry-After"] = str(wait)
+        return resp
     if request.method in ("GET", "HEAD", "OPTIONS"):
         return None
     origin = request.headers.get("Origin")
     if origin and origin != request.host_url.rstrip("/"):
         return jsonify({"error": "Cross-origin request blocked"}), 403
+    # Multipart endpoints carry a file instead of a JSON body. The token header
+    # and the Origin check above still apply to them.
     if (request.path.startswith("/api/") and request.get_data() and not request.is_json
-            and request.path not in ("/api/uploads", "/api/workspace/upload")):
+            and request.path not in ("/api/uploads", "/api/workspace/upload", "/api/chats/import")):
         return jsonify({"error": "JSON body required"}), 415
     return None
 
